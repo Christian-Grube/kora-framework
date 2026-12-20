@@ -1,0 +1,48 @@
+lang: en
+voice: Gfpl8Yo74Is0W6cPUWWT        # ElevenLabs "Max", e-learning and documentary
+footer: "KORA Framework · Run AI agents like a well-run company"
+step_label: "Step"
+of_label: "of"
+disclosure: "Narration voice generated with AI (ElevenLabs). Demo company and data are fictional."
+slides:
+  - kind: cover
+    title: "Run AI agents like a well-run company."
+    lead: "What KORA is, the problem it solves and how to get started."
+    voice: "Welcome to KORA. In the next few minutes you will see what KORA is, which problem it solves, and how to use it in your company."
+  - title: "One agent per use case does not scale."
+    lead: "Knowledge copied into every prompt, permissions per agent, fixed capacity, the most expensive model for everything."
+    visual: {type: image, src: "{docs}/assets/before-after-en.svg", bg: light}
+    voice: "Most companies start with one AI agent. Then comes the second, the third, and at some point the tenth. Each one carries its own knowledge in the prompt, its own keys and its own permissions. Nobody knows any more who may do what. And the most expensive model runs for every little task."
+  - title: "Don’t build agents. Build skills."
+    lead: "KORA turns this idea into an operating model: many skills on one platform, safe, within budget and under human control."
+    visual: {type: quote, text: "Don’t build agents, build skills instead.", by: "Barry Zhang and Mahesh Murag, Anthropic · AI Engineer Code Summit 2025"}
+    voice: "Anthropic put it in one sentence: don't build agents, build skills. KORA starts right there and turns it into an operating model. Many skills on one platform, safe, within budget, and under human control."
+  - title: "One brain, many hands."
+    lead: "The orchestrator plans and has no data access. An elastic worker pool runs jobs in parallel. Every skill brings its own model and rights."
+    visual: {type: image, src: "{docs}/assets/architecture-en.svg", bg: light}
+    voice: "Here is how it works. The orchestrator is your single point of contact. It has no access to data; it only plans and splits every request into jobs. An elastic pool of workers runs those jobs in parallel. Every skill brings its own model and its own permissions: the inexpensive model for simple tasks, the strong one for hard ones."
+  - title: "One question, four workers, one answer."
+    lead: "Stock, sales, margin and reordering run at the same time, each job with its own model."
+    visual: {type: shot, src: "{shots}/monitor.png", crop: "633 92 712 490"}
+    voice: "Here it is in the monitor of the demo company, a fictional retailer from 1996. A single question about stock, sales, margin and reordering becomes four jobs. Four workers run at the same time, each with its own model. At the end, one answer comes back."
+  - title: "The system decides who may do what."
+    lead: "Directory group, then KORA role, then skills. Refused before any worker starts."
+    visual: {type: roles}
+    voice: "Who may do what is decided by the system, not by the prompt. Groups from your directory, for example Entra ID, map to KORA roles, and roles map to skills. If someone without a finance role asks for sales figures, KORA refuses before a single worker starts. And whoever may only see region west gets only west."
+  - title: "Nothing leaves without a human."
+    lead: "Quotes, mails and orders are drafts. They wait at the approval gate. Every access is in the audit log."
+    visual: {type: shot, src: "{shots}/monitor.png", crop: "1355 90 565 560"}
+    voice: "Nothing leaves the company without a human. Quotes, mails and orders start as drafts. They wait at the approval gate until someone with approval rights agrees. Every access and every decision is written to the audit log."
+  - title: "Connect through MCP, REST and SSO."
+    lead: "MCP for Claude and other assistants, REST with OpenAPI for any system, single sign-on for identity, gateways to SAP and more."
+    visual: {type: shot, src: "{shots}/openapi.png", crop: "0 0 1872 760"}
+    voice: "You connect KORA through MCP, for example to Claude, or through a simple REST interface for any system that can only call an API. Sign-in runs through your single sign-on. Systems like SAP are reached through gateways, if you like on behalf of the signed-in person."
+  - title: "Try it in five minutes."
+    lead: "Even without an API key: the offline engine shows every part of the system."
+    visual: {type: terminal, lines: ["git clone https://github.com/NoQuarter/kora-framework", "cd kora-framework && cp .env.example .env", "docker compose up --build", "# monitor: http://localhost:8080"]}
+    voice: "Trying it takes five minutes, even without an API key. Clone the repository, copy the environment file, start Docker Compose. Then open the monitor in your browser and ask as different people."
+  - kind: cta
+    title: "Open source. Apache 2.0."
+    lead: "kora-framework.dev · github.com/NoQuarter/kora-framework · chris@kora-framework.dev"
+    visual: {type: shot, src: "{shots}/site-en.png", crop: "0 0 1872 1170"}
+    voice: "KORA is open source under the Apache licence. You will find the concept, the feasibility check and the guide at kora-framework dot dev. Questions, or want to run a pilot? Write to me. I look forward to hearing from you."
