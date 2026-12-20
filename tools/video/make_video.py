@@ -25,6 +25,8 @@ ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
 W, H = 1920, 1080
 PAD_BEFORE, PAD_AFTER, FADE = 0.45, 0.9, 0.35
+# Where a recorded screen clip goes on a slide (side layout, 16:10, inside the frame border)
+VX, VY, VW, VH = 790, 227, 1034, 646
 
 
 # ------------------------------------------------------------------ 1. slides
@@ -75,7 +77,16 @@ img.frame{display:block;object-fit:contain}
 .cover .side{top:250px;width:1000px}.cover .lead{font-size:34px;max-width:900px}
 .cover .hero{position:absolute;right:96px;top:230px;width:700px;border-radius:28px}
 .kicker{font:600 20px 'JetBrains Mono';letter-spacing:.3em;color:#38e8ff;text-transform:uppercase}
+.cta .name{display:block;font:700 44px 'Space Grotesk';color:#e6e9f5;margin-bottom:14px}
 .cta .lead{font:500 27px/1.9 'JetBrains Mono';color:#e6e9f5}
+.connect{width:100%;padding:34px 38px}.connect .row{display:flex;align-items:stretch;gap:14px}
+.cc{flex:1;border-radius:16px;padding:18px 18px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);font:500 19px Inter;display:flex;flex-direction:column;gap:7px}
+.cc h4{font:700 22px 'Space Grotesk';margin-bottom:6px}.cc.idp h4{color:#ffb547}.cc.kora{border-color:rgba(56,232,255,.55);background:rgba(56,232,255,.07);justify-content:center}
+.cc.kora h4{color:#38e8ff}.cc.sys h4{color:#4ade80}.cc div{color:#c9cfe6}
+.arr{align-self:center;font:700 34px 'Space Grotesk';color:#6b7697}
+.connect ul{margin-top:26px;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:12px 26px}
+.connect li{font:500 20px/1.4 Inter;color:#e6e9f5;padding-left:28px;position:relative}
+.connect li:before{content:"✓";position:absolute;left:0;color:#4ade80;font-weight:700}
 .disc{position:absolute;bottom:108px;left:96px;font:400 17px Inter;color:#6b7697}
 """
 
@@ -96,6 +107,8 @@ def visual_html(v: dict, lang: str, work: Path, n: int) -> tuple[str, bool]:
             subprocess.run(["magick", str(src), "-crop", f"{w}x{h}+{x}+{y}", "+repage", str(out)], check=True)
             src = out
         return f'<img class="frame" src="{src.as_uri()}">', bool(v.get("wide"))
+    if t == "video":   # placeholder frame; the recorded clip is laid over it in clip()
+        return f'<div class="frame" style="width:{VW}px;height:{VH}px;flex:none"></div>', False
     if t == "quote":
         return f'<div class="frame quote"><p>{html.escape(v["text"])}</p><small>{html.escape(v["by"])}</small></div>', False
     if t == "terminal":
@@ -111,6 +124,21 @@ def visual_html(v: dict, lang: str, work: Path, n: int) -> tuple[str, bool]:
         body = "".join(f'<div class="role"><b>{p}</b><span>{g}</span><span>{r}</span><div class="{c}">{t}</div></div>'
                        for p, g, r, (c, t) in rows)
         return f'<div class="frame roles"><div class="rhead">{"".join(f"<div>{h}</div>" for h in head)}</div>{body}</div>', False
+    if t == "connect":
+        de = lang == "de"
+        idp = ["Entra ID", "SAP Cloud Identity", "Okta", "Keycloak"]
+        systems = ["SAP S/4HANA", "Salesforce", "ServiceNow", "Microsoft 365", "Datenbanken" if de else "Databases",
+                   "Eigene APIs" if de else "Your own APIs"]
+        rules = (["Gateway kennt die Person hinter jedem Job", "SSO: das Zielsystem prüft selbst (Principal Propagation)",
+                  "Technischer Zugang: Gateway filtert nach Rolle", "Kein Worker sieht ein Passwort, alles im Audit-Protokoll"] if de else
+                 ["The gateway knows the person behind every job", "SSO: the target system checks itself (principal propagation)",
+                  "Technical account: the gateway filters by role", "No worker sees a password, everything is audited"])
+        col = lambda title, items, cls: (f'<div class="cc {cls}"><h4>{title}</h4>' + "".join(f"<div>{html.escape(i)}</div>" for i in items) + "</div>")
+        return ('<div class="frame connect"><div class="row">'
+                + col("Identity Management", idp, "idp") + '<div class="arr">→</div>'
+                + col("KORA", ["Rollen · Skills" if de else "Roles · skills", "Gateways"], "kora") + '<div class="arr">→</div>'
+                + col("Drittsysteme" if de else "Third-party systems", systems, "sys")
+                + '</div><ul>' + "".join(f"<li>{html.escape(r)}</li>" for r in rules) + '</ul></div>'), False
     raise ValueError(t)
 
 
@@ -128,7 +156,8 @@ def slide_html(s: dict, i: int, total: int, script: dict, work: Path) -> str:
         tag = "Open Source · Apache 2.0"
         right = "kora-framework.dev"
     elif kind == "cta":
-        lines = "<br>".join(html.escape(x.strip()) for x in s["lead"].split("·"))
+        parts = [html.escape(x.strip()) for x in s["lead"].split("·")]
+        lines = f'<span class="name">{parts[0]}</span>' + "<br>".join(parts[1:])
         body = (f'<div class="side"><div class="kicker">kora-framework.dev</div><h1>{html.escape(s["title"])}</h1>'
                 f'<div class="lead">{lines}</div></div><div class="vis">{vis}</div>'
                 f'<div class="disc">{html.escape(script["disclosure"])}</div>')
@@ -183,11 +212,18 @@ def ff(*args):
     subprocess.run(["ffmpeg", "-v", "error", "-y", *args], check=True)
 
 
-def clip(png: Path, voice: Path, out: Path) -> float:
+def clip(png: Path, voice: Path, out: Path, video: dict | None = None) -> float:
+    """Still slide plus voice. With a recorded screen clip, the clip plays inside the slide's frame
+    (and holds its last frame if the voice runs longer)."""
     d = PAD_BEFORE + duration(voice) + PAD_AFTER
-    ff("-loop", "1", "-framerate", "30", "-i", str(png), "-i", str(voice),
+    vin, vf = [], f"[0:v]scale={W}:{H},format=yuv420p"
+    if video:
+        vin = ["-ss", str(video.get("start", 0)), "-i", video["src"]]
+        vf = (f"[2:v]scale={VW - 2}:{VH - 2}:flags=lanczos,setsar=1,tpad=stop_mode=clone:stop_duration=600[cl];"
+              f"[0:v]scale={W}:{H}[bg];[bg][cl]overlay={VX + 1}:{VY + 1}:eof_action=repeat,format=yuv420p")
+    ff("-loop", "1", "-framerate", "30", "-i", str(png), "-i", str(voice), *vin,
        "-filter_complex",
-       f"[0:v]scale={W}:{H},format=yuv420p,fade=t=in:st=0:d={FADE},fade=t=out:st={d - FADE:.3f}:d={FADE}[v];"
+       f"{vf},fade=t=in:st=0:d={FADE},fade=t=out:st={d - FADE:.3f}:d={FADE}[v];"
        f"[1:a]adelay={int(PAD_BEFORE * 1000)}|{int(PAD_BEFORE * 1000)},apad,atrim=0:{d:.3f},aformat=sample_rates=44100:channel_layouts=stereo[a]",
        "-map", "[v]", "-map", "[a]", "-t", f"{d:.3f}", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
        "-r", "30", "-c:a", "aac", "-b:a", "192k", str(out))
@@ -258,7 +294,8 @@ def main():
                 tts(s["voice"], script["voice"], script["lang"], mp3)
                 print("voice", i, f"{duration(mp3):.1f}s", flush=True)
             c = work / f"clip-{i:02d}.mp4"
-            durs.append(clip(png, mp3, c)); clips.append(c)
+            v = s.get("visual") or {}
+            durs.append(clip(png, mp3, c, v if v.get("type") == "video" else None)); clips.append(c)
         final = out / f"kora-intro-{script['lang']}.mp4"
         assemble(clips, Path(a.music) if a.music else None, final, work)
         shutil.copy(pngs[0], out / "thumbnail.png")
