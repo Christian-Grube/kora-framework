@@ -229,7 +229,7 @@ openapi: erp-openapi.yaml        # or /openapi.json, fetched with the connector'
 | 100 × 2, simulated model 3 s, pool of 20 | 200 | 0 | 8.1 s | (model) |
 | 100 × 2, simulated model 3 s, pool of 100 | 200 | 0 | 1 ms | (model) |
 
-So KORA's own share per job is a few milliseconds. With a real model, response time is model time plus queueing, and the queue is decided by the pool ceiling (`pool.max_workers`) and the rate limits of your model contract. The measurement found two bottlenecks that 1.4 removes: all database reads waited for one lock (now parallel readers in WAL mode), and the pool looked for new work only every 0.3 s (now woken by a signal).
+On the smaller GitHub runner (2 cores, shared with the load client) the same 100-person run shows 0 errors and a queue wait p95 of about 0.3 s; CI runs it on every push. So KORA's own share per job is milliseconds to a fraction of a second, depending on the machine. With a real model, response time is model time plus queueing, and the queue is decided by the pool ceiling (`pool.max_workers`) and the rate limits of your model contract. The measurement found two bottlenecks that 1.4 removes: all database reads waited for one lock (now parallel readers in WAL mode), and the pool looked for new work only every 0.3 s (now woken by a signal).
 
 ## Similar skills and routing
 
