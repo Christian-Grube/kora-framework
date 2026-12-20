@@ -24,7 +24,7 @@ slides:
   - title: "Eine Frage, vier Worker. Und es skaliert."
     lead: "Lager, Umsatz, Marge und Nachbestellung laufen gleichzeitig. Mehr Last heißt mehr Worker, bis zur Grenze, die Sie festlegen."
     visual: {type: video, src: "{shots}/demo-de.mp4", start: 0}
-    voice: "Hier sehen Sie das im Monitor der Demo-Firma, einem fiktiven Händler aus dem Jahr 1996. Eine einzige Frage nach Lager, Umsatz, Marge und Nachbestellung wird zu vier Jobs. Vier Worker laufen gleichzeitig, jeder mit seinem eigenen Modell. Am Ende kommt eine einzige Antwort zurück. Und das skaliert: Kommen mehr Anfragen, startet KORA mehr Worker, bis zu der Obergrenze, die Sie festlegen, auf Wunsch getrennt je Modell. Für den Start reicht ein einzelner Server. Die Architektur ist so ausgelegt, dass sie auf Kubernetes oder SAP BTP mitwächst."
+    voice: "Hier sehen Sie das im Monitor der Demo-Firma, einem fiktiven Händler aus dem Jahr 1996. Eine einzige Frage nach Lager, Umsatz, Marge und Nachbestellung wird zu vier Jobs. Vier Worker laufen gleichzeitig, jeder mit seinem eigenen Modell. Am Ende kommt eine einzige Antwort zurück. Und das skaliert: Kommen mehr Anfragen, startet KORA mehr Worker, bis zu der Obergrenze, die Sie festlegen, auf Wunsch getrennt je Modell. Für den Start reicht ein einzelner Server. Und weil KORA als Container läuft, läuft es überall: in Ihrem eigenen Rechenzentrum, in Kubernetes, auf SAP BTP, Microsoft Azure, Amazon Web Services oder Google Cloud."
   - title: "Wer was darf, entscheidet das System."
     lead: "Verzeichnisgruppe, dann KORA-Rolle, dann Skills. Abgelehnt wird, bevor ein Worker startet."
     visual: {type: roles}
