@@ -1,0 +1,38 @@
+<h2>9. Identity, access and integration</h2>
+<p>An agent system in a company must answer two questions before it answers any business question: <b>who is asking</b>, and <b>what may this person see and do</b>. KORA answers both outside the model, in the same way it enforces skill permissions.</p>
+
+<h3>9.1 Every request carries an identity</h3>
+<p>Front ends authenticate the person, not the agent. The MCP front end uses the authorization flow of the MCP specification (OAuth 2.1) against the company identity provider, for example Microsoft Entra ID, SAP Cloud Identity Services, Okta or Keycloak. A chat in Teams or a web portal uses the existing single sign-on. The result is a verified identity with its groups or roles, which travels with the conversation and is written onto every job the orchestrator creates. The orchestrator cannot change it, and a worker cannot see or forge it.</p>
+
+<h3>9.2 Three checks, none of them in the prompt</h3>
+<ol>
+  <li><b>Admission, before a job is queued.</b> Each skill declares who may use it, for example <code>audience: [finance, management]</code>. The queue refuses jobs whose identity is not in that audience. The orchestrator is told "not permitted" and says so; no worker starts and no data is touched.</li>
+  <li><b>Data scope, at the gateway.</b> A permitted skill can still be narrower per person: a sales manager sees the figures of their region, a controller sees all regions. The gateway that connects the system applies this filter based on the identity on the job, not on anything the model writes.</li>
+  <li><b>Delegated access, where the system supports it.</b> If a system understands single sign-on, the gateway calls it on behalf of the person (OAuth token exchange, RFC 8693, or the On-Behalf-Of flow). The system's own authorisation then decides, exactly as if the person had logged in.</li>
+</ol>
+
+<h3>9.3 Example: "Show me the figures for August"</h3>
+<p>An employee in customer service asks KORA through the MCP front end in their editor. The request arrives with their identity: groups <code>customer-service</code>, <code>staff</code>.</p>
+<ol>
+  <li>The orchestrator plans one job for the skill <code>sales-report</code>.</li>
+  <li>The queue checks the skill's audience, <code>[finance, management]</code>. The employee is in neither group. The job is rejected and logged.</li>
+  <li>KORA answers: "You do not have access to financial figures. Your manager or the finance team can request access." No model ever read a number.</li>
+  <li>The same question from a controller passes admission; the gateway to the accounting system receives the controller's identity and returns the figures for the controller's entities only.</li>
+</ol>
+<p>The orchestrator itself never had access to the figures in either case. It only plans; it holds no data rights. That is why a clever prompt cannot talk it into revealing anything.</p>
+
+<h3>9.4 Connecting systems from outside</h3>
+<p>Every system is connected through exactly one gateway: a small, reviewed program with a fixed list of commands, or an MCP server. Workers never get a password, a token or a network route of their own.</p>
+<table>
+  <tr><th>System offers</th><th>How the gateway connects</th><th>Who decides access</th></tr>
+  <tr><td>Single sign-on (OIDC, SAML, OAuth)</td><td>token exchange on behalf of the person</td><td>the system itself, per person</td></tr>
+  <tr><td>API key or OAuth client</td><td>technical account, secret in a vault</td><td>KORA: admission plus gateway filter</td></tr>
+  <tr><td>Basic auth or legacy login</td><td>technical account, password in a vault, only the gateway reads it</td><td>KORA: admission plus gateway filter; prefer read replicas</td></tr>
+  <tr><td>Database</td><td>read-only user on a replica or reporting view</td><td>views define the scope</td></tr>
+  <tr><td>Events (webhooks, message bus, mailbox)</td><td>inbound adapter creates scheduler jobs</td><td>the skill's permission profile</td></tr>
+  <tr><td>Vendor MCP server</td><td>registered as a gateway with an allow list of tools</td><td>the vendor's auth plus KORA admission</td></tr>
+</table>
+<p>Secrets live in the platform's vault (for example HashiCorp Vault, Azure Key Vault or the SAP BTP Credential Store) and are injected into the gateway process only. Rotating a password means changing one entry, not ten agent configurations.</p>
+
+<h3>9.5 Audit</h3>
+<p>Each job records the person, the skill, the model, the permission profile, the gateway commands it called and the result. For any figure that reached a person, the log answers who asked, which skill fetched it, from which system, and under which rights.</p>

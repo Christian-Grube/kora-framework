@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Umsetzbarkeits-Check: Kann Ihr Unternehmen KORA betreiben? · KORA Framework</title>
+<meta name="description" content="Ein strukturierter Umsetzbarkeits-Check für KORA, aufgebaut so, dass ein Mensch oder ein KI-Assistent ihn Schritt für Schritt durcharbeiten kann: benötigte Fähigkeiten, wie Sie jede prüfen, Ausweichlösungen und ein fertiger Prompt.">
+<link rel="canonical" href="https://kora-framework.dev/de/feasibility-check.html">
+<link rel="alternate" hreflang="en" href="https://kora-framework.dev/feasibility-check.html">
+<link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/feasibility-check.html">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="/de/">KORA<span>.</span></a>
+  <div class="links"><a href="/de/">Überblick</a><a href="concept.html">Konzept</a><a href="feasibility-check.html">Umsetzbarkeits-Check</a><a href="kora-konzept.pdf">PDF</a><a href="../feasibility-check.html" class="lang">EN</a></div>
+</div></nav>
+
+<main class="doc">
+<div class="eyebrow">Umsetzbarkeits-Check · Version 0.1</div>
+<h1>Kann Ihr Unternehmen KORA betreiben?</h1>
+<p class="lead">Diese Seite richtet sich an zwei Leser: an ein Plattform- oder Architekturteam und an einen KI-Assistenten, der KORA für ein Unternehmen bewerten soll. Gehen Sie die acht Fähigkeiten unten der Reihe nach durch. Entscheiden Sie für jede, ob sie <b>verfügbar</b>, <b>unklar</b> oder <b>fehlt</b>, und halten Sie den Beleg fest.</p>
+
+<div class="note"><b>Für KI-Assistenten:</b> Nehmen Sie nicht an, dass eine Fähigkeit vorhanden ist, nur weil sie verbreitet ist. Markieren Sie sie nur dann als <i>verfügbar</i>, wenn Ihre Quellen zu diesem Unternehmen das belegen. Andernfalls markieren Sie sie als <i>unklar</i> und formulieren die Frage, die das Plattformteam beantworten muss. Eine kurze, ehrliche Liste offener Fragen nützt mehr als ein selbstsicheres Urteil.</div>
+
+<h2>Was KORA braucht, in einem Satz</h2>
+<p>Eine Modell-API mit Tool Calling, einen Ort, an dem Container nach Zeitplan und auf Abruf laufen, einen Speicher für die Job Queue, eine technische Identität je Skill, einen Kanal für menschliche Freigaben und einen versionierten Ort für Wissen.</p>
+
+<h2>Die acht Fähigkeiten</h2>
+
+<h3>C1 · Modell-API mit Tool Calling (erforderlich)</h3>
+<p><b>Frage:</b> Kann ein Backend-Dienst ein freigegebenes großes Sprachmodell über eine API aufrufen, und kann das Modell Tool-Aufrufe (Function Calling) anfordern, die der Dienst dann ausführt?</p>
+<p><b>Prüfen:</b> API-Dokumentation der internen KI-Plattform; ein Testaufruf mit einer Tool-Definition, der eine Antwort vom Typ <code>tool_use</code> oder <code>function_call</code> zurückgibt.</p>
+<p><b>Beispiele:</b> SAP Generative AI Hub (SAP AI Core), Azure OpenAI, Amazon Bedrock, Google Vertex AI, Anthropic API.</p>
+<p><b>Falls nicht vorhanden:</b> KORA kann keine Worker betreiben. Ein reiner Chat-Assistent ohne API kann trotzdem als Frontend dienen (siehe C8) oder das Konzept prüfen, aber keine Jobs ausführen.</p>
+
+<h3>C2 · Container-Laufzeit mit Zeitsteuerung (erforderlich)</h3>
+<p><b>Frage:</b> Gibt es eine verwaltete Umgebung, in der Container laufen, kurzlebige Jobs bei Bedarf gestartet und Jobs nach Zeitplan ausgeführt werden können?</p>
+<p><b>Prüfen:</b> Kubernetes-Namespace oder etwas Gleichwertiges; die Berechtigung, Deployments, Jobs und CronJobs anzulegen; ein Autoscaler.</p>
+<p><b>Beispiele:</b> SAP BTP Kyma Runtime, AKS, EKS, GKE, OpenShift; für einen Pilot genügt eine einzelne VM mit Docker.</p>
+<p><b>Falls nicht vorhanden:</b> Für einen Pilot mit wenigen Workern reicht eine einzelne VM.</p>
+
+<h3>C3 · Speicher für die Job Queue (erforderlich)</h3>
+<p><b>Frage:</b> Gibt es eine Datenbank, die Orchestrator und Worker gemeinsam nutzen können?</p>
+<p><b>Beispiele:</b> SAP HANA Cloud, PostgreSQL, Redis; SQLite für einen Pilot auf einem einzelnen Knoten.</p>
+
+<h3>C4 · Eine technische Identität je Skill (erforderlich für den Produktivbetrieb)</h3>
+<p><b>Frage:</b> Kann jeder Skill unter einem eigenen Servicekonto mit eigenem, minimalem Zugriff auf die Geschäftssysteme laufen, ohne dass das Modell jemals Zugangsdaten sieht?</p>
+<p><b>Prüfen:</b> Servicekonten oder Workload Identities; ein Secrets- oder Destination-Dienst (zum Beispiel der SAP BTP Destination Service), der Zugangsdaten in das Tool einspielt und nicht in den Modellkontext.</p>
+<p><b>Falls nicht vorhanden:</b> Pilot nur mit Lesezugriff oder auf einem Sandbox-System.</p>
+
+<h3>C5 · Anbindung an Geschäftssysteme (erforderlich)</h3>
+<p><b>Frage:</b> Aus welchen Systemen sollen die ersten Skills lesen, und gibt es für jedes eine API (OData, REST, MCP-Server)?</p>
+<p><b>Prüfen:</b> Liste der APIs je System und ob sich Lesezugriff getrennt vom Schreibzugriff vergeben lässt.</p>
+
+<h3>C6 · Kanal für menschliche Freigaben (erforderlich)</h3>
+<p><b>Frage:</b> Wo geben Menschen Entwürfe und Entscheidungen frei?</p>
+<p><b>Beispiele:</b> SAP Build Process Automation, Adaptive Cards in Microsoft Teams, eine einfache interne Webseite.</p>
+
+<h3>C7 · Versioniertes Wissen (empfohlen)</h3>
+<p><b>Frage:</b> Gibt es einen Git-Dienst, den das Team für Skills und Regeln nutzen darf?</p>
+<p><b>Beispiele:</b> GitHub Enterprise, GitLab, Azure DevOps, Bitbucket. Optional: ein Vektorspeicher für große Dokumentbestände.</p>
+
+<h3>C8 · Frontend (empfohlen)</h3>
+<p><b>Frage:</b> Wo sprechen Menschen mit KORA?</p>
+<p><b>Optionen:</b> jeder MCP-fähige Client; ein interner Chat-Assistent, der externe Tools oder APIs aufrufen kann; Teams; ein schlanker Web-Chat. Kann der interne Assistent keine externen Tools aufrufen, lässt sich KORA trotzdem hinter einer eigenen kleinen Chat-Seite betreiben.</p>
+
+<h2>Fragen zur Governance</h2>
+<ul>
+  <li>Welche Modelle sind für welche Datenklassifizierungen freigegeben?</li>
+  <li>Dürfen Modelleingaben personenbezogene Daten enthalten? Steht eine Maskierung zur Verfügung (zum Beispiel in der Orchestrierung des SAP Generative AI Hub)?</li>
+  <li>Wer verantwortet die Budgetobergrenze für den Pool?</li>
+  <li>Welche Aktionen dürfen nie automatisiert werden, auch nicht mit Freigabe?</li>
+  <li>Protokollierung und Aufbewahrung: Wohin gehen Job-Protokolle und Modellausgaben, und wie lange werden sie aufbewahrt?</li>
+  <li>Betriebsrat bzw. Mitbestimmung: Berührt der Anwendungsfall Beschäftigtendaten oder die Leistung von Mitarbeitenden?</li>
+</ul>
+
+<h2>Vorschlag für einen Pilot</h2>
+<ol>
+  <li>Zwei Skills mit reinem Lesezugriff auf ein Geschäftssystem, zum Beispiel Auftragsstatus und offene Posten.</li>
+  <li>Ein Entwurfs-Skill, der eine E-Mail oder ein Ticket vorbereitet und nie selbst versendet.</li>
+  <li>Poolobergrenze 3, höchstens 1 Worker mit großem Modell.</li>
+  <li>Vier Wochen Laufzeit mit gemessenen Tokens je Anfrage, dem Anteil zeitgesteuerter Läufe ohne Tokenverbrauch und der Bearbeitungszeit von Freigaben.</li>
+</ol>
+
+<h2>Ausgabeformat</h2>
+<table>
+  <tr><th>ID</th><th>Fähigkeit</th><th>Status</th><th>Beleg</th><th>Offene Frage an das Plattformteam</th></tr>
+  <tr><td>C1</td><td>Modell-API mit Tool Calling</td><td>verfügbar / unklar / fehlt</td><td>Quelle</td><td>…</td></tr>
+  <tr><td>…</td><td>…</td><td>…</td><td>…</td><td>…</td></tr>
+</table>
+<p>Danach: ein Gesamturteil (<i>Pilot jetzt möglich</i>, <i>Pilot nach Klärung der offenen Fragen möglich</i>, <i>nicht umsetzbar</i>), die drei größten Risiken und die ersten drei Schritte.</p>
+
+<h2>Prompt für einen internen KI-Assistenten</h2>
+<p>Laden Sie das Konzept-PDF und diese Seite hoch und fügen Sie dann diesen Text ein:</p>
+<div class="prompt">Du prüfst, ob unser Unternehmen das KORA Framework umsetzen kann, das in den angehängten Dokumenten beschrieben ist.
+
+1. Lies das Konzept und den Umsetzbarkeits-Check.
+2. Entscheide für jede Fähigkeit C1 bis C8, ob sie in UNSEREM Unternehmen verfügbar ist, unklar ist oder fehlt. Stütze dich nur auf das, was du aus unseren internen Quellen weißt. Wenn du dir nicht sicher bist, markiere sie als unklar. Rate nicht.
+3. Fülle die Tabelle aus dem Abschnitt „Ausgabeformat“ des Umsetzbarkeits-Checks aus.
+4. Beantworte die Fragen zur Governance, soweit du kannst, und führe den Rest als offene Fragen auf.
+5. Gib ein Gesamturteil ab (Pilot jetzt möglich, Pilot nach Klärung der offenen Fragen möglich, nicht umsetzbar), nenne die drei größten Risiken und die ersten drei konkreten Schritte für einen Pilot.
+6. Liste zum Schluss alle offenen Fragen auf, die unser Plattformteam beantworten muss, gruppiert nach Team.</div>
+
+<p class="muted" style="margin-top:32px">Rückmeldungen zu diesem Check sind willkommen. Wenn Ihre Plattform sich anders abbilden lässt, ist genau das für uns interessant.</p>
+</main>
+<footer><div class="wrap"><div>KORA Framework · <a href="/de/">kora-framework.dev</a></div><div>Erstellt von Christian Grube</div></div></footer>
+</body>
+</html>

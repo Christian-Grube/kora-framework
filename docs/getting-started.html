@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Get started · KORA Framework</title>
+<meta name="description" content="How to install KORA, connect your systems, write skills, set permissions and single sign-on, and run a first pilot in your company.">
+<link rel="canonical" href="https://kora-framework.dev/getting-started.html">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="alternate" hreflang="en" href="https://kora-framework.dev/getting-started.html">
+<link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/getting-started.html">
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="/">KORA<span>.</span></a>
+  <div class="links"><a href="/">Overview</a><a href="concept.html">Concept</a><a href="feasibility-check.html">Feasibility check</a><a href="getting-started.html">Get started</a><a href="kora-concept.pdf">PDF</a><a href="de/getting-started.html" class="lang">DE</a></div>
+</div></nav>
+
+<main class="doc">
+<div class="eyebrow">Get started</div>
+<h1>Bring KORA into your company</h1>
+<p class="lead">KORA is a pattern with a reference implementation. You can try it with the demo company, then adapt it step by step: your knowledge, your systems, your skills, your rules.</p>
+<div class="hinweis"><b>Release status.</b> The concept is public. The reference implementation and the demo company are being prepared for release in the GitHub repository. Until then, use this guide to plan a pilot; watch or star the repository to be notified.</div>
+
+<h2>What you need</h2>
+<ul>
+  <li>A Linux server or VM with Docker (4 cores and 8 GB RAM are enough for a pilot), or a Kubernetes namespace.</li>
+  <li>Access to a model with tool use: the Claude API, Claude Code, or an enterprise AI platform such as SAP Generative AI Hub, Azure OpenAI or Amazon Bedrock.</li>
+  <li>One business area to start with, with one or two systems and a person who owns it.</li>
+</ul>
+
+<h2>1. Run the demo</h2>
+<pre class="code">git clone https://github.com/NoQuarter/kora-framework
+cd kora-framework
+cp .env.example .env          # model access, worker limit
+docker compose up -d          # orchestrator, queue, pool, monitor
+docker compose exec kora kora ask "How many lava lamps are left?"</pre>
+<p>The monitor runs on port 8080 and shows the same picture as the <a href="demo.html">live demo</a>: queue, workers, gate and log. The demo company Totally Rad Trading Co. ships with a shop, a warehouse, books and a mailbox, all fictional.</p>
+
+<h2>2. Describe your company in the knowledge base</h2>
+<p>The knowledge base is a folder of Markdown files under version control. Start small:</p>
+<pre class="code">knowledge/
+  company.md        who you are, products, customers, tone
+  rules.md          prices, margins, deadlines, what needs approval
+  glossary.md       your terms and abbreviations
+skills/
+  ...               one folder per skill, see step 4</pre>
+<p>Write rules the way you would brief a new colleague. Every worker reads only what its skill lists under <code>knowledge</code>, so a rule changed here reaches every skill that uses it at once.</p>
+
+<h2>3. Connect your systems through gateways</h2>
+<p>Each system gets exactly one gateway: a small program with a fixed list of commands, or an existing MCP server with an allow list. The gateway holds the credentials; workers never do.</p>
+<pre class="code"># gateways/erp.yaml
+name: erp
+auth: oauth-on-behalf-of       # or: api-key, basic, database
+secret: vault://kora/erp
+commands:
+  orders.list:  read
+  stock.get:    read
+  quote.draft:  draft          # creates a draft, never sends</pre>
+<p>Single sign-on systems are called on behalf of the person who asked. Systems with basic auth or API keys use a technical account from the vault, and the gateway filters what each person may see. Details in <a href="concept.html#access">concept section 9</a>.</p>
+
+<h2>4. Write your first skill</h2>
+<p>A skill is a folder with a <code>SKILL.md</code>. The front matter decides model, rights and audience; the text below is the instruction.</p>
+<pre class="code">---
+name: sales-report
+description: Revenue, orders and top products for a period.
+model: sonnet
+permission: read
+audience: [finance, management]
+gateway: erp
+commands: [orders.list]
+knowledge: [rules.md]
+precheck: none
+---
+Report revenue and orders for the requested period.
+Compare with the previous period. Name the three best products.</pre>
+<p>Start with read-only skills. Add <code>draft</code> skills once people trust the answers, and keep anything with an external effect behind the approval gate.</p>
+
+<h2>5. Connect people</h2>
+<ul>
+  <li><b>MCP:</b> register the KORA MCP server in Claude Code, Claude Desktop or any MCP client. Sign-in runs against your identity provider.</li>
+  <li><b>Chat:</b> Teams, Slack or a web portal through a small adapter.</li>
+  <li><b>Monitor:</b> read-only view of queue, workers, gate and log for the people who run KORA.</li>
+</ul>
+
+<h2>6. Set limits and approvals</h2>
+<pre class="code"># kora.yaml
+pool:
+  max_workers: 4
+  max_per_model: { opus: 1 }
+approval:
+  inbox: teams://channel/kora-approvals
+  required_for: [draft, act, finance]
+schedule:
+  - "*/10 * * * *  customer-mail"     # pre-check first, zero tokens if nothing to do</pre>
+
+<h2>7. Run a pilot and measure</h2>
+<p>Pick one area for four to six weeks. Measure answer time, the share of drafts approved without changes, open items, tokens per job and the share of scheduled runs that ended at zero tokens. Then add the next skill. In a large organisation, use the <a href="feasibility-check.html">feasibility check</a> to let your internal AI assess the platform first.</p>
+
+<h2>Adapting checklist</h2>
+<table>
+  <tr><th>Question</th><th>Where it is decided</th></tr>
+  <tr><td>Which model may a task use?</td><td><code>model</code> in the skill</td></tr>
+  <tr><td>Who may use a skill?</td><td><code>audience</code> in the skill, groups from single sign-on</td></tr>
+  <tr><td>What may a skill change?</td><td><code>permission</code> profile and the gateway's command list</td></tr>
+  <tr><td>Which data does a person see?</td><td>gateway filter or the system's own rights via on-behalf-of</td></tr>
+  <tr><td>What needs a human?</td><td><code>approval.required_for</code></td></tr>
+  <tr><td>How much runs in parallel?</td><td><code>pool.max_workers</code></td></tr>
+</table>
+</main>
+
+<footer><div class="wrap"><div>KORA Framework · <a href="/">kora-framework.dev</a></div><div>Created by Christian Grube</div></div></footer>
+</body>
+</html>

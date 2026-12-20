@@ -1,0 +1,9 @@
+<p>Most organisations start with one agent, and it works. Then the next team builds its own, and the next. By agent number ten the same three problems show up everywhere:</p>
+<ul>
+  <li><b>Knowledge is copied.</b> Each agent carries its own prompt, rules and examples. A rule changes and reaches some agents, not all.</li>
+  <li><b>Rights pile up per agent.</b> Every agent gets its own keys. After a year nobody can say who may change what, or why.</li>
+  <li><b>Capacity and cost are fixed.</b> Agents sit idle or queue up, and the model is chosen per agent rather than per task, so easy work runs on expensive models.</li>
+</ul>
+<p>The other common setup, one big assistant with every key on the ring, has the opposite problem: it is a single point of failure, it works through requests one after another, and its only barrier is an instruction in the prompt.</p>
+<p>Anthropic's engineers put the alternative in one line: <i>"Don't build agents, build skills instead."</i> One general agent, with expertise packaged as skills it loads when needed. That solves knowledge for one agent. It does not say how an organisation runs many of these jobs in parallel, safely, within budget and under human control. <b>That is the gap KORA fills.</b></p>
+FIGURE_BEFORE_AFTER

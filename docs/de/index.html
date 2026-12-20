@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KORA Framework · Ein offenes Framework für KI-Agenten im echten Unternehmensbetrieb</title>
+<meta name="description" content="KORA ist ein offenes Framework für KI-Agenten im echten Unternehmensbetrieb: ein Orchestrator, ein elastischer Worker-Pool, Skills mit eigenem Modell und eigenen Rechten, eine gemeinsame Knowledge Base und ein Approval Gate, an dem ein Mensch entscheidet.">
+<meta name="keywords" content="KI-Agenten, Agenten-Orchestrierung, Multi-Agent, Agenten-Framework, Agent Skills, SKILL.md, Worker-Pool, Job Queue, Berechtigungen, Human in the Loop, Claude Code, MCP, SAP BTP, KI im Unternehmen">
+<link rel="canonical" href="https://kora-framework.dev/de/">
+<link rel="alternate" hreflang="en" href="https://kora-framework.dev/">
+<link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/">
+<meta property="og:title" content="KORA Framework">
+<meta property="og:description" content="Ein Orchestrator. Ein elastisches Team aus Workern. Skills mit eigenen Rechten. Nichts geht raus ohne einen Menschen.">
+<meta property="og:image" content="https://kora-framework.dev/assets/hero.webp">
+<meta property="og:url" content="https://kora-framework.dev/de/">
+<meta property="og:locale" content="de_DE">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="text/plain" href="../llms.txt" title="LLM-Zusammenfassung">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1020'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%2338e8ff'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%238b5cf6' stroke-width='2'/%3E%3C/svg%3E">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"KORA Framework","alternateName":"Knowledge-Orchestrated Runtime for Agents","description":"Ein offenes Framework für KI-Agenten im echten Unternehmensbetrieb: Orchestrator, elastischer Worker-Pool, Skills mit Berechtigungen, Knowledge Base und Approval Gate für die menschliche Freigabe.","url":"https://kora-framework.dev/de/","inLanguage":"de","author":{"@type":"Person","name":"Christian Grube"},"programmingLanguage":"Python","keywords":"KI-Agenten, Agenten-Orchestrierung, Agent Skills, Berechtigungen, Human in the Loop"}
+</script>
+</head>
+<body>
+
+<nav><div class="wrap">
+  <a class="logo" href="/de/">KORA<span>.</span></a>
+  <div class="links">
+    <a href="#how">So funktioniert es</a><a href="#demo">Live-Demo</a><a href="#skills">Skills</a><a href="#scale">Skalierung</a><a href="#gate">Freigabe</a><a href="#anywhere">Plattformen</a><a href="concept.html">Konzept</a><a href="feasibility-check.html">Machbarkeitscheck</a><a href="../" class="lang">EN</a>
+  </div>
+</div></nav>
+
+<section class="hero"><div class="wrap grid">
+  <div>
+    <div class="eyebrow">Knowledge-Orchestrated Runtime for Agents</div>
+    <h1>KI-Agenten führen wie ein <span class="grad">gut geführtes Unternehmen.</span></h1>
+    <p class="lead" style="margin-top:20px">KORA ist ein offenes Framework, mit dem KI-Agenten in echten Unternehmen produktiv arbeiten. Ein Orchestrator ist Ihr einziger Ansprechpartner. Ein elastisches Team aus Workern erledigt die Jobs parallel. Jeder Skill bringt sein eigenes Modell und seine eigenen Rechte mit. Und nichts verlässt das Haus, ohne dass ein Mensch zugestimmt hat.</p>
+    <div class="cta">
+      <a class="btn primary" href="concept.html">Zum Konzept</a>
+      <a class="btn" href="feasibility-check.html">Passt das zu uns? Machbarkeitscheck</a>
+      <a class="btn" href="kora-konzept.pdf">PDF</a>
+    </div>
+    <div class="facts">
+      <div><b>1</b>Ansprechpartner</div>
+      <div><b>N</b>Worker, elastisch</div>
+      <div><b>6</b>Rechteprofile</div>
+      <div><b>0</b>Tokens im Leerlauf</div>
+    </div>
+  </div>
+  <img src="../assets/hero.webp" alt="Ein Orchestrator verteilt Jobs an einen Pool von Worker-Modulen, dahinter eine Wissensbibliothek, davor ein Freigabetor" width="1536" height="1024">
+</div></section>
+
+<section id="problem"><div class="wrap">
+  <div class="eyebrow">Das Problem</div>
+  <h2>Agenten sind leistungsfähig. Unternehmen brauchen mehr als Leistung.</h2>
+  <p class="lead">Die meisten Agenten-Setups sind heute entweder ein großer Assistent mit sämtlichen Schlüsseln am Bund oder ein Programmierwerkzeug, das nie dafür gedacht war, Buchhaltung, E-Mail und Lager zu führen. Sobald ein echtes Unternehmen davon abhängt, stößt das an seine Grenzen.</p>
+  <div class="cards">
+    <div class="card c1"><div class="ico">01</div><h3>Alles in einem Agenten</h3><p>Ein Kontext, ein Modell, alle Rechte. Das ist langsam, teuer und lässt sich nicht prüfen.</p></div>
+    <div class="card c2"><div class="ico">02</div><h3>Von Grund auf sequenziell</h3><p>Zwei Fragen warten aufeinander. Ihre Hauptsitzung ist blockiert, solange der Agent recherchiert.</p></div>
+    <div class="card c3"><div class="ico">03</div><h3>Vertrauen statt Kontrolle</h3><p>Die Rechte stehen in einem Prompt. Versteht das Modell ihn falsch, kann es trotzdem senden, buchen oder löschen.</p></div>
+    <div class="card c4"><div class="ico">04</div><h3>Das größte Modell für alles</h3><p>Eine Spamprüfung läuft auf demselben Modell wie ein Quartalsbericht. Die meisten Tokens sind verschwendet.</p></div>
+  </div>
+</div></section>
+
+<section id="how"><div class="wrap">
+  <div class="eyebrow">So funktioniert es</div>
+  <h2>Ein Orchestrator. Ein Team aus Workern. Ein Tor vor der Außenwelt.</h2>
+  <p class="lead">KORA trennt das Planen der Arbeit von ihrer Ausführung. Der Orchestrator berührt nie selbst Daten. Er zerlegt Ihre Anfrage in Jobs, der Pool arbeitet sie parallel ab, und der Orchestrator fasst die Ergebnisse zu einer Antwort zusammen.</p>
+  <div class="flow">
+    <svg viewBox="0 0 1000 380" role="img" aria-label="KORA-Ablauf: Sie, Orchestrator, Job Queue, Worker-Pool, Approval Gate, Außenwelt; der Scheduler befüllt die Queue; die Knowledge Base versorgt Orchestrator und Worker">
+      <defs>
+        <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#38e8ff"/></marker>
+        <linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#38e8ff"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient>
+      </defs>
+      <style>
+        .n{fill:rgba(255,255,255,.04);stroke:rgba(255,255,255,.18);stroke-width:1.2}
+        .t{fill:#e6e9f5;font:600 15px 'Space Grotesk',sans-serif;text-anchor:middle}
+        .st{fill:#9aa3c2;font:12px 'Inter',sans-serif;text-anchor:middle}
+        .l{stroke:#38e8ff;stroke-width:1.6;fill:none;marker-end:url(#a);opacity:.85}
+        .d{stroke:#8b5cf6;stroke-width:1.4;fill:none;stroke-dasharray:5 5;opacity:.8}
+        .slot{fill:rgba(56,232,255,.18);stroke:#38e8ff}
+        .slot.off{fill:rgba(255,255,255,.03);stroke:rgba(255,255,255,.2)}
+      </style>
+      <rect class="n" x="20" y="150" width="120" height="70" rx="14"/><text class="t" x="80" y="182">Sie</text><text class="st" x="80" y="202">ein Gespräch</text>
+      <rect class="n" x="190" y="140" width="170" height="90" rx="16" style="stroke:url(#g);stroke-width:2"/><text class="t" x="275" y="178">Orchestrator</text><text class="st" x="275" y="198">zerlegt, delegiert,</text><text class="st" x="275" y="214">fasst zusammen</text>
+      <rect class="n" x="410" y="150" width="140" height="70" rx="14"/><text class="t" x="480" y="182">Job Queue</text><text class="st" x="480" y="202">jeder Job nummeriert</text>
+      <rect class="n" x="410" y="20" width="140" height="64" rx="14"/><text class="t" x="480" y="48">Scheduler</text><text class="st" x="480" y="67">stellt nur ein</text>
+      <rect class="n" x="600" y="120" width="190" height="130" rx="16"/><text class="t" x="695" y="146">Worker-Pool</text>
+      <rect class="slot" x="618" y="160" width="46" height="34" rx="8"/><rect class="slot" x="672" y="160" width="46" height="34" rx="8"/><rect class="slot off" x="726" y="160" width="46" height="34" rx="8"/>
+      <text class="st" x="695" y="222">Skill · Modell · Rechte</text><text class="st" x="695" y="238">je Worker</text>
+      <rect class="n" x="840" y="150" width="140" height="70" rx="14" style="stroke:#ffb547"/><text class="t" x="910" y="182">Approval Gate</text><text class="st" x="910" y="202">ein Mensch entscheidet</text>
+      <rect class="n" x="600" y="300" width="190" height="62" rx="14"/><text class="t" x="695" y="328">Knowledge Base</text><text class="st" x="695" y="347">Regeln, Notizen, Skills · versioniert</text>
+      <rect class="n" x="840" y="300" width="140" height="62" rx="14"/><text class="t" x="910" y="328">Werkzeuge &amp; Systeme</text><text class="st" x="910" y="347">Shop, Mail, ERP, Bücher</text>
+      <path class="l" d="M140 185H188"/><path class="l" d="M360 185H408"/><path class="l" d="M480 84V148"/><path class="l" d="M550 185H598"/><path class="l" d="M790 185H838"/>
+      <path class="l" d="M910 150V110Q910 100 900 100H90Q80 100 80 110V148"/>
+      <path class="d" d="M695 300V252"/><path class="d" d="M600 330H275V232"/><path class="d" d="M790 330H838"/>
+    </svg>
+  </div>
+  <ol class="steps" style="margin-top:36px">
+    <li><b>Sie fragen einmal.</b> „Wie war der Umsatz im November, und gibt es neue Kundenmails?“</li>
+    <li><b>Der Orchestrator zerlegt die Anfrage.</b> Aus zwei unabhängigen Fragen werden zwei Jobs, jeder dem passenden Skill zugeordnet. Der Orchestrator selbst hat keinen Datenzugriff.</li>
+    <li><b>Der Pool arbeitet parallel.</b> Jeder Worker startet mit genau einem Skill, einem Modell und einem Rechteprofil und verschwindet danach wieder.</li>
+    <li><b>Der Orchestrator fasst zusammen.</b> Sind alle Jobs erledigt, erhalten Sie eine einzige Antwort. Was Sie entscheiden müssen, steht gesammelt im letzten Absatz.</li>
+    <li><b>Das Gate hält zurück, was nach außen geht.</b> E-Mails sind Entwürfe, Buchungen sind Vorschläge. Erst wenn ein Mensch freigibt, verlässt etwas das Haus.</li>
+  </ol>
+</div></section>
+
+<section id="demo"><div class="wrap">
+  <div class="eyebrow">Live erleben</div>
+  <h2>Ein Tag bei Totally Rad Trading Co.</h2>
+  <p class="lead">Ein fiktiver Händler aus den 1990ern mit Lavalampen, Schnapparmbändern, Disketten und durchsichtigen Pagern im Sortiment. Sehen Sie zu, wie der Orchestrator Fragen in Jobs zerlegt, der Pool sie parallel abarbeitet, geplante Jobs ohne einen einzigen Token enden und jeder Entwurf am Gate auf Freigabe wartet.</p>
+  <div style="margin-top:32px;border-radius:20px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 80px rgba(139,92,246,.15)">
+    <iframe src="demo.html" title="KORA Live-Demo, simuliert" loading="lazy" style="display:block;width:100%;height:720px;border:0;background:#0b1020"></iframe>
+  </div>
+  <p class="muted" style="margin-top:12px;font-size:14px">Simulation mit einem fiktiven Unternehmen. <a href="demo.html">Im Vollbild öffnen</a>.</p>
+</div></section>
+
+<section id="skills"><div class="wrap split">
+  <div>
+    <div class="eyebrow">Skills</div>
+    <h2>Ein Skill bringt sein eigenes Modell und seine eigenen Rechte mit.</h2>
+    <p class="lead">KORA baut auf dem offenen Format <a href="https://agentskills.io">Agent Skills</a> auf. Ein Skill ist ein Ordner mit einer <code>SKILL.md</code>. KORA ergänzt, was ein Unternehmen braucht: welches Modell ihn ausführt, worauf er zugreifen darf, und einen günstigen Pre-Check, der die KI ganz überspringt, wenn nichts zu tun ist.</p>
+    <pre class="code" style="margin-top:24px"><span class="c">---</span>
+<span class="k">name</span>: <span class="s">customer-mail</span>
+<span class="k">description</span>: <span class="s">Neue Kundenmails lesen, Vorgängen zuordnen,
+  Antworten entwerfen. Sendet nie.</span>
+<span class="k">model</span>: <span class="v">sonnet</span>          <span class="c"># haiku | sonnet | opus | beliebiges API-Modell</span>
+<span class="k">permission</span>: <span class="v">draft</span>      <span class="c"># read | draft | act | finance | private | admin</span>
+<span class="k">tool</span>: <span class="s">mailbox</span>         <span class="c"># der einzige Befehl, den dieser Worker ausführen darf</span>
+<span class="k">precheck</span>: <span class="s">count_new</span>   <span class="c"># 0 → Job endet, null Tokens</span>
+<span class="k">knowledge</span>: [<span class="s">tone-of-voice</span>, <span class="s">case-rules</span>]
+<span class="c">---</span>
+Du bist der Worker für Kundenmails. …</pre>
+  </div>
+  <img src="../assets/skills.webp" alt="Schwebende Skill-Karten, jede mit einem Schloss-Symbol für ihre Rechtestufe" width="1024" height="1024" loading="lazy">
+</div></section>
+
+<section id="perm"><div class="wrap">
+  <div class="eyebrow">Berechtigungen</div>
+  <h2>Durchgesetzt vom Betriebssystem, nicht vom Prompt.</h2>
+  <p class="lead">Jeder Worker läuft als Benutzer ohne Sonderrechte, der keine Zugangsdaten lesen kann. Er darf genau ein freigegebenes Werkzeug aufrufen. Das Werkzeug verwahrt die Schlüssel und entscheidet, was das Profil erlaubt. Ein verwirrtes Modell kann sein Profil nicht überschreiten, weil das System es schlicht nicht zulässt.</p>
+  <table>
+    <tr><th>Profil</th><th>Darf</th><th>Darf nicht</th><th>Typische Skills</th></tr>
+    <tr><td><code>read</code></td><td>Daten abfragen</td><td>etwas ändern</td><td>Umsatzbericht, Kalender, Wochenübersicht</td></tr>
+    <tr><td><code>draft</code></td><td>E-Mails, Notizen, Aufgaben vorbereiten</td><td>senden oder buchen</td><td>Kundenmails, Statusmeldungen</td></tr>
+    <tr><td><code>act</code></td><td>umkehrbare interne Änderungen</td><td>Wirkung nach außen, Geld</td><td>Spam sortieren, Ablage</td></tr>
+    <tr><td><code>finance</code></td><td>Bücher lesen, Buchungen vorschlagen</td><td>zahlen, überweisen</td><td>Prüfung der Buchhaltung</td></tr>
+    <tr><td><code>private</code></td><td>auf einen privaten, getrennten Bereich zugreifen</td><td>Unternehmensdaten berühren</td><td>private Finanzen</td></tr>
+    <tr><td><code>admin</code></td><td>Skills bauen und ändern</td><td>ohne Menschen laufen</td><td>die Werkstatt (eine Entwicklersitzung)</td></tr>
+  </table>
+</div></section>
+
+<section id="scale"><div class="wrap split rev">
+  <div>
+    <div class="eyebrow">Elastischer Pool</div>
+    <h2>Hochskalieren, wenn es brennt. Nachts auf null.</h2>
+    <p class="lead">Der Pool ist kein festes Team. Worker starten, wenn Jobs eintreffen, und beenden sich, wenn sie fertig sind. Ein Mensch legt die Obergrenze fest, und KORA arbeitet darunter.</p>
+    <ul class="check">
+      <li><b>Obergrenze je Pool</b> schützt Ihr Budget, Ihr Token-Kontingent und die Rate Limits der angebundenen Systeme.</li>
+      <li><b>Obergrenze je Modell</b> sorgt dafür, dass das teure Modell die Ausnahme bleibt, zum Beispiel höchstens ein Worker mit großem Modell gleichzeitig.</li>
+      <li><b>Pre-Checks ohne KI</b> beenden einen geplanten Job in Millisekunden, wenn nichts zu tun ist. Die meisten geplanten Läufe kosten null Tokens.</li>
+      <li><b>Gleiches Muster, jede Größe.</b> Auf einem kleinen Server ist es ein Thread-Pool, auf Kubernetes sind es Pods mit Autoscaler.</li>
+    </ul>
+  </div>
+  <img src="../assets/pool.webp" alt="Ein elastischer Verbund von Worker-Modulen, der unter einer leuchtenden Obergrenze wächst und schrumpft" width="1024" height="1024" loading="lazy">
+</div></section>
+
+<section id="gate"><div class="wrap split">
+  <div>
+    <div class="eyebrow">Approval Gate</div>
+    <h2>Nichts geht raus ohne einen Menschen.</h2>
+    <p class="lead">Agenten bereiten vor, Menschen entscheiden. Jede Aktion nach außen, ob E-Mail, Zahlung oder Bestellung, landet als Entwurf oder Vorschlag auf dem Schreibtisch. Die Freigabe ist ein Fingertipp, auf Wunsch auch am Handy.</p>
+    <ul class="check">
+      <li><b>Entwürfe statt Versand.</b> Worker mit dem Profil <code>draft</code> können ausschließlich Entwürfe anlegen.</li>
+      <li><b>Entscheidungen an einem Ort.</b> Offene Fragen aller Worker laufen in einer einzigen Liste zusammen.</li>
+      <li><b>Alles ist nachvollziehbar.</b> Jeder Job hat eine Nummer, eine Eingabe, ein Ergebnis, ein Modell und einen Tokenverbrauch.</li>
+    </ul>
+  </div>
+  <img src="../assets/gate.webp" alt="Ein leuchtendes Tor, an dem ausgehende Dokumente auf Freigabe warten" width="1024" height="1024" loading="lazy">
+</div></section>
+
+<section id="knowledge"><div class="wrap split rev">
+  <div>
+    <div class="eyebrow">Knowledge Base</div>
+    <h2>Ein gemeinsames Gedächtnis. Versioniert wie Code.</h2>
+    <p class="lead">Regeln, Entscheidungen und Notizen liegen als einfaches Markdown in Git. Der Orchestrator liest den Index, jeder Worker lädt nur das Wissen, das sein Skill benennt. Die Entwicklersitzung, die KORA baut, und die Worker, die damit arbeiten, teilen sich dasselbe Gedächtnis.</p>
+    <ul class="check">
+      <li><b>Kleiner Kontext je Worker:</b> nur das, was der Skill braucht. So bleibt er schnell und günstig.</li>
+      <li><b>Prüfbar:</b> Jede Änderung an einer Regel ist ein Diff, den jemand lesen kann.</li>
+      <li><b>Lernt von Haus aus:</b> Eine fehlende Fähigkeit wird zum vorgeschlagenen Skill, dann zum Entwurf, wird getestet und schließlich als vertrauenswürdig eingestuft.</li>
+    </ul>
+  </div>
+  <img src="../assets/knowledge.webp" alt="Eine gemeinsame Wissensbibliothek, über Lichtfäden mit Workern und einem zentralen Kern verbunden" width="1024" height="1024" loading="lazy">
+</div></section>
+
+<section id="anywhere"><div class="wrap">
+  <div class="eyebrow">Läuft überall</div>
+  <h2>Ein Muster, kein Produkt mit Lock-in.</h2>
+  <p class="lead">KORA braucht drei Dinge: eine Modell-API mit Tool Calling, eine Umgebung für Container und einen Weg, auf dem ein Mensch freigeben kann. Die Worker-Engine ist austauschbar.</p>
+  <table>
+    <tr><th>Baustein</th><th>Kleinunternehmen heute</th><th>Konzern auf SAP BTP</th><th>Andere Clouds</th></tr>
+    <tr><td>Worker-Engine</td><td>Claude Code CLI, headless</td><td>eigene Agentenschleife über Generative AI Hub</td><td>eigene Agentenschleife über Azure OpenAI, Bedrock, Vertex</td></tr>
+    <tr><td>Container &amp; Skalierung</td><td>Docker auf einem Server</td><td>Kyma (Kubernetes)</td><td>AKS, EKS, GKE</td></tr>
+    <tr><td>Queue</td><td>SQLite</td><td>SAP HANA Cloud oder PostgreSQL</td><td>PostgreSQL, Redis</td></tr>
+    <tr><td>Berechtigungen</td><td>Betriebssystem-Benutzer + sudo-Whitelist</td><td>Service Accounts, Destination Service</td><td>Workload Identities</td></tr>
+    <tr><td>Freigabe</td><td>Webseite und Handy</td><td>Build Process Automation, Teams</td><td>Teams, Slack, E-Mail</td></tr>
+    <tr><td>Frontend</td><td>beliebiger MCP-Client</td><td>Joule, interner Chat, Teams</td><td>beliebiger MCP-Client</td></tr>
+  </table>
+  <p class="note">Stand: Die Variante für Kleinunternehmen ist täglich im Produktivbetrieb. Der Engine-Adapter für reine Modell-APIs ist entworfen und steht als Nächstes auf der Roadmap. Mit dem <a href="feasibility-check.html">Machbarkeitscheck</a> sehen Sie, was Ihre Plattform bereits mitbringt.</p>
+</div></section>
+
+<section id="field"><div class="wrap">
+  <div class="eyebrow">Praxiserprobt</div>
+  <h2>Entstanden in einem echten Betrieb, nicht in einer Demo.</h2>
+  <p class="lead">KORA begann als Backoffice eines kleinen Onlinehändlers: Bestellungen, Kundenmails, Lieferanten, Buchhaltung, Lager, Veranstaltungen. Zehn geplante Jobs und ein Dutzend Skills laufen jeden Tag. Die meisten geplanten Läufe finden nichts zu tun und kosten nichts. Fragen aus dem Terminal laufen parallel auf dem Server, während der Entwickler weiterbaut.</p>
+  <p class="muted" style="margin-top:16px">Für die Open-Source-Veröffentlichung kommt KORA mit einem fiktiven Demo-Unternehmen samt eigenem Shop, Lager und Buchhaltung. So sehen Sie jeden Teil in Aktion, ganz ohne echte Daten.</p>
+</div></section>
+
+<section id="start"><div class="wrap">
+  <div class="eyebrow">Mitmachen</div>
+  <h2>Open Source, in einer frühen Phase und offen für Praktiker.</h2>
+  <p class="lead">Das Konzept ist öffentlich. Die Referenzimplementierung und das Demo-Unternehmen werden für die Veröffentlichung auf GitHub vorbereitet. Wenn Sie Agenten in einer echten Organisation betreiben, ist Ihre Erfahrung der wertvollste Beitrag.</p>
+  <div class="cta">
+    <a class="btn primary" href="concept.html">Das ganze Konzept lesen</a>
+    <a class="btn" href="feasibility-check.html">Machbarkeitscheck starten</a>
+    <a class="btn" href="https://github.com/NoQuarter/kora-framework">GitHub (in Kürze)</a>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  <div><b style="color:var(--text)">KORA Framework</b> · Knowledge-Orchestrated Runtime for Agents</div>
+  <div>Entwickelt von Christian Grube · <a href="../llms.txt">llms.txt</a> · <a href="kora-konzept.pdf">Konzept als PDF</a></div>
+</div></footer>
+</body>
+</html>

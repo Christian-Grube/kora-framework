@@ -20,14 +20,16 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"KORA Framework","alternateName":"Knowledge-Orchestrated Runtime for Agents","description":"An open framework for running AI agents in real companies: orchestrator, elastic worker pool, skills with permissions, knowledge base, human approval gate.","url":"https://kora-framework.dev/","author":{"@type":"Person","name":"Christian Grube"},"programmingLanguage":"Python","keywords":"AI agents, agent orchestration, agent skills, permissions, human in the loop"}
 </script>
+<link rel="alternate" hreflang="en" href="https://kora-framework.dev/">
+<link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/">
 </head>
 <body>
 
 <nav><div class="wrap">
   <a class="logo" href="/">KORA<span>.</span></a>
   <div class="links">
-    <a href="#how">How it works</a><a href="#demo">Live demo</a><a href="#skills">Skills</a><a href="#scale">Scaling</a><a href="#gate">Approval</a><a href="#anywhere">Runs anywhere</a><a href="concept.html">Concept</a><a href="feasibility-check.html">Feasibility check</a>
-  </div>
+    <a href="#demo">Live demo</a><a href="#how">How it works</a><a href="#access">Access</a><a href="#skills">Skills</a><a href="#scale">Scaling</a><a href="#gate">Approval</a><a href="#anywhere">Runs anywhere</a><a href="concept.html">Concept</a><a href="feasibility-check.html">Feasibility check</a><a href="getting-started.html">Get started</a>
+  <a href="de/" class="lang">DE</a></div>
 </div></nav>
 
 <section class="hero"><div class="wrap grid">
@@ -60,6 +62,25 @@
     <div class="card c3"><div class="ico">03</div><h3>Trust instead of control</h3><p>Permissions live in a prompt. If the model misreads it, it can still send, book or delete.</p></div>
     <div class="card c4"><div class="ico">04</div><h3>The biggest model for everything</h3><p>A spam check runs on the same model as a quarterly report. Most of the tokens are wasted.</p></div>
   </div>
+  <figure class="figure" style="margin-top:40px"><svg viewBox="0 0 1000 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Without KORA: one agent per use case / With KORA: skills instead of agents"><defs><marker id="pfven" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7d89b8"/></marker>
+<marker id="paven" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ffb547"/></marker></defs><text x="0" y="18" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:15px;font-weight:600" fill="#f87171">Without KORA: one agent per use case</text><rect x="0" y="40" width="138" height="112" rx="10" fill="#121a33" stroke="rgba(248,113,113,.45)" stroke-width="1.4"/><text x="12" y="64" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:13px;font-weight:600" fill="#fff">Agent 1</text><circle cx="16" cy="86" r="3" fill="#ffb547"/><text x="25" y="90" style="font-family:Inter,Arial,sans-serif;font-size:10.5px" fill="#9aa3c7">own prompt and rules</text><circle cx="16" cy="106" r="3" fill="#f87171"/><text x="25" y="110" style="font-family:Inter,Arial,sans-serif;font-size:10.5px" fill="#9aa3c7">own keys</text><circle cx="16" cy="126" r="3" fill="#8b93b8"/><text x="25" y="130" style="font-family:Inter,Arial,sans-serif;font-size:10.5px" fill="#9aa3c7">fixed model</text><rect x="150" y="40" width="138" height="112" rx="10" fill="#121a33" stroke="rgba(248,113,113,.45)" stroke-width="1.4"/><text x="162" y="64" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:13px;font-weight:600" fill="#fff">Agent 2</text><circle cx="166" cy="86" r="3" fill="#ffb547"/><text x="175" y="90" style="font-family:Inter,Arial,sans-serif;font-size:10.5px" fill="#9aa3c7">own prompt and rules</text><circle cx="166" cy="106" r="3" fill="#f87171"/><text x="175" y="110" style="font-family:Inter,Arial,sans-serif;font-size:10.5px" fill="#9aa3c7">own keys</text><circle cx="166" cy="126" r="3" fill="#8b93b8"/><text x="175" y="130" style="font-family:Inter,Arial,sans-serif;font-size:10.5px" fill="#9aa3c7">fixed model</text><rect x="300" y="40" width="138" height="112" rx="10" fill="#121a33" stroke="rgba(248,113,113,.45)" stroke-width="1.4"/><text x="312" y="64" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:13px;font-weight:600" fill="#fff">Agent 3</text><circle cx="316" cy="86" r="3" fill="#ffb547"/><text x="325" y="90" style="font-family:Inter,Arial,sans-serif;font-size:10.5px" fill="#9aa3c7">own prompt and rules</text><circle cx="316" cy="106" r="3" fill="#f87171"/><text x="325" y="110" style="font-family:Inter,Arial,sans-serif;font-size:10.5px" fill="#9aa3c7">own keys</text><circle cx="316" cy="126" r="3" fill="#8b93b8"/><text x="325" y="130" style="font-family:Inter,Arial,sans-serif;font-size:10.5px" fill="#9aa3c7">fixed model</text><rect x="0" y="168" width="138" height="112" rx="10" fill="#121a33" stroke="rgba(248,113,113,.45)" stroke-width="1.4"/><text x="12" y="192" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:13px;font-weight:600" fill="#fff">Agent 4</text><circle cx="16" cy="214" r="3" fill="#ffb547"/><text x="25" y="218" style="font-family:Inter,Arial,sans-serif;font-size:10.5px" fill="#9aa3c7">own prompt and rules</text><circle cx="16" cy="234" r="3" fill="#f87171"/><text x="25" y="238" style="font-family:Inter,Arial,sans-serif;font-size:10.5px" fill="#9aa3c7">own keys</text><circle cx="16" cy="254" r="3" fill="#8b93b8"/><text x="25" y="258" style="font-family:Inter,Arial,sans-serif;font-size:10.5px" fill="#9aa3c7">fixed model</text><rect x="150" y="168" width="138" height="112" rx="10" fill="#121a33" stroke="rgba(248,113,113,.45)" stroke-width="1.4"/><text x="162" y="192" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:13px;font-weight:600" fill="#fff">Agent 5</text><circle cx="166" cy="214" r="3" fill="#ffb547"/><text x="175" y="218" style="font-family:Inter,Arial,sans-serif;font-size:10.5px" fill="#9aa3c7">own prompt and rules</text><circle cx="166" cy="234" r="3" fill="#f87171"/><text x="175" y="238" style="font-family:Inter,Arial,sans-serif;font-size:10.5px" fill="#9aa3c7">own keys</text><circle cx="166" cy="254" r="3" fill="#8b93b8"/><text x="175" y="258" style="font-family:Inter,Arial,sans-serif;font-size:10.5px" fill="#9aa3c7">fixed model</text><rect x="300" y="168" width="138" height="112" rx="10" fill="#121a33" stroke="rgba(248,113,113,.45)" stroke-width="1.4"/><text x="312" y="192" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:13px;font-weight:600" fill="#fff">Agent 6</text><circle cx="316" cy="214" r="3" fill="#ffb547"/><text x="325" y="218" style="font-family:Inter,Arial,sans-serif;font-size:10.5px" fill="#9aa3c7">own prompt and rules</text><circle cx="316" cy="234" r="3" fill="#f87171"/><text x="325" y="238" style="font-family:Inter,Arial,sans-serif;font-size:10.5px" fill="#9aa3c7">own keys</text><circle cx="316" cy="254" r="3" fill="#8b93b8"/><text x="325" y="258" style="font-family:Inter,Arial,sans-serif;font-size:10.5px" fill="#9aa3c7">fixed model</text><text x="0" y="336" style="font-family:'JetBrains Mono',monospace;font-size:10.5px" fill="#f87171">✕ knowledge copied 6×</text><text x="0" y="356" style="font-family:'JetBrains Mono',monospace;font-size:10.5px" fill="#f87171">✕ rights nobody can audit</text><text x="0" y="376" style="font-family:'JetBrains Mono',monospace;font-size:10.5px" fill="#f87171">✕ idle or overloaded</text><path d="M462 180H528" fill="none" stroke="#7d89b8" stroke-width="2" marker-end="url(#pfven)"/><text x="548" y="18" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:15px;font-weight:600" fill="#4ade80">With KORA: skills instead of agents</text><rect x="659" y="40" width="230" height="50" rx="12" fill="rgba(139,92,246,.12)" stroke="#8b5cf6" stroke-width="1.6"/><text x="774.0" y="71.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Orchestrator</text><text x="774.0" y="81.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7"></text><rect x="548" y="110" width="448" height="62" rx="10" fill="#121a33" stroke="rgba(255,255,255,.18)"/><text x="562" y="130" style="font-family:'JetBrains Mono',monospace;font-size:10.5px" fill="#9aa3c7">Skills: model + rights per task</text><rect x="562" y="140" width="64" height="22" rx="6" fill="rgba(56,232,255,.1)" stroke="rgba(56,232,255,.45)"/><text x="594" y="155" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:10.5px" fill="#e6e9f5">mail</text><rect x="634" y="140" width="64" height="22" rx="6" fill="rgba(56,232,255,.1)" stroke="rgba(56,232,255,.45)"/><text x="666" y="155" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:10.5px" fill="#e6e9f5">stock</text><rect x="706" y="140" width="64" height="22" rx="6" fill="rgba(56,232,255,.1)" stroke="rgba(56,232,255,.45)"/><text x="738" y="155" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:10.5px" fill="#e6e9f5">sales</text><rect x="778" y="140" width="64" height="22" rx="6" fill="rgba(56,232,255,.1)" stroke="rgba(56,232,255,.45)"/><text x="810" y="155" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:10.5px" fill="#e6e9f5">books</text><rect x="850" y="140" width="64" height="22" rx="6" fill="rgba(56,232,255,.1)" stroke="rgba(56,232,255,.45)"/><text x="882" y="155" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:10.5px" fill="#e6e9f5">quote</text><rect x="922" y="140" width="64" height="22" rx="6" fill="rgba(56,232,255,.1)" stroke="rgba(56,232,255,.45)"/><text x="954" y="155" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:10.5px" fill="#e6e9f5">spam</text><rect x="548" y="190" width="220" height="56" rx="12" fill="rgba(56,232,255,.08)" stroke="#38e8ff" stroke-width="1.6"/><text x="658.0" y="224.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Elastic worker pool</text><text x="658.0" y="234.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7"></text><rect x="776" y="190" width="220" height="56" rx="12" fill="rgba(255,181,71,.08)" stroke="#ffb547" stroke-width="1.6"/><text x="886.0" y="224.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Approval gate</text><text x="886.0" y="234.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7"></text><rect x="548" y="262" width="448" height="46" rx="12" fill="rgba(139,92,246,.12)" stroke="#8b5cf6" stroke-width="1.6"/><text x="772.0" y="291.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">One knowledge base</text><text x="772.0" y="301.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7"></text><path d="M774 90V108" fill="none" stroke="#7d89b8" stroke-width="2" marker-end="url(#pfven)"/><text x="548" y="336" style="font-family:'JetBrains Mono',monospace;font-size:10.5px" fill="#4ade80">✓ one rule, changed once</text><text x="548" y="356" style="font-family:'JetBrains Mono',monospace;font-size:10.5px" fill="#4ade80">✓ rights enforced per skill</text><text x="548" y="376" style="font-family:'JetBrains Mono',monospace;font-size:10.5px" fill="#4ade80">✓ capacity follows demand</text></svg><figcaption>Every new use case becomes a new agent, with copied knowledge, its own keys and a fixed model. KORA turns them into skills on one platform.</figcaption></figure>
+</div></section>
+
+<section id="insight" class="insight"><div class="wrap">
+  <div class="eyebrow">Anthropic's guidance</div>
+  <blockquote>“Don’t build agents,<br>build skills instead.”</blockquote>
+  <p class="quelle">Barry Zhang and Mahesh Murag, Anthropic, AI Engineer Code 2025 · <a href="https://www.youtube.com/watch?v=CEvIs9y1uog" target="_blank" rel="noopener">Watch the talk ▶</a></p>
+  <p class="lead">One general agent, with expertise packaged as skills it loads when needed. That solves knowledge for one agent. It does not say how a company runs many of these jobs in parallel, safely, within budget and under human control. <span class="grad">KORA builds on this idea and turns it into an operating model.</span></p>
+</div></section>
+
+<section id="demo"><div class="wrap wide">
+  <div class="eyebrow">See it run</div>
+  <h2>A day at Totally Rad Trading Co.</h2>
+  <p class="lead"><b>Watch it ask three things at once: stock, August sales and a customer quote. Four workers run in parallel, each with its own model and rights.</b> A fictional 1990s retailer with lava lamps, slap bracelets, floppy disks and see-through pagers in stock. Watch the orchestrator split questions into jobs, the pool run them in parallel, scheduled jobs end in zero tokens, and every draft wait at the gate.</p>
+  <div style="margin-top:32px;border-radius:20px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 80px rgba(139,92,246,.15)">
+    <iframe src="demo.html" title="KORA live demo, simulated" loading="lazy" style="display:block;width:100%;height:800px;border:0;background:#0b1020"></iframe>
+  </div>
+  <p class="muted" style="margin-top:12px;font-size:14px">Simulation with a fictional company. <a href="demo.html">Open full screen</a>.</p>
 </div></section>
 
 <section id="how"><div class="wrap">
@@ -105,15 +126,7 @@
   </ol>
 </div></section>
 
-<section id="demo"><div class="wrap">
-  <div class="eyebrow">See it run</div>
-  <h2>A day at Totally Rad Trading Co.</h2>
-  <p class="lead">A fictional 1990s retailer with lava lamps, slap bracelets, floppy disks and see-through pagers in stock. Watch the orchestrator split questions into jobs, the pool run them in parallel, scheduled jobs end in zero tokens, and every draft wait at the gate.</p>
-  <div style="margin-top:32px;border-radius:20px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 80px rgba(139,92,246,.15)">
-    <iframe src="demo.html" title="KORA live demo, simulated" loading="lazy" style="display:block;width:100%;height:720px;border:0;background:#0b1020"></iframe>
-  </div>
-  <p class="muted" style="margin-top:12px;font-size:14px">Simulation with a fictional company. <a href="demo.html">Open full screen</a>.</p>
-</div></section>
+
 
 <section id="skills"><div class="wrap split">
   <div>
@@ -177,6 +190,23 @@ You are the customer mail worker. …</pre>
     </ul>
   </div>
   <img src="assets/gate.webp" alt="A luminous gate where outgoing documents wait for approval" width="1024" height="1024" loading="lazy">
+</div></section>
+
+<section id="access"><div class="wrap">
+  <div class="eyebrow">Identity and access</div>
+  <h2>Who is asking, and may they see this?</h2>
+  <p class="lead">Every request carries the identity of the person, from the company's single sign-on. KORA checks it before any worker starts, and every system only answers within that person's rights.</p>
+  <div class="cards">
+    <div class="card c1"><div class="ico">01</div><h3>Sign in once</h3><p>MCP, Teams or the web portal authenticate the person against Entra ID, SAP Identity, Okta or Keycloak. The identity is stamped on every job.</p></div>
+    <div class="card c2"><div class="ico">02</div><h3>Admission per skill</h3><p>A skill declares its audience, like <code>finance</code>. Anyone else gets a polite no before a single number is read.</p></div>
+    <div class="card c3"><div class="ico">03</div><h3>Scope at the gateway</h3><p>Systems are called on behalf of the person where they support it, or through a vaulted technical account with a per-person filter.</p></div>
+    <div class="card c4"><div class="ico">04</div><h3>Full audit</h3><p>For every figure: who asked, which skill, which system, which rights.</p></div>
+  </div>
+  <div class="ablauf">
+    <div class="schritt"><span class="wer">Service agent</span><span class="was">"Show me the figures for August."</span><span class="erg nein">✕ not in <code>finance</code>: refused, no data read</span></div>
+    <div class="schritt"><span class="wer">Controller</span><span class="was">"Show me the figures for August."</span><span class="erg ja">✓ admitted, gateway returns only the controller's entities</span></div>
+  </div>
+  <p class="muted" style="margin-top:14px;font-size:14px">Basic auth, API keys, databases, webhooks and vendor MCP servers connect the same way: one reviewed gateway per system, secrets in a vault, never in a worker. <a href="concept.html#access">Details in the concept</a>.</p>
 </div></section>
 
 <section id="knowledge"><div class="wrap split rev">

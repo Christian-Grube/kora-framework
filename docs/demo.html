@@ -49,8 +49,12 @@ main{display:grid;grid-template-columns:270px 1fr 270px;gap:10px;min-height:0}
 #n-orch .ring{width:46px;height:46px;margin:2px auto 6px;border-radius:50%;border:2px solid var(--violet);border-top-color:var(--cyan);animation:dreh 6s linear infinite}
 #n-orch.aktiv .ring{animation-duration:.9s}
 @keyframes dreh{to{transform:rotate(360deg)}}
-.slots{display:flex;gap:6px;justify-content:center;margin:6px 0 2px}
-.slot{width:56px;height:46px;border-radius:9px;border:1px dashed rgba(255,255,255,.18);font:9px/1.25 "JetBrains Mono";color:var(--muted);display:grid;place-items:center;padding:3px;transition:all .35s}
+.slots{display:grid;grid-template-columns:repeat(2,78px);gap:7px;justify-content:center;margin:8px 0 2px}
+#n-pool{min-width:190px;padding:11px 14px}
+#n-pool.voll{border-color:var(--cyan);box-shadow:0 0 40px rgba(56,232,255,.45),0 0 0 1px rgba(56,232,255,.4) inset}
+.par{font:700 12px "JetBrains Mono";letter-spacing:.08em;text-transform:uppercase;color:var(--cyan);height:16px;margin-top:4px;opacity:0;transition:opacity .3s;text-shadow:0 0 10px rgba(56,232,255,.7)}
+.par.an{opacity:1}
+.slot{width:78px;height:44px;border-radius:9px;border:1px dashed rgba(255,255,255,.18);font:10px/1.25 "JetBrains Mono";color:var(--muted);display:grid;place-items:center;padding:3px;transition:all .35s}
 .slot.an{border:1px solid var(--cyan);background:rgba(56,232,255,.1);color:var(--text);box-shadow:0 0 16px rgba(56,232,255,.25)}
 .slot.an.m-opus{border-color:var(--violet);background:rgba(139,92,246,.14)}
 .slot.an.m-haiku{border-color:var(--green);background:rgba(74,222,128,.1)}
@@ -94,8 +98,8 @@ main>.col:first-child{grid-area:log}.stage{grid-area:stage}main>.col:last-child{
     <div class="node" id="n-orch" style="left:27%;top:50%"><div class="ring"></div><h3>Orchestrator</h3><small id="orch-st">ready</small></div>
     <div class="node" id="n-sched" style="left:47%;top:13%"><h3>Scheduler</h3><small id="sched-st">next: fax-spam</small></div>
     <div class="node" id="n-queue" style="left:47%;top:50%"><h3>Job queue</h3><small id="queue-st">empty</small></div>
-    <div class="node" id="n-pool" style="left:68%;top:50%"><h3>Worker pool <span style="color:var(--muted);font-weight:500" id="pool-n">0/3</span></h3>
-      <div class="slots"><div class="slot" id="s0">idle</div><div class="slot" id="s1">idle</div><div class="slot" id="s2">idle</div></div></div>
+    <div class="node" id="n-pool" style="left:68%;top:50%"><h3>Worker pool <span style="color:var(--muted);font-weight:500" id="pool-n">0/4</span></h3>
+      <div class="slots"><div class="slot" id="s0">idle</div><div class="slot" id="s1">idle</div><div class="slot" id="s2">idle</div><div class="slot" id="s3">idle</div></div><div class="par" id="par"></div></div>
     <div class="node gate" id="n-gate" style="left:90%;top:50%"><h3>Approval gate</h3><div class="gatezahl" id="gate">0</div><small>waiting for a human</small></div>
     <div class="node" id="n-kb" style="left:58%;top:86%"><h3>Knowledge base</h3><small>shop rules · tone · reorder levels</small></div>
     <div class="node" id="n-tools" style="left:86%;top:86%"><h3>Systems</h3><small>shop · warehouse · fax · books</small></div>
@@ -119,7 +123,7 @@ const pause = ms => new Promise(r => setTimeout(r, ms));
 const LAGER = {"Lava lamp, orange":12,"Lava lamp, blue":25,"Slap bracelet, neon":140,"Floppy disk 3.5\" (10-pack)":46,"Cassette tape C90":88,"Pager, see-through":9,"Inline skates":14,"Neon windbreaker":31,"Yo-yo, glow":63,"56k modem":5};
 const MIN = {"Floppy disk 3.5\" (10-pack)":50,"56k modem":8};
 let jobNr = 100, jobs = 0, leer = 0, tok = 0, gate = 0, minute = 9*60;
-const slots = [null,null,null];
+const slots = [null,null,null,null];
 
 function lager(){
   $('#lager').innerHTML = Object.entries(LAGER).map(([k,v]) =>
@@ -171,7 +175,8 @@ function log(j, text, status='fertig'){
 function freierSlot(){ return slots.findIndex(s => !s); }
 function slotZeigen(){
   slots.forEach((j,i) => { const s=$('#s'+i); s.className='slot'+(j?` an m-${j.model}`:''); s.innerHTML = j ? `${j.skill}<br>${j.model}` : 'idle'; });
-  $('#pool-n').textContent = `${slots.filter(Boolean).length}/3`; blink('n-pool', slots.some(Boolean));
+  const n = slots.filter(Boolean).length; $('#pool-n').textContent = `${n}/4`; blink('n-pool', n>0);
+  const par=$('#par'); par.textContent = n>1 ? `${n} parallel` : ''; par.classList.toggle('an', n>1); $('#n-pool').classList.toggle('voll', n>=3);
 }
 
 async function tippen(text){ const f=$('#frage'); f.textContent=''; for (const ch of text){ f.textContent += ch; await pause(28); } }
@@ -214,6 +219,12 @@ async function zeitplan(skill, model, perm, task, opts){
 }
 
 const SZENEN = [
+  async () => frage('Show me the current stock and our August sales, and at the same time finish the quote for Bayside High: 120 neon windbreakers.', [
+      {job:['stock-keeper','haiku','read','Full stock list with reorder levels'], dauer:1900, ergebnis:'10 items, 2 below minimum (floppies, 56k modems)', opt:{tokens:3400}},
+      {job:['sales-report','sonnet','read','Sales for August'], dauer:2700, ergebnis:'August: 1,812 orders, $48,230 revenue', opt:{tokens:12600}},
+      {job:['books','opus','finance','Price and margin for 120 windbreakers'], dauer:3400, ergebnis:'$24.90 each, 32 % margin, above the 30 % floor', opt:{tokens:21800}},
+      {job:['quote-writer','sonnet','draft','Quote for Bayside High'], dauer:3000, ergebnis:'quote Q-0412 drafted, delivery in 2 weeks', opt:{tokens:9400, zuGate:true}}],
+    'Stock: 10 items, floppy disks (46) and 56k modems (5) are below minimum. August: 1,812 orders and $48,230 revenue, slap bracelets on top. The quote for Bayside High is drafted: 120 neon windbreakers at $24.90, 32 % margin, delivery in two weeks. It is waiting at the gate for your approval.'),
   async () => zeitplan('fax-spam','haiku','act','Sort incoming faxes', {leer:true}),
   async () => frage('How many lava lamps are left, and did anyone email about the see-through pager?', [
       {job:['stock-keeper','haiku','read','Count lava lamps by colour'], dauer:1600, ergebnis:'37 lava lamps (12 orange, 25 blue)', opt:{tokens:3100}},

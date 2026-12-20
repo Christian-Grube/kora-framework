@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KORA Live-Demo · Totally Rad Trading Co.</title>
+<meta name="description" content="Ein simulierter KORA-Monitor für einen fiktiven Händler aus den 1990ern: Orchestrator, Job Queue, elastischer Worker-Pool, Approval Gate und Knowledge Base in Aktion.">
+<link rel="canonical" href="https://kora-framework.dev/de/demo.html">
+<link rel="alternate" hreflang="en" href="https://kora-framework.dev/demo.html">
+<link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/demo.html">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b1020;--line:rgba(255,255,255,.09);--panel:rgba(255,255,255,.035);--text:#e6e9f5;--muted:#8b93b8;
+  --cyan:#38e8ff;--violet:#8b5cf6;--amber:#ffb547;--green:#4ade80;--pink:#ff4fd8;--red:#f87171}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font:13px/1.45 Inter,system-ui,sans-serif;overflow:hidden}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background:
+ radial-gradient(700px 400px at 80% 0%,rgba(139,92,246,.16),transparent 60%),
+ radial-gradient(600px 400px at 0% 100%,rgba(56,232,255,.09),transparent 60%)}
+.app{position:relative;display:grid;grid-template-rows:56px 1fr 84px;height:100%;padding:0 16px 12px;gap:10px}
+header{display:flex;align-items:center;gap:16px;border-bottom:1px solid var(--line)}
+.brand{font:700 15px "Space Grotesk";letter-spacing:.06em}
+.brand i{font-style:normal;color:var(--cyan)}
+.co{font:10px "Press Start 2P";color:var(--pink);text-shadow:0 0 10px rgba(255,79,216,.6);margin-left:6px}
+.kpis{display:flex;gap:18px;margin-left:auto}
+.kpi{font-size:11px;color:var(--muted)}.kpi b{display:block;font:600 15px "JetBrains Mono";color:var(--text)}
+.uhr{font:600 14px "JetBrains Mono";color:var(--cyan);min-width:56px;text-align:right}
+.sim{font:600 10px "JetBrains Mono";color:var(--amber);border:1px solid rgba(255,181,71,.4);padding:3px 7px;border-radius:6px}
+main{display:grid;grid-template-columns:270px 1fr 270px;gap:10px;min-height:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;min-height:0}
+.panel h2{font:600 10px "JetBrains Mono";letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:8px;display:flex;justify-content:space-between}
+.col{display:flex;flex-direction:column;gap:10px;min-height:0}
+.liste{overflow:hidden;display:flex;flex-direction:column;gap:6px}
+.e{border:1px solid var(--line);border-radius:10px;padding:7px 9px;background:rgba(255,255,255,.02);animation:ein .5s ease}
+.e b{font-weight:600}.e small{color:var(--muted);display:block;margin-top:2px}
+.e .r{float:right;font:10px "JetBrains Mono";color:var(--muted)}
+@keyframes ein{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.chip{display:inline-block;font:600 9px "JetBrains Mono";padding:1px 5px;border-radius:5px;margin-left:4px;vertical-align:1px}
+.m-haiku{background:rgba(74,222,128,.14);color:var(--green)}.m-sonnet{background:rgba(56,232,255,.14);color:var(--cyan)}.m-opus{background:rgba(139,92,246,.2);color:#b79cff}
+.p-read{background:rgba(255,255,255,.08);color:#c9cfe6}.p-draft{background:rgba(255,181,71,.14);color:var(--amber)}.p-act{background:rgba(255,79,216,.14);color:var(--pink)}.p-finance{background:rgba(248,113,113,.14);color:var(--red)}
+.st-leer{color:var(--muted)}.st-fertig{color:var(--green)}
+.stage{position:relative;border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}
+.stage svg{position:absolute;inset:0;width:900px;height:560px}
+#canvas{position:absolute;left:0;top:0;width:900px;height:560px;transform-origin:0 0}
+.node{position:absolute;transform:translate(-50%,-50%);text-align:center;border:1px solid rgba(255,255,255,.16);border-radius:14px;background:rgba(11,16,32,.82);padding:9px 12px;min-width:118px;backdrop-filter:blur(4px);transition:box-shadow .3s,border-color .3s}
+.node h3{font:600 13px "Space Grotesk"}.node small{color:var(--muted);font-size:11px;display:block}
+.node.aktiv{border-color:var(--cyan);box-shadow:0 0 24px rgba(56,232,255,.35)}
+.node.gate.aktiv{border-color:var(--amber);box-shadow:0 0 24px rgba(255,181,71,.35)}
+#n-orch{min-width:150px;border-color:rgba(139,92,246,.6)}
+#n-orch .ring{width:46px;height:46px;margin:2px auto 6px;border-radius:50%;border:2px solid var(--violet);border-top-color:var(--cyan);animation:dreh 6s linear infinite}
+#n-orch.aktiv .ring{animation-duration:.9s}
+@keyframes dreh{to{transform:rotate(360deg)}}
+.slots{display:grid;grid-template-columns:repeat(2,78px);gap:7px;justify-content:center;margin:8px 0 2px}
+#n-pool{min-width:190px;padding:11px 14px}
+#n-pool.voll{border-color:var(--cyan);box-shadow:0 0 40px rgba(56,232,255,.45),0 0 0 1px rgba(56,232,255,.4) inset}
+.par{font:700 12px "JetBrains Mono";letter-spacing:.08em;text-transform:uppercase;color:var(--cyan);height:16px;margin-top:4px;opacity:0;transition:opacity .3s;text-shadow:0 0 10px rgba(56,232,255,.7)}
+.par.an{opacity:1}
+.slot{width:78px;height:44px;border-radius:9px;border:1px dashed rgba(255,255,255,.18);font:10px/1.25 "JetBrains Mono";color:var(--muted);display:grid;place-items:center;padding:3px;transition:all .35s}
+.slot.an{border:1px solid var(--cyan);background:rgba(56,232,255,.1);color:var(--text);box-shadow:0 0 16px rgba(56,232,255,.25)}
+.slot.an.m-opus{border-color:var(--violet);background:rgba(139,92,246,.14)}
+.slot.an.m-haiku{border-color:var(--green);background:rgba(74,222,128,.1)}
+.gatezahl{font:700 20px "JetBrains Mono";color:var(--amber)}
+.lager{display:grid;grid-template-columns:1fr auto;gap:3px 8px;font-size:12px}
+.lager span:nth-child(even){font-family:"JetBrains Mono";text-align:right}
+.lager .tief{color:var(--red)}
+.chat{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-height:0}
+.bubble{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--panel);overflow:hidden}
+.bubble h4{font:600 10px "JetBrains Mono";letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.bubble p{font-size:13px}
+.du p{font-family:"JetBrains Mono";color:var(--cyan)}
+.cursor::after{content:"▍";animation:blink 1s steps(1) infinite;color:var(--cyan)}
+@keyframes blink{50%{opacity:0}}
+main{grid-template-areas:"log stage side"}
+main>.col:first-child{grid-area:log}.stage{grid-area:stage}main>.col:last-child{grid-area:side}
+@media (max-width:1250px){main{grid-template-columns:1fr 250px;grid-template-rows:auto 1fr;grid-template-areas:"stage side" "stage log"}.kpis{gap:12px}.co{font-size:8px}main>.col:last-child .panel:last-child{max-height:150px}}
+@media (max-width:700px){main{grid-template-columns:1fr;grid-template-areas:"stage"}main>.col{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="brand">KORA<i>.</i> Monitor</div><div class="co">TOTALLY RAD TRADING CO.</div><span class="sim">SIMULATION</span>
+  <div class="kpis">
+    <div class="kpi"><b id="k-jobs">0</b>Jobs heute</div>
+    <div class="kpi"><b id="k-leer">0</b>übersprungen, 0 Tokens</div>
+    <div class="kpi"><b id="k-tok">0</b>Tokens</div>
+  </div>
+  <div class="uhr" id="uhr">09:00</div>
+</header>
+
+<main>
+  <div class="col">
+    <div class="panel" style="flex:1"><h2>Erledigt · Protokoll</h2><div class="liste" id="log"></div></div>
+  </div>
+
+  <div class="stage" id="stage"><div id="canvas">
+    <svg id="svg" viewBox="0 0 900 560"></svg>
+    <div class="node" id="n-du" style="left:9%;top:50%"><h3>Sie</h3><small>ein Ansprechpartner</small></div>
+    <div class="node" id="n-orch" style="left:27%;top:50%"><div class="ring"></div><h3>Orchestrator</h3><small id="orch-st">bereit</small></div>
+    <div class="node" id="n-sched" style="left:47%;top:13%"><h3>Scheduler</h3><small id="sched-st">als Nächstes: fax-spam</small></div>
+    <div class="node" id="n-queue" style="left:47%;top:50%"><h3>Job Queue</h3><small id="queue-st">leer</small></div>
+    <div class="node" id="n-pool" style="left:68%;top:50%"><h3>Worker-Pool <span style="color:var(--muted);font-weight:500" id="pool-n">0/4</span></h3>
+      <div class="slots"><div class="slot" id="s0">frei</div><div class="slot" id="s1">frei</div><div class="slot" id="s2">frei</div><div class="slot" id="s3">frei</div></div><div class="par" id="par"></div></div>
+    <div class="node gate" id="n-gate" style="left:90%;top:50%"><h3>Approval Gate</h3><div class="gatezahl" id="gate">0</div><small>wartet auf Freigabe</small></div>
+    <div class="node" id="n-kb" style="left:58%;top:86%"><h3>Knowledge Base</h3><small>Shopregeln · Tonalität · Meldebestände</small></div>
+    <div class="node" id="n-tools" style="left:86%;top:86%"><h3>Systeme</h3><small>Shop · Lager · Fax · Bücher</small></div>
+  </div></div>
+
+  <div class="col">
+    <div class="panel" style="flex:none"><h2>Lager</h2><div class="lager" id="lager"></div></div>
+    <div class="panel" style="flex:1"><h2>Job Queue <span id="q-n">0</span></h2><div class="liste" id="queue"></div></div>
+  </div>
+</main>
+
+<div class="chat">
+  <div class="bubble du"><h4>Sie</h4><p id="frage" class="cursor"></p></div>
+  <div class="bubble"><h4>KORA</h4><p id="antwort" style="color:#c9cfe6">Bereit. Fragen Sie mich alles zum Geschäft.</p></div>
+</div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const pause = ms => new Promise(r => setTimeout(r, ms));
+const LAGER = {"Lavalampe, orange":12,"Lavalampe, blau":25,"Schnapparmband, neon":140,"Diskette 3,5\" (10er-Pack)":46,"Kassette C90":88,"Pager, durchsichtig":9,"Inlineskates":14,"Neon-Windjacke":31,"Jo-Jo, leuchtend":63,"56k-Modem":5};
+const MIN = {"Diskette 3,5\" (10er-Pack)":50,"56k-Modem":8};
+let jobNr = 100, jobs = 0, leer = 0, tok = 0, gate = 0, minute = 9*60;
+const slots = [null,null,null,null];
+
+function lager(){
+  $('#lager').innerHTML = Object.entries(LAGER).map(([k,v]) =>
+    `<span>${k}</span><span class="${MIN[k] && v < MIN[k] ? 'tief' : ''}">${v}</span>`).join('');
+}
+function kpi(){ $('#k-jobs').textContent = jobs; $('#k-leer').textContent = leer; $('#k-tok').textContent = tok.toLocaleString('de'); $('#gate').textContent = gate; }
+function uhr(){ $('#uhr').textContent = String(Math.floor(minute/60)%24).padStart(2,'0')+':'+String(minute%60).padStart(2,'0'); }
+setInterval(() => { minute++; uhr(); }, 900);
+
+// --- edges and particles
+const KANTEN = [['n-du','n-orch'],['n-orch','n-queue'],['n-sched','n-queue'],['n-queue','n-pool'],['n-pool','n-gate'],['n-kb','n-pool'],['n-orch','n-kb'],['n-pool','n-tools'],['n-gate','n-du']];
+let SKALA = 1;
+function mitte(id){ const s=$('#canvas').getBoundingClientRect(), r=$('#'+id).getBoundingClientRect(); return [(r.left-s.left+r.width/2)/SKALA, (r.top-s.top+r.height/2)/SKALA]; }
+function skalieren(){ const st=$('#stage'), w=st.clientWidth, h=st.clientHeight; SKALA=Math.min(w/900, h/560); const c=$('#canvas'); c.style.transform=`translate(${(w-900*SKALA)/2}px,${(h-560*SKALA)/2}px) scale(${SKALA})`; zeichnen(); }
+function zeichnen(){
+  const svg = $('#svg'); svg.innerHTML = '';
+  for (const [a,b] of KANTEN){
+    const [x1,y1]=mitte(a),[x2,y2]=mitte(b);
+    let d = `M${x1} ${y1} L${x2} ${y2}`;
+    if (a==='n-gate' && b==='n-du'){ const y=Math.min(y1,y2)-170; d=`M${x1} ${y1} C${x1} ${y}, ${x2} ${y}, ${x2} ${y2}`; }
+    if (a==='n-orch' && b==='n-kb'){ d=`M${x1} ${y1} C${x1} ${y2}, ${x1} ${y2}, ${x2} ${y2}`; }
+    const p=document.createElementNS('http://www.w3.org/2000/svg','path');
+    p.setAttribute('d',d); p.setAttribute('id',`e-${a}-${b}`); p.setAttribute('fill','none');
+    p.setAttribute('stroke','rgba(139,160,255,.22)'); p.setAttribute('stroke-width','1.4');
+    if (a==='n-kb' || b==='n-kb') p.setAttribute('stroke-dasharray','4 5');
+    svg.appendChild(p);
+  }
+}
+function puls(a,b,farbe='#38e8ff',ms=900){
+  const p=$(`#e-${a}-${b}`); if(!p) return pause(ms);
+  const L=p.getTotalLength(), c=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  c.setAttribute('r','4.5'); c.setAttribute('fill',farbe); c.style.filter=`drop-shadow(0 0 6px ${farbe})`; $('#svg').appendChild(c);
+  const t0=performance.now();
+  return new Promise(res=>{ (function f(t){ const k=Math.min(1,(t-t0)/ms), pt=p.getPointAtLength(L*k); c.setAttribute('cx',pt.x); c.setAttribute('cy',pt.y); if(k<1) requestAnimationFrame(f); else { c.remove(); res(); } })(t0); });
+}
+function blink(id, an=true){ $('#'+id).classList.toggle('aktiv', an); }
+
+// --- queue and log
+let queue = [];
+function queueZeigen(){
+  $('#q-n').textContent = queue.length; $('#queue-st').textContent = queue.length ? `${queue.length} wartend` : 'leer';
+  $('#queue').innerHTML = queue.map(j => `<div class="e"><b>#${j.nr} ${j.skill}</b><span class="chip m-${j.model}">${j.model}</span><span class="chip p-${j.perm}">${j.perm}</span><small>${j.task}</small></div>`).join('');
+}
+function log(j, text, status='fertig'){
+  const el=document.createElement('div'); el.className='e';
+  el.innerHTML = `<span class="r">${$('#uhr').textContent}</span><b>#${j.nr} ${j.skill}</b><span class="chip m-${j.model}">${j.model}</span><small class="st-${status}">${text}</small>`;
+  $('#log').prepend(el); while ($('#log').children.length > 14) $('#log').lastChild.remove();
+}
+function freierSlot(){ return slots.findIndex(s => !s); }
+function slotZeigen(){
+  slots.forEach((j,i) => { const s=$('#s'+i); s.className='slot'+(j?` an m-${j.model}`:''); s.innerHTML = j ? `${j.skill}<br>${j.model}` : 'frei'; });
+  const n = slots.filter(Boolean).length; $('#pool-n').textContent = `${n}/4`; blink('n-pool', n>0);
+  const par=$('#par'); par.textContent = n>1 ? `${n} parallel` : ''; par.classList.toggle('an', n>1); $('#n-pool').classList.toggle('voll', n>=3);
+}
+
+async function tippen(text){ const f=$('#frage'); f.textContent=''; for (const ch of text){ f.textContent += ch; await pause(28); } }
+async function antworten(text){ const a=$('#antwort'); a.textContent=''; for (const w of text.split(' ')){ a.textContent += w+' '; await pause(38); } }
+
+function job(skill, model, perm, task){ return {nr: ++jobNr, skill, model, perm, task}; }
+
+async function arbeiten(j, dauer, ergebnis, {tokens=0, zuGate=false, leer: istLeer=false, effekt}={}){
+  while (freierSlot() < 0) await pause(300);
+  queue = queue.filter(q => q !== j); queueZeigen();
+  const i = freierSlot(); slots[i] = j; slotZeigen();
+  await puls('n-queue','n-pool');
+  if (istLeer){ await pause(700); slots[i]=null; slotZeigen(); jobs++; leer++; kpi(); log(j, 'Pre-Check: nichts zu tun, 0 Tokens', 'leer'); return; }
+  puls('n-kb','n-pool','#8b5cf6',1100); await pause(500); puls('n-pool','n-tools','#ffb547',900);
+  await pause(dauer);
+  if (effekt) effekt();
+  slots[i]=null; slotZeigen(); jobs++; tok += tokens; kpi(); log(j, ergebnis);
+  if (zuGate){ blink('n-gate'); await puls('n-pool','n-gate','#ffb547'); gate++; kpi(); setTimeout(()=>blink('n-gate',false),1500); }
+}
+
+async function frage(text, plan, antwort){
+  $('#frage').classList.add('cursor'); await tippen(text); $('#frage').classList.remove('cursor');
+  blink('n-du'); await puls('n-du','n-orch'); blink('n-du',false);
+  blink('n-orch'); $('#orch-st').textContent='zerlegt in Jobs …'; await pause(1400);
+  const js = plan.map(p => job(...p.job));
+  $('#orch-st').textContent = `${js.length} Job${js.length>1?'s':''} angelegt`; tok += 6000; kpi();
+  for (const j of js){ queue.push(j); queueZeigen(); await puls('n-orch','n-queue'); }
+  blink('n-orch',false); $('#orch-st').textContent='frei, während Worker laufen';
+  $('#antwort').textContent = `In Arbeit: ${js.map(j=>'#'+j.nr+' '+j.skill).join(', ')} laufen parallel.`;
+  await Promise.all(js.map((j,k) => arbeiten(j, plan[k].dauer, plan[k].ergebnis, plan[k].opt)));
+  blink('n-orch'); $('#orch-st').textContent='sammelt Ergebnisse …'; await pause(1200);
+  await puls('n-orch','n-du','#8b5cf6'); blink('n-orch',false); $('#orch-st').textContent='bereit';
+  await antworten(antwort);
+}
+
+async function zeitplan(skill, model, perm, task, opts){
+  $('#sched-st').textContent = `jetzt: ${skill}`; blink('n-sched');
+  const j = job(skill, model, perm, task); queue.push(j); queueZeigen(); await puls('n-sched','n-queue','#4ade80');
+  blink('n-sched',false); await arbeiten(j, opts.dauer||1500, opts.ergebnis||'', opts);
+}
+
+const SZENEN = [
+  async () => frage('Zeig mir den aktuellen Lagerbestand und die Umsätze für August, und mach gleichzeitig das Angebot für die Bayside High fertig: 120 Neon-Windjacken.', [
+      {job:['stock-keeper','haiku','read','Lagerliste mit Mindestbeständen'], dauer:1900, ergebnis:'10 Artikel, 2 unter Mindestbestand (Disketten, 56k-Modems)', opt:{tokens:3400}},
+      {job:['sales-report','sonnet','read','Umsatz August'], dauer:2700, ergebnis:'August: 1.812 Bestellungen, 48.230 $ Umsatz', opt:{tokens:12600}},
+      {job:['books','opus','finance','Preis und Marge für 120 Windjacken'], dauer:3400, ergebnis:'24,90 $ pro Stück, 32 % Marge, über der 30-%-Grenze', opt:{tokens:21800}},
+      {job:['quote-writer','sonnet','draft','Angebot für die Bayside High'], dauer:3000, ergebnis:'Angebot Q-0412 entworfen, Lieferung in 2 Wochen', opt:{tokens:9400, zuGate:true}}],
+    'Lager: 10 Artikel, Disketten (46) und 56k-Modems (5) liegen unter dem Mindestbestand. August: 1.812 Bestellungen und 48.230 $ Umsatz, vorne liegen die Schnapparmbänder. Das Angebot für die Bayside High ist entworfen: 120 Neon-Windjacken zu 24,90 $, 32 % Marge, Lieferung in zwei Wochen. Es wartet am Approval Gate auf Ihre Freigabe.'),
+  async () => zeitplan('fax-spam','haiku','act','Eingehende Faxe sortieren', {leer:true}),
+  async () => frage('Wie viele Lavalampen haben wir noch, und hat jemand wegen des durchsichtigen Pagers geschrieben?', [
+      {job:['stock-keeper','haiku','read','Lavalampen nach Farbe zählen'], dauer:1600, ergebnis:'37 Lavalampen (12 orange, 25 blau)', opt:{tokens:3100}},
+      {job:['customer-mail','sonnet','draft','Mails zum durchsichtigen Pager suchen'], dauer:2600, ergebnis:'1 Mail von Frau Kowalski, Antwort entworfen', opt:{tokens:14200, zuGate:true}}],
+    'Sie haben 37 Lavalampen: 12 in Orange und 25 in Blau. Frau Kowalski fragt, wann ihr durchsichtiger Pager verschickt wird. Er ist auf Lager, daher habe ich eine Antwort entworfen, die den Versand für morgen zusagt. Der Entwurf wartet am Gate auf Ihre Freigabe.'),
+  async () => zeitplan('reorder-check','haiku','draft','Bestand mit Meldebeständen abgleichen', {dauer:1700, ergebnis:'Disketten und 56k-Modems unter Mindestbestand, Bestellung entworfen', tokens:4800, zuGate:true}),
+  async () => zeitplan('customer-mail','sonnet','draft','Neue Kundenmails', {leer:true}),
+  async () => frage('Passen auf eine Diskette wirklich 1,44 MB? Ein Kunde fragt nach. Und was haben wir diese Woche verkauft?', [
+      {job:['customer-mail','sonnet','draft','Frage zur Diskettenkapazität beantworten'], dauer:2200, ergebnis:'Antwort entworfen: ja, 1,44 MB formatiert', opt:{tokens:9800, zuGate:true}},
+      {job:['sales-report','sonnet','read','Verkäufe dieser Woche'], dauer:2400, ergebnis:'214 Bestellungen, Schnapparmbänder vorn', opt:{tokens:11200}}],
+    'Ja, eine formatierte 3,5-Zoll-HD-Diskette fasst 1,44 MB. Die Antwort ist entworfen und wartet am Gate. Diese Woche hatten wir 214 Bestellungen. Vorn liegen die Schnapparmbänder mit 96 verkauften Stück, danach folgen die Leucht-Jo-Jos mit 41.'),
+  async () => frage('Eine Schule möchte 120 Neon-Windjacken. Schaffen wir das, und wie hoch wäre die Marge?', [
+      {job:['stock-keeper','haiku','read','Neon-Windjacken prüfen'], dauer:1500, ergebnis:'31 auf Lager, 89 fehlen', opt:{tokens:2900}},
+      {job:['books','opus','finance','Marge für 120 Windjacken'], dauer:3200, ergebnis:'Marge 34 % zum Listenpreis, 29 % mit 10 % Schulrabatt', opt:{tokens:22400}},
+      {job:['supplier-desk','sonnet','draft','Lieferant nach 89 Windjacken fragen'], dauer:2600, ergebnis:'Lieferantenanfrage entworfen', opt:{tokens:8700, zuGate:true}}],
+    'Wir haben 31 Neon-Windjacken, es fehlen also 89. Eine Anfrage an den Lieferanten habe ich entworfen. Zum Listenpreis liegt die Marge bei 34 %. Mit 10 % Schulrabatt sinkt sie auf 29 % und damit knapp unter Ihre Untergrenze von 30 %. Ob Sie den Rabatt anbieten, entscheiden Sie.'),
+  async () => zeitplan('fax-spam','haiku','act','Eingehende Faxe sortieren', {dauer:1300, ergebnis:'3 Faxe: 2 Spam ("Sie haben eine Kreuzfahrt gewonnen!"), 1 Bestellung abgelegt', tokens:2100}),
+  async () => { $('#antwort').textContent = 'Sie haben 2 Entwürfe am Gate freigegeben. Beide wurden versendet.'; gate = Math.max(0, gate-2); kpi(); blink('n-gate'); await puls('n-gate','n-du','#ffb547'); blink('n-gate',false); await pause(1500); },
+];
+
+async function los(){
+  lager(); kpi(); uhr(); skalieren(); addEventListener('resize', skalieren);
+  await pause(800);
+  for (;;){ for (const s of SZENEN){ await s(); await pause(2600); minute += 25; } leer=0; jobs=0; tok=0; gate=0; kpi(); }
+}
+los();
+</script>
+</body>
+</html>
