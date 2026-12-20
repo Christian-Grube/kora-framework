@@ -108,6 +108,7 @@ main>.col:first-child{grid-area:log}.stage{grid-area:stage}main>.col:last-child{
     <div class="node" id="n-pool" style="left:68%;top:50%"><h3>Worker pool <span style="color:var(--muted);font-weight:500" id="pool-n">0/4</span></h3>
       <div class="slots"><div class="slot" id="s0">idle</div><div class="slot" id="s1">idle</div><div class="slot" id="s2">idle</div><div class="slot" id="s3">idle</div></div><div class="par" id="par"></div></div>
     <div class="node gate" id="n-gate" style="left:90%;top:50%"><h3>Approval gate</h3><div class="gatezahl" id="gate">0</div><small>waiting for a human</small></div>
+    <div class="node" id="n-skills" style="left:27%;top:86%"><h3>Skills</h3><small id="skills-st">skills/*/SKILL.md · model · rights</small></div>
     <div class="node" id="n-kb" style="left:58%;top:86%"><h3>Knowledge base</h3><small>shop rules · tone · reorder levels</small></div>
     <div class="node" id="n-tools" style="left:86%;top:86%"><h3>Systems</h3><small>shop · warehouse · fax · books</small></div>
   </div></div>
@@ -154,7 +155,7 @@ function uhr(){ $('#uhr').textContent = String(Math.floor(minute/60)%24).padStar
 setInterval(() => { minute++; uhr(); lager(); }, 900);
 
 // --- edges and particles
-const KANTEN = [['n-du','n-orch'],['n-orch','n-queue'],['n-sched','n-queue'],['n-queue','n-pool'],['n-pool','n-gate'],['n-kb','n-pool'],['n-orch','n-kb'],['n-pool','n-tools'],['n-gate','n-du']];
+const KANTEN = [['n-du','n-orch'],['n-orch','n-queue'],['n-sched','n-queue'],['n-queue','n-pool'],['n-pool','n-gate'],['n-kb','n-pool'],['n-skills','n-orch'],['n-skills','n-pool'],['n-pool','n-tools'],['n-gate','n-du']];
 let SKALA = 1;
 function mitte(id){ const s=$('#canvas').getBoundingClientRect(), r=$('#'+id).getBoundingClientRect(); return [(r.left-s.left+r.width/2)/SKALA, (r.top-s.top+r.height/2)/SKALA]; }
 function skalieren(){ const st=$('#stage'), w=st.clientWidth, h=st.clientHeight; SKALA=Math.min(w/900, h/560); const c=$('#canvas'); c.style.transform=`translate(${(w-900*SKALA)/2}px,${(h-560*SKALA)/2}px) scale(${SKALA})`; zeichnen(); }
@@ -164,7 +165,6 @@ function zeichnen(){
     const [x1,y1]=mitte(a),[x2,y2]=mitte(b);
     let d = `M${x1} ${y1} L${x2} ${y2}`;
     if (a==='n-gate' && b==='n-du'){ const y=Math.min(y1,y2)-170; d=`M${x1} ${y1} C${x1} ${y}, ${x2} ${y}, ${x2} ${y2}`; }
-    if (a==='n-orch' && b==='n-kb'){ d=`M${x1} ${y1} C${x1} ${y2}, ${x1} ${y2}, ${x2} ${y2}`; }
     const p=document.createElementNS('http://www.w3.org/2000/svg','path');
     p.setAttribute('d',d); p.setAttribute('id',`e-${a}-${b}`); p.setAttribute('fill','none');
     p.setAttribute('stroke','rgba(139,160,255,.22)'); p.setAttribute('stroke-width','1.4');
@@ -210,6 +210,8 @@ async function arbeiten(j, dauer, ergebnis, {tokens=0, zuGate=false, leer: istLe
   const i = freierSlot(); slots[i] = j; slotZeigen();
   await puls('n-queue','n-pool');
   if (istLeer){ await pause(700); slots[i]=null; slotZeigen(); jobs++; leer++; kpi(); log(j, 'pre-check: nothing to do, 0 tokens', 'leer'); return; }
+  $('#skills-st').textContent = `loading ${j.skill} · ${j.model} · ${j.perm}`; blink('n-skills'); await puls('n-skills','n-pool','#4ade80',700); blink('n-skills',false);
+  setTimeout(() => { $('#skills-st').textContent = 'skills/*/SKILL.md · model · rights'; }, 1800);
   puls('n-kb','n-pool','#8b5cf6',1100); await pause(500); puls('n-pool','n-tools','#ffb547',900);
   await pause(dauer);
   if (effekt) effekt();
@@ -220,7 +222,7 @@ async function arbeiten(j, dauer, ergebnis, {tokens=0, zuGate=false, leer: istLe
 async function frage(text, plan, antwort){
   $('#frage').classList.add('cursor'); await tippen(text); $('#frage').classList.remove('cursor');
   blink('n-du'); await puls('n-du','n-orch'); blink('n-du',false);
-  blink('n-orch'); $('#orch-st').textContent='splitting into jobs …'; await pause(1400);
+  blink('n-orch'); $('#orch-st').textContent='splitting into jobs …'; $('#skills-st').textContent = 'catalog: skills allowed for this person'; blink('n-skills'); await puls('n-skills','n-orch','#4ade80',700); blink('n-skills',false); await pause(700); $('#skills-st').textContent = 'skills/*/SKILL.md · model · rights';
   const js = plan.map(p => job(...p.job));
   $('#orch-st').textContent = `${js.length} job${js.length>1?'s':''} created`; tok += 6000; kpi();
   for (const j of js){ queue.push(j); queueZeigen(); await puls('n-orch','n-queue'); }
