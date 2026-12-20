@@ -31,6 +31,10 @@ class Store:
         cols = {r[1] for r in self._db.execute("PRAGMA table_info(approvals)")}
         if "note" not in cols:                       # added in 1.2: reason for a rejection, comment on an approval
             self._db.execute("ALTER TABLE approvals ADD COLUMN note TEXT")
+        if "warning" not in cols:                    # added in 1.3: the guard found manipulated text in this job
+            self._db.execute("ALTER TABLE approvals ADD COLUMN warning TEXT")
+        if "flags" not in {r[1] for r in self._db.execute("PRAGMA table_info(jobs)")}:
+            self._db.execute("ALTER TABLE jobs ADD COLUMN flags TEXT")
 
     def q(self, sql: str, args=()) -> list[dict]:
         with self._lock:
@@ -83,7 +87,16 @@ class Store:
         j = self.one("SELECT * FROM jobs WHERE id=?", (jid,))
         if j:
             j["roles"] = json.loads(j["roles"] or "[]"); j["scope"] = json.loads(j["scope"] or "{}")
+            j["flags"] = json.loads(j.get("flags") or "[]")
         return j
+
+    def taint(self, jid: int, finding: dict):
+        """Mark a job: it has read content the guard considers manipulated."""
+        with self._lock:
+            j = self.one("SELECT flags FROM jobs WHERE id=?", (jid,))
+            flags = json.loads((j or {}).get("flags") or "[]")
+            flags.append(finding)
+            self._db.execute("UPDATE jobs SET flags=? WHERE id=?", (json.dumps(flags[-10:]), jid))
 
     def set_job(self, jid: int, **kw):
         cols = ",".join(f"{k}=?" for k in kw)
@@ -104,9 +117,10 @@ class Store:
         return self.q("SELECT * FROM jobs WHERE turn=? ORDER BY id", (tid,))
 
     # approvals
-    def add_approval(self, *, job, user, gateway, command, summary, payload) -> int:
-        return self.x("""INSERT INTO approvals(job,user,gateway,command,summary,payload,status,created)
-                         VALUES(?,?,?,?,?,?,?,?)""", (job, user, gateway, command, summary, json.dumps(payload), "pending", time.time()))
+    def add_approval(self, *, job, user, gateway, command, summary, payload, warning=None) -> int:
+        return self.x("""INSERT INTO approvals(job,user,gateway,command,summary,payload,status,created,warning)
+                         VALUES(?,?,?,?,?,?,?,?,?)""",
+                      (job, user, gateway, command, summary, json.dumps(payload), "pending", time.time(), warning))
 
     def approval(self, aid: int) -> dict | None:
         a = self.one("SELECT * FROM approvals WHERE id=?", (aid,))

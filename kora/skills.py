@@ -12,6 +12,7 @@ class Skill:
     name: str
     description: str
     instruction: str
+    not_for: str = ""                                         # what this skill does NOT do; helps the orchestrator choose
     model: str = "sonnet"
     permission: str = "read"
     gateway_commands: list = field(default_factory=list)     # ["warehouse.stock.list", ...]
@@ -35,7 +36,7 @@ def parse(path: Path) -> Skill:
     for gw, names in (meta.get("gateways") or {}).items():
         cmds += [f"{gw}.{n}" for n in names]
     return Skill(
-        name=meta["name"], description=meta.get("description", ""), instruction=body.strip(),
+        name=meta["name"], description=meta.get("description", ""), instruction=body.strip(), not_for=meta.get("not_for", ""),
         model=meta.get("model", "sonnet"), permission=meta.get("permission", "read"),
         gateway_commands=cmds, knowledge=meta.get("knowledge", []) or [], precheck=meta.get("precheck"),
         activity=meta.get("activity", ""), keywords=meta.get("keywords", []) or [], path=path,

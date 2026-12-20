@@ -62,6 +62,7 @@ class ApprovalOut(BaseModel):
     decided_by: str | None = None
     decided: float | None = None
     note: str | None = Field(None, description="Comment on the approval or reason for the rejection")
+    warning: str | None = Field(None, description="Set when the guard found manipulated text in the data this draft was based on. Show it to the approver.")
     details: dict | None = Field(None, description="The full draft as the gateway will apply it")
     result: dict | list | str | None = Field(None, description="What the system returned when the draft was applied")
 

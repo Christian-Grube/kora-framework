@@ -147,6 +147,7 @@ gateway: erp
 base_url_env: ERP_URL
 auth: { type: basic, user_env: ERP_USER, password_env: ERP_PASSWORD }
 forward_user: X-On-Behalf-Of
+forward_approver: X-Approved-By
 commands:
   orders.open:
     level: read
@@ -273,3 +274,11 @@ def test_render_keeps_types_and_drops_missing():
     assert render("id-{n}", v) == "id-5"
     assert render({"a": "{scope.region}", "b": "{scope.country}", "c": ["{user}", "{nope}"]}, v) == {"a": "west", "c": ["sam"]}
     assert render("{nope}", v) is _MISSING
+
+
+def test_connector_apply_names_the_approver(erp):
+    seen, _ = erp
+    from kora import gateway
+    d = gateway.run_local(claims("sam"), "erp.quote.create", {"customer": "Bayside High", "amount": 10})
+    gateway.apply_local("erp.quote.create", {**d["payload"], "approved_by": "robin"})
+    assert seen[-1].headers["x-on-behalf-of"] == "sam" and seen[-1].headers["x-approved-by"] == "robin"

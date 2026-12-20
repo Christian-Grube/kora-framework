@@ -11,6 +11,7 @@
       client_secret_env: ERP_CLIENT_SECRET
       scope: api://erp/.default
     forward_user: X-On-Behalf-Of          # optional: tell the system whose request it is
+    forward_approver: X-Approved-By       # optional: on an approved draft, who approved it
     commands:
       orders.open:
         level: read
@@ -116,7 +117,7 @@ class RestConnector:
     def _http(self) -> httpx.Client:
         return self.client or httpx.Client(timeout=float(self.spec.get("timeout", 30)))
 
-    def _headers(self, user: str | None) -> tuple[dict, Any]:
+    def _headers(self, user: str | None, approver: str | None = None) -> tuple[dict, Any]:
         h, auth, a = {"Accept": "application/json"}, None, self.auth
         t = a.get("type", "none")
         if t == "basic":
@@ -131,6 +132,8 @@ class RestConnector:
             raise ValueError(f"unknown auth type {t}")
         if user and self.spec.get("forward_user"):
             h[self.spec["forward_user"]] = user
+        if approver and self.spec.get("forward_approver"):
+            h[self.spec["forward_approver"]] = approver
         return h, auth
 
     def _oauth_token(self) -> str:
@@ -148,8 +151,8 @@ class RestConnector:
             self._token = (d["access_token"], time.time() + float(d.get("expires_in", 300)))
             return self._token[0]
 
-    def request(self, req: dict, user: str | None) -> Any:
-        h, auth = self._headers(user)
+    def request(self, req: dict, user: str | None, approver: str | None = None) -> Any:
+        h, auth = self._headers(user, approver)
         r = self._http().request(req.get("method", "GET"), self.base_url + req["path"], params=req.get("query") or None,
                                  json=req.get("body"), headers=h, auth=auth)
         if r.status_code >= 400:
@@ -201,4 +204,4 @@ def _register(gw: Gateway, conn: RestConnector, name: str, c: dict):
     fn.__name__ = name.replace(".", "_")
     gw.command(name, level=level, description=c.get("description", name), params=params)(fn)
     if level == "draft":
-        gw.on_approve(name)(lambda payload: pick(conn.request(payload, payload.get("user")), c.get("pick")))
+        gw.on_approve(name)(lambda payload: pick(conn.request(payload, payload.get("user"), payload.get("approved_by")), c.get("pick")))

@@ -23,6 +23,8 @@ jobs:
       - run: pytest -q
       - name: kora check (offline demo)
         run: KORA_HOME=demo KORA_ENGINE=offline kora check
+      - name: Measurements (guard and routing)
+        run: kora eval guard && KORA_HOME=demo KORA_ENGINE=offline kora eval routing
 
   compose:
     runs-on: ubuntu-latest

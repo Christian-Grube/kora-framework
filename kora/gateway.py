@@ -233,17 +233,34 @@ def invoke(store, skills: dict, job_id: int, full: str, args: dict | None = None
     if not skill.allows(spec["level"]):
         store.audit(user=job["user"], job=job_id, skill=skill.name, kind="gateway.denied", command=full, level=spec["level"])
         raise GatewayError(f"profile {skill.permission} does not allow {spec['level']} command {full}")
+    from . import guard
+    if spec["level"] == "act" and job.get("flags"):
+        store.audit(user=job["user"], job=job_id, skill=skill.name, kind="guard.blocked", command=full)
+        raise GatewayError(f"{full} refused: this job has read content that looks manipulated, so nothing may take effect "
+                           "without a human. Create a draft instead.")
     clean = {k: v for k, v in (args or {}).items() if k in set(spec.get("accepts") or [])}
     claims = {"job": job_id, "user": job["user"], "roles": job["roles"], "scope": job["scope"], "skill": skill.name,
               "commands": skill.gateway_commands + ([skill.precheck] if skill.precheck else []),
               "levels": [lv for lv in LEVELS if skill.allows(lv)]}
     result = BACKEND.call(claims, full, clean, store)
+    if spec["level"] != "draft":
+        result, verdict = guard.GUARD.check(result)
+        if verdict.suspect:
+            store.taint(job_id, {"command": full, "rules": verdict.rules, "evidence": verdict.explain()})
+            store.audit(user=job["user"], job=job_id, skill=skill.name, kind="guard.suspect", command=full,
+                        rules=verdict.rules, evidence=verdict.explain(), mode=guard.GUARD.mode)
+            job = store.job(job_id)
     if spec["level"] == "draft":
         if not isinstance(result, dict) or "summary" not in result:
             raise GatewayError(f"draft command {full} must return {{'summary': ..., 'payload': ...}}")
         gname, _, cname = full.partition(".")
+        warning = None
+        if job.get("flags"):
+            warning = ("Created by a job that read content which looks manipulated: "
+                       + " | ".join(f"{f['command']}: {f['evidence']}" for f in job["flags"][:3])
+                       + ". Check the draft carefully before approving.")
         aid = store.add_approval(job=job_id, user=job["user"], gateway=gname, command=cname,
-                                 summary=result["summary"], payload=result.get("payload", {}))
+                                 summary=result["summary"], payload=result.get("payload", {}), warning=warning)
         result = {"approval": aid, "status": "waiting for human approval", "summary": result["summary"]}
         notify("approval.created", approval_view(store.approval(aid)))
     store.audit(user=job["user"], job=job_id, skill=skill.name, kind="gateway.call", command=full,
@@ -280,7 +297,7 @@ def _post(url: str, body: bytes, headers: dict) -> None:
 def approval_view(a: dict) -> dict:
     return {"id": a["id"], "status": a["status"], "summary": a["summary"], "action": f"{a['gateway']}.{a['command']}",
             "requested_by": a["user"], "job": a["job"], "created": a["created"], "decided_by": a.get("decided_by"),
-            "decided": a.get("decided"), "note": a.get("note")}
+            "decided": a.get("decided"), "note": a.get("note"), "warning": a.get("warning")}
 
 
 def decide(store, aid: int, decided_by: str, decision: str, note: str | None = None, *,
@@ -292,15 +309,16 @@ def decide(store, aid: int, decided_by: str, decision: str, note: str | None = N
     a = store.approval(aid)
     if not a or a["status"] != "pending":
         raise GatewayError(f"approval {aid} is not pending")
-    if decision == "approve" and a["user"] == decided_by and not self_approval:
-        raise GatewayError("four-eyes principle: a draft from your own request needs another approver")
+    if decision == "approve" and a["user"] == decided_by and (not self_approval or a.get("warning")):
+        raise GatewayError("four-eyes principle: a draft from your own request needs another approver"
+                           + (" (always, when the guard flagged the job)" if self_approval else ""))
     if decision == "reject":
         store.x("UPDATE approvals SET status='rejected', decided_by=?, decided=?, note=? WHERE id=? AND status='pending'",
                 (decided_by, time.time(), note, aid))
         store.audit(user=decided_by, job=a["job"], skill=None, kind="approval.rejected", approval=aid, note=note, via=via)
         result = None
     else:
-        result = BACKEND.apply(f"{a['gateway']}.{a['command']}", a["payload"], aid, decided_by)
+        result = BACKEND.apply(f"{a['gateway']}.{a['command']}", {**a["payload"], "approved_by": decided_by}, aid, decided_by)
         store.x("UPDATE approvals SET status='applied', decided_by=?, decided=?, result=?, note=? WHERE id=?",
                 (decided_by, time.time(), json.dumps(result, default=str), note, aid))
         store.audit(user=decided_by, job=a["job"], skill=None, kind="approval.applied", approval=aid,

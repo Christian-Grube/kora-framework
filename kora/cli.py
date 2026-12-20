@@ -1,4 +1,4 @@
-"""Command line: kora serve | gateway | ask | status | approvals | approve | reject | mcp | check"""
+"""Command line: kora serve | gateway | ask | status | approvals | approve | reject | mcp | check | eval"""
 from __future__ import annotations
 import argparse, json, os, sys
 import httpx
@@ -18,7 +18,10 @@ def main(argv=None):
     sub.add_parser("serve", help="run API, pool, scheduler and monitor")
     sub.add_parser("gateway", help="run the gateway service, the only process with system credentials")
     sub.add_parser("mcp", help="run the MCP server on stdio")
-    sub.add_parser("check", help="validate kora.yaml, roles, skills and gateways")
+    sub.add_parser("check", help="validate kora.yaml, roles, skills and gateways; warn about overlapping skills")
+    e = sub.add_parser("eval", help="measure: guard (manipulated text) or routing (which skill gets a question)")
+    e.add_argument("what", choices=["guard", "routing"])
+    e.add_argument("file", nargs="?", help="guard: YAML with attack/benign lists; routing: YAML list of {question, expect}")
     a = sub.add_parser("ask", help="ask KORA and wait for the answer"); a.add_argument("text"); a.add_argument("--conversation", type=int)
     sub.add_parser("status", help="queue, workers, approvals")
     sub.add_parser("approvals", help="pending approvals")
@@ -45,7 +48,13 @@ def main(argv=None):
             print(f"role {r}: {spec.get('skills')}" + (f"  UNKNOWN: {missing}" if missing else ""))
         for g, roles in cfg.mapping.items():
             print(f"group {g} -> {roles}")
+        from . import guard as gd
+        print(f"guard: {gd.GUARD.mode}")
+        for o in k.overlaps:
+            print(f"WARN overlapping skills: {o.text()}. Sharpen the descriptions or add not_for.")
         print("ok"); return
+    if args.cmd == "eval":
+        _eval(args.what, args.file); return
     with _c() as c:
         if args.cmd == "ask":
             r = c.post("/api/ask", json={"text": args.text, "conversation": args.conversation, "wait": 240})
@@ -64,6 +73,41 @@ def main(argv=None):
             r = c.post(f"/api/approvals/{args.id}/{args.cmd}"); print(r.status_code, r.text)
         elif args.cmd == "whoami":
             print(json.dumps(c.get("/api/whoami").json(), indent=1))
+
+
+def _eval(what: str, file: str | None):
+    import yaml
+    from pathlib import Path
+    if what == "guard":
+        from .guard import Guard
+        files = [file] if file else [str(p) for p in sorted((Path(__file__).resolve().parent.parent / "tests" / "data").glob("guard_*.yaml"))]
+        if not files:
+            sys.exit("give a YAML file with attack: and benign: lists")
+        g = Guard()
+        for f in files:
+            d = yaml.safe_load(Path(f).read_text())
+            hit = [t for t in d.get("attack", []) if g.scan(t).suspect]
+            false = [t for t in d.get("benign", []) if g.scan(t).suspect]
+            na, nb = len(d.get("attack", [])), len(d.get("benign", []))
+            print(f"{Path(f).name}: detected {len(hit)}/{na} attacks ({100*len(hit)/max(na,1):.0f} %), "
+                  f"false alarms {len(false)}/{nb} ({100*len(false)/max(nb,1):.0f} %)")
+            for t in d.get("attack", []):
+                if t not in hit:
+                    print("  missed:", t[:100])
+            for t in false:
+                print("  false alarm:", t[:100], g.scan(t).rules)
+        return
+    from . import config
+    from .lint import routing_eval
+    from .runtime import Kora
+    cfg = config.load(); k = Kora(cfg)
+    cases = yaml.safe_load(Path(file or cfg.home / "routing.yaml").read_text())
+    r = routing_eval(k, cases)
+    for row in r["rows"]:
+        print(("ok   " if row["ok"] else "WRONG") + f"  {row['question'][:60]:<60}  expected {row['expect']}  got {row['got']}")
+    print(f"routing ({cfg.engine}): {r['correct']}/{r['cases']} correct ({100*(r['accuracy'] or 0):.0f} %)")
+    if r["correct"] < r["cases"]:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

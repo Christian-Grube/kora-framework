@@ -1,0 +1,18 @@
+# Example questions and the skills the orchestrator should pick. kora eval routing runs them through the
+# planning step only (no workers, no gateway calls). Add a line for every question that was once routed wrong.
+- question: How much stock do we have?
+  expect: [stock-keeper]
+- question: Show me the sales figures for August 1996
+  expect: [sales-report]
+- question: Show me the stock and the sales figures for August 1996
+  expect: [sales-report, stock-keeper]
+- question: Make a quote for Bayside High, 120 windbreakers
+  expect: [quote-writer]
+- question: What is our margin on the windbreaker?
+  expect: [margin-check]
+- question: Check the customer mail
+  expect: [customer-mail]
+- question: Which products are below minimum and need reordering?
+  expect: [reorder-check]
+- question: What is the weather in Seattle?
+  expect: []
