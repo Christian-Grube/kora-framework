@@ -17,9 +17,38 @@
 </div></nav>
 
 <main class="doc">
+<section class="cover print-only">
+  <div class="cover-top"><span>KORA FRAMEWORK</span><span>CONCEPT PAPER · VERSION 0.1</span></div>
+  <div class="cover-title">
+    <div class="cover-kicker">Knowledge-Orchestrated Runtime for Agents</div>
+    <h1>Run AI agents like a well&#8209;run company.</h1>
+    <p>An open framework for putting AI agents to productive work in real organisations: one orchestrator, an elastic pool of workers, skills with their own model and permissions, and a human approval gate.</p>
+  </div>
+  <img class="cover-img" src="assets/hero.webp" alt="">
+  <div class="cover-foot"><div><b>Christian Grube</b><br>Author</div><div><b>December 2026</b><br>Version 0.1</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
+</section>
+
+<section class="toc print-only">
+  <div class="eyebrow">Contents</div>
+  <ol>
+    <li>Summary</li><li>The problem</li><li>Design principles</li><li>Architecture</li><li>Lifecycle of a request</li>
+    <li>Scaling and limits</li><li>How KORA relates to other approaches</li><li>Deployment patterns</li><li>Roadmap</li><li>Glossary</li>
+  </ol>
+  <div class="glance">
+    <div class="eyebrow">At a glance</div>
+    <div class="glance-grid">
+      <div><b>1</b><span>orchestrator people talk to; it has no data access</span></div>
+      <div><b>N</b><span>short-lived workers, scaled below a human-set ceiling</span></div>
+      <div><b>6</b><span>permission profiles, enforced by the system</span></div>
+      <div><b>0</b><span>tokens for scheduled runs with nothing to do</span></div>
+    </div>
+  </div>
+</section>
+<header class="screen-only">
 <div class="eyebrow">Concept · version 0.1 · December 2026</div>
 <h1>KORA: Knowledge-Orchestrated Runtime for Agents</h1>
 <p class="lead">An open framework for running AI agents in real companies. Author: Christian Grube.</p>
+</header>
 
 <h2>1. Summary</h2>
 <p>KORA is an architecture for putting AI agents to productive work in an organisation. It separates the conversation from the work: one orchestrator talks to people and splits requests into jobs; an elastic pool of short-lived workers executes them in parallel. Every worker is started for exactly one skill, and that skill declares the model it runs on and the permission profile it runs with. Permissions are enforced by the operating system or platform, not by instructions in a prompt. A shared, versioned knowledge base gives every worker the rules it needs, and nothing that affects the outside world happens without a human approval.</p>
@@ -46,6 +75,34 @@
 </ol>
 
 <h2>4. Architecture</h2>
+<figure class="figure"><svg viewBox="0 0 1000 380" role="img" aria-label="KORA flow: you, orchestrator, job queue, worker pool, approval gate, outside world; scheduler feeds the queue; knowledge base feeds orchestrator and workers">
+      <defs>
+        <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#38e8ff"/></marker>
+        <linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#38e8ff"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient>
+      </defs>
+      <style>
+        .n{fill:rgba(255,255,255,.04);stroke:rgba(255,255,255,.18);stroke-width:1.2}
+        .t{fill:#e6e9f5;font:600 15px 'Space Grotesk',sans-serif;text-anchor:middle}
+        .st{fill:#9aa3c2;font:12px 'Inter',sans-serif;text-anchor:middle}
+        .l{stroke:#38e8ff;stroke-width:1.6;fill:none;marker-end:url(#a);opacity:.85}
+        .d{stroke:#8b5cf6;stroke-width:1.4;fill:none;stroke-dasharray:5 5;opacity:.8}
+        .slot{fill:rgba(56,232,255,.18);stroke:#38e8ff}
+        .slot.off{fill:rgba(255,255,255,.03);stroke:rgba(255,255,255,.2)}
+      </style>
+      <rect class="n" x="20" y="150" width="120" height="70" rx="14"/><text class="t" x="80" y="182">You</text><text class="st" x="80" y="202">one conversation</text>
+      <rect class="n" x="190" y="140" width="170" height="90" rx="16" style="stroke:url(#g);stroke-width:2"/><text class="t" x="275" y="178">Orchestrator</text><text class="st" x="275" y="198">splits, delegates,</text><text class="st" x="275" y="214">gathers one answer</text>
+      <rect class="n" x="410" y="150" width="140" height="70" rx="14"/><text class="t" x="480" y="182">Job queue</text><text class="st" x="480" y="202">every job numbered</text>
+      <rect class="n" x="410" y="20" width="140" height="64" rx="14"/><text class="t" x="480" y="48">Scheduler</text><text class="st" x="480" y="67">only enqueues</text>
+      <rect class="n" x="600" y="120" width="190" height="130" rx="16"/><text class="t" x="695" y="146">Worker pool</text>
+      <rect class="slot" x="618" y="160" width="46" height="34" rx="8"/><rect class="slot" x="672" y="160" width="46" height="34" rx="8"/><rect class="slot off" x="726" y="160" width="46" height="34" rx="8"/>
+      <text class="st" x="695" y="222">skill · model · permission</text><text class="st" x="695" y="238">per worker</text>
+      <rect class="n" x="840" y="150" width="140" height="70" rx="14" style="stroke:#ffb547"/><text class="t" x="910" y="182">Approval gate</text><text class="st" x="910" y="202">a human decides</text>
+      <rect class="n" x="600" y="300" width="190" height="62" rx="14"/><text class="t" x="695" y="328">Knowledge base</text><text class="st" x="695" y="347">rules, notes, skills · versioned</text>
+      <rect class="n" x="840" y="300" width="140" height="62" rx="14"/><text class="t" x="910" y="328">Tools &amp; systems</text><text class="st" x="910" y="347">shop, mail, ERP, books</text>
+      <path class="l" d="M140 185H188"/><path class="l" d="M360 185H408"/><path class="l" d="M480 84V148"/><path class="l" d="M550 185H598"/><path class="l" d="M790 185H838"/>
+      <path class="l" d="M910 150V110Q910 100 900 100H90Q80 100 80 110V148"/>
+      <path class="d" d="M695 300V252"/><path class="d" d="M600 330H275V232"/><path class="d" d="M790 330H838"/>
+    </svg><figcaption>Figure 1. The KORA architecture: the orchestrator plans, the pool works, the gate decides what leaves.</figcaption></figure>
 <h3>4.1 Orchestrator</h3>
 <p>Receives a message, reads the conversation history and the knowledge index, and returns a plan: a short reply plus a list of jobs <code>{skill, task}</code>. It runs without tools. Independent questions become separate jobs. When all jobs of a message are finished, the orchestrator gathers the results and writes one answer, with decisions for the person in a separate final paragraph. If no skill fits, it proposes a new one instead of improvising.</p>
 <h3>4.2 Job queue</h3>
