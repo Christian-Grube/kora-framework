@@ -62,7 +62,7 @@ def main():
         mid, method = msg.get("id"), msg.get("method")
         if method == "initialize":
             res = {"protocolVersion": msg["params"].get("protocolVersion", "2025-06-18"),
-                   "capabilities": {"tools": {}}, "serverInfo": {"name": "kora", "version": "1.0.0"}}
+                   "capabilities": {"tools": {}}, "serverInfo": {"name": "kora", "version": "1.1.0"}}
         elif method == "tools/list":
             res = {"tools": TOOLS}
         elif method == "tools/call":

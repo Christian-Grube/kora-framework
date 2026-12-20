@@ -125,6 +125,7 @@ mapping:
 <ul>
   <li><b>MCP:</b> KORA in Claude Code, Claude Desktop oder einem anderen MCP-Client eintragen: <code>{"command": "kora", "args": ["mcp"], "env": {"KORA_URL": "...", "KORA_TOKEN": "..."}}</code></li>
   <li><b>Chat oder Portal:</b> <code>POST /api/ask</code> mit dem Token des Users aufrufen.</li>
+  <li><b>Jedes System, das REST aufrufen kann:</b> <code>/openapi.json</code> als Tool oder Aktion importieren und <code>POST /v1/ask</code> mit einem API-Schlüssel aufrufen (Header <code>X-API-Key</code>). Ein vertrauenswürdiges System darf die Person in <code>X-KORA-On-Behalf-Of</code> nennen; KORA wendet dann deren Rollen an. Schlüssel stehen unter <code>api_keys</code> in <code>kora.yaml</code>, die Geheimnisse selbst in Umgebungsvariablen.</li>
   <li><b>Kommandozeile:</b> <code>kora ask</code>, <code>kora approvals</code>, <code>kora approve 12</code>.</li>
   <li><b>Monitor:</b> <code>http://&lt;host&gt;:8080</code> zeigt Queue, Worker, Freigaben und Protokoll.</li>
 </ul>

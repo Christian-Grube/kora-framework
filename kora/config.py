@@ -20,6 +20,7 @@ class Config:
     worker_timeout: int = 600
     auth: dict = field(default_factory=lambda: {"mode": "dev"})
     dev_users: dict = field(default_factory=dict)
+    api_keys: list = field(default_factory=list)
     scheduler_identity: dict = field(default_factory=lambda: {"user": "kora-scheduler", "roles": []})
     schedule: list = field(default_factory=list)
     roles: dict = field(default_factory=dict)
@@ -53,7 +54,8 @@ def load(home: str | os.PathLike | None = None) -> Config:
         max_per_model=pool.get("max_per_model", {"opus": 1}),
         worker_timeout=int(pool.get("worker_timeout", 600)),
         auth=raw.get("auth", {"mode": "dev"}),
-        dev_users=raw.get("dev_users", {}),
+        dev_users=raw.get("dev_users", raw.get("users", {})),
+        api_keys=raw.get("api_keys", []),
         scheduler_identity=raw.get("scheduler_identity", {"user": "kora-scheduler", "roles": []}),
         schedule=raw.get("schedule", []),
         roles=(roles or {}).get("roles", {}),

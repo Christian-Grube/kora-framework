@@ -98,7 +98,33 @@ Details, including identity propagation and connecting SAP through BTP, are in t
 
 In production, use `KORA_TOKEN` with a token for KORA's application registration instead of `KORA_USER`.
 
-## API
+## REST API for systems that can only call an API
+
+Chat assistants, low-code platforms, workflow engines and ticket systems often cannot speak MCP or OIDC. For them KORA offers a small, stable REST API with an OpenAPI description at `/openapi.json` (interactive docs at `/docs`), ready to import as a tool or action.
+
+```bash
+curl -s http://localhost:8080/v1/ask \
+  -H "X-API-Key: $KORA_KEY_CHAT" -H "X-KORA-On-Behalf-Of: robin" \
+  -H "Content-Type: application/json" \
+  -d '{"question": "Show me the stock and the sales figures for August 1996"}'
+```
+
+```json
+{"answer": "...", "status": "answered", "conversation_id": 1, "turn_id": 1,
+ "jobs": [{"skill": "sales-report", "status": "done"}, {"skill": "stock-keeper", "status": "done"}],
+ "pending_approvals": []}
+```
+
+| Method | Path | operationId | Purpose |
+|---|---|---|---|
+| POST | `/v1/ask` | `askKora` | ask or give a task; waits up to `timeout_seconds` (default 120) |
+| GET | `/v1/answers/{turn_id}` | `getAnswer` | fetch an answer that took longer |
+| GET | `/v1/skills` | `listMySkills` | what the caller may ask for |
+| GET | `/v1/health` | `health` | liveness, no authentication |
+
+API keys are declared in `kora.yaml` under `api_keys`; the secret itself stays in an environment variable. A key either stands for **one technical identity with its own roles** (for example a reporting tool), or, for a **trusted system** that already knows who is typing, it may name the person in `X-KORA-On-Behalf-Of`. KORA then applies exactly that person's roles, and the audit log records both the person and the key. Send the key as `X-API-Key` or as `Authorization: Bearer`. Set `KORA_PUBLIC_URL` for the server address in the OpenAPI file and `KORA_CORS_ORIGINS` if a browser calls KORA directly. For production, prefer a token per person (OIDC); keys are the bridge for systems that cannot pass one.
+
+## Internal API
 
 | Method | Path | Purpose |
 |---|---|---|

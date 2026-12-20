@@ -14,6 +14,8 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setenv("KORA_HOME", str(home))
     monkeypatch.setenv("KORA_ENGINE", "offline")
     monkeypatch.setenv("KORA_OFFLINE_DELAY", "0")
+    monkeypatch.setenv("KORA_KEY_CHAT", "chat-secret-123")
+    monkeypatch.setenv("KORA_KEY_REPORTING", "report-secret-456")
     from kora import config, gateway
     gateway.REGISTRY.clear()
     from kora.runtime import Kora
@@ -101,3 +103,60 @@ def test_conversation_belongs_to_its_user(app):
     d = ask(c, "robin", "stock")
     r = c.get(f"/api/turns/{d['turn']}", headers={"X-KORA-User": "alex"})
     assert r.status_code == 403
+
+
+# ---------------------------------------------------------------- REST for API-only systems
+def v1(client, key, question, on_behalf=None, bearer=False):
+    h = {"Authorization": f"Bearer {key}"} if bearer else {"X-API-Key": key}
+    if on_behalf:
+        h["X-KORA-On-Behalf-Of"] = on_behalf
+    return client.post("/v1/ask", json={"question": question, "timeout_seconds": 20}, headers=h)
+
+
+def test_v1_fixed_identity_key(app):
+    c, k = app
+    r = v1(c, "report-secret-456", "sales figures for August")
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["status"] == "answered" and d["jobs"][0]["status"] == "done"
+    assert k.store.one("SELECT detail FROM audit WHERE kind='ask' ORDER BY id DESC")["detail"].count("reporting-tool") >= 1
+
+
+def test_v1_key_as_bearer(app):
+    c, _ = app
+    assert v1(c, "report-secret-456", "sales figures", bearer=True).status_code == 200
+
+
+def test_v1_on_behalf_of_applies_that_persons_roles(app):
+    c, _ = app
+    alex = v1(c, "chat-secret-123", "sales figures for August", on_behalf="alex").json()
+    jo = v1(c, "chat-secret-123", "sales figures for August", on_behalf="jo").json()
+    assert alex["jobs"][0]["status"] == "rejected" and "Not permitted" in alex["answer"]
+    assert jo["jobs"][0]["status"] == "done" and "west" in jo["answer"]
+
+
+def test_v1_untrusted_key_may_not_name_users(app):
+    c, _ = app
+    assert v1(c, "report-secret-456", "stock", on_behalf="robin").status_code == 403
+
+
+def test_v1_unknown_key_and_unknown_user(app):
+    c, _ = app
+    assert v1(c, "wrong", "stock").status_code == 401
+    assert v1(c, "chat-secret-123", "stock", on_behalf="mallory").status_code == 403
+
+
+def test_v1_pending_approvals_and_skills(app):
+    c, _ = app
+    d = v1(c, "chat-secret-123", "make a quote for Bayside High", on_behalf="sam").json()
+    assert d["pending_approvals"] and "Bayside High" in d["pending_approvals"][0]
+    skills = c.get("/v1/skills", headers={"X-API-Key": "chat-secret-123", "X-KORA-On-Behalf-Of": "alex"}).json()
+    assert {s["name"] for s in skills} == {"stock-keeper", "customer-mail"}
+
+
+def test_openapi_describes_v1(app):
+    c, _ = app
+    spec = c.get("/openapi.json").json()
+    ops = {op["operationId"] for p in spec["paths"].values() for op in p.values()}
+    assert {"askKora", "getAnswer", "listMySkills", "health"} <= ops
+    assert "X-API-Key" in str(spec["components"]["securitySchemes"])

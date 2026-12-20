@@ -27,6 +27,15 @@ dev_users:                   # only used in dev mode
   robin: { groups: [TR-Finance, TR-Managers] }
   jo:    { groups: [TR-Finance-West], region: west }
 
+api_keys:                    # for systems that can only call a REST API (chat assistants, low-code, workflows)
+  - name: chat-assistant     # trusted system: names the person in header X-KORA-On-Behalf-Of,
+    key_env: KORA_KEY_CHAT   # KORA applies that person's roles. The key itself lives in the environment.
+    on_behalf_of: true
+  - name: reporting-tool     # fixed technical identity with its own roles
+    key_env: KORA_KEY_REPORTING
+    user: reporting-tool
+    roles: [finance-basic]
+
 scheduler_identity:          # scheduled jobs run under this technical identity
   user: kora-scheduler
   roles: [ops-scheduler]

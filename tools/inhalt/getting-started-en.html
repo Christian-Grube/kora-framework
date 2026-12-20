@@ -59,7 +59,7 @@ def quote_draft(ctx, customer, amount):
 @erp.on_approve("quote.draft")
 def quote_send(payload):                     # runs only after a human approves
     ...</pre>
-<p>Systems with single sign-on are called on behalf of the person (for SAP: a BTP destination with principal propagation). Systems with basic auth or API keys use a technical account from your vault, and the gateway filters by the person's scope. See <a href="concept.html#sap">concept 9.7</a>.</p>
+<p>Systems with single sign-on are called on behalf of the person (for SAP: a BTP destination with principal propagation). Systems with basic auth or API keys use a technical account from your vault, and the gateway filters by the person's scope. See <a href="concept.html#sap">concept section 9.7</a>.</p>
 
 <h2>4. Write your first skill</h2>
 <pre class="code">---
@@ -105,6 +105,7 @@ mapping:
 <ul>
   <li><b>MCP:</b> add KORA to Claude Code, Claude Desktop or any MCP client: <code>{"command": "kora", "args": ["mcp"], "env": {"KORA_URL": "...", "KORA_TOKEN": "..."}}</code></li>
   <li><b>Chat or portal:</b> call <code>POST /api/ask</code> with the user's token.</li>
+  <li><b>Any system that can call REST:</b> import <code>/openapi.json</code> as a tool or action and call <code>POST /v1/ask</code> with an API key (header <code>X-API-Key</code>). A trusted system may name the person in <code>X-KORA-On-Behalf-Of</code>; KORA then applies that person's roles. Keys are declared under <code>api_keys</code> in <code>kora.yaml</code>, the secrets stay in environment variables.</li>
   <li><b>CLI:</b> <code>kora ask</code>, <code>kora approvals</code>, <code>kora approve 12</code>.</li>
   <li><b>Monitor:</b> <code>http://&lt;host&gt;:8080</code> shows queue, workers, approvals and log.</li>
 </ul>
@@ -112,7 +113,7 @@ mapping:
 <h2>8. Run a pilot and measure</h2>
 <p>Pick one area for four to six weeks. Measure answer time, the share of drafts approved without changes, tokens per job (in the monitor and <code>/api/status</code>), the share of scheduled runs that ended at zero tokens, and refused requests. In a large organisation, use the <a href="feasibility-check.html">feasibility check</a> first.</p>
 
-<h2>Adapting checklist</h2>
+<h2>Adaptation checklist</h2>
 <table>
   <tr><th>Question</th><th>Where it is decided</th></tr>
   <tr><td>Which model may a task use?</td><td><code>model</code> in the skill, ids in <code>kora.yaml</code></td></tr>

@@ -1,11 +1,12 @@
 """Identity and admission.
 
-Who is asking comes from the front end: a verified OIDC token (Entra ID, SAP Identity, Okta, Keycloak)
-or, in dev mode, a configured dev user. Directory groups are mapped to KORA roles; roles bundle skills.
+Who is asking comes from the front end: a verified OIDC token (Entra ID, SAP Identity, Okta, Keycloak),
+an API key for systems that can only call a REST API, or, in dev mode, a configured dev user. Directory groups are mapped to KORA roles; roles bundle skills.
 The orchestrator and the workers never decide access; admission happens here, before a job is queued.
 """
 from __future__ import annotations
 from dataclasses import dataclass, field
+import hmac, os
 import jwt
 
 
@@ -20,6 +21,7 @@ class Identity:
     roles: list = field(default_factory=list)       # KORA roles after mapping
     scope: dict = field(default_factory=dict)       # data scope for gateways, e.g. {"region": "west"}
     approver: bool = False
+    via: str | None = None                          # API key name, if the request came with one
 
 
 class Access:
@@ -59,7 +61,15 @@ class Access:
         return ident
 
     # --- authentication ------------------------------------------------------------
-    def authenticate(self, authorization: str | None, dev_user: str | None) -> Identity:
+    def authenticate(self, authorization: str | None, dev_user: str | None,
+                     api_key: str | None = None, on_behalf_of: str | None = None) -> Identity:
+        key = api_key or ((authorization or "")[7:].strip() if (authorization or "").startswith("Bearer ") else None)
+        if key:
+            match = self._api_key(key)
+            if match:
+                return self._identity_for_key(match, on_behalf_of)
+            if api_key:
+                raise AccessDenied("unknown API key")
         if self.mode == "dev":
             name = dev_user or (authorization or "").removeprefix("Dev ").strip()
             if not name or name not in self.cfg.dev_users:
@@ -76,6 +86,43 @@ class Access:
                 groups = [groups]
             return self.identity(str(user), list(groups), claims)
         raise AccessDenied(f"unknown auth mode {self.mode!r}")
+
+    # --- API keys for systems that can only call a REST API ------------------------
+    def _api_key(self, presented: str) -> dict | None:
+        """Compare in constant time against every configured key. Keys live in environment variables,
+        never in kora.yaml."""
+        found = None
+        for spec in self.cfg.api_keys:
+            secret = os.environ.get(spec.get("key_env", ""), "")
+            if secret and hmac.compare_digest(secret.encode(), presented.encode()):
+                found = spec
+        return found
+
+    def _identity_for_key(self, spec: dict, on_behalf_of: str | None) -> Identity:
+        """A key either stands for one fixed identity (a technical user with its own roles), or, when
+        on_behalf_of is allowed, for a trusted system that names the person it is asking for. The named
+        person must be known (users in kora.yaml); KORA then applies that person's roles, never more."""
+        name = spec.get("name", "api-key")
+        if on_behalf_of:
+            if not spec.get("on_behalf_of"):
+                raise AccessDenied(f"API key {name} may not act on behalf of other users")
+            known = self.cfg.dev_users.get(on_behalf_of)
+            if known is None:
+                raise AccessDenied(f"unknown user {on_behalf_of!r}")
+            ident = self.identity(on_behalf_of, list(known.get("groups", [])), known)
+        else:
+            user = spec.get("user") or name
+            known = self.cfg.dev_users.get(user, {})
+            groups = list(spec.get("groups") or known.get("groups", []))
+            ident = self.identity(user, groups, known)
+            ident.roles += [r for r in spec.get("roles", []) if r not in ident.roles]
+            if spec.get("roles"):
+                for r in spec["roles"]:
+                    rs = self.cfg.roles.get(r) or {}
+                    ident.approver = ident.approver or bool(rs.get("approver"))
+                    ident.scope.update({k: v for k, v in (rs.get("scope") or {}).items() if v != "from-directory"})
+        ident.via = name
+        return ident
 
     def _verify(self, token: str) -> dict:
         a = self.cfg.auth

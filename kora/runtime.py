@@ -91,7 +91,7 @@ class Kora:
             conversation = self.store.new_conversation(ident)
         self.store.add_message(conversation, "user", text)
         tid = self.store.new_turn(conversation, text)
-        self.store.audit(user=ident.user, job=None, skill=None, kind="ask", conversation=conversation, turn=tid, text=text)
+        self.store.audit(user=ident.user, job=None, skill=None, kind="ask", conversation=conversation, turn=tid, text=text, via=ident.via)
         if background:
             threading.Thread(target=self._plan_safe, args=(tid,), daemon=True).start()
         else:

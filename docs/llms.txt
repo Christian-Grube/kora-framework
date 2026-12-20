@@ -11,7 +11,7 @@ Key facts:
 - Gateways: fixed commands per system, secrets from a vault, identity from the job, audit for every call; draft commands create approvals that a human applies. For SAP: BTP destinations with principal propagation.
 - Scheduled jobs run a deterministic pre-check; no work means zero tokens.
 - Engines: Claude API with tool use, or an offline engine without any model (demo and tests).
-- Front ends: HTTP API, MCP server (tools ask, answer, status), CLI, live monitor.
+- Front ends: REST API /v1 with OpenAPI and API keys for systems that can only call an API (on-behalf-of for trusted systems), MCP server (tools ask, answer, status), CLI, live monitor.
 - Demo company: Totally Rad Trading Co., a fictional 1996 retailer, with warehouse, shop, books, mailbox and purchasing.
 - Quick start: git clone https://github.com/NoQuarter/kora-framework && cd kora-framework && cp .env.example .env && docker compose up --build
 
