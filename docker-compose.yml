@@ -1,12 +1,29 @@
-# Start the demo:  cp .env.example .env  (add your key, or set KORA_ENGINE=offline)  then  docker compose up
+# Start the demo:
+#   cp .env.example .env                  (Claude key, or KORA_ENGINE=offline)
+#   cp .env.gateway.example .env.gateway  (system credentials; only the gateway container gets them)
+#   put the same long random value into KORA_GATEWAY_SECRET in both files, then:  docker compose up
 services:
-  kora:
+  kora:                       # orchestrator, workers, scheduler, REST/MCP, monitor. No system credential.
     build: .
     ports: ["8080:8080"]
     env_file: [.env]
     environment:
       KORA_HOME: /app/demo
+      KORA_GATEWAY_URL: http://gateway:8710
     volumes:
       - kora-data:/app/demo/data
+    depends_on: [gateway]
+
+  gateway:                    # the only container that holds system credentials. Not published to the host.
+    build: .
+    command: ["kora", "gateway"]
+    env_file: [.env.gateway]
+    environment:
+      KORA_HOME: /app/demo
+    expose: ["8710"]
+    volumes:
+      - gateway-data:/app/demo/data
+
 volumes:
   kora-data:
+  gateway-data:

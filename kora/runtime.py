@@ -6,7 +6,7 @@ Flow for one message:
   gather -> when all jobs of a turn are finished, the orchestrator writes one answer
 """
 from __future__ import annotations
-import json, logging, re, threading, time
+import json, logging, os, re, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from croniter import croniter
 
@@ -54,10 +54,16 @@ class Kora:
         self.store = store or Store(cfg.database)
         self.access = access_mod.Access(cfg)
         self.skills = skills_mod.load_all(cfg.skills_dir)
-        gateway.load_gateways(cfg.gateways_dir)
+        if cfg.gateway_url:                         # gateways in their own service; this process holds no system credential
+            from .ticket import secret_from_env
+            gateway.use(gateway.RemoteBackend(cfg.gateway_url, secret_from_env(), ttl=cfg.worker_timeout + 60))
+            gateway.BACKEND.catalog(wait=float(os.environ.get("KORA_GATEWAY_WAIT", "60")))
+        else:
+            gateway.use(gateway.LocalBackend())
+            gateway.load_gateways(cfg.gateways_dir)
         for s in self.skills.values():
             for c in s.gateway_commands + ([s.precheck] if s.precheck else []):
-                gateway.find(c)                     # fail early on typos
+                gateway.command_spec(c)             # fail early on typos
         self.engine = engine_mod.make(cfg)
         self._gather_lock = threading.Lock()
         self._busy: dict[str, int] = {}

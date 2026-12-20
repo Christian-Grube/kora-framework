@@ -1,0 +1,28 @@
+# Declarative gateway for a REST/OData system. Copy into your project's gateways/ folder.
+# Placeholders: {param}, {user}, {scope.key}. Credentials only by name, values from the environment or a vault.
+gateway: erp
+description: Orders and quotes in the ERP
+base_url_env: ERP_URL                 # or base_url: https://...
+auth:                                 # credentials only by name; values come from the environment
+  type: oauth2                        # basic | bearer | api_key | oauth2 (client credentials) | none
+  token_url: https://login.example.com/oauth/token
+  client_id_env: ERP_CLIENT_ID
+  client_secret_env: ERP_CLIENT_SECRET
+  scope: api://erp/.default
+forward_user: X-On-Behalf-Of          # optional: tell the system whose request it is
+commands:
+  orders.open:
+    level: read
+    description: Open orders of one customer
+    params: { customer: { type: string, required: true } }
+    method: GET
+    path: /orders
+    query: { customer: "{customer}", region: "{scope.region}", status: open }
+    pick: items                       # part of the JSON answer the worker gets
+  quote.create:
+    level: draft                      # creates an approval; the POST runs only after a human approves
+    summary: "Quote for {customer}: {amount} EUR"
+    params: { customer: { type: string, required: true }, amount: { type: number, required: true } }
+    method: POST
+    path: /quotes
+    body: { customer: "{customer}", amount: "{amount}", requested_by: "{user}" }

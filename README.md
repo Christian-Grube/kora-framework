@@ -24,7 +24,10 @@ Most organisations start with one agent, then build the next, and the next. By a
 git clone https://github.com/Christian-Grube/kora-framework
 cd kora-framework
 cp .env.example .env              # add ANTHROPIC_API_KEY, or leave it empty and set KORA_ENGINE=offline
-docker compose up --build         # then open http://localhost:8080
+cp .env.gateway.example .env.gateway
+# put the same long random value into KORA_GATEWAY_SECRET in .env and .env.gateway:
+#   python -c "import secrets; print(secrets.token_urlsafe(48))"
+docker compose up --build         # two containers: kora and gateway. Then open http://localhost:8080
 ```
 
 Without Docker:
@@ -32,7 +35,7 @@ Without Docker:
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -e .
-KORA_HOME=demo KORA_ENGINE=offline kora serve      # monitor on http://localhost:8080
+KORA_HOME=demo KORA_ENGINE=offline kora serve      # monitor on http://localhost:8080 (gateways in-process)
 KORA_USER=robin kora ask "Show me the stock and the sales figures for August 1996"
 ```
 
@@ -42,7 +45,7 @@ The demo company **Totally Rad Trading Co.** (a fictional 1996 retailer: lava la
 |---|---|---|---|
 | `alex` | TR-Staff | staff | stock, customer mail |
 | `sam` | TR-Sales | sales | stock, mail, quotes, margins |
-| `robin` | TR-Finance, TR-Managers | finance-basic, manager | sales figures (all regions), margins, reorders, **approve drafts** |
+| `robin` | TR-Finance, TR-Managers, TR-KORA-Admins | finance-basic, manager, kora-admin | sales figures (all regions), margins, reorders, **approve drafts**, **admin tools** |
 | `jo` | TR-Finance-West | finance-west | sales figures, **region west only** |
 
 Ask as `alex` for the sales figures and KORA refuses before any worker starts. Ask as `jo` and the gateway returns only region west. Ask as `sam` for a quote and it waits at the approval gate until `robin` approves it.
@@ -57,7 +60,7 @@ person ── chat / MCP / API (identity from SSO) ──► admission: group �
 scheduler (cron, no AI) ──────────────────────────► job queue ──► worker pool (parallel, ceilings per model)
                                                                      │  pre-check: 0 tokens if nothing to do
                                                                      ▼
-                                       gateway (identity from the job, fixed commands, secrets, scope, audit)
+                    gateway service (own container: signed job ticket, fixed commands, secrets, scope, audit)
                                                                      │
                                                        business systems (SAP, shop, mail, books …)
                                                                      │
@@ -70,7 +73,8 @@ scheduler (cron, no AI) ──────────────────�
 - **Skills** ([`demo/skills`](demo/skills)): `SKILL.md` files with front matter (`model`, `permission`, `gateways`, `precheck`, `knowledge`) and an instruction.
 - **Roles** ([`demo/roles.yaml`](demo/roles.yaml)): directory group → KORA role → skills, plus data scope and approver flag.
 - **Access** ([`kora/access.py`](kora/access.py)): dev users or OIDC tokens (Entra ID, SAP Cloud Identity Services, Okta, Keycloak); admission before a job is queued.
-- **Gateways** ([`kora/gateway.py`](kora/gateway.py), [`demo/gateways`](demo/gateways)): the only way to a system. Commands have a level (`read`, `draft`, `act`); the identity comes from the job, never from the worker; every call is audited; `draft` commands create approvals.
+- **Gateways** ([`kora/gateway.py`](kora/gateway.py), [`demo/gateways`](demo/gateways)): the only way to a system. Commands have a level (`read`, `draft`, `act`); the identity comes from the job, never from the worker; every call is audited; `draft` commands create approvals. Write them in Python, or describe a REST/OData system in YAML ([`kora/connectors.py`](kora/connectors.py), [`examples/gateways/erp.yaml`](examples/gateways/erp.yaml)).
+- **Gateway service** ([`kora/gateway_server.py`](kora/gateway_server.py), [`kora/ticket.py`](kora/ticket.py)): runs the gateways in their own container, the only place with system credentials. See below.
 - **Engines** ([`kora/engine.py`](kora/engine.py)): Claude API with tool use, or an offline engine without any model for demos and tests.
 - **API, monitor, MCP, CLI** ([`kora/server.py`](kora/server.py), [`kora/monitor`](kora/monitor), [`kora/mcp_server.py`](kora/mcp_server.py), [`kora/cli.py`](kora/cli.py)).
 
@@ -78,7 +82,7 @@ scheduler (cron, no AI) ──────────────────�
 
 1. Copy `demo/` to a folder of your own and set `KORA_HOME` to it.
 2. Describe the company in `knowledge/*.md`.
-3. Write a gateway per system in `gateways/*.py` (see [`demo/gateways/totally_rad.py`](demo/gateways/totally_rad.py)). Use your platform's secret store (`ctx.secret`); prefer user propagation (for example SAP BTP destinations with principal propagation).
+3. Connect each system with a gateway in `gateways/`: a YAML file for REST/OData systems ([`examples/gateways/erp.yaml`](examples/gateways/erp.yaml)), or Python for anything else ([`demo/gateways/totally_rad.py`](demo/gateways/totally_rad.py)). Credentials only by name; the values live in `.env.gateway` or your vault. Prefer user propagation (for example SAP BTP destinations with principal propagation).
 4. Write skills in `skills/<name>/SKILL.md`; start read-only.
 5. Map your directory groups to KORA roles in `roles.yaml`.
 6. Switch `auth.mode` to `oidc` with your issuer, JWKS URL and audience.
@@ -120,9 +124,54 @@ curl -s http://localhost:8080/v1/ask \
 | POST | `/v1/ask` | `askKora` | ask or give a task; waits up to `timeout_seconds` (default 120) |
 | GET | `/v1/answers/{turn_id}` | `getAnswer` | fetch an answer that took longer |
 | GET | `/v1/skills` | `listMySkills` | what the caller may ask for |
+| GET | `/v1/me` | `whoAmI` | identity, roles, approver and admin flags |
 | GET | `/v1/health` | `health` | liveness, no authentication |
 
 API keys are declared in `kora.yaml` under `api_keys`; the secret itself stays in an environment variable. A key either stands for **one technical identity with its own roles** (for example a reporting tool), or, for a **trusted system** that already knows who is typing, it may name the person in `X-KORA-On-Behalf-Of`. KORA then applies exactly that person's roles, and the audit log records both the person and the key. Send the key as `X-API-Key` or as `Authorization: Bearer`. Set `KORA_PUBLIC_URL` for the server address in the OpenAPI file and `KORA_CORS_ORIGINS` if a browser calls KORA directly. For production, prefer a token per person (OIDC); keys are the bridge for systems that cannot pass one.
+
+## Approval gate in your application
+
+Every draft (quote, mail, order) waits until a person with an approver role decides. Your application can show the waiting drafts and let people decide, with the same REST keys or tokens:
+
+| Method | Path | operationId | Purpose |
+|---|---|---|---|
+| GET | `/v1/approvals?status=pending` | `listApprovals` | waiting drafts; `applied`, `rejected` or `all` for the history |
+| GET | `/v1/approvals/{id}` | `getApproval` | one draft with the full content it would apply |
+| POST | `/v1/approvals/{id}/approve` | `approveDraft` | apply it now; optional `{"note": "..."}` |
+| POST | `/v1/approvals/{id}/reject` | `rejectDraft` | change nothing; `{"note": "reason"}` |
+
+```bash
+curl -s -X POST http://localhost:8080/v1/approvals/3/reject \
+  -H "X-API-Key: $KORA_KEY_CHAT" -H "X-KORA-On-Behalf-Of: robin" \
+  -H "Content-Type: application/json" -d '{"note": "price too low"}'
+```
+
+- **Who sees what:** approvers see all drafts, everyone else only drafts from their own requests.
+- **Four-eyes principle:** nobody approves a draft from their own request (`approvals.self_approval: false` in `kora.yaml`).
+- **On behalf of the person:** a trusted app decides with `X-KORA-On-Behalf-Of`; KORA checks that person's approver role and logs person and key.
+- **Push instead of polling:** set `KORA_WEBHOOK_URL` and KORA posts `approval.created` and `approval.decided`. With `KORA_WEBHOOK_SECRET` each body is signed: header `X-KORA-Signature: sha256=<HMAC-SHA256 of the raw body>`.
+- The monitor and the MCP tools `approvals` and `decide` use the same endpoints.
+
+## Admin tools
+
+For roles with `admin: true` in `roles.yaml` (demo: `kora-admin`, group `TR-KORA-Admins`). An admin role steers KORA; it grants no business data by itself.
+
+| Method | Path | operationId | Purpose |
+|---|---|---|---|
+| GET | `/v1/admin/schedule` | `listSchedule` | scheduler entries with next run, last run and last result |
+| POST | `/v1/admin/schedule/{entry}/pause` · `/resume` | `pauseSchedule` · `resumeSchedule` | stop or restart one entry; survives a restart |
+| POST | `/v1/admin/schedule/{entry}/run` | `runScheduleNow` | run one entry now, also while paused |
+| GET | `/v1/admin/status` | `getStatus` | queue, running workers, pool limits, pending approvals, today's numbers |
+| GET | `/v1/admin/jobs/{id}` | `getJob` | one job with result or error |
+| GET | `/v1/admin/audit?kind=gateway.&user=sam` | `getAudit` | audit log, newest first |
+
+The monitor shows the scheduler with **Run now** and **Pause** buttons for admins; the MCP tool `schedule` does the same from a chat.
+
+## Gateway service: credentials in one place
+
+`docker compose up` starts two containers. **kora** runs the orchestrator, the workers, the scheduler and the APIs; it holds no system credential. **gateway** (`kora gateway`) runs the gateways and is the only process that knows the passwords, tokens and keys of your systems. Its port is not published.
+
+For every call, the core sends a **job ticket** signed with HMAC-SHA256 (`KORA_GATEWAY_SECRET`): person, roles, data scope, skill, the skill's allowed commands and levels, and an expiry. The gateway service checks signature and expiry and enforces commands and levels a second time, on its own. Approved drafts are applied with a separate, short-lived apply ticket. The service writes its own audit log as JSON lines. Without `KORA_GATEWAY_URL`, gateways run in-process as before (development, small installations).
 
 ## Internal API
 
@@ -134,6 +183,7 @@ API keys are declared in `kora.yaml` under `api_keys`; the secret itself stays i
 | GET | `/api/approvals` | pending drafts |
 | POST | `/api/approvals/{id}/approve` · `/reject` | decide (roles with `approver: true`) |
 | GET | `/api/audit` | audit log (approvers) |
+| | `/v1/approvals`, `/v1/admin/...` | preferred for new integrations, see above |
 | GET | `/api/status` | queue, workers, approvals, today's counters (monitor) |
 
 OpenAPI docs at `/docs`.
@@ -146,7 +196,7 @@ pip install -e ".[test]" && pytest
 
 ## Status and roadmap
 
-Version 1.0. The pattern runs in daily production at a small online retailer; this repository is a clean reimplementation with a fictional company. Next: engine adapters for SAP Generative AI Hub, Azure OpenAI and Amazon Bedrock; process isolation per worker (separate OS user or container); Kubernetes manifests; skill lifecycle tooling. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Version 1.2: separate gateway service with signed job tickets, YAML connectors for REST/OData, the approval gate and admin tools in the REST API. The pattern runs in daily production at a small online retailer; this repository is a clean reimplementation with a fictional company. Next: engine adapters for SAP Generative AI Hub, Azure OpenAI and Amazon Bedrock; vault adapters (Azure Key Vault, SAP Credential Store, HashiCorp Vault); token exchange on behalf of the person in YAML connectors; Kubernetes manifests; skill lifecycle tooling. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Contact
 

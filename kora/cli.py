@@ -1,4 +1,4 @@
-"""Command line: kora serve | ask | status | approvals | approve | reject | mcp | check"""
+"""Command line: kora serve | gateway | ask | status | approvals | approve | reject | mcp | check"""
 from __future__ import annotations
 import argparse, json, os, sys
 import httpx
@@ -16,6 +16,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(prog="kora", description="KORA command line")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("serve", help="run API, pool, scheduler and monitor")
+    sub.add_parser("gateway", help="run the gateway service, the only process with system credentials")
     sub.add_parser("mcp", help="run the MCP server on stdio")
     sub.add_parser("check", help="validate kora.yaml, roles, skills and gateways")
     a = sub.add_parser("ask", help="ask KORA and wait for the answer"); a.add_argument("text"); a.add_argument("--conversation", type=int)
@@ -28,13 +29,17 @@ def main(argv=None):
 
     if args.cmd == "serve":
         from .server import main as serve; serve(); return
+    if args.cmd == "gateway":
+        from .gateway_server import main as gw; gw(); return
     if args.cmd == "mcp":
         from .mcp_server import main as mcp; mcp(); return
     if args.cmd == "check":
         from . import config
         from .runtime import Kora
         cfg = config.load(); k = Kora(cfg)
+        from . import gateway as g
         print(f"company: {cfg.company}\nengine:  {cfg.engine}\nskills:  {', '.join(k.skills)}")
+        print(f"gateways: {g.BACKEND.kind}" + (f" ({cfg.gateway_url})" if cfg.gateway_url else "") + f", {len(g.BACKEND.catalog())} commands")
         for r, spec in cfg.roles.items():
             missing = [s for s in spec.get("skills", []) if s not in k.skills]
             print(f"role {r}: {spec.get('skills')}" + (f"  UNKNOWN: {missing}" if missing else ""))

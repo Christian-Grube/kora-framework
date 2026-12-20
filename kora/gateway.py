@@ -6,6 +6,12 @@ its job number. The gateway loads the identity from the job in the store, checks
 profile, applies the data scope, writes the audit record and calls the system with credentials the
 worker never sees. Draft commands do not change anything: they create an approval; the change is
 applied only after a human approves.
+
+Two ways to run gateways:
+  local   gateways are loaded into the KORA process (development, small installations)
+  remote  gateways run in their own service (kora gateway), the only place that holds system
+          credentials. The core sends a signed, short-lived job ticket with every call; the service
+          checks it and enforces the skill's commands and levels a second time. See gateway_server.py.
 """
 from __future__ import annotations
 import hashlib, hmac, importlib.util, inspect, json, os, sys, threading, time
@@ -73,6 +79,10 @@ def load_gateways(folder: Path) -> dict[str, Gateway]:
         mod = importlib.util.module_from_spec(spec)
         sys.modules[spec.name] = mod
         spec.loader.exec_module(mod)
+    from .connectors import load_connector          # declarative REST/OData gateways
+    for p in sorted([*folder.glob("*.yaml"), *folder.glob("*.yml")]):
+        if not p.name.startswith("_"):
+            load_connector(p)
     return REGISTRY
 
 
@@ -91,24 +101,127 @@ def from_tool_name(name: str) -> str:
     return name.replace("__", ".")
 
 
-def tool_spec(full: str) -> dict:
-    gw, cmd = find(full)
-    props, req = {}, []
-    for k, v in cmd.params.items():
-        spec = dict(v) if isinstance(v, dict) else {"type": v}
-        if spec.pop("required", False):
-            req.append(k)
-        props[k] = spec
-    return {"name": tool_name(full), "description": f"[{cmd.level}] {cmd.description}",
-            "input_schema": {"type": "object", "properties": props, "required": req}}
-
-
 class GatewayError(Exception):
     pass
 
 
+LEVELS = ("read", "draft", "act")
+
+
+def local_catalog() -> dict[str, dict]:
+    """What the loaded gateways offer: level, description, parameters. No functions, no secrets."""
+    out = {}
+    for g in REGISTRY.values():
+        for c in g.commands.values():
+            accepts = sorted(set(inspect.signature(c.fn).parameters) - {"ctx"}) if not getattr(c.fn, "accepts", None) else list(c.fn.accepts)
+            out[f"{g.name}.{c.name}"] = {"level": c.level, "description": c.description, "params": c.params,
+                                         "accepts": accepts, "applies": c.apply is not None}
+    return out
+
+
+def run_local(claims: dict, full: str, args: dict, store=None) -> Any:
+    """Execute one command in this process. Used by the local backend and by the gateway service."""
+    gw, cmd = find(full)
+    ctx = Context(job=claims["job"], user=claims["user"], roles=claims.get("roles", []), scope=claims.get("scope", {}),
+                  skill=claims["skill"], store=store)
+    return cmd.fn(ctx, **args)
+
+
+def apply_local(full: str, payload: dict) -> Any:
+    gw, cmd = find(full)
+    return cmd.apply(payload) if cmd.apply else {"note": "approved, nothing to apply"}
+
+
+class LocalBackend:
+    kind = "local"
+
+    def catalog(self) -> dict:
+        return local_catalog()
+
+    def call(self, claims: dict, full: str, args: dict, store=None) -> Any:
+        return run_local(claims, full, args, store)
+
+    def apply(self, full: str, payload: dict, approval: int, by: str) -> Any:
+        return apply_local(full, payload)
+
+
+class RemoteBackend:
+    """Talks to the gateway service. Holds the ticket signing secret, no system credential."""
+    kind = "remote"
+
+    def __init__(self, url: str, secret: bytes, client=None, ttl: int = 660):
+        import httpx
+        self.url, self.secret, self.ttl = url.rstrip("/"), secret, ttl
+        self.http = client or httpx.Client(base_url=self.url, timeout=120)
+        self._catalog: dict | None = None
+
+    def _post(self, path: str, body: dict) -> Any:
+        r = self.http.post(path, json=body)
+        if r.status_code >= 400:
+            try:
+                detail = r.json().get("detail")
+            except ValueError:
+                detail = r.text[:300]
+            raise GatewayError(f"gateway service: {detail}")
+        return r.json()
+
+    def catalog(self, wait: float = 0) -> dict:
+        if self._catalog is None:
+            from .ticket import sign
+            end = time.time() + wait
+            while True:
+                try:
+                    r = self.http.get("/v1/catalog", headers={"X-KORA-Ticket": sign({"kind": "catalog"}, self.secret, 60)})
+                    r.raise_for_status()
+                    self._catalog = r.json()
+                    break
+                except Exception as e:                        # service still starting
+                    if time.time() >= end:
+                        raise GatewayError(f"gateway service at {self.url} not reachable: {e}")
+                    time.sleep(1)
+        return self._catalog
+
+    def call(self, claims: dict, full: str, args: dict, store=None) -> Any:
+        from .ticket import sign
+        t = sign({**claims, "kind": "job"}, self.secret, self.ttl)
+        return self._post("/v1/call", {"ticket": t, "command": full, "args": args})["result"]
+
+    def apply(self, full: str, payload: dict, approval: int, by: str) -> Any:
+        from .ticket import sign
+        t = sign({"kind": "apply", "command": full, "payload": payload, "approval": approval, "by": by}, self.secret, 60)
+        return self._post("/v1/apply", {"ticket": t})["result"]
+
+
+BACKEND: LocalBackend | RemoteBackend = LocalBackend()
+
+
+def use(backend) -> None:
+    global BACKEND
+    BACKEND = backend
+
+
+def command_spec(full: str) -> dict:
+    spec = BACKEND.catalog().get(full)
+    if spec is None:
+        raise KeyError(f"unknown gateway command {full}")
+    return spec
+
+
+def tool_spec(full: str) -> dict:
+    c = command_spec(full)
+    props, req = {}, []
+    for k, v in (c.get("params") or {}).items():
+        spec = dict(v) if isinstance(v, dict) else {"type": v}
+        if spec.pop("required", False):
+            req.append(k)
+        props[k] = spec
+    return {"name": tool_name(full), "description": f"[{c['level']}] {c['description']}",
+            "input_schema": {"type": "object", "properties": props, "required": req}}
+
+
 def invoke(store, skills: dict, job_id: int, full: str, args: dict | None = None) -> Any:
-    """Called on behalf of a worker. The worker supplies nothing but job number, command and arguments."""
+    """Called on behalf of a worker. The worker supplies nothing but job number, command and arguments.
+    Identity, scope and allowed commands come from the job in the store."""
     job = store.job(job_id)
     if not job or job["status"] != "running":
         raise GatewayError(f"job {job_id} is not running")
@@ -116,24 +229,25 @@ def invoke(store, skills: dict, job_id: int, full: str, args: dict | None = None
     if full not in skill.gateway_commands and full != skill.precheck:
         store.audit(user=job["user"], job=job_id, skill=skill.name, kind="gateway.denied", command=full)
         raise GatewayError(f"skill {skill.name} may not call {full}")
-    gw, cmd = find(full)
-    if not skill.allows(cmd.level):
-        store.audit(user=job["user"], job=job_id, skill=skill.name, kind="gateway.denied", command=full, level=cmd.level)
-        raise GatewayError(f"profile {skill.permission} does not allow {cmd.level} command {full}")
-    ctx = Context(job=job_id, user=job["user"], roles=job["roles"], scope=job["scope"], skill=skill.name, store=store)
-    args = args or {}
-    accepted = set(inspect.signature(cmd.fn).parameters) - {"ctx"}
-    clean = {k: v for k, v in args.items() if k in accepted}
-    result = cmd.fn(ctx, **clean)
-    if cmd.level == "draft":
+    spec = command_spec(full)
+    if not skill.allows(spec["level"]):
+        store.audit(user=job["user"], job=job_id, skill=skill.name, kind="gateway.denied", command=full, level=spec["level"])
+        raise GatewayError(f"profile {skill.permission} does not allow {spec['level']} command {full}")
+    clean = {k: v for k, v in (args or {}).items() if k in set(spec.get("accepts") or [])}
+    claims = {"job": job_id, "user": job["user"], "roles": job["roles"], "scope": job["scope"], "skill": skill.name,
+              "commands": skill.gateway_commands + ([skill.precheck] if skill.precheck else []),
+              "levels": [lv for lv in LEVELS if skill.allows(lv)]}
+    result = BACKEND.call(claims, full, clean, store)
+    if spec["level"] == "draft":
         if not isinstance(result, dict) or "summary" not in result:
             raise GatewayError(f"draft command {full} must return {{'summary': ..., 'payload': ...}}")
-        aid = store.add_approval(job=job_id, user=job["user"], gateway=gw.name, command=cmd.name,
+        gname, _, cname = full.partition(".")
+        aid = store.add_approval(job=job_id, user=job["user"], gateway=gname, command=cname,
                                  summary=result["summary"], payload=result.get("payload", {}))
         result = {"approval": aid, "status": "waiting for human approval", "summary": result["summary"]}
         notify("approval.created", approval_view(store.approval(aid)))
     store.audit(user=job["user"], job=job_id, skill=skill.name, kind="gateway.call", command=full,
-                args=clean, scope=job["scope"], level=cmd.level)
+                args=clean, scope=job["scope"], level=spec["level"], backend=BACKEND.kind)
     return result
 
 
@@ -186,8 +300,7 @@ def decide(store, aid: int, decided_by: str, decision: str, note: str | None = N
         store.audit(user=decided_by, job=a["job"], skill=None, kind="approval.rejected", approval=aid, note=note, via=via)
         result = None
     else:
-        gw, cmd = find(f"{a['gateway']}.{a['command']}")
-        result = cmd.apply(a["payload"]) if cmd.apply else {"note": "approved, nothing to apply"}
+        result = BACKEND.apply(f"{a['gateway']}.{a['command']}", a["payload"], aid, decided_by)
         store.x("UPDATE approvals SET status='applied', decided_by=?, decided=?, result=?, note=? WHERE id=?",
                 (decided_by, time.time(), json.dumps(result, default=str), note, aid))
         store.audit(user=decided_by, job=a["job"], skill=None, kind="approval.applied", approval=aid,
