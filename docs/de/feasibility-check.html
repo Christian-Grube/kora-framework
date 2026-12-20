@@ -18,7 +18,7 @@
 </div></nav>
 
 <main class="doc">
-<div class="eyebrow">Machbarkeitscheck · Version 1.0</div>
+<div class="eyebrow">Machbarkeitscheck · Version 1.1 · für KORA 1.4</div>
 <h1>Kann Ihr Unternehmen KORA betreiben?</h1>
 <p class="lead">Diese Seite richtet sich an zwei Leser: an ein Plattform- oder Architekturteam und an einen KI-Assistenten, der KORA für ein Unternehmen bewerten soll. Gehen Sie die neun Fähigkeiten unten der Reihe nach durch. Entscheiden Sie für jede, ob sie <b>verfügbar</b> oder <b>unklar</b> ist oder <b>fehlt</b>, und halten Sie den Beleg fest.</p>
 
@@ -34,45 +34,55 @@
 <p><b>Prüfen:</b> API-Dokumentation der internen KI-Plattform; ein Testaufruf mit einer Tool-Definition, der eine Antwort vom Typ <code>tool_use</code> oder <code>function_call</code> zurückgibt.</p>
 <p><b>Beispiele:</b> SAP Generative AI Hub (SAP AI Core), Azure OpenAI, Amazon Bedrock, Google Vertex AI, Anthropic API.</p>
 <p><b>Falls nicht vorhanden:</b> KORA kann keine Worker betreiben. Ein reiner Chat-Assistent ohne API kann trotzdem als Frontend dienen (siehe C8) oder das Konzept prüfen, aber keine Jobs ausführen.</p>
+<p class="today"><b>KORA 1.4 heute:</b> Claude mit Tool Calling über die Anthropic API, Amazon Bedrock, Google Cloud Vertex AI oder Microsoft Foundry (<code>engine:</code> in <code>kora.yaml</code>). Engines für andere Modellfamilien, etwa Modelle über Azure OpenAI oder den SAP Generative AI Hub, gibt es noch nicht.</p>
 
 <h3>C2 · Container-Laufzeit mit Zeitsteuerung (erforderlich)</h3>
 <p><b>Frage:</b> Gibt es eine verwaltete Umgebung, in der Container laufen können, kurzlebige Jobs bei Bedarf gestartet und Jobs nach Zeitplan ausgeführt werden können?</p>
 <p><b>Prüfen:</b> Kubernetes-Namespace oder etwas Gleichwertiges; die Berechtigung, Deployments, Jobs und CronJobs anzulegen; ein Autoscaler.</p>
 <p><b>Beispiele:</b> SAP BTP Kyma Runtime, AKS, EKS, GKE, OpenShift; für einen Piloten genügt eine einzelne VM mit Docker.</p>
 <p><b>Falls nicht vorhanden:</b> Für einen Piloten mit wenigen Workern reicht eine einzelne VM.</p>
+<p class="today"><b>KORA 1.4 heute:</b> Zwei Container mit Docker Compose (Kern und Gateway-Dienst), Scheduler und Worker-Pool im Kern. Kubernetes-Manifeste und Beispiele für Autoscaling liegen noch nicht bei; für einen Pilot reicht eine VM.</p>
 
 <h3>C3 · Speicher für die Job Queue (erforderlich)</h3>
 <p><b>Frage:</b> Gibt es eine Datenbank, die Orchestrator und Worker gemeinsam nutzen können?</p>
 <p><b>Beispiele:</b> SAP HANA Cloud, PostgreSQL, Redis; SQLite für einen Piloten auf einem einzelnen Knoten.</p>
+<p class="today"><b>KORA 1.4 heute:</b> SQLite im WAL-Modus auf einem Knoten. Eine gemeinsame Datenbank wie PostgreSQL für mehrere Kern-Instanzen gibt es noch nicht. <code>kora bench</code> misst, was Warteschlange und Pool unter Last hinzufügen.</p>
 
 <h3>C4 · Eine technische Identität je Skill (erforderlich für den Produktivbetrieb)</h3>
 <p><b>Frage:</b> Kann jeder Skill unter einem eigenen Service-Account mit eigenem, minimalem Zugriff auf die Geschäftssysteme laufen, ohne dass das Modell jemals Zugangsdaten sieht?</p>
 <p><b>Prüfen:</b> Service-Accounts oder Workload Identities; ein Secrets- oder Destination-Dienst (zum Beispiel der SAP BTP Destination Service), der Zugangsdaten in das Tool einspielt und nicht in den Modellkontext.</p>
 <p><b>Falls nicht vorhanden:</b> Pilot nur mit Lesezugriff oder auf einem Sandbox-System.</p>
+<p class="today"><b>KORA 1.4 heute:</b> Ein eigener Gateway-Dienst ist der einzige Prozess mit Zugangsdaten; für jeden Aufruf schickt der Kern ein signiertes, kurzlebiges Job-Ticket (Person, Rollen, Datenbereich, Skill, erlaubte Befehle). Die Zugangsdaten kommen aus Umgebungsvariablen; Anbindungen an Azure Key Vault, SAP Credential Store oder HashiCorp Vault gibt es noch nicht.</p>
 
 <h3>C5 · Anbindung an Geschäftssysteme (erforderlich)</h3>
 <p><b>Frage:</b> Aus welchen Systemen sollen die ersten Skills lesen, und gibt es für jedes eine API (OData, REST, MCP-Server)?</p>
 <p><b>Prüfen:</b> Liste der APIs je System und ob sich Lesezugriff getrennt vom Schreibzugriff vergeben lässt.</p>
+<p class="today"><b>KORA 1.4 heute:</b> Gateways in Python, oder REST- und OData-Systeme in YAML beschrieben. Ein Connector kann die OpenAPI-Beschreibung seines Systems nennen; <code>kora contracts</code> prüft jeden Befehl dagegen. Geschäftssysteme als MCP-Server werden als Gateway noch nicht unterstützt.</p>
 
 <h3>C6 · Kanal für menschliche Freigaben (erforderlich)</h3>
 <p><b>Frage:</b> Wo geben Menschen Entwürfe und Entscheidungen frei?</p>
 <p><b>Beispiele:</b> SAP Build Process Automation, Adaptive Cards in Microsoft Teams, eine einfache interne Webseite.</p>
+<p class="today"><b>KORA 1.4 heute:</b> Freigabe-API (REST) mit Webhook und Vier-Augen-Prinzip, dazu der Web-Monitor. Teams oder SAP Build Process Automation werden über diese API angebunden; fertige Integrationen liegen nicht bei.</p>
 
 <h3>C7 · Versioniertes Wissen (empfohlen)</h3>
 <p><b>Frage:</b> Gibt es einen Git-Dienst, den das Team für Skills und Regeln nutzen darf?</p>
 <p><b>Beispiele:</b> GitHub Enterprise, GitLab, Azure DevOps, Bitbucket. Optional: ein Vektorspeicher für große Dokumentbestände.</p>
+<p class="today"><b>KORA 1.4 heute:</b> Skills sind Ordner mit <code>SKILL.md</code>, Wissen ist Markdown, also passt jeder Git-Dienst. Ein Vektorspeicher ist nicht enthalten.</p>
 
 <h3>C8 · Frontend (empfohlen)</h3>
 <p><b>Frage:</b> Wo sprechen Menschen mit KORA?</p>
 <p><b>Optionen:</b> jeder MCP-fähige Client; ein interner Chat-Assistent, der externe Tools oder APIs aufrufen kann; Teams; ein schlanker Web-Chat. Kann der interne Assistent keine externen Tools aufrufen, lässt sich KORA trotzdem hinter einer eigenen kleinen Chat-Seite betreiben.</p>
+<p class="today"><b>KORA 1.4 heute:</b> MCP-Server, REST-API mit OpenAPI-Beschreibung, Kommandozeile und Web-Monitor.</p>
 
 <h3>C9 · Identität des Users aus dem Frontend (erforderlich bei personenbezogenen oder vertraulichen Daten)</h3>
 <p><b>Frage:</b> Schickt der Chat beim Aufruf von KORA ein Token mit, das die Person ausweist und für die eigene App-Registrierung von KORA ausgestellt ist (zum Beispiel über den On-Behalf-Of-Ablauf in Entra ID)? Oder ruft er externe Werkzeuge nur mit seinem eigenen technischen Konto auf?</p>
 <p><b>Warum es wichtig ist:</b> KORA entscheidet anhand dieses Tokens über Zulassung und Datenumfang, und die Gateways reichen es an SAP und andere Systeme weiter. Ohne Token weiß KORA nur, dass „der Chat-Assistent“ fragt.</p>
 <p><b>Falls nicht vorhanden:</b> Den Piloten auf Skills ohne personenbezogene oder vertrauliche Daten beschränken oder KORA hinter eine eigene kleine Chat-Seite mit SSO stellen, bis das Frontend User-Tokens unterstützt.</p>
+<p class="today"><b>KORA 1.4 heute:</b> OIDC-Tokens (Entra ID, SAP Cloud Identity Services, Okta, Keycloak); Verzeichnisgruppen werden zu Rollen und Datenbereich. YAML-Connectoren können Person und Freigebende als Header ans Zielsystem geben; ein Token-Tausch im Namen der Person (On-Behalf-Of) ist noch nicht gebaut.</p>
 
 <h2>Fragen zur Governance</h2>
 <ul>
+  <li>Texte aus Mails, Tickets und Dokumenten können Anweisungen an die KI enthalten. Welche Entwürfe aus solchen Quellen braucht eine zweite Person? (KORA markiert sie, siehe Abschnitt 10 des Konzepts.)</li>
   <li>Welche Modelle sind für welche Datenklassifizierungen freigegeben?</li>
   <li>Dürfen Modelleingaben personenbezogene Daten enthalten? Steht eine Maskierung zur Verfügung (zum Beispiel in der Orchestrierung des SAP Generative AI Hub)?</li>
   <li>Wer verantwortet die Budgetobergrenze für den Pool?</li>
