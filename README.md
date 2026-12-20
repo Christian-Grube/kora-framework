@@ -17,4 +17,4 @@ Concept public. The reference implementation runs in daily production at a small
 
 ## Author
 
-Created by AUTHOR_NAME. Licensed under the Apache License 2.0.
+Created by Christian Grube. Licensed under the Apache License 2.0.

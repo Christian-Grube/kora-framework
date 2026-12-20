@@ -21,4 +21,4 @@ Key ideas:
 
 ## Author
 
-- AUTHOR_NAME
+- Christian Grube
