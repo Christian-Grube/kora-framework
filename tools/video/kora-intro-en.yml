@@ -3,7 +3,7 @@ voice: Gfpl8Yo74Is0W6cPUWWT        # ElevenLabs "Max", e-learning and documentar
 footer: "KORA Framework · Run AI agents like a well-run company"
 step_label: "Step"
 of_label: "of"
-disclosure: "Narration voice generated with AI (ElevenLabs). Demo company and data are fictional."
+disclosure: "Narration voice generated with AI (ElevenLabs), not the voice of Christian Grube. Demo company and data are fictional."
 slides:
   - kind: cover
     title: "Run AI agents like a well-run company."
@@ -49,4 +49,4 @@ slides:
     title: "Open source. Apache 2.0."
     lead: "Christian Grube · kora-framework.dev · github.com/NoQuarter/kora-framework · chris@kora-framework.dev"
     visual: {type: shot, src: "{shots}/site-en.png", crop: "0 0 1872 1170"}
-    voice: "KORA is open source under the Apache licence. You will find the concept, the feasibility check and the guide at kora-framework dot dev. I'm Christian Grube, and I created KORA. Questions, or want to run a pilot? Write to me. I look forward to hearing from you."
+    voice: "KORA is open source under the Apache licence. You will find the concept, the feasibility check and the guide at kora-framework dot dev. KORA was created by Christian Grube. Questions, or want to run a pilot? Write to him at chris at kora-framework dot dev. He looks forward to hearing from you."

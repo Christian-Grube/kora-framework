@@ -152,7 +152,8 @@ def slide_html(s: dict, i: int, total: int, script: dict, work: Path) -> str:
     if kind == "cover":
         body = (f'<div class="side"><div class="kicker">Knowledge-Orchestrated Runtime for Agents</div>'
                 f'<h1>{html.escape(s["title"])}</h1><div class="lead">{html.escape(s["lead"])}</div></div>'
-                f'<img class="hero frame" src="{(DOCS / "assets/hero.webp").as_uri()}">')
+                f'<img class="hero frame" src="{(DOCS / "assets/hero.webp").as_uri()}">'
+                f'<div class="disc">{html.escape(script["disclosure"])}</div>')
         tag = "Open Source · Apache 2.0"
         right = "kora-framework.dev"
     elif kind == "cta":

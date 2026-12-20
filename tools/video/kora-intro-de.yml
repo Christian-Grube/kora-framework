@@ -3,7 +3,7 @@ voice: aduJlSmEKqbhRQAAMzV2        # ElevenLabs "Adrian", deep and convincing
 footer: "KORA Framework · KI-Agenten führen wie ein gut geführtes Unternehmen"
 step_label: "Schritt"
 of_label: "von"
-disclosure: "Sprecherstimme KI-generiert (ElevenLabs). Demo-Firma und Daten sind fiktiv."
+disclosure: "Sprecherstimme KI-generiert (ElevenLabs), nicht die Stimme von Christian Grube. Demo-Firma und Daten sind fiktiv."
 slides:
   - kind: cover
     title: "KI-Agenten führen wie ein gut geführtes Unternehmen."
@@ -49,4 +49,4 @@ slides:
     title: "Open Source. Apache 2.0."
     lead: "Christian Grube · kora-framework.dev · github.com/NoQuarter/kora-framework · chris@kora-framework.dev"
     visual: {type: shot, src: "{shots}/site-de.png", crop: "0 0 1872 1170"}
-    voice: "KORA ist Open Source unter der Apache-Lizenz. Konzept, Machbarkeitscheck und Anleitung finden Sie auf kora-framework Punkt dev. Ich bin Christian Grube und habe KORA entwickelt. Sie haben Fragen oder möchten einen Piloten starten? Schreiben Sie mir. Ich freue mich auf Ihre Nachricht."
+    voice: "KORA ist Open Source unter der Apache-Lizenz. Konzept, Machbarkeitscheck und Anleitung finden Sie auf kora-framework Punkt dev. Entwickelt hat KORA Christian Grube. Sie haben Fragen oder möchten einen Piloten starten? Schreiben Sie ihm an chris at kora-framework Punkt dev. Er freut sich auf Ihre Nachricht."
