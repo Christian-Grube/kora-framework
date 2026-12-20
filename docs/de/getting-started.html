@@ -19,94 +19,129 @@
 </div></nav>
 
 <main class="doc">
-<div class="eyebrow">Einstieg</div>
+<div class="eyebrow">Loslegen</div>
 <h1>KORA ins eigene Unternehmen bringen</h1>
-<p class="lead">KORA ist ein Architekturmuster mit Referenzimplementierung. Sie können es mit der Demo-Firma ausprobieren und dann Schritt für Schritt anpassen: Ihr Wissen, Ihre Systeme, Ihre Skills, Ihre Regeln.</p>
-<div class="hinweis"><b>Stand der Veröffentlichung.</b> Das Konzept ist öffentlich. Die Referenzimplementierung und die Demo-Firma werden für die Veröffentlichung im GitHub-Repository vorbereitet. Bis dahin können Sie mit dieser Anleitung einen Pilotbetrieb planen. Wenn Sie dem Repository folgen oder einen Stern vergeben, werden Sie benachrichtigt.</div>
+<p class="lead">Starten Sie die Demo-Firma in fünf Minuten und passen Sie KORA dann Schritt für Schritt an: Ihr Wissen, Ihre Systeme, Ihre Skills, Ihre Rollen. Alles auf dieser Seite funktioniert mit dem Code im <a href="https://github.com/NoQuarter/kora-framework">GitHub-Repository</a>.</p>
 
 <h2>Was Sie brauchen</h2>
 <ul>
-  <li>Einen Linux-Server oder eine VM mit Docker (4 Kerne und 8 GB RAM genügen für einen Pilotbetrieb) oder einen Kubernetes-Namespace.</li>
-  <li>Zugang zu einem Modell mit Tool-Nutzung: die Claude API, Claude Code oder eine KI-Plattform für Unternehmen wie SAP Generative AI Hub, Azure OpenAI oder Amazon Bedrock.</li>
-  <li>Einen Fachbereich für den Anfang, mit ein oder zwei Systemen und einer verantwortlichen Person.</li>
+  <li>Docker oder Python 3.11 und neuer.</li>
+  <li>Für echte Antworten einen Claude-API-Schlüssel. Ohne Schlüssel läuft das ganze System mit der <b>Offline-Engine</b> ganz ohne Modell. Das reicht, um jeden Teil arbeiten zu sehen.</li>
+  <li>Später für den Betrieb: Ihren Identity Provider (OIDC) und Zugang zu den Systemen, die Sie anbinden wollen.</li>
 </ul>
 
 <h2>1. Die Demo starten</h2>
 <pre class="code">git clone https://github.com/NoQuarter/kora-framework
 cd kora-framework
-cp .env.example .env          # Modellzugang, Worker-Limit
-docker compose up -d          # Orchestrator, Queue, Pool, Monitor
-docker compose exec kora kora ask "How many lava lamps are left?"</pre>
-<p>Der Monitor läuft auf Port 8080 und zeigt dasselbe Bild wie die <a href="demo.html">Live-Demo</a>: Job Queue, Worker, Approval Gate und Protokoll. Die Demo-Firma Totally Rad Trading Co. bringt einen Shop, ein Lager, eine Buchhaltung und ein Postfach mit, alles frei erfunden.</p>
+cp .env.example .env        # ANTHROPIC_API_KEY eintragen oder KORA_ENGINE=offline setzen
+docker compose up --build   # Monitor: http://localhost:8080</pre>
+<p>Oder ohne Docker:</p>
+<pre class="code">python -m venv .venv &amp;&amp; . .venv/bin/activate
+pip install -e .
+KORA_HOME=demo KORA_ENGINE=offline kora serve
+KORA_USER=robin kora ask "Show me the stock and the sales figures for August 1996"</pre>
+<p>Der Monitor zeigt dasselbe Bild wie die <a href="demo.html">Live-Demo</a>, nur echt: Fragen Sie als verschiedene Personen, sehen Sie die Worker parallel laufen und geben Sie Entwürfe am Approval Gate frei.</p>
+<table>
+  <tr><th>Ausprobieren als</th><th>Rollen</th><th>Was Sie sehen</th></tr>
+  <tr><td><code>alex</code></td><td>staff</td><td>Lagerbestand geht, Umsatzzahlen werden abgelehnt, bevor ein Worker startet</td></tr>
+  <tr><td><code>sam</code></td><td>sales</td><td>ein Angebot wird entworfen und wartet am Approval Gate</td></tr>
+  <tr><td><code>robin</code></td><td>finance, manager</td><td>Zahlen für alle Regionen, darf Entwürfe freigeben</td></tr>
+  <tr><td><code>jo</code></td><td>finance west</td><td>dieselbe Frage liefert nur die Region West</td></tr>
+</table>
 
-<h2>2. Das Unternehmen in der Knowledge Base beschreiben</h2>
-<p>Die Knowledge Base ist ein Ordner mit Markdown-Dateien unter Versionsverwaltung. Fangen Sie klein an:</p>
-<pre class="code">knowledge/
-  company.md        wer Sie sind, Produkte, Kunden, Tonalität
-  rules.md          Preise, Margen, Fristen, was eine Freigabe braucht
-  glossary.md       Ihre Begriffe und Abkürzungen
-skills/
-  ...               ein Ordner je Skill, siehe Schritt 4</pre>
-<p>Schreiben Sie Regeln so, wie Sie eine neue Kollegin oder einen neuen Kollegen einweisen würden. Jeder Worker liest nur, was sein Skill unter <code>knowledge</code> aufführt. Eine hier geänderte Regel erreicht deshalb sofort jeden Skill, der sie nutzt.</p>
+<h2>2. Ein eigenes Projekt anlegen</h2>
+<p>Ein KORA-Projekt ist ein Ordner. Kopieren Sie <code>demo/</code> und lassen Sie <code>KORA_HOME</code> darauf zeigen.</p>
+<pre class="code">meine-firma/
+  kora.yaml          Engine, Modelle, Pool-Grenzen, Anmeldung, Zeitplan
+  roles.yaml         Verzeichnisgruppe -> KORA-Rolle -> Skills
+  knowledge/*.md     Firma, Regeln, Glossar
+  skills/*/SKILL.md  ein Ordner je Skill
+  gateways/*.py      ein Modul je angebundenem System</pre>
+<p>Mit <code>KORA_HOME=meine-firma kora check</code> prüfen Sie Skills, Rollen und Gateways.</p>
 
 <h2>3. Systeme über Gateways anbinden</h2>
-<p>Jedes System bekommt genau ein Gateway: ein kleines Programm mit einer festen Liste von Befehlen oder einen vorhandenen MCP-Server mit Freigabeliste. Das Gateway verwahrt die Zugangsdaten, die Worker nie.</p>
-<pre class="code"># gateways/erp.yaml
-name: erp
-auth: oauth-on-behalf-of       # oder: api-key, basic, database
-secret: vault://kora/erp
-commands:
-  orders.list:  read
-  stock.get:    read
-  quote.draft:  draft          # legt einen Entwurf an, versendet nie</pre>
-<p>Systeme mit Single Sign-on (SSO) werden im Namen der Person aufgerufen, die gefragt hat. Systeme mit Basic Auth oder API-Schlüssel nutzen ein technisches Konto aus dem Tresor, und das Gateway filtert, was jede Person sehen darf. Details in <a href="concept.html#access">Abschnitt 9 des Konzepts</a>.</p>
+<p>Ein Gateway ist ein kleines Python-Modul mit einer festen Liste von Befehlen. Der Worker kann nur diese Befehle aufrufen und sieht nie Zugangsdaten oder Identitäten. Das Gateway holt die Identität der Person aus dem Job, wendet den Datenumfang an, schreibt das Audit-Protokoll und ruft das System auf.</p>
+<pre class="code">from kora.gateway import Gateway
+erp = Gateway("erp", "Umsatz und Aufträge aus dem ERP")
+
+@erp.command("sales.by_month", "read", "Umsatz eines Monats (JJJJ-MM).",
+             params={"month": {"type": "string", "required": True}})
+def sales_by_month(ctx, month):
+    token = ctx.secret("ERP_TOKEN")          # aus Umgebung oder Tresor, nie vom Modell
+    region = ctx.scope.get("region")         # aus der Rolle der Person
+    ...                                      # System aufrufen, nach Region filtern
+    return {"month": month, "revenue": 48230.0}
+
+@erp.command("quote.draft", "draft", "Angebot entwerfen. Es wird nichts versendet.")
+def quote_draft(ctx, customer, amount):
+    return {"summary": f"Angebot für {customer}", "payload": {"customer": customer, "amount": amount}}
+
+@erp.on_approve("quote.draft")
+def quote_send(payload):                     # läuft erst nach Freigabe durch einen Menschen
+    ...</pre>
+<p>Systeme mit SSO werden im Namen der Person aufgerufen (bei SAP über eine BTP-Destination mit Principal Propagation). Systeme mit Basic Auth oder API-Schlüssel nutzen ein technisches Konto aus Ihrem Tresor, und das Gateway filtert nach dem Datenumfang der Person. Siehe <a href="concept.html#sap">Konzept 9.7</a>.</p>
 
 <h2>4. Den ersten Skill schreiben</h2>
-<p>Ein Skill ist ein Ordner mit einer Datei <code>SKILL.md</code>. Der Kopfteil legt Modell und Rechte fest, der Text darunter ist die Anweisung.</p>
 <pre class="code">---
 name: sales-report
-description: Revenue, orders and top products for a period.
+description: Umsatz und Aufträge eines Monats. Finanzzahlen.
 model: sonnet
-permission: read
-gateway: erp
-commands: [orders.list]
+permission: read            # read | draft | act
+gateways:
+  erp: [sales.by_month]
 knowledge: [rules.md]
-precheck: none
+precheck: null              # z. B. mailbox.inbox.count: 0 heißt gar kein KI-Aufruf
 ---
-Berichte Umsatz und Bestellungen für den angefragten Zeitraum.
-Vergleiche mit dem Vorzeitraum. Nenne die drei besten Produkte.</pre>
-<p>Beginnen Sie mit Skills, die nur lesen. Nehmen Sie <code>draft</code>-Skills hinzu, sobald die Mitarbeitenden den Antworten vertrauen, und lassen Sie alles mit Wirkung nach außen hinter dem Approval Gate.</p>
+Berichte Umsatz und Aufträge für den angefragten Monat. Nenne die drei stärksten Produkte.</pre>
+<p>Beginnen Sie mit Skills, die nur lesen. <code>draft</code>-Skills kommen dazu, sobald die Antworten Vertrauen haben. Alles mit Wirkung nach außen geht über das Approval Gate.</p>
 
-<h2>5. Menschen anbinden</h2>
+<h2>5. Gruppen auf Rollen abbilden</h2>
+<pre class="code">roles:
+  finance-basic:
+    skills: [sales-report, margin-check]
+  finance-west:
+    skills: [sales-report]
+    scope: { region: from-directory }
+  manager:
+    approver: true
+    skills: [reorder-check]
+
+mapping:
+  ENTRA-Finanz-Controlling: [finance-basic]
+  ENTRA-Finanz-West:        [finance-west]
+  ENTRA-Fuehrungskraefte:   [manager]</pre>
+
+<h2>6. Single Sign-on einschalten</h2>
+<pre class="code">auth:
+  mode: oidc
+  issuer: https://login.microsoftonline.com/&lt;tenant-id&gt;/v2.0
+  jwks_url: https://login.microsoftonline.com/&lt;tenant-id&gt;/discovery/v2.0/keys
+  audience: api://kora
+  user_claim: preferred_username
+  groups_claim: groups</pre>
+<p>Registrieren Sie KORA als Anwendung in Ihrem Identity Provider. Frontends rufen die API mit einem Token für diese Anwendung auf, ausgestellt im Namen der Person (On-Behalf-Of). Siehe <a href="concept.html#access">Konzept, Kapitel 9</a>.</p>
+
+<h2>7. Menschen anbinden</h2>
 <ul>
-  <li><b>MCP:</b> Registrieren Sie den KORA-MCP-Server in Claude Code, Claude Desktop oder einem anderen MCP-Client. Die Anmeldung läuft über Ihren Identity Provider.</li>
-  <li><b>Chat:</b> Teams, Slack oder ein Webportal über einen kleinen Adapter.</li>
-  <li><b>Monitor:</b> eine reine Leseansicht von Job Queue, Workern, Approval Gate und Protokoll für die Personen, die KORA betreiben.</li>
+  <li><b>MCP:</b> KORA in Claude Code, Claude Desktop oder einem anderen MCP-Client eintragen: <code>{"command": "kora", "args": ["mcp"], "env": {"KORA_URL": "...", "KORA_TOKEN": "..."}}</code></li>
+  <li><b>Chat oder Portal:</b> <code>POST /api/ask</code> mit dem Token des Users aufrufen.</li>
+  <li><b>Kommandozeile:</b> <code>kora ask</code>, <code>kora approvals</code>, <code>kora approve 12</code>.</li>
+  <li><b>Monitor:</b> <code>http://&lt;host&gt;:8080</code> zeigt Queue, Worker, Freigaben und Protokoll.</li>
 </ul>
 
-<h2>6. Grenzen und Freigaben festlegen</h2>
-<pre class="code"># kora.yaml
-pool:
-  max_workers: 4
-  max_per_model: { opus: 1 }
-approval:
-  inbox: teams://channel/kora-approvals
-  required_for: [draft, act, finance]
-schedule:
-  - "*/10 * * * *  customer-mail"     # zuerst der Pre-Check, null Tokens, wenn nichts zu tun ist</pre>
+<h2>8. Pilot fahren und messen</h2>
+<p>Wählen Sie einen Bereich für vier bis sechs Wochen. Messen Sie die Antwortzeit, den Anteil der Entwürfe, die ohne Änderung freigegeben werden, die Tokens je Job (im Monitor und unter <code>/api/status</code>), den Anteil zeitgesteuerter Läufe ohne Tokenverbrauch und die abgelehnten Anfragen. In großen Unternehmen lohnt sich vorher der <a href="feasibility-check.html">Umsetzbarkeits-Check</a>.</p>
 
-<h2>7. Pilotbetrieb fahren und messen</h2>
-<p>Wählen Sie einen Bereich für vier bis sechs Wochen. Messen Sie die Antwortzeit, den Anteil der ohne Änderung freigegebenen Entwürfe, die offenen Vorgänge, die Tokens je Job und den Anteil der geplanten Läufe, die mit null Tokens endeten. Nehmen Sie dann den nächsten Skill hinzu. In einer großen Organisation können Sie mit dem <a href="feasibility-check.html">Machbarkeitscheck</a> zuerst Ihre interne KI die Plattform bewerten lassen.</p>
-
-<h2>Checkliste für die Anpassung</h2>
+<h2>Checkliste zum Anpassen</h2>
 <table>
-  <tr><th>Frage</th><th>Wo sie entschieden wird</th></tr>
-  <tr><td>Welches Modell darf eine Aufgabe nutzen?</td><td><code>model</code> im Skill</td></tr>
-  <tr><td>Wer darf einen Skill nutzen?</td><td>KORA-Rollen (Bündel von Skills), abgebildet auf Verzeichnisgruppen, siehe <a href="concept.html#access">Konzept 9.2</a></td></tr>
-  <tr><td>Was darf ein Skill verändern?</td><td>Profil unter <code>permission</code> und die Befehlsliste des Gateways</td></tr>
-  <tr><td>Welche Daten sieht eine Person?</td><td>Filter im Gateway oder die eigenen Rechte des Systems über On-Behalf-Of</td></tr>
-  <tr><td>Was braucht einen Menschen?</td><td><code>approval.required_for</code></td></tr>
-  <tr><td>Wie viel läuft parallel?</td><td><code>pool.max_workers</code></td></tr>
+  <tr><th>Frage</th><th>Wo es entschieden wird</th></tr>
+  <tr><td>Welches Modell nutzt eine Aufgabe?</td><td><code>model</code> im Skill, Modell-IDs in <code>kora.yaml</code></td></tr>
+  <tr><td>Wer darf einen Skill nutzen?</td><td>KORA-Rollen in <code>roles.yaml</code>, abgebildet auf Verzeichnisgruppen</td></tr>
+  <tr><td>Was darf ein Skill ändern?</td><td><code>permission</code> im Skill und die Stufe jedes Gateway-Befehls</td></tr>
+  <tr><td>Welche Daten sieht eine Person?</td><td>das System selbst bei weitergereichtem User, sonst <code>scope</code> in der Rolle und der Filter im Gateway</td></tr>
+  <tr><td>Was braucht einen Menschen?</td><td>jeder <code>draft</code>-Befehl; die Änderung läuft in <code>on_approve</code></td></tr>
+  <tr><td>Wie viel läuft parallel?</td><td><code>pool.max_workers</code> und <code>pool.max_per_model</code></td></tr>
+  <tr><td>Wer hat was getan?</td><td>das Audit-Protokoll: <code>/api/audit</code></td></tr>
 </table>
 </main>
 

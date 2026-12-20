@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use KORA, please cite it as below."
+title: "KORA Framework: Knowledge-Orchestrated Runtime for Agents"
+authors:
+  - family-names: Grube
+    given-names: Christian
+version: 0.1.0
+date-released: 2026-12-20
+license: Apache-2.0
+url: "https://kora-framework.dev"
+repository-code: "https://github.com/NoQuarter/kora-framework"
+keywords: [ai-agents, agent-orchestration, multi-agent, agent-skills, llm, mcp, human-in-the-loop, enterprise-ai, rbac, sap-btp]

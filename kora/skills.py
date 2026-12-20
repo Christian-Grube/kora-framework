@@ -1,0 +1,52 @@
+"""Skills: folders with a SKILL.md (YAML front matter + instruction)."""
+from __future__ import annotations
+from dataclasses import dataclass, field
+from pathlib import Path
+import yaml
+
+PROFILES = {"read": {"read"}, "draft": {"read", "draft"}, "act": {"read", "draft", "act"}}
+
+
+@dataclass
+class Skill:
+    name: str
+    description: str
+    instruction: str
+    model: str = "sonnet"
+    permission: str = "read"
+    gateway_commands: list = field(default_factory=list)     # ["warehouse.stock.list", ...]
+    knowledge: list = field(default_factory=list)
+    precheck: str | None = None                              # gateway command returning a count
+    activity: str = ""
+    keywords: list = field(default_factory=list)              # used by the offline engine only
+    path: Path | None = None
+
+    def allows(self, level: str) -> bool:
+        return level in PROFILES.get(self.permission, set())
+
+
+def parse(path: Path) -> Skill:
+    text = path.read_text()
+    if not text.startswith("---"):
+        raise ValueError(f"{path}: SKILL.md must start with YAML front matter")
+    _, head, body = text.split("---", 2)
+    meta = yaml.safe_load(head) or {}
+    cmds = []
+    for gw, names in (meta.get("gateways") or {}).items():
+        cmds += [f"{gw}.{n}" for n in names]
+    return Skill(
+        name=meta["name"], description=meta.get("description", ""), instruction=body.strip(),
+        model=meta.get("model", "sonnet"), permission=meta.get("permission", "read"),
+        gateway_commands=cmds, knowledge=meta.get("knowledge", []) or [], precheck=meta.get("precheck"),
+        activity=meta.get("activity", ""), keywords=meta.get("keywords", []) or [], path=path,
+    )
+
+
+def load_all(skills_dir: Path) -> dict[str, Skill]:
+    out = {}
+    for p in sorted(skills_dir.glob("*/SKILL.md")):
+        s = parse(p)
+        if s.permission not in PROFILES:
+            raise ValueError(f"{p}: unknown permission profile {s.permission!r}")
+        out[s.name] = s
+    return out

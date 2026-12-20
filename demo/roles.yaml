@@ -1,0 +1,23 @@
+# Directory group -> KORA role -> skills. One file answers "who may do what". Changes need approval.
+roles:
+  staff:
+    skills: [stock-keeper, customer-mail]
+  sales:
+    skills: [stock-keeper, customer-mail, quote-writer, margin-check]
+  finance-basic:
+    skills: [sales-report, margin-check, stock-keeper]
+  finance-west:
+    skills: [sales-report]
+    scope: { region: from-directory }     # taken from the user's directory attribute "region"
+  manager:
+    approver: true
+    skills: [reorder-check]
+  ops-scheduler:                          # technical identity of the scheduler
+    skills: [customer-mail, reorder-check]
+
+mapping:                                  # groups from Entra ID, SAP Cloud Identity Services, Okta, Keycloak ...
+  TR-Staff:        [staff]
+  TR-Sales:        [sales]
+  TR-Finance:      [finance-basic]
+  TR-Finance-West: [finance-west]
+  TR-Managers:     [manager]

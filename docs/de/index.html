@@ -244,17 +244,21 @@ Du bist der Worker für Kundenmails. …</pre>
   <div class="eyebrow">Praxiserprobt</div>
   <h2>Entstanden in einem echten Betrieb, nicht in einer Demo.</h2>
   <p class="lead">KORA begann als Backoffice eines kleinen Onlinehändlers: Bestellungen, Kundenmails, Lieferanten, Buchhaltung, Lager, Veranstaltungen. Zehn geplante Jobs und ein Dutzend Skills laufen jeden Tag. Die meisten geplanten Läufe finden nichts zu tun und kosten nichts. Fragen aus dem Terminal laufen parallel auf dem Server, während der Entwickler weiterbaut.</p>
-  <p class="muted" style="margin-top:16px">Für die Open-Source-Veröffentlichung kommt KORA mit einem fiktiven Demo-Unternehmen samt eigenem Shop, Lager und Buchhaltung. So sehen Sie jeden Teil in Aktion, ganz ohne echte Daten.</p>
+  <p class="muted" style="margin-top:16px">Die Open-Source-Fassung kommt mit einem fiktiven Demo-Unternehmen samt Lager, Shop, Buchhaltung, Postfach und Einkauf. So sehen Sie jeden Teil in Aktion, ganz ohne echte Daten und sogar ohne API-Schlüssel.</p>
 </div></section>
 
 <section id="start"><div class="wrap">
   <div class="eyebrow">Mitmachen</div>
   <h2>Open Source, in einer frühen Phase und offen für Praktiker.</h2>
-  <p class="lead">Das Konzept ist öffentlich. Die Referenzimplementierung und das Demo-Unternehmen werden für die Veröffentlichung auf GitHub vorbereitet. Wenn Sie Agenten in einer echten Organisation betreiben, ist Ihre Erfahrung der wertvollste Beitrag.</p>
+  <p class="lead">Konzept, Code und Demo-Unternehmen liegen auf GitHub unter der Apache-2.0-Lizenz. Die Demo läuft in fünf Minuten, mit der Offline-Engine sogar ohne API-Schlüssel. Wenn Sie Agenten in einer echten Organisation betreiben, ist Ihre Erfahrung der wertvollste Beitrag.</p>
+  <pre class="code" style="margin-top:20px">git clone https://github.com/NoQuarter/kora-framework
+cd kora-framework &amp;&amp; cp .env.example .env
+docker compose up --build     # http://localhost:8080</pre><p style="display:none"></p>
   <div class="cta">
     <a class="btn primary" href="concept.html">Das ganze Konzept lesen</a>
     <a class="btn" href="feasibility-check.html">Machbarkeitscheck starten</a>
-    <a class="btn" href="https://github.com/NoQuarter/kora-framework">GitHub (in Kürze)</a>
+    <a class="btn primary" href="getting-started.html">Loslegen</a>
+    <a class="btn" href="https://github.com/NoQuarter/kora-framework">Code auf GitHub</a>
   </div>
 </div></section>
 

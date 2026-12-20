@@ -1,92 +1,126 @@
 <main class="doc">
 <div class="eyebrow">Get started</div>
 <h1>Bring KORA into your company</h1>
-<p class="lead">KORA is a pattern with a reference implementation. You can try it with the demo company, then adapt it step by step: your knowledge, your systems, your skills, your rules.</p>
-<div class="hinweis"><b>Release status.</b> The concept is public. The reference implementation and the demo company are being prepared for release in the GitHub repository. Until then, use this guide to plan a pilot; watch or star the repository to be notified.</div>
+<p class="lead">Run the demo company in five minutes, then adapt it step by step: your knowledge, your systems, your skills, your roles. Everything below works with the code in the <a href="https://github.com/NoQuarter/kora-framework">GitHub repository</a>.</p>
 
 <h2>What you need</h2>
 <ul>
-  <li>A Linux server or VM with Docker (4 cores and 8 GB RAM are enough for a pilot), or a Kubernetes namespace.</li>
-  <li>Access to a model with tool use: the Claude API, Claude Code, or an enterprise AI platform such as SAP Generative AI Hub, Azure OpenAI or Amazon Bedrock.</li>
-  <li>One business area to start with, with one or two systems and a person who owns it.</li>
+  <li>Docker, or Python 3.11 or newer.</li>
+  <li>For real answers: a Claude API key. Without a key, the <b>offline engine</b> runs the whole system without any model, which is enough to see every part move.</li>
+  <li>Later, for production: your identity provider (OIDC) and access to the systems you want to connect.</li>
 </ul>
 
 <h2>1. Run the demo</h2>
 <pre class="code">git clone https://github.com/NoQuarter/kora-framework
 cd kora-framework
-cp .env.example .env          # model access, worker limit
-docker compose up -d          # orchestrator, queue, pool, monitor
-docker compose exec kora kora ask "How many lava lamps are left?"</pre>
-<p>The monitor runs on port 8080 and shows the same picture as the <a href="demo.html">live demo</a>: queue, workers, gate and log. The demo company Totally Rad Trading Co. ships with a shop, a warehouse, books and a mailbox, all fictional.</p>
+cp .env.example .env        # add ANTHROPIC_API_KEY, or set KORA_ENGINE=offline
+docker compose up --build   # monitor: http://localhost:8080</pre>
+<p>Or without Docker:</p>
+<pre class="code">python -m venv .venv &amp;&amp; . .venv/bin/activate
+pip install -e .
+KORA_HOME=demo KORA_ENGINE=offline kora serve
+KORA_USER=robin kora ask "Show me the stock and the sales figures for August 1996"</pre>
+<p>The monitor shows the same picture as the <a href="demo.html">live demo</a>, but real: ask as different people, watch the workers run in parallel, approve drafts at the gate.</p>
+<table>
+  <tr><th>Try as</th><th>Roles</th><th>What you will see</th></tr>
+  <tr><td><code>alex</code></td><td>staff</td><td>stock works; sales figures are refused before any worker starts</td></tr>
+  <tr><td><code>sam</code></td><td>sales</td><td>a quote is drafted and waits at the approval gate</td></tr>
+  <tr><td><code>robin</code></td><td>finance, manager</td><td>figures for all regions; may approve drafts</td></tr>
+  <tr><td><code>jo</code></td><td>finance west</td><td>the same question returns region west only</td></tr>
+</table>
 
-<h2>2. Describe your company in the knowledge base</h2>
-<p>The knowledge base is a folder of Markdown files under version control. Start small:</p>
-<pre class="code">knowledge/
-  company.md        who you are, products, customers, tone
-  rules.md          prices, margins, deadlines, what needs approval
-  glossary.md       your terms and abbreviations
-skills/
-  ...               one folder per skill, see step 4</pre>
-<p>Write rules the way you would brief a new colleague. Every worker reads only what its skill lists under <code>knowledge</code>, so a rule changed here reaches every skill that uses it at once.</p>
+<h2>2. Create your own project</h2>
+<p>A KORA project is one folder. Copy <code>demo/</code> and point <code>KORA_HOME</code> to it.</p>
+<pre class="code">my-company/
+  kora.yaml          engine, models, pool limits, auth, schedule
+  roles.yaml         directory group -> KORA role -> skills
+  knowledge/*.md     company, rules, glossary
+  skills/*/SKILL.md  one folder per skill
+  gateways/*.py      one module per connected system</pre>
+<p>Run <code>KORA_HOME=my-company kora check</code> to validate skills, roles and gateways.</p>
 
 <h2>3. Connect your systems through gateways</h2>
-<p>Each system gets exactly one gateway: a small program with a fixed list of commands, or an existing MCP server with an allow list. The gateway holds the credentials; workers never do.</p>
-<pre class="code"># gateways/erp.yaml
-name: erp
-auth: oauth-on-behalf-of       # or: api-key, basic, database
-secret: vault://kora/erp
-commands:
-  orders.list:  read
-  stock.get:    read
-  quote.draft:  draft          # creates a draft, never sends</pre>
-<p>Single sign-on systems are called on behalf of the person who asked. Systems with basic auth or API keys use a technical account from the vault, and the gateway filters what each person may see. Details in <a href="concept.html#access">concept section 9</a>.</p>
+<p>A gateway is a small Python module with a fixed list of commands. The worker can only call these commands; it never sees credentials or identities. The gateway gets the identity of the person from the job, applies the data scope, writes the audit log, and calls the system.</p>
+<pre class="code">from kora.gateway import Gateway
+erp = Gateway("erp", "Sales and orders from the ERP")
+
+@erp.command("sales.by_month", "read", "Revenue for a month (YYYY-MM).",
+             params={"month": {"type": "string", "required": True}})
+def sales_by_month(ctx, month):
+    token = ctx.secret("ERP_TOKEN")          # from env or vault, never from the model
+    region = ctx.scope.get("region")         # from the person's role
+    ...                                      # call the system, filter by region
+    return {"month": month, "revenue": 48230.0}
+
+@erp.command("quote.draft", "draft", "Draft a quote. Nothing is sent.")
+def quote_draft(ctx, customer, amount):
+    return {"summary": f"Quote for {customer}", "payload": {"customer": customer, "amount": amount}}
+
+@erp.on_approve("quote.draft")
+def quote_send(payload):                     # runs only after a human approves
+    ...</pre>
+<p>Systems with single sign-on are called on behalf of the person (for SAP: a BTP destination with principal propagation). Systems with basic auth or API keys use a technical account from your vault, and the gateway filters by the person's scope. See <a href="concept.html#sap">concept 9.7</a>.</p>
 
 <h2>4. Write your first skill</h2>
-<p>A skill is a folder with a <code>SKILL.md</code>. The front matter decides model, rights and audience; the text below is the instruction.</p>
 <pre class="code">---
 name: sales-report
-description: Revenue, orders and top products for a period.
+description: Revenue and orders for a month. Financial figures.
 model: sonnet
-permission: read
-audience: [finance, management]
-gateway: erp
-commands: [orders.list]
+permission: read            # read | draft | act
+gateways:
+  erp: [sales.by_month]
 knowledge: [rules.md]
-precheck: none
+precheck: null              # e.g. mailbox.inbox.count: 0 means no AI call at all
 ---
-Report revenue and orders for the requested period.
-Compare with the previous period. Name the three best products.</pre>
-<p>Start with read-only skills. Add <code>draft</code> skills once people trust the answers, and keep anything with an external effect behind the approval gate.</p>
+Report revenue and orders for the requested month. Name the top three products.</pre>
+<p>Start with read-only skills. Add <code>draft</code> skills once people trust the answers. Anything with an external effect goes through the approval gate.</p>
 
-<h2>5. Connect people</h2>
+<h2>5. Map your groups to roles</h2>
+<pre class="code">roles:
+  finance-basic:
+    skills: [sales-report, margin-check]
+  finance-west:
+    skills: [sales-report]
+    scope: { region: from-directory }
+  manager:
+    approver: true
+    skills: [reorder-check]
+
+mapping:
+  ENTRA-Finance-Controlling: [finance-basic]
+  ENTRA-Finance-West:        [finance-west]
+  ENTRA-Managers:            [manager]</pre>
+
+<h2>6. Switch on single sign-on</h2>
+<pre class="code">auth:
+  mode: oidc
+  issuer: https://login.microsoftonline.com/&lt;tenant-id&gt;/v2.0
+  jwks_url: https://login.microsoftonline.com/&lt;tenant-id&gt;/discovery/v2.0/keys
+  audience: api://kora
+  user_claim: preferred_username
+  groups_claim: groups</pre>
+<p>Register KORA as an application in your identity provider. Front ends call the API with a token for that application, issued on behalf of the person (On-Behalf-Of). See <a href="concept.html#access">concept section 9</a>.</p>
+
+<h2>7. Connect people</h2>
 <ul>
-  <li><b>MCP:</b> register the KORA MCP server in Claude Code, Claude Desktop or any MCP client. Sign-in runs against your identity provider.</li>
-  <li><b>Chat:</b> Teams, Slack or a web portal through a small adapter.</li>
-  <li><b>Monitor:</b> read-only view of queue, workers, gate and log for the people who run KORA.</li>
+  <li><b>MCP:</b> add KORA to Claude Code, Claude Desktop or any MCP client: <code>{"command": "kora", "args": ["mcp"], "env": {"KORA_URL": "...", "KORA_TOKEN": "..."}}</code></li>
+  <li><b>Chat or portal:</b> call <code>POST /api/ask</code> with the user's token.</li>
+  <li><b>CLI:</b> <code>kora ask</code>, <code>kora approvals</code>, <code>kora approve 12</code>.</li>
+  <li><b>Monitor:</b> <code>http://&lt;host&gt;:8080</code> shows queue, workers, approvals and log.</li>
 </ul>
 
-<h2>6. Set limits and approvals</h2>
-<pre class="code"># kora.yaml
-pool:
-  max_workers: 4
-  max_per_model: { opus: 1 }
-approval:
-  inbox: teams://channel/kora-approvals
-  required_for: [draft, act, finance]
-schedule:
-  - "*/10 * * * *  customer-mail"     # pre-check first, zero tokens if nothing to do</pre>
-
-<h2>7. Run a pilot and measure</h2>
-<p>Pick one area for four to six weeks. Measure answer time, the share of drafts approved without changes, open items, tokens per job and the share of scheduled runs that ended at zero tokens. Then add the next skill. In a large organisation, use the <a href="feasibility-check.html">feasibility check</a> to let your internal AI assess the platform first.</p>
+<h2>8. Run a pilot and measure</h2>
+<p>Pick one area for four to six weeks. Measure answer time, the share of drafts approved without changes, tokens per job (in the monitor and <code>/api/status</code>), the share of scheduled runs that ended at zero tokens, and refused requests. In a large organisation, use the <a href="feasibility-check.html">feasibility check</a> first.</p>
 
 <h2>Adapting checklist</h2>
 <table>
   <tr><th>Question</th><th>Where it is decided</th></tr>
-  <tr><td>Which model may a task use?</td><td><code>model</code> in the skill</td></tr>
-  <tr><td>Who may use a skill?</td><td><code>audience</code> in the skill, groups from single sign-on</td></tr>
-  <tr><td>What may a skill change?</td><td><code>permission</code> profile and the gateway's command list</td></tr>
-  <tr><td>Which data does a person see?</td><td>gateway filter or the system's own rights via on-behalf-of</td></tr>
-  <tr><td>What needs a human?</td><td><code>approval.required_for</code></td></tr>
-  <tr><td>How much runs in parallel?</td><td><code>pool.max_workers</code></td></tr>
+  <tr><td>Which model may a task use?</td><td><code>model</code> in the skill, ids in <code>kora.yaml</code></td></tr>
+  <tr><td>Who may use a skill?</td><td>KORA roles in <code>roles.yaml</code>, mapped to directory groups</td></tr>
+  <tr><td>What may a skill change?</td><td><code>permission</code> in the skill and the level of each gateway command</td></tr>
+  <tr><td>Which data does a person see?</td><td>the system itself via user propagation, or <code>scope</code> in the role and the gateway filter</td></tr>
+  <tr><td>What needs a human?</td><td>every <code>draft</code> command; the change runs in <code>on_approve</code></td></tr>
+  <tr><td>How much runs in parallel?</td><td><code>pool.max_workers</code> and <code>pool.max_per_model</code></td></tr>
+  <tr><td>Who did what?</td><td>the audit log: <code>/api/audit</code></td></tr>
 </table>
 </main>

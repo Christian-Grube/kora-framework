@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KORA monitor</title>
+<style>
+:root{--bg:#0b1020;--panel:rgba(255,255,255,.04);--line:rgba(255,255,255,.1);--text:#e6e9f5;--muted:#9aa3c2;--cyan:#38e8ff;--violet:#8b5cf6;--amber:#ffb547;--green:#4ade80;--red:#f87171;--mono:ui-monospace,"JetBrains Mono",Menlo,monospace}
+*{box-sizing:border-box;margin:0}body{background:var(--bg);color:var(--text);font:14px/1.45 Inter,system-ui,sans-serif;padding:14px;min-height:100vh}
+header{display:flex;align-items:center;gap:14px;padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:12px;flex-wrap:wrap}
+.brand{font:700 16px system-ui;letter-spacing:.05em}.brand i{color:var(--cyan);font-style:normal}
+.co{color:#ff4fd8;font-weight:600}.tag{font:600 10px var(--mono);border:1px solid var(--line);border-radius:6px;padding:2px 6px;color:var(--amber)}
+.kpis{display:flex;gap:18px;margin-left:auto}.kpi{font-size:11px;color:var(--muted)}.kpi b{display:block;font:600 16px var(--mono);color:var(--text)}
+main{display:grid;grid-template-columns:1.1fr 1.3fr 1fr;gap:12px}
+@media(max-width:1100px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+h2{font:600 10px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:8px;display:flex;justify-content:space-between}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.slot{border:1px dashed var(--line);border-radius:10px;padding:8px;min-height:62px;font:11px var(--mono);color:var(--muted)}
+.slot.on{border:1px solid var(--cyan);background:rgba(56,232,255,.08);color:var(--text);box-shadow:0 0 18px rgba(56,232,255,.2)}
+.slot.on.m-opus{border-color:var(--violet)}.slot.on.m-haiku{border-color:var(--green)}
+.par{font:700 12px var(--mono);color:var(--cyan);letter-spacing:.08em;text-transform:uppercase;margin-top:8px;min-height:16px}
+.e{border:1px solid var(--line);border-radius:10px;padding:7px 9px;margin-bottom:6px;background:rgba(255,255,255,.02)}
+.e small{display:block;color:var(--muted);white-space:pre-wrap;word-break:break-word}.e .r{float:right;font:10px var(--mono);color:var(--muted)}
+.chip{font:600 9px var(--mono);padding:1px 5px;border-radius:5px;margin-left:4px;background:rgba(255,255,255,.08)}
+.m-haiku .chip.m,.chip.m-haiku{color:var(--green)}.chip.m-sonnet{color:var(--cyan)}.chip.m-opus{color:#b79cff}
+.st-done{color:var(--green)}.st-empty{color:var(--muted)}.st-rejected,.st-failed{color:var(--red)}
+textarea,select,button{font:inherit;color:var(--text);background:#121a33;border:1px solid var(--line);border-radius:10px;padding:8px}
+textarea{width:100%;min-height:64px;resize:vertical}button{cursor:pointer;background:linear-gradient(90deg,#0891b2,#7c3aed);border:0;font-weight:600}
+button.ghost{background:#121a33;border:1px solid var(--line)}button.no{background:#3b1520}
+.row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.answer{white-space:pre-wrap;margin-top:10px;font-size:13.5px}.muted{color:var(--muted)}
+.gate{color:var(--amber)}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">KORA<i>.</i> monitor</div><div class="co" id="co"></div><span class="tag" id="eng"></span>
+  <div class="kpis"><div class="kpi"><b id="k-jobs">0</b>jobs today</div><div class="kpi"><b id="k-empty">0</b>pre-check, 0 tokens</div>
+  <div class="kpi"><b id="k-rej">0</b>refused</div><div class="kpi"><b id="k-tok">0</b>tokens</div></div>
+</header>
+<main>
+  <div>
+    <div class="panel" id="try"><h2>Ask KORA <span id="who"></span></h2>
+      <div class="row" id="userrow"><label class="muted">as</label><select id="user"></select><span class="muted" id="roles"></span></div>
+      <textarea id="q" placeholder="Show me the stock and the sales figures for August 1996, and prepare a quote for Bayside High: 120 neon windbreakers."></textarea>
+      <div class="row"><button id="send">Ask</button><span class="muted" id="state"></span></div>
+      <div class="answer" id="answer"></div>
+    </div>
+    <div class="panel"><h2>Conversations</h2><div id="turns"></div></div>
+  </div>
+  <div>
+    <div class="panel"><h2>Worker pool <span id="pool-n"></span></h2><div class="slots" id="slots"></div><div class="par" id="par"></div></div>
+    <div class="panel"><h2>Job queue <span id="q-n"></span></h2><div id="queue" class="muted">empty</div></div>
+    <div class="panel"><h2>Done · log</h2><div id="log"></div></div>
+  </div>
+  <div>
+    <div class="panel"><h2 class="gate">Approval gate <span id="g-n"></span></h2><div id="gate" class="muted">nothing waiting</div></div>
+    <div class="panel"><h2>Skills</h2><div id="skills"></div></div>
+  </div>
+</main>
+<script>
+const $=s=>document.querySelector(s), esc=t=>String(t??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const H=()=>({'Content-Type':'application/json','X-KORA-User':$('#user').value});
+async function users(){const u=await (await fetch('/api/dev-users')).json(); if(!u.length){$('#userrow').style.display='none';return}
+  $('#user').innerHTML=u.map(n=>`<option>${n}</option>`).join(''); $('#user').onchange=me; me();}
+async function me(){const r=await fetch('/api/whoami',{headers:H()}); if(!r.ok)return; const d=await r.json();
+  $('#roles').textContent='roles: '+(d.roles.join(', ')||'none')+(d.scope.region?' · region '+d.scope.region:'')+(d.approver?' · approver':'');}
+$('#send').onclick=async()=>{const text=$('#q').value.trim()||$('#q').placeholder; $('#state').textContent='orchestrator is planning …'; $('#answer').textContent='';
+  let r=await (await fetch('/api/ask',{method:'POST',headers:H(),body:JSON.stringify({text})})).json();
+  for(let i=0;i<600&&!['answered','failed'].includes(r.status);i++){await new Promise(s=>setTimeout(s,700));
+    r=await (await fetch('/api/turns/'+r.turn,{headers:H()})).json(); $('#state').textContent=r.jobs.map(j=>`#${j.id} ${j.skill}: ${j.status}`).join(' · ')||r.status;}
+  $('#answer').textContent=r.answer||''; };
+async function decide(id,d){const r=await fetch(`/api/approvals/${id}/${d}`,{method:'POST',headers:H()}); if(!r.ok)alert((await r.json()).detail);}
+async function tick(){
+  const s=await (await fetch('/api/status')).json();
+  $('#co').textContent=s.company; $('#eng').textContent='engine: '+s.engine;
+  $('#k-jobs').textContent=s.today.jobs; $('#k-empty').textContent=s.today.empty; $('#k-rej').textContent=s.today.rejected; $('#k-tok').textContent=s.today.tokens.toLocaleString('en');
+  const n=s.pool.max_workers, run=s.running; let h='';
+  for(let i=0;i<n;i++){const j=run[i]; h+=j?`<div class="slot on m-${j.model}">#${j.id} ${esc(j.skill)}<br>${j.model} · ${j.profile}<br><span class="muted">${esc(j.user)}</span></div>`:'<div class="slot">idle</div>';}
+  $('#slots').innerHTML=h; $('#pool-n').textContent=`${run.length}/${n}`; $('#par').textContent=run.length>1?`${run.length} running in parallel`:'';
+  $('#q-n').textContent=s.queue.length; $('#queue').innerHTML=s.queue.map(j=>`<div class="e"><b>#${j.id} ${esc(j.skill)}</b><span class="chip m-${j.model}">${j.model}</span><span class="chip">${j.source}</span><small>${esc(j.task)}</small></div>`).join('')||'empty';
+  $('#log').innerHTML=s.recent.map(j=>`<div class="e"><span class="r">${j.tokens||0} tok</span><b>#${j.id} ${esc(j.skill)}</b><span class="chip m-${j.model}">${j.model}</span><span class="chip">${esc(j.user)}</span><small class="st-${j.status}">${j.status}: ${esc(j.text)}</small></div>`).join('');
+  $('#g-n').textContent=s.approvals.length; $('#gate').innerHTML=s.approvals.map(a=>`<div class="e"><b>#${a.id} ${esc(a.gateway)}.${esc(a.command)}</b><span class="chip">${esc(a.user)}</span><small>${esc(a.summary)}</small><div class="row"><button onclick="decide(${a.id},'approve')">Approve</button><button class="no" onclick="decide(${a.id},'reject')">Reject</button></div></div>`).join('')||'nothing waiting';
+  $('#turns').innerHTML=s.turns.map(t=>`<div class="e"><span class="r">${t.status}</span><b>${esc(t.question)}</b><small>${esc(t.answer)}</small></div>`).join('');
+  $('#skills').innerHTML=s.skills.map(k=>`<div class="e"><b>${esc(k.name)}</b><span class="chip m-${k.model}">${k.model}</span><span class="chip">${k.permission}</span></div>`).join('');
+}
+users(); tick(); setInterval(tick,1000);
+</script>
+</body>
+</html>

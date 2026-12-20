@@ -1,0 +1,305 @@
+"""The KORA runtime: orchestrator, worker pool, scheduler and gathering of results.
+
+Flow for one message:
+  ask()  -> turn (planning) -> orchestrator plans jobs -> admission per job -> jobs wait in the queue
+  pool   -> claims jobs below the ceilings -> pre-check (zero tokens if nothing to do) -> worker runs the skill
+  gather -> when all jobs of a turn are finished, the orchestrator writes one answer
+"""
+from __future__ import annotations
+import json, logging, re, threading, time
+from concurrent.futures import ThreadPoolExecutor
+from croniter import croniter
+
+from . import access as access_mod, engine as engine_mod, gateway, skills as skills_mod
+from .config import Config
+from .store import Store
+
+log = logging.getLogger("kora")
+
+ROUTER = """You are the orchestrator of KORA for {company}. You never touch data yourself and you have no tools.
+Your job: read the person's message and plan jobs for skills. Reply with JSON only:
+{{"answer": "<short reply to the person, or empty if jobs will answer>", "jobs": [{{"skill": "<name>", "task": "<precise task for the worker>"}}]}}
+
+Rules:
+- Every independent question becomes its own job. Jobs run in parallel.
+- Use only skills from the catalog. If the person asks for something a skill marked "allowed: no" would do, still plan that job; access is checked outside of you and the person gets a clear refusal.
+- If no skill fits, return no jobs and say so in "answer". Never invent figures.
+- Tasks must be self-contained: include periods, names, quantities from the conversation.
+
+Skill catalog:
+{catalog}
+
+Knowledge index:
+{knowledge}
+"""
+
+WORKER = """You are a KORA worker for {company}, running the skill "{skill}" for the person {user}.
+Use only the tools you have. Tools marked [draft] do not change anything: they create a proposal that waits for human approval. Never claim something was sent or booked.
+If a tool refuses, say so plainly. Answer concisely with the facts the task asks for.
+
+Skill instruction:
+{instruction}
+
+Knowledge:
+{knowledge}
+"""
+
+SUMMARY = """You are the orchestrator of KORA for {company}. Several workers answered parts of the person's message.
+Write one answer for the person: concise, facts first. If anything needs a human decision or approval, put it in its own final paragraph. If a job was refused for lack of access, say so politely and name the role that grants it."""
+
+
+class Kora:
+    def __init__(self, cfg: Config, store: Store | None = None):
+        self.cfg = cfg
+        self.store = store or Store(cfg.database)
+        self.access = access_mod.Access(cfg)
+        self.skills = skills_mod.load_all(cfg.skills_dir)
+        gateway.load_gateways(cfg.gateways_dir)
+        for s in self.skills.values():
+            for c in s.gateway_commands + ([s.precheck] if s.precheck else []):
+                gateway.find(c)                     # fail early on typos
+        self.engine = engine_mod.make(cfg)
+        self._gather_lock = threading.Lock()
+        self._busy: dict[str, int] = {}
+        self._busy_lock = threading.Lock()
+        self._stop = threading.Event()
+        self.pool = ThreadPoolExecutor(max_workers=max(1, cfg.max_workers), thread_name_prefix="worker")
+
+    # ------------------------------------------------------------------ knowledge
+    def knowledge_index(self) -> str:
+        lines = []
+        for p in sorted(self.cfg.knowledge_dir.glob("*.md")):
+            first = next((l.strip("# ").strip() for l in p.read_text().splitlines() if l.strip()), "")
+            lines.append(f"- {p.name}: {first}")
+        return "\n".join(lines) or "(empty)"
+
+    def knowledge_for(self, skill) -> str:
+        out = []
+        for name in skill.knowledge:
+            p = self.cfg.knowledge_dir / name
+            if p.exists():
+                out.append(f"## {name}\n{p.read_text()}")
+        return "\n\n".join(out) or "(none)"
+
+    # ------------------------------------------------------------------ orchestrator
+    def ask(self, ident: access_mod.Identity, text: str, conversation: int | None = None, background: bool = True) -> dict:
+        if conversation:
+            c = self.store.conversation(conversation)
+            if not c or c["user"] != ident.user:
+                raise access_mod.AccessDenied("this conversation belongs to someone else")
+        else:
+            conversation = self.store.new_conversation(ident)
+        self.store.add_message(conversation, "user", text)
+        tid = self.store.new_turn(conversation, text)
+        self.store.audit(user=ident.user, job=None, skill=None, kind="ask", conversation=conversation, turn=tid, text=text)
+        if background:
+            threading.Thread(target=self._plan_safe, args=(tid,), daemon=True).start()
+        else:
+            self._plan_safe(tid)
+        return {"conversation": conversation, "turn": tid}
+
+    def _plan_safe(self, tid: int):
+        try:
+            self._plan(tid)
+        except Exception as e:
+            log.exception("planning failed")
+            self.store.set_turn(tid, status="failed", answer=f"Planning failed: {e}", finished=time.time())
+
+    def _catalog(self, ident) -> list[dict]:
+        allowed = self.access.skills_for_roles(ident.roles)
+        return [{"name": s.name, "description": s.description, "allowed": s.name in allowed, "keywords": s.keywords}
+                for s in self.skills.values()]
+
+    def _plan(self, tid: int):
+        turn = self.store.turn(tid)
+        conv = self.store.conversation(turn["conversation"])
+        ident = access_mod.Identity(user=conv["user"], roles=conv["roles"], scope=conv["scope"])
+        catalog = self._catalog(ident)
+        if isinstance(self.engine, engine_mod.OfflineEngine):
+            plan, tokens = self.engine.plan(turn["question"], catalog), 0
+        else:
+            cat = "\n".join(f"- {c['name']} (allowed: {'yes' if c['allowed'] else 'no'}): {c['description']}" for c in catalog)
+            system = ROUTER.format(company=self.cfg.company, catalog=cat, knowledge=self.knowledge_index())
+            msgs = [{"role": "user" if m["role"] == "user" else "assistant", "content": m["text"]}
+                    for m in self.store.history(conv["id"], 10)]
+            msgs = _alternate(msgs)
+            r = self.engine.complete(system, msgs, self.cfg.orchestrator_model)
+            plan, tokens = _json(r.text), r.tokens_in + r.tokens_out
+        jobs = plan.get("jobs") or []
+        self.store.set_turn(tid, tokens=tokens)
+        if not jobs:
+            self._finish(tid, plan.get("answer") or "I could not find a skill for this.")
+            return
+        self.store.set_turn(tid, status="running", answer=plan.get("answer") or "")
+        for j in jobs:
+            name = j.get("skill")
+            skill = self.skills.get(name)
+            if not skill:
+                continue
+            try:
+                self.access.admit(ident, name)
+                status, err = "waiting", None
+            except access_mod.AccessDenied as e:
+                status, err = "rejected", str(e)
+                self.store.audit(user=ident.user, job=None, skill=name, kind="admission.denied", reason=err)
+            jid = self.store.add_job(conversation=conv["id"], turn=tid, skill=name, task=j.get("task") or turn["question"],
+                                     source="prompt", ident=ident, model=skill.model, profile=skill.permission, status=status)
+            if err:
+                self.store.set_job(jid, error=err, finished=time.time())
+        self.gather(tid)
+
+    def gather(self, tid: int | None):
+        if not tid:
+            return
+        with self._gather_lock:
+            turn = self.store.turn(tid)
+            if not turn or turn["status"] != "running":
+                return
+            jobs = self.store.turn_jobs(tid)
+            if any(j["status"] in ("waiting", "running") for j in jobs):
+                return
+            self.store.set_turn(tid, status="gathering")
+        done = [j for j in jobs if j["status"] in ("done", "empty")]
+        refused = [j for j in jobs if j["status"] == "rejected"]
+        failed = [j for j in jobs if j["status"] == "failed"]
+        if len(done) == 1 and not refused and not failed:
+            answer = done[0]["result"]
+        elif not done and refused and not failed:
+            answer = "Not permitted: " + "; ".join(j["error"] for j in refused) + ". Ask your manager to request the role if you need it."
+        else:
+            parts = [(j["skill"], j["result"] or "") for j in done]
+            parts += [(j["skill"], f"REFUSED: {j['error']}") for j in refused]
+            parts += [(j["skill"], f"FAILED: {j['error']}") for j in failed]
+            if isinstance(self.engine, engine_mod.OfflineEngine):
+                answer = self.engine.summarize(turn["question"], parts).text
+            else:
+                body = f"Question: {turn['question']}\n\n" + "\n\n".join(f"[{s}]\n{t}" for s, t in parts)
+                r = self.engine.complete(SUMMARY.format(company=self.cfg.company), [{"role": "user", "content": body}],
+                                         self.cfg.orchestrator_model)
+                answer = r.text
+                self.store.set_turn(tid, tokens=(turn["tokens"] or 0) + r.tokens_in + r.tokens_out)
+        self._finish(tid, answer)
+
+    def _finish(self, tid: int, answer: str):
+        turn = self.store.turn(tid)
+        self.store.add_message(turn["conversation"], "kora", answer)
+        self.store.set_turn(tid, status="answered", answer=answer, finished=time.time())
+
+    # ------------------------------------------------------------------ pool
+    def run_pool(self):
+        log.info("pool started: max %s workers, per model %s", self.cfg.max_workers, self.cfg.max_per_model)
+        while not self._stop.is_set():
+            with self._busy_lock:
+                busy_total = sum(self._busy.values())
+            if busy_total >= self.cfg.max_workers:
+                time.sleep(0.2); continue
+            with self._busy_lock:
+                job = self.store.claim_next(dict(self._busy), self.cfg.max_per_model)
+                if job:
+                    self._busy[job["model"]] = self._busy.get(job["model"], 0) + 1
+            if not job:
+                time.sleep(0.3); continue
+            self.pool.submit(self._run_job, job)
+
+    def _run_job(self, job: dict):
+        try:
+            self.execute(job)
+        finally:
+            with self._busy_lock:
+                self._busy[job["model"]] -= 1
+            self.gather(job["turn"])
+
+    def execute(self, job: dict):
+        skill = self.skills[job["skill"]]
+        jid = job["id"]
+        try:
+            if skill.precheck:
+                n = gateway.invoke(self.store, self.skills, jid, skill.precheck, {})
+                if not n:
+                    self.store.set_job(jid, status="empty", result="pre-check: nothing to do", finished=time.time())
+                    return
+            tools = [gateway.tool_spec(c) for c in skill.gateway_commands]
+            system = WORKER.format(company=self.cfg.company, skill=skill.name, user=job["user"],
+                                   instruction=skill.instruction, knowledge=self.knowledge_for(skill))
+            call = lambda name, args: gateway.invoke(self.store, self.skills, jid, gateway.from_tool_name(name), args)
+            r = self.engine.work(system, job["task"], tools, call, skill.model)
+            self.store.set_job(jid, status="done", result=r.text, tokens_in=r.tokens_in, tokens_out=r.tokens_out, finished=time.time())
+            self.store.audit(user=job["user"], job=jid, skill=skill.name, kind="job.done", model=skill.model,
+                             tokens=r.tokens_in + r.tokens_out)
+        except Exception as e:
+            log.exception("job %s failed", jid)
+            self.store.set_job(jid, status="failed", error=str(e), finished=time.time())
+
+    # ------------------------------------------------------------------ scheduler
+    def enqueue_scheduled(self, skill_name: str, task: str | None = None) -> int | None:
+        skill = self.skills[skill_name]
+        if self.store.one("SELECT id FROM jobs WHERE skill=? AND source='schedule' AND status IN ('waiting','running')", (skill_name,)):
+            return None
+        ident = self.access.scheduler_identity()
+        try:
+            self.access.admit(ident, skill_name)
+        except access_mod.AccessDenied as e:
+            log.warning("scheduler: %s", e); return None
+        return self.store.add_job(conversation=None, turn=None, skill=skill_name, task=task or skill.description,
+                                  source="schedule", ident=ident, model=skill.model, profile=skill.permission)
+
+    def run_scheduler(self):
+        entries = [(e, croniter(e["cron"], time.time())) for e in self.cfg.schedule]
+        nxt = [it.get_next(float) for _, it in entries]
+        log.info("scheduler started with %d entries", len(entries))
+        while not self._stop.is_set():
+            now = time.time()
+            for i, (e, it) in enumerate(entries):
+                if now >= nxt[i]:
+                    self.enqueue_scheduled(e["skill"], e.get("task"))
+                    nxt[i] = it.get_next(float)
+            time.sleep(1)
+
+    def start(self):
+        threading.Thread(target=self.run_pool, daemon=True, name="pool").start()
+        threading.Thread(target=self.run_scheduler, daemon=True, name="scheduler").start()
+
+    def stop(self):
+        self._stop.set()
+
+    # ------------------------------------------------------------------ status for the monitor
+    def status(self) -> dict:
+        day = time.time() - 86400
+        q = self.store.q
+        return {
+            "company": self.cfg.company, "engine": self.cfg.engine,
+            "pool": {"max_workers": self.cfg.max_workers, "max_per_model": self.cfg.max_per_model},
+            "queue": q("SELECT id,skill,model,profile,source,user,task FROM jobs WHERE status='waiting' ORDER BY (source!='prompt'), id"),
+            "running": q("SELECT id,skill,model,profile,source,user,task,started FROM jobs WHERE status='running' ORDER BY id"),
+            "recent": q("SELECT id,skill,model,status,source,user,substr(coalesce(result,error,''),1,240) AS text,tokens_in+tokens_out AS tokens,finished FROM jobs WHERE status NOT IN ('waiting','running') ORDER BY id DESC LIMIT 30"),
+            "turns": q("SELECT id,conversation,status,question,substr(coalesce(answer,''),1,400) AS answer FROM turns ORDER BY id DESC LIMIT 8"),
+            "approvals": q("SELECT id,job,user,gateway,command,summary,created FROM approvals WHERE status='pending' ORDER BY id"),
+            "today": {
+                "jobs": q("SELECT count(*) n FROM jobs WHERE created>? AND status NOT IN ('waiting','running')", (day,))[0]["n"],
+                "empty": q("SELECT count(*) n FROM jobs WHERE created>? AND status='empty'", (day,))[0]["n"],
+                "rejected": q("SELECT count(*) n FROM jobs WHERE created>? AND status='rejected'", (day,))[0]["n"],
+                "tokens": q("SELECT coalesce(sum(tokens_in+tokens_out),0) n FROM jobs WHERE created>?", (day,))[0]["n"]
+                          + q("SELECT coalesce(sum(tokens),0) n FROM turns WHERE created>?", (day,))[0]["n"],
+            },
+            "skills": [{"name": s.name, "model": s.model, "permission": s.permission} for s in self.skills.values()],
+        }
+
+
+def _json(text: str) -> dict:
+    m = re.search(r"\{.*\}", text, re.S)
+    try:
+        return json.loads(m.group(0)) if m else {"answer": text, "jobs": []}
+    except json.JSONDecodeError:
+        return {"answer": text, "jobs": []}
+
+
+def _alternate(msgs: list[dict]) -> list[dict]:
+    out = []
+    for m in msgs:
+        if out and out[-1]["role"] == m["role"]:
+            out[-1]["content"] += "\n\n" + m["content"]
+        else:
+            out.append(dict(m))
+    while out and out[0]["role"] != "user":
+        out.pop(0)
+    return out or [{"role": "user", "content": "(empty)"}]

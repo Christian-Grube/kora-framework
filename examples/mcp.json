@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "kora": {
+      "command": "kora",
+      "args": ["mcp"],
+      "env": { "KORA_URL": "http://localhost:8080", "KORA_USER": "robin" }
+    }
+  }
+}

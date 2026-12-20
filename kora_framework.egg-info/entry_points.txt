@@ -1,0 +1,2 @@
+[console_scripts]
+kora = kora.cli:main

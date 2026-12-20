@@ -1,0 +1,38 @@
+# KORA configuration for the demo company. Copy this folder to start your own.
+company: Totally Rad Trading Co. (a fictional 1996 retailer)
+engine: anthropic            # anthropic | offline (no model, no key; set KORA_ENGINE=offline)
+orchestrator_model: sonnet
+models:                      # aliases used in SKILL.md -> model ids
+  haiku: claude-haiku-5-5
+  sonnet: claude-sonnet-5-5
+  opus: claude-opus-5-5
+
+pool:
+  max_workers: 4             # ceiling set by a human
+  max_per_model: { opus: 1 }
+  worker_timeout: 600
+
+auth:
+  mode: dev                  # dev: header X-KORA-User. Production: oidc (see below)
+  # mode: oidc
+  # issuer: https://login.microsoftonline.com/<tenant-id>/v2.0
+  # jwks_url: https://login.microsoftonline.com/<tenant-id>/discovery/v2.0/keys
+  # audience: api://kora
+  # user_claim: preferred_username
+  # groups_claim: groups
+
+dev_users:                   # only used in dev mode
+  alex:  { groups: [TR-Staff] }
+  sam:   { groups: [TR-Sales] }
+  robin: { groups: [TR-Finance, TR-Managers] }
+  jo:    { groups: [TR-Finance-West], region: west }
+
+scheduler_identity:          # scheduled jobs run under this technical identity
+  user: kora-scheduler
+  roles: [ops-scheduler]
+
+schedule:                    # the scheduler never thinks; it only enqueues
+  - { cron: "*/10 * * * *", skill: customer-mail, task: "Check for unanswered customer mails and draft replies." }
+  - { cron: "0 * * * *",    skill: reorder-check, task: "Compare stock with minimums and draft a purchase order if needed." }
+
+database: data/kora.db

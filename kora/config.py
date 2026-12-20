@@ -1,0 +1,65 @@
+"""Loads kora.yaml and roles.yaml from the project directory (KORA_HOME)."""
+from __future__ import annotations
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+import yaml
+
+DEFAULT_MODELS = {"haiku": "claude-haiku-5-5", "sonnet": "claude-sonnet-5-5", "opus": "claude-opus-5-5"}
+
+
+@dataclass
+class Config:
+    home: Path
+    company: str = "My company"
+    engine: str = "anthropic"                      # anthropic | offline
+    models: dict = field(default_factory=lambda: dict(DEFAULT_MODELS))
+    orchestrator_model: str = "sonnet"
+    max_workers: int = 3
+    max_per_model: dict = field(default_factory=lambda: {"opus": 1})
+    worker_timeout: int = 600
+    auth: dict = field(default_factory=lambda: {"mode": "dev"})
+    dev_users: dict = field(default_factory=dict)
+    scheduler_identity: dict = field(default_factory=lambda: {"user": "kora-scheduler", "roles": []})
+    schedule: list = field(default_factory=list)
+    roles: dict = field(default_factory=dict)
+    mapping: dict = field(default_factory=dict)
+    database: Path | None = None
+
+    @property
+    def skills_dir(self) -> Path: return self.home / "skills"
+    @property
+    def knowledge_dir(self) -> Path: return self.home / "knowledge"
+    @property
+    def gateways_dir(self) -> Path: return self.home / "gateways"
+
+    def model_id(self, alias: str) -> str:
+        return self.models.get(alias, alias)
+
+
+def load(home: str | os.PathLike | None = None) -> Config:
+    home = Path(home or os.environ.get("KORA_HOME", ".")).resolve()
+    raw = yaml.safe_load((home / "kora.yaml").read_text()) or {}
+    roles_file = home / "roles.yaml"
+    roles = yaml.safe_load(roles_file.read_text()) if roles_file.exists() else {}
+    pool = raw.get("pool", {})
+    cfg = Config(
+        home=home,
+        company=raw.get("company", "My company"),
+        engine=os.environ.get("KORA_ENGINE") or raw.get("engine", "anthropic"),
+        models={**DEFAULT_MODELS, **(raw.get("models") or {})},
+        orchestrator_model=raw.get("orchestrator_model", "sonnet"),
+        max_workers=int(os.environ.get("KORA_MAX_WORKERS") or pool.get("max_workers", 3)),
+        max_per_model=pool.get("max_per_model", {"opus": 1}),
+        worker_timeout=int(pool.get("worker_timeout", 600)),
+        auth=raw.get("auth", {"mode": "dev"}),
+        dev_users=raw.get("dev_users", {}),
+        scheduler_identity=raw.get("scheduler_identity", {"user": "kora-scheduler", "roles": []}),
+        schedule=raw.get("schedule", []),
+        roles=(roles or {}).get("roles", {}),
+        mapping=(roles or {}).get("mapping", {}),
+    )
+    db = os.environ.get("KORA_DB") or raw.get("database") or "data/kora.db"
+    cfg.database = (home / db) if not Path(db).is_absolute() else Path(db)
+    cfg.database.parent.mkdir(parents=True, exist_ok=True)
+    return cfg

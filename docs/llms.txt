@@ -1,24 +1,36 @@
 # KORA Framework
 
-> KORA (Knowledge-Orchestrated Runtime for Agents) is an open framework for running AI agents in real companies. One orchestrator talks to people and splits requests into jobs; an elastic pool of short-lived workers runs the jobs in parallel; every skill declares its own model and permission profile, enforced by the operating system or platform rather than by the prompt; a shared, versioned knowledge base informs all workers; and nothing with external effect happens without human approval.
+> KORA (Knowledge-Orchestrated Runtime for Agents) is an open source framework (Apache 2.0, Python) for running AI agents in real companies. One orchestrator talks to people and splits requests into jobs; an elastic pool of workers runs the jobs in parallel; every skill declares its own model and permission profile; directory groups from the identity provider map to KORA roles that bundle skills; gateways are the only way to business systems and take the person's identity from the job, never from the worker; nothing with external effect happens without human approval. It builds on Anthropic's idea "Don't build agents, build skills instead" and turns it into an operating model.
 
-Key ideas:
-- The orchestrator has no data access. It plans, delegates and gathers one answer.
-- Skills use the open Agent Skills format (SKILL.md) plus operational fields: model, permission, tool, precheck, knowledge.
-- Permission profiles: read, draft, act, finance, private, admin.
-- Scheduled jobs run a deterministic pre-check first; if there is no work, they end with zero tokens.
-- The pool scales up and down below a ceiling set by a human, with a separate ceiling per model.
-- Front end via MCP (tools: ask, answer, status); a read-only live monitor shows queue, pool and approvals.
-- Runs on a single server with Docker (reference implementation, Claude Code as worker engine) and maps to Kubernetes and enterprise AI platforms such as SAP BTP (Generative AI Hub, Kyma).
-- Status: concept public; reference implementation in daily production at a small online retailer; open source release with a fictional demo company in preparation.
+Key facts:
+- Problem it solves: one agent per use case leads to copied knowledge, permissions nobody can audit, fixed capacity and the most expensive model for every task.
+- The orchestrator has no data access and no tools. It plans jobs and gathers one answer.
+- Skills: SKILL.md (Agent Skills format) plus model, permission (read, draft, act), gateways, precheck, knowledge.
+- Roles: roles.yaml maps directory groups (Entra ID, SAP Cloud Identity Services, Okta, Keycloak, GRC) to KORA roles; roles bundle skills, add a data scope and an approver flag.
+- Admission happens before a job is queued; refused requests never start a worker.
+- Gateways: fixed commands per system, secrets from a vault, identity from the job, audit for every call; draft commands create approvals that a human applies. For SAP: BTP destinations with principal propagation.
+- Scheduled jobs run a deterministic pre-check; no work means zero tokens.
+- Engines: Claude API with tool use, or an offline engine without any model (demo and tests).
+- Front ends: HTTP API, MCP server (tools ask, answer, status), CLI, live monitor.
+- Demo company: Totally Rad Trading Co., a fictional 1996 retailer, with warehouse, shop, books, mailbox and purchasing.
+- Quick start: git clone https://github.com/NoQuarter/kora-framework && cd kora-framework && cp .env.example .env && docker compose up --build
 
 ## Docs
-
 - [Overview](https://kora-framework.dev/): what KORA is and why
-- [Concept](https://kora-framework.dev/concept.html): full architecture, lifecycle, scaling limits, deployment patterns, comparison
-- [Feasibility check](https://kora-framework.dev/feasibility-check.html): eight capabilities to verify, governance questions, pilot plan, and a prompt for internal AI assistants
+- [Get started](https://kora-framework.dev/getting-started.html): install, project layout, gateways, skills, roles, single sign-on, MCP, pilot
+- [Concept](https://kora-framework.dev/concept.html): architecture, lifecycle, identity and access (section 9), SAP via BTP (9.7), scaling, deployment
+- [Feasibility check](https://kora-framework.dev/feasibility-check.html): nine capabilities, governance questions, pilot plan, prompt for internal AI assistants
 - [Concept PDF](https://kora-framework.dev/kora-concept.pdf)
+- [German version](https://kora-framework.dev/de/)
+
+## Code
+- [Repository](https://github.com/NoQuarter/kora-framework)
+- [README](https://github.com/NoQuarter/kora-framework/blob/main/README.md)
+- [AGENTS.md](https://github.com/NoQuarter/kora-framework/blob/main/AGENTS.md): map of the code and rules for AI coding agents
+- [runtime.py](https://github.com/NoQuarter/kora-framework/blob/main/kora/runtime.py): orchestrator, pool, scheduler
+- [access.py](https://github.com/NoQuarter/kora-framework/blob/main/kora/access.py): identity, roles, admission
+- [gateway.py](https://github.com/NoQuarter/kora-framework/blob/main/kora/gateway.py): gateways, approvals, audit
+- [demo/](https://github.com/NoQuarter/kora-framework/tree/main/demo): example project
 
 ## Author
-
 - Christian Grube

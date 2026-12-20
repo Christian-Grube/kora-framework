@@ -1,0 +1,12 @@
+# Start the demo:  cp .env.example .env  (add your key, or set KORA_ENGINE=offline)  then  docker compose up
+services:
+  kora:
+    build: .
+    ports: ["8080:8080"]
+    env_file: [.env]
+    environment:
+      KORA_HOME: /app/demo
+    volumes:
+      - kora-data:/app/demo/data
+volumes:
+  kora-data:

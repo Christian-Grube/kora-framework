@@ -1,0 +1,33 @@
+[project]
+name = "kora-framework"
+version = "0.1.0"
+description = "KORA: an open framework for running AI agents in real companies. Orchestrator, job queue, elastic worker pool, skills with model and permissions, roles, gateways, approval gate."
+readme = "README.md"
+license = "Apache-2.0"
+authors = [{ name = "Christian Grube" }]
+requires-python = ">=3.11"
+dependencies = [
+  "anthropic>=0.60",
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+  "pyyaml>=6",
+  "pyjwt[crypto]>=2.8",
+  "croniter>=2",
+  "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[project.scripts]
+kora = "kora.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["kora*"]
+
+[tool.setuptools.package-data]
+kora = ["monitor/*"]
