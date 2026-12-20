@@ -13,7 +13,7 @@ Key facts:
 - Engines: Claude API with tool use, or an offline engine without any model (demo and tests).
 - Front ends: REST API /v1 with OpenAPI and API keys for systems that can only call an API (on-behalf-of for trusted systems), MCP server (tools ask, answer, status), CLI, live monitor.
 - Demo company: Totally Rad Trading Co., a fictional 1996 retailer, with warehouse, shop, books, mailbox and purchasing.
-- Quick start: git clone https://github.com/NoQuarter/kora-framework && cd kora-framework && cp .env.example .env && docker compose up --build
+- Quick start: git clone https://github.com/Christian-Grube/kora-framework && cd kora-framework && cp .env.example .env && docker compose up --build
 
 ## Docs
 - [Overview](https://kora-framework.dev/): what KORA is and why
@@ -24,13 +24,13 @@ Key facts:
 - [German version](https://kora-framework.dev/de/)
 
 ## Code
-- [Repository](https://github.com/NoQuarter/kora-framework)
-- [README](https://github.com/NoQuarter/kora-framework/blob/main/README.md)
-- [AGENTS.md](https://github.com/NoQuarter/kora-framework/blob/main/AGENTS.md): map of the code and rules for AI coding agents
-- [runtime.py](https://github.com/NoQuarter/kora-framework/blob/main/kora/runtime.py): orchestrator, pool, scheduler
-- [access.py](https://github.com/NoQuarter/kora-framework/blob/main/kora/access.py): identity, roles, admission
-- [gateway.py](https://github.com/NoQuarter/kora-framework/blob/main/kora/gateway.py): gateways, approvals, audit
-- [demo/](https://github.com/NoQuarter/kora-framework/tree/main/demo): example project
+- [Repository](https://github.com/Christian-Grube/kora-framework)
+- [README](https://github.com/Christian-Grube/kora-framework/blob/main/README.md)
+- [AGENTS.md](https://github.com/Christian-Grube/kora-framework/blob/main/AGENTS.md): map of the code and rules for AI coding agents
+- [runtime.py](https://github.com/Christian-Grube/kora-framework/blob/main/kora/runtime.py): orchestrator, pool, scheduler
+- [access.py](https://github.com/Christian-Grube/kora-framework/blob/main/kora/access.py): identity, roles, admission
+- [gateway.py](https://github.com/Christian-Grube/kora-framework/blob/main/kora/gateway.py): gateways, approvals, audit
+- [demo/](https://github.com/Christian-Grube/kora-framework/tree/main/demo): example project
 
 ## Author
 - Christian Grube, chris@kora-framework.dev

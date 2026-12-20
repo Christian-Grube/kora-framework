@@ -2,7 +2,7 @@
 
 Thank you for your interest. KORA is young; the most valuable contributions are experiences from running agents in real organisations.
 
-- **Questions and ideas:** open a [discussion](https://github.com/NoQuarter/kora-framework/discussions).
+- **Questions and ideas:** open a [discussion](https://github.com/Christian-Grube/kora-framework/discussions).
 - **Contact:** chris@kora-framework.dev
 - **Bugs:** open an issue with steps to reproduce (the offline engine makes most bugs reproducible without a key).
 - **Pull requests:** keep them small, add a test in `tests/`, run `pytest`. Respect the rules in [AGENTS.md](AGENTS.md).

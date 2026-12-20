@@ -43,10 +43,10 @@ slides:
     voice: "Und das Wichtigste für Ihre IT: KORA lässt sich an jedes Drittsystem anbinden, ob SAP, Salesforce, ServiceNow, Microsoft 365 oder Ihre eigene Datenbank. Dafür gibt es Gateways. Ihre Daten bleiben dabei durch das Identity Management Ihres Unternehmens geschützt. Das Gateway kennt die Person hinter jedem Job. Bei Systemen mit Single Sign-on prüft das Zielsystem selbst, was diese Person sehen darf. Bei technischen Zugängen filtert das Gateway nach ihrer Rolle. Und kein Worker sieht jemals ein Passwort."
   - title: "In fünf Minuten ausprobiert."
     lead: "Auch ohne API-Schlüssel: Die Offline-Engine zeigt jeden Teil des Systems."
-    visual: {type: terminal, lines: ["git clone https://github.com/NoQuarter/kora-framework", "cd kora-framework && cp .env.example .env", "docker compose up --build", "# Monitor: http://localhost:8080"]}
+    visual: {type: terminal, lines: ["git clone https://github.com/Christian-Grube/kora-framework", "cd kora-framework && cp .env.example .env", "docker compose up --build", "# Monitor: http://localhost:8080"]}
     voice: "Ausprobieren dauert fünf Minuten, sogar ohne API-Schlüssel. Repository klonen, Umgebungsdatei kopieren, Docker Compose starten. Danach öffnen Sie den Monitor im Browser und fragen als verschiedene Personen."
   - kind: cta
     title: "Open Source. Apache 2.0."
-    lead: "Christian Grube · kora-framework.dev · github.com/NoQuarter/kora-framework · chris@kora-framework.dev"
+    lead: "Christian Grube · kora-framework.dev · github.com/Christian-Grube/kora-framework · chris@kora-framework.dev"
     visual: {type: shot, src: "{shots}/site-de.png", crop: "0 0 1872 1170"}
     voice: "KORA ist Open Source unter der Apache-Lizenz. Konzept, Machbarkeitscheck und Anleitung finden Sie auf kora-framework Punkt dev. Entwickelt hat KORA Christian Grube. Sie haben Fragen oder möchten einen Piloten starten? Schreiben Sie ihm an chris at kora-framework Punkt dev. Er freut sich auf Ihre Nachricht."

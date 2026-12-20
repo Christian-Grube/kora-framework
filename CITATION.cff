@@ -9,5 +9,5 @@ version: 1.1.0
 date-released: 2026-12-20
 license: Apache-2.0
 url: "https://kora-framework.dev"
-repository-code: "https://github.com/NoQuarter/kora-framework"
+repository-code: "https://github.com/Christian-Grube/kora-framework"
 keywords: [ai-agents, agent-orchestration, multi-agent, agent-skills, llm, mcp, human-in-the-loop, enterprise-ai, rbac, sap-btp]

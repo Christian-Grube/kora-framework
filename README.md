@@ -21,7 +21,7 @@ Most organisations start with one agent, then build the next, and the next. By a
 ## Quick start (5 minutes, no API key needed)
 
 ```bash
-git clone https://github.com/NoQuarter/kora-framework
+git clone https://github.com/Christian-Grube/kora-framework
 cd kora-framework
 cp .env.example .env              # add ANTHROPIC_API_KEY, or leave it empty and set KORA_ENGINE=offline
 docker compose up --build         # then open http://localhost:8080
@@ -150,7 +150,7 @@ Version 1.0. The pattern runs in daily production at a small online retailer; th
 
 ## Contact
 
-Questions, pilots, ideas: **chris@kora-framework.dev**, or open an [issue](https://github.com/NoQuarter/kora-framework/issues).
+Questions, pilots, ideas: **chris@kora-framework.dev**, or open an [issue](https://github.com/Christian-Grube/kora-framework/issues).
 
 ## Author and licence
 
