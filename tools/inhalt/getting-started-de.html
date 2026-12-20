@@ -1,0 +1,92 @@
+<main class="doc">
+<div class="eyebrow">Einstieg</div>
+<h1>KORA ins eigene Unternehmen bringen</h1>
+<p class="lead">KORA ist ein Architekturmuster mit Referenzimplementierung. Sie können es mit der Demo-Firma ausprobieren und dann Schritt für Schritt anpassen: Ihr Wissen, Ihre Systeme, Ihre Skills, Ihre Regeln.</p>
+<div class="hinweis"><b>Stand der Veröffentlichung.</b> Das Konzept ist öffentlich. Die Referenzimplementierung und die Demo-Firma werden für die Veröffentlichung im GitHub-Repository vorbereitet. Bis dahin können Sie mit dieser Anleitung einen Pilotbetrieb planen. Wenn Sie dem Repository folgen oder einen Stern vergeben, werden Sie benachrichtigt.</div>
+
+<h2>Was Sie brauchen</h2>
+<ul>
+  <li>Einen Linux-Server oder eine VM mit Docker (4 Kerne und 8 GB RAM genügen für einen Pilotbetrieb) oder einen Kubernetes-Namespace.</li>
+  <li>Zugang zu einem Modell mit Tool-Nutzung: die Claude API, Claude Code oder eine KI-Plattform für Unternehmen wie SAP Generative AI Hub, Azure OpenAI oder Amazon Bedrock.</li>
+  <li>Einen Fachbereich für den Anfang, mit ein oder zwei Systemen und einer verantwortlichen Person.</li>
+</ul>
+
+<h2>1. Die Demo starten</h2>
+<pre class="code">git clone https://github.com/NoQuarter/kora-framework
+cd kora-framework
+cp .env.example .env          # Modellzugang, Worker-Limit
+docker compose up -d          # Orchestrator, Queue, Pool, Monitor
+docker compose exec kora kora ask "How many lava lamps are left?"</pre>
+<p>Der Monitor läuft auf Port 8080 und zeigt dasselbe Bild wie die <a href="demo.html">Live-Demo</a>: Job Queue, Worker, Approval Gate und Protokoll. Die Demo-Firma Totally Rad Trading Co. bringt einen Shop, ein Lager, eine Buchhaltung und ein Postfach mit, alles frei erfunden.</p>
+
+<h2>2. Das Unternehmen in der Knowledge Base beschreiben</h2>
+<p>Die Knowledge Base ist ein Ordner mit Markdown-Dateien unter Versionsverwaltung. Fangen Sie klein an:</p>
+<pre class="code">knowledge/
+  company.md        wer Sie sind, Produkte, Kunden, Tonalität
+  rules.md          Preise, Margen, Fristen, was eine Freigabe braucht
+  glossary.md       Ihre Begriffe und Abkürzungen
+skills/
+  ...               ein Ordner je Skill, siehe Schritt 4</pre>
+<p>Schreiben Sie Regeln so, wie Sie eine neue Kollegin oder einen neuen Kollegen einweisen würden. Jeder Worker liest nur, was sein Skill unter <code>knowledge</code> aufführt. Eine hier geänderte Regel erreicht deshalb sofort jeden Skill, der sie nutzt.</p>
+
+<h2>3. Systeme über Gateways anbinden</h2>
+<p>Jedes System bekommt genau ein Gateway: ein kleines Programm mit einer festen Liste von Befehlen oder einen vorhandenen MCP-Server mit Freigabeliste. Das Gateway verwahrt die Zugangsdaten, die Worker nie.</p>
+<pre class="code"># gateways/erp.yaml
+name: erp
+auth: oauth-on-behalf-of       # oder: api-key, basic, database
+secret: vault://kora/erp
+commands:
+  orders.list:  read
+  stock.get:    read
+  quote.draft:  draft          # legt einen Entwurf an, versendet nie</pre>
+<p>Systeme mit Single Sign-on (SSO) werden im Namen der Person aufgerufen, die gefragt hat. Systeme mit Basic Auth oder API-Schlüssel nutzen ein technisches Konto aus dem Tresor, und das Gateway filtert, was jede Person sehen darf. Details in <a href="concept.html#access">Abschnitt 9 des Konzepts</a>.</p>
+
+<h2>4. Den ersten Skill schreiben</h2>
+<p>Ein Skill ist ein Ordner mit einer Datei <code>SKILL.md</code>. Der Kopfteil legt Modell, Rechte und audience fest, der Text darunter ist die Anweisung.</p>
+<pre class="code">---
+name: sales-report
+description: Revenue, orders and top products for a period.
+model: sonnet
+permission: read
+audience: [finance, management]
+gateway: erp
+commands: [orders.list]
+knowledge: [rules.md]
+precheck: none
+---
+Berichte Umsatz und Bestellungen für den angefragten Zeitraum.
+Vergleiche mit dem Vorzeitraum. Nenne die drei besten Produkte.</pre>
+<p>Beginnen Sie mit Skills, die nur lesen. Nehmen Sie <code>draft</code>-Skills hinzu, sobald die Mitarbeitenden den Antworten vertrauen, und lassen Sie alles mit Wirkung nach außen hinter dem Approval Gate.</p>
+
+<h2>5. Menschen anbinden</h2>
+<ul>
+  <li><b>MCP:</b> Registrieren Sie den KORA-MCP-Server in Claude Code, Claude Desktop oder einem anderen MCP-Client. Die Anmeldung läuft über Ihren Identity Provider.</li>
+  <li><b>Chat:</b> Teams, Slack oder ein Webportal über einen kleinen Adapter.</li>
+  <li><b>Monitor:</b> eine reine Leseansicht von Job Queue, Workern, Approval Gate und Protokoll für die Personen, die KORA betreiben.</li>
+</ul>
+
+<h2>6. Grenzen und Freigaben festlegen</h2>
+<pre class="code"># kora.yaml
+pool:
+  max_workers: 4
+  max_per_model: { opus: 1 }
+approval:
+  inbox: teams://channel/kora-approvals
+  required_for: [draft, act, finance]
+schedule:
+  - "*/10 * * * *  customer-mail"     # zuerst der Pre-Check, null Tokens, wenn nichts zu tun ist</pre>
+
+<h2>7. Pilotbetrieb fahren und messen</h2>
+<p>Wählen Sie einen Bereich für vier bis sechs Wochen. Messen Sie die Antwortzeit, den Anteil der ohne Änderung freigegebenen Entwürfe, die offenen Vorgänge, die Tokens je Job und den Anteil der geplanten Läufe, die mit null Tokens endeten. Nehmen Sie dann den nächsten Skill hinzu. In einer großen Organisation können Sie mit dem <a href="feasibility-check.html">Machbarkeitscheck</a> zuerst Ihre interne KI die Plattform bewerten lassen.</p>
+
+<h2>Checkliste für die Anpassung</h2>
+<table>
+  <tr><th>Frage</th><th>Wo sie entschieden wird</th></tr>
+  <tr><td>Welches Modell darf eine Aufgabe nutzen?</td><td><code>model</code> im Skill</td></tr>
+  <tr><td>Wer darf einen Skill nutzen?</td><td><code>audience</code> im Skill, Gruppen aus dem SSO</td></tr>
+  <tr><td>Was darf ein Skill verändern?</td><td>Profil unter <code>permission</code> und die Befehlsliste des Gateways</td></tr>
+  <tr><td>Welche Daten sieht eine Person?</td><td>Filter im Gateway oder die eigenen Rechte des Systems über On-Behalf-Of</td></tr>
+  <tr><td>Was braucht einen Menschen?</td><td><code>approval.required_for</code></td></tr>
+  <tr><td>Wie viel läuft parallel?</td><td><code>pool.max_workers</code></td></tr>
+</table>
+</main>

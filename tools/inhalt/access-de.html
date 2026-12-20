@@ -1,0 +1,38 @@
+<h2>9. Identität, Zugriff und Anbindung</h2>
+<p>Ein Agentensystem im Unternehmen muss zwei Fragen beantworten, bevor es irgendeine fachliche Frage beantwortet: <b>Wer fragt</b>, und <b>was darf diese Person sehen und tun</b>. KORA beantwortet beide außerhalb des Modells, auf dieselbe Weise, wie es die Rechte der Skills durchsetzt.</p>
+
+<h3>9.1 Jede Anfrage trägt eine Identität</h3>
+<p>Die Zugänge authentifizieren die Person, nicht den Agenten. Der MCP-Zugang nutzt den Autorisierungsablauf der MCP-Spezifikation (OAuth 2.1) gegen den Identity Provider des Unternehmens, zum Beispiel Microsoft Entra ID, SAP Cloud Identity Services, Okta oder Keycloak. Ein Chat in Teams oder einem Webportal nutzt das vorhandene Single Sign-on (SSO). Das Ergebnis ist eine geprüfte Identität mit ihren Gruppen oder Rollen. Sie begleitet das Gespräch und wird in jeden Job geschrieben, den der Orchestrator anlegt. Der Orchestrator kann sie nicht ändern, und ein Worker kann sie weder sehen noch fälschen.</p>
+
+<h3>9.2 Drei Prüfungen, keine davon im Prompt</h3>
+<ol>
+  <li><b>Zulassung, bevor ein Job in die Warteschlange kommt.</b> Jeder Skill legt fest, wer ihn nutzen darf, zum Beispiel <code>audience: [finance, management]</code>. Die Job Queue weist Jobs ab, deren Identität nicht zu dieser audience gehört. Der Orchestrator erhält die Antwort „nicht erlaubt“ und gibt sie so weiter. Kein Worker startet, und keine Daten werden berührt.</li>
+  <li><b>Datenumfang, am Gateway.</b> Auch ein erlaubter Skill kann je Person enger gefasst sein: Eine Vertriebsleitung sieht die Zahlen ihrer Region, das Controlling sieht alle Regionen. Das Gateway, über das das System angebunden ist, wendet diesen Filter anhand der Identität am Job an und nicht anhand dessen, was das Modell schreibt.</li>
+  <li><b>Delegierter Zugriff, wo das System ihn unterstützt.</b> Versteht ein System SSO, ruft das Gateway es im Namen der Person auf (OAuth Token Exchange nach RFC 8693 oder der On-Behalf-Of-Ablauf). Dann entscheidet die Berechtigungsprüfung des Systems selbst, genau so, als hätte sich die Person direkt angemeldet.</li>
+</ol>
+
+<h3>9.3 Beispiel: „Zeig mir die Zahlen für August.“</h3>
+<p>Eine Person aus dem Kundenservice fragt KORA über den MCP-Zugang in ihrem Editor. Die Anfrage kommt mit ihrer Identität an: Gruppen <code>customer-service</code> und <code>staff</code>.</p>
+<ol>
+  <li>Der Orchestrator plant einen Job für den Skill <code>sales-report</code>.</li>
+  <li>Die Job Queue prüft die audience des Skills, <code>[finance, management]</code>. Die Person gehört zu keiner der beiden Gruppen. Der Job wird abgewiesen und protokolliert.</li>
+  <li>KORA antwortet: „Sie haben keinen Zugriff auf Finanzzahlen. Ihre Führungskraft oder das Finanzteam kann den Zugriff beantragen.“ Kein Modell hat jemals eine Zahl gelesen.</li>
+  <li>Dieselbe Frage aus dem Controlling besteht die Zulassung. Das Gateway zum Buchhaltungssystem erhält die Identität dieser Person und liefert nur die Zahlen der Gesellschaften, für die sie zuständig ist.</li>
+</ol>
+<p>Der Orchestrator selbst hatte in keinem der beiden Fälle Zugriff auf die Zahlen. Er plant nur und besitzt keine Datenrechte. Deshalb kann ihn auch ein geschickter Prompt nicht dazu bringen, etwas preiszugeben.</p>
+
+<h3>9.4 Systeme von außen anbinden</h3>
+<p>Jedes System wird über genau ein Gateway angebunden: ein kleines, geprüftes Programm mit einer festen Liste von Befehlen oder einen MCP-Server. Worker erhalten nie ein eigenes Passwort, ein eigenes Token oder einen eigenen Netzwerkweg.</p>
+<table>
+  <tr><th>Das System bietet</th><th>So bindet das Gateway an</th><th>Wer über den Zugriff entscheidet</th></tr>
+  <tr><td>SSO (OIDC, SAML, OAuth)</td><td>Token Exchange im Namen der Person</td><td>das System selbst, je Person</td></tr>
+  <tr><td>API-Schlüssel oder OAuth-Client</td><td>technisches Konto, Geheimnis im Tresor</td><td>KORA: Zulassung plus Gateway-Filter</td></tr>
+  <tr><td>Basic Auth oder Altanmeldung</td><td>technisches Konto, Passwort im Tresor, nur das Gateway liest es</td><td>KORA: Zulassung plus Gateway-Filter; Lesereplikate bevorzugen</td></tr>
+  <tr><td>Datenbank</td><td>Nur-Lese-Benutzer auf einem Replikat oder einer Reporting-Sicht</td><td>die Sichten legen den Umfang fest</td></tr>
+  <tr><td>Ereignisse (Webhooks, Message Bus, Postfach)</td><td>ein Eingangsadapter legt Jobs im Scheduler an</td><td>das Berechtigungsprofil des Skills</td></tr>
+  <tr><td>MCP-Server eines Herstellers</td><td>als Gateway registriert, mit einer Freigabeliste der Tools</td><td>die Authentifizierung des Herstellers plus Zulassung durch KORA</td></tr>
+</table>
+<p>Geheimnisse liegen im Tresor der Plattform (zum Beispiel HashiCorp Vault, Azure Key Vault oder SAP BTP Credential Store) und werden nur in den Prozess des Gateways eingespielt. Ein Passwort zu wechseln heißt, einen Eintrag zu ändern, nicht zehn Agentenkonfigurationen.</p>
+
+<h3>9.5 Audit</h3>
+<p>Jeder Job hält fest: die Person, den Skill, das Modell, das Berechtigungsprofil, die aufgerufenen Gateway-Befehle und das Ergebnis. Für jede Zahl, die eine Person erreicht hat, beantwortet das Protokoll, wer gefragt hat, welcher Skill sie geholt hat, aus welchem System und mit welchen Rechten.</p>
