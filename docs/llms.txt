@@ -34,3 +34,7 @@ Key facts:
 
 ## Author
 - Christian Grube, chris@kora-framework.dev
+
+## Videos
+- Explainer video (EN, 5 min): https://youtu.be/SJa0eQ3LhsI
+- Explainer video (DE, 5 min): https://youtu.be/ZtcxcWT1_FQ
