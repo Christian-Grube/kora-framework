@@ -1,0 +1,58 @@
+<h3 id="sap">9.5 Referenz: SAP über SAP BTP anbinden</h3>
+<p>Hier steht der vollständige Weg für ein Unternehmen mit SAP BTP und Microsoft Entra ID, von der Gruppenzugehörigkeit einer Person bis zur Berechtigungsprüfung in SAP. Der Worker taucht darin nur einmal auf, und er hält nie ein Token, ein Passwort oder eine Destination.</p>
+
+<h4>Schritt A: Gruppen und Rollen</h4>
+<ul>
+  <li>Gruppen werden an einer Stelle gepflegt: in <b>Microsoft Entra ID</b>, zum Beispiel <code>KORA-Finance</code>, <code>KORA-Controlling-West</code>, <code>KORA-Users</code>.</li>
+  <li><b>SAP Cloud Identity Services</b> (Identity Authentication als Proxy zu Entra ID, Identity Provisioning für den Gruppenabgleich) machen diese Gruppen auf der BTP verfügbar.</li>
+  <li>Im BTP-Subaccount wird jede Gruppe einer <b>Role Collection</b> der KORA-Anwendung zugeordnet, zum Beispiel <code>KORA_Finance</code>. Die Role Collection enthält die Scopes, die KORA prüft.</li>
+  <li>Jeder Skill nennt die Role Collections, die er verlangt (<code>audience</code>). Die Zuordnung liegt versioniert in der Knowledge Base und ändert sich nur mit Freigabe.</li>
+</ul>
+
+<h4>Schritt B: Anfrage und Zulassung</h4>
+<ol>
+  <li>Der Mitarbeiter ist im Chat (zum Beispiel einem internen Chat-Assistenten oder Teams) mit Entra ID angemeldet.</li>
+  <li>Der Chat ruft den MCP- oder API-Endpunkt von KORA auf der BTP mit dem Token des Users für die KORA-Anwendung auf (XSUAA oder Identity Authentication, je nach Aufbau).</li>
+  <li>Der <b>Zulassungsdienst</b> von KORA prüft das Token (Signatur, Aussteller, Empfänger, Ablauf) und liest User-ID und Role Collections.</li>
+  <li>Der Orchestrator plant die Jobs. Für jeden Job vergleicht der Zulassungsdienst die <code>audience</code> des Skills mit den Role Collections. Passt es nicht, wird der Job abgelehnt und protokolliert, und es startet kein Worker.</li>
+  <li>Passt es, kommt der Job in die Queue, mit User-ID, Rollen und einem Verweis auf das User-Token. Das Token liegt verschlüsselt auf dem Server, und zwar nur so lange, wie der Job läuft.</li>
+</ol>
+
+<h4>Schritt C: Daten holen</h4>
+<ol>
+  <li>Der Worker ruft einen Befehl des Gateways auf, zum Beispiel <code>sap.sales_by_month --job 413</code>. Er übergibt nur die Jobnummer.</li>
+  <li>Das <b>Gateway</b> lädt den Job aus der Queue, prüft, ob der Befehl für diesen Skill erlaubt ist, und nimmt das User-Token vom Job.</li>
+  <li>Das Gateway fragt beim <b>BTP Destination Service</b> die Destination des Zielsystems ab, zum Beispiel <code>S4_SALES</code>, und gibt das User-Token als <code>X-user-token</code> mit.</li>
+  <li>Der Destination Service liefert die fertige Authentifizierung passend zum Typ der Destination (Tabelle unten).</li>
+  <li>Das Gateway ruft den SAP-Service (OData, SOAP oder RFC) über den <b>Connectivity Service</b> und bei On-Premise-Systemen über den <b>SAP Cloud Connector</b> auf. Es gibt nur die Felder zurück, die der Befehl festlegt.</li>
+  <li><b>SAP prüft die Berechtigung</b> mit seinen eigenen Rollen (PFCG), wenn die Destination den User weitergibt. KORA ersetzt die Berechtigungsprüfung von SAP nie, es setzt nur die Zulassung davor.</li>
+</ol>
+
+<h4>Destination-Typen und was sie bedeuten</h4>
+<table>
+  <tr><th>Authentifizierung der Destination</th><th>Typisches System</th><th>Wer ist der Aufrufer in SAP</th><th>Wer entscheidet, was sichtbar ist</th></tr>
+  <tr><td><code>PrincipalPropagation</code></td><td>S/4HANA oder ECC on premise über Cloud Connector</td><td>der Mitarbeiter (kurzlebiges X.509-Zertifikat, auf den SAP-User abgebildet)</td><td>die SAP-Rollen des Mitarbeiters</td></tr>
+  <tr><td><code>OAuth2SAMLBearerAssertion</code> oder <code>OAuth2JWTBearer</code></td><td>S/4HANA Cloud, SuccessFactors, andere Cloud-Dienste</td><td>der Mitarbeiter</td><td>die Rollen des Mitarbeiters im Zielsystem</td></tr>
+  <tr><td><code>OAuth2ClientCredentials</code></td><td>Cloud-APIs ohne User-Kontext</td><td>ein technischer Client</td><td>KORA-Zulassung plus Filter im Gateway</td></tr>
+  <tr><td><code>BasicAuthentication</code></td><td>ältere Services, Systeme ohne SSO</td><td>ein technischer User; das Passwort steht in der Destination, nur Destination Service und Gateway sehen es</td><td>KORA-Zulassung plus Filter im Gateway, mit einem technischen User, der nur lesen darf</td></tr>
+</table>
+<p><b>Faustregel:</b> Principal Propagation oder einen OAuth-Ablauf mit User nehmen, wo immer das System es kann. Dann gelten die Berechtigungen von SAP, und KORA kann niemandem mehr zeigen, als er bei eigener Anmeldung sehen würde. Basic Auth ist nur für Lesezugriffe mit einem eingeschränkten technischen User vertretbar, und das Gateway muss nach den Rollen am Job filtern. Wer welche Frage mit welchem technischen User beantwortet bekam, steht im Audit-Protokoll.</p>
+
+<h4>RFC</h4>
+<p>RFC-Aufrufe laufen ebenfalls über den Cloud Connector, mit Principal Propagation oder technischem User wie jede andere Destination (<code>ProxyType: OnPremise</code>, RFC-Destination mit <code>jco.destination.*</code>-Eigenschaften). Auf Kyma braucht das ein kleines RFC-Gateway mit dem SAP Java Connector, weil RFC kein einfaches HTTP ist. Wo möglich, sind OData- oder SOAP-Services desselben Funktionsbausteins besser, weil sie sich leichter einschränken und protokollieren lassen.</p>
+
+<h4>Zeitgesteuerte Jobs ohne User</h4>
+<p>Ein Job, den der Scheduler nachts startet, hat keine Person hinter sich. Er läuft unter einer benannten technischen Identität, zum Beispiel <code>kora-scheduler-stock</code>, mit einer eigenen Role Collection, die nur abdeckt, was dieser Skill braucht. Seine Ergebnisse sind Entwürfe oder interne Notizen. Was eine Person erreicht, geht über das Approval Gate, und dort gelten wieder die Rechte dieser Person.</p>
+
+<h4>Gültigkeit des Tokens</h4>
+<p>User-Tokens laufen ab, meist nach einer Stunde. Jobs, die eine Person anstößt, sollten deutlich darunter fertig sein. Das Zeitlimit der Worker liegt deshalb unter der Gültigkeit des Tokens. Lange Aufgaben werden in mehrere Jobs geteilt oder laufen als zeitgesteuerte Jobs unter technischer Identität und melden sich als Entwurf zurück.</p>
+
+<h4>Checkliste für ein neues System</h4>
+<ol>
+  <li>Kann das System den User weitergeben (Principal Propagation, SAML Bearer, OAuth)? Dann genau das nehmen.</li>
+  <li>Wenn nicht: einen technischen User nur mit Leserechten anlegen und in einer Destination hinterlegen, nie in KORA.</li>
+  <li>Gateway-Befehle festlegen: ein Befehl je fachlicher Frage, feste Felder, keine freien Abfragen.</li>
+  <li>Festlegen, welche Role Collections den Skill nutzen dürfen (<code>audience</code>), und bei technischen Usern, welchen Filter das Gateway je Rolle anwendet.</li>
+  <li>Mit zwei Personen unterschiedlicher Rechte testen und mit dem vergleichen, was sie direkt in SAP sehen.</li>
+  <li>Destination, User und Filter in der Knowledge Base dokumentieren.</li>
+</ol>

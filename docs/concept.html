@@ -204,7 +204,66 @@
 </table>
 <p>Secrets live in the platform's vault (for example HashiCorp Vault, Azure Key Vault or the SAP BTP Credential Store) and are injected into the gateway process only. Rotating a password means changing one entry, not ten agent configurations.</p>
 
-<h3>9.5 Audit</h3>
+<h3 id="sap">9.5 Reference: connecting SAP through SAP BTP</h3>
+<p>This is the complete path for an enterprise on SAP BTP with Microsoft Entra ID, from the person's group membership to the authorisation check inside SAP. The worker appears in it only once, and it never holds a token, a password or a destination.</p>
+
+<h4>Step A: groups and roles</h4>
+<ul>
+  <li>Group membership is maintained in one place: <b>Microsoft Entra ID</b>, for example <code>KORA-Finance</code>, <code>KORA-Controlling-West</code>, <code>KORA-Users</code>.</li>
+  <li><b>SAP Cloud Identity Services</b> (Identity Authentication as proxy to Entra ID, Identity Provisioning for the group sync) makes these groups available on BTP.</li>
+  <li>In the BTP subaccount, each group is mapped to a <b>role collection</b> of the KORA application, for example <code>KORA_Finance</code>. The role collection carries the scopes KORA checks.</li>
+  <li>Each skill names the role collections it requires (<code>audience</code>). The mapping table lives in the knowledge base, under version control, and changes only with approval.</li>
+</ul>
+
+<h4>Step B: the request and the admission check</h4>
+<ol>
+  <li>The employee is signed in to the chat front end (for example an internal chat assistant or Teams) with Entra ID.</li>
+  <li>The front end calls the KORA MCP or API endpoint on BTP with the user's token for the KORA application (XSUAA or Identity Authentication, depending on the setup).</li>
+  <li>The KORA <b>admission service</b> validates the token (signature, issuer, audience, expiry) and reads user id and role collections.</li>
+  <li>The orchestrator plans jobs. For each job the admission service compares the skill's <code>audience</code> with the role collections. Not permitted: the job is rejected and logged, no worker starts.</li>
+  <li>Permitted: the job is queued with the user id, the roles, and a reference to the user token, which is stored encrypted, server side, for the lifetime of the job only.</li>
+</ol>
+
+<h4>Step C: fetching data</h4>
+<ol>
+  <li>The worker calls a gateway command, for example <code>sap.sales_by_month --job 413</code>. It passes nothing but the job number.</li>
+  <li>The <b>gateway</b> loads the job from the queue, checks that the command is allowed for this skill, and takes the user token from the job.</li>
+  <li>The gateway calls the <b>BTP Destination service</b> for the destination of the target system, for example <code>S4_SALES</code>, and passes the user token as <code>X-user-token</code>.</li>
+  <li>The Destination service returns the ready-made authentication for this destination's type (table below).</li>
+  <li>The gateway calls the SAP service (OData, SOAP or RFC) through the <b>Connectivity service</b> and the <b>SAP Cloud Connector</b> for on-premise systems, and returns only the fields the command defines.</li>
+  <li><b>SAP checks the authorisation</b> with its own roles (PFCG) when the destination propagates the user. KORA never replaces SAP's authorisation check; it only adds the admission check in front of it.</li>
+</ol>
+
+<h4>Destination types and what they mean</h4>
+<table>
+  <tr><th>Destination authentication</th><th>Typical system</th><th>Who is the caller in SAP</th><th>Who decides what is visible</th></tr>
+  <tr><td><code>PrincipalPropagation</code></td><td>S/4HANA or ECC on premise via Cloud Connector</td><td>the employee (short-lived X.509 certificate, mapped to the SAP user)</td><td>SAP roles of the employee</td></tr>
+  <tr><td><code>OAuth2SAMLBearerAssertion</code> or <code>OAuth2JWTBearer</code></td><td>S/4HANA Cloud, SuccessFactors, other cloud services</td><td>the employee</td><td>roles of the employee in the target system</td></tr>
+  <tr><td><code>OAuth2ClientCredentials</code></td><td>cloud APIs without user context</td><td>a technical client</td><td>KORA admission plus gateway filter</td></tr>
+  <tr><td><code>BasicAuthentication</code></td><td>legacy services, systems without SSO</td><td>a technical user; the password is stored in the destination, only the Destination service and the gateway see it</td><td>KORA admission plus gateway filter, with a technical user restricted to read access</td></tr>
+</table>
+<p><b>Rule of thumb:</b> use principal propagation or an OAuth user flow wherever the system supports it. Then SAP's own authorisations apply, and KORA cannot show anyone more than they could see by logging in themselves. Basic authentication is acceptable only for read access with a restricted technical user, and the gateway must filter by the roles on the job. Who answered which question with which technical user is written to the audit log.</p>
+
+<h4>RFC</h4>
+<p>RFC calls run through the Cloud Connector as well, with principal propagation or a technical user like any other destination (<code>ProxyType: OnPremise</code>, RFC destination with <code>jco.destination.*</code> properties). On Kyma this needs a small RFC gateway with the SAP Java Connector, because RFC is not plain HTTP. Where possible prefer OData or SOAP services of the same function module; they are easier to restrict and to log.</p>
+
+<h4>Scheduled jobs without a user</h4>
+<p>A job started by the scheduler at night has no person behind it. It runs under a named technical identity, for example <code>kora-scheduler-stock</code>, with its own role collection that only covers what that skill needs. Its results are drafts or internal notes; anything that reaches a person goes through the approval gate, where the person's own rights apply again.</p>
+
+<h4>Token lifetime</h4>
+<p>User tokens expire, typically after an hour. Jobs started by a person should finish well inside that window; KORA's worker timeout is set below the token lifetime. Long tasks are split into jobs, or they run as scheduled jobs under a technical identity and report back as a draft.</p>
+
+<h4>Checklist for connecting a new system</h4>
+<ol>
+  <li>Does the system support user propagation (principal propagation, SAML bearer, OAuth)? If yes, use it.</li>
+  <li>If not: create a technical user with read access only, store it in a destination, never in KORA.</li>
+  <li>Define the gateway commands: one command per business question, fixed fields, no free queries.</li>
+  <li>Define which role collections may use the skill (<code>audience</code>) and, for technical users, which filter the gateway applies per role.</li>
+  <li>Test with two people of different rights and compare with what they see in SAP directly.</li>
+  <li>Document the destination, the users and the filter in the knowledge base.</li>
+</ol>
+
+<h3>9.6 Audit</h3>
 <p>Each job records the person, the skill, the model, the permission profile, the gateway commands it called and the result. For any figure that reached a person, the log answers who asked, which skill fetched it, from which system, and under which rights.</p>
 
 <h2>10. Roadmap</h2>
