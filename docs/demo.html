@@ -39,7 +39,8 @@ main{display:grid;grid-template-columns:270px 1fr 270px;gap:10px;min-height:0}
 .p-read{background:rgba(255,255,255,.08);color:#c9cfe6}.p-draft{background:rgba(255,181,71,.14);color:var(--amber)}.p-act{background:rgba(255,79,216,.14);color:var(--pink)}.p-finance{background:rgba(248,113,113,.14);color:var(--red)}
 .st-leer{color:var(--muted)}.st-fertig{color:var(--green)}
 .stage{position:relative;border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}
-.stage svg{position:absolute;inset:0;width:100%;height:100%}
+.stage svg{position:absolute;inset:0;width:900px;height:560px}
+#canvas{position:absolute;left:0;top:0;width:900px;height:560px;transform-origin:0 0}
 .node{position:absolute;transform:translate(-50%,-50%);text-align:center;border:1px solid rgba(255,255,255,.16);border-radius:14px;background:rgba(11,16,32,.82);padding:9px 12px;min-width:118px;backdrop-filter:blur(4px);transition:box-shadow .3s,border-color .3s}
 .node h3{font:600 13px "Space Grotesk"}.node small{color:var(--muted);font-size:11px;display:block}
 .node.aktiv{border-color:var(--cyan);box-shadow:0 0 24px rgba(56,232,255,.35)}
@@ -64,7 +65,10 @@ main{display:grid;grid-template-columns:270px 1fr 270px;gap:10px;min-height:0}
 .du p{font-family:"JetBrains Mono";color:var(--cyan)}
 .cursor::after{content:"▍";animation:blink 1s steps(1) infinite;color:var(--cyan)}
 @keyframes blink{50%{opacity:0}}
-@media (max-width:900px){main{grid-template-columns:1fr}.col:first-child,.col:last-child{display:none}}
+main{grid-template-areas:"log stage side"}
+main>.col:first-child{grid-area:log}.stage{grid-area:stage}main>.col:last-child{grid-area:side}
+@media (max-width:1250px){main{grid-template-columns:1fr 250px;grid-template-rows:auto 1fr;grid-template-areas:"stage side" "stage log"}.kpis{gap:12px}.co{font-size:8px}main>.col:last-child .panel:last-child{max-height:150px}}
+@media (max-width:700px){main{grid-template-columns:1fr;grid-template-areas:"stage"}main>.col{display:none}}
 </style>
 </head>
 <body>
@@ -84,18 +88,18 @@ main{display:grid;grid-template-columns:270px 1fr 270px;gap:10px;min-height:0}
     <div class="panel" style="flex:1"><h2>Done · log</h2><div class="liste" id="log"></div></div>
   </div>
 
-  <div class="stage" id="stage">
-    <svg id="svg"></svg>
-    <div class="node" id="n-du" style="left:10%;top:50%"><h3>You</h3><small>one voice</small></div>
-    <div class="node" id="n-orch" style="left:30%;top:50%"><div class="ring"></div><h3>Orchestrator</h3><small id="orch-st">ready</small></div>
-    <div class="node" id="n-sched" style="left:50%;top:13%"><h3>Scheduler</h3><small id="sched-st">next: fax-spam</small></div>
-    <div class="node" id="n-queue" style="left:48%;top:50%"><h3>Job queue</h3><small id="queue-st">empty</small></div>
+  <div class="stage" id="stage"><div id="canvas">
+    <svg id="svg" viewBox="0 0 900 560"></svg>
+    <div class="node" id="n-du" style="left:9%;top:50%"><h3>You</h3><small>one voice</small></div>
+    <div class="node" id="n-orch" style="left:27%;top:50%"><div class="ring"></div><h3>Orchestrator</h3><small id="orch-st">ready</small></div>
+    <div class="node" id="n-sched" style="left:47%;top:13%"><h3>Scheduler</h3><small id="sched-st">next: fax-spam</small></div>
+    <div class="node" id="n-queue" style="left:47%;top:50%"><h3>Job queue</h3><small id="queue-st">empty</small></div>
     <div class="node" id="n-pool" style="left:68%;top:50%"><h3>Worker pool <span style="color:var(--muted);font-weight:500" id="pool-n">0/3</span></h3>
       <div class="slots"><div class="slot" id="s0">idle</div><div class="slot" id="s1">idle</div><div class="slot" id="s2">idle</div></div></div>
     <div class="node gate" id="n-gate" style="left:90%;top:50%"><h3>Approval gate</h3><div class="gatezahl" id="gate">0</div><small>waiting for a human</small></div>
-    <div class="node" id="n-kb" style="left:61%;top:87%"><h3>Knowledge base</h3><small>shop rules · tone · reorder levels</small></div>
-    <div class="node" id="n-tools" style="left:86%;top:87%"><h3>Systems</h3><small>shop · warehouse · fax · books</small></div>
-  </div>
+    <div class="node" id="n-kb" style="left:58%;top:86%"><h3>Knowledge base</h3><small>shop rules · tone · reorder levels</small></div>
+    <div class="node" id="n-tools" style="left:86%;top:86%"><h3>Systems</h3><small>shop · warehouse · fax · books</small></div>
+  </div></div>
 
   <div class="col">
     <div class="panel" style="flex:none"><h2>Warehouse</h2><div class="lager" id="lager"></div></div>
@@ -127,13 +131,15 @@ setInterval(() => { minute++; uhr(); }, 900);
 
 // --- edges and particles
 const KANTEN = [['n-du','n-orch'],['n-orch','n-queue'],['n-sched','n-queue'],['n-queue','n-pool'],['n-pool','n-gate'],['n-kb','n-pool'],['n-orch','n-kb'],['n-pool','n-tools'],['n-gate','n-du']];
-function mitte(id){ const s=$('#stage').getBoundingClientRect(), r=$('#'+id).getBoundingClientRect(); return [r.left-s.left+r.width/2, r.top-s.top+r.height/2]; }
+let SKALA = 1;
+function mitte(id){ const s=$('#canvas').getBoundingClientRect(), r=$('#'+id).getBoundingClientRect(); return [(r.left-s.left+r.width/2)/SKALA, (r.top-s.top+r.height/2)/SKALA]; }
+function skalieren(){ const st=$('#stage'), w=st.clientWidth, h=st.clientHeight; SKALA=Math.min(w/900, h/560); const c=$('#canvas'); c.style.transform=`translate(${(w-900*SKALA)/2}px,${(h-560*SKALA)/2}px) scale(${SKALA})`; zeichnen(); }
 function zeichnen(){
   const svg = $('#svg'); svg.innerHTML = '';
   for (const [a,b] of KANTEN){
     const [x1,y1]=mitte(a),[x2,y2]=mitte(b);
     let d = `M${x1} ${y1} L${x2} ${y2}`;
-    if (a==='n-gate' && b==='n-du'){ const y=Math.min(y1,y2)-150; d=`M${x1} ${y1} C${x1} ${y}, ${x2} ${y}, ${x2} ${y2}`; }
+    if (a==='n-gate' && b==='n-du'){ const y=Math.min(y1,y2)-170; d=`M${x1} ${y1} C${x1} ${y}, ${x2} ${y}, ${x2} ${y2}`; }
     if (a==='n-orch' && b==='n-kb'){ d=`M${x1} ${y1} C${x1} ${y2}, ${x1} ${y2}, ${x2} ${y2}`; }
     const p=document.createElementNS('http://www.w3.org/2000/svg','path');
     p.setAttribute('d',d); p.setAttribute('id',`e-${a}-${b}`); p.setAttribute('fill','none');
@@ -229,7 +235,7 @@ const SZENEN = [
 ];
 
 async function los(){
-  lager(); kpi(); uhr(); zeichnen(); addEventListener('resize', zeichnen);
+  lager(); kpi(); uhr(); skalieren(); addEventListener('resize', skalieren);
   await pause(800);
   for (;;){ for (const s of SZENEN){ await s(); await pause(2600); minute += 25; } leer=0; jobs=0; tok=0; gate=0; kpi(); }
 }
