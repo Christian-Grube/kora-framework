@@ -1,0 +1,56 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e ".[test]"
+      - run: pytest -q
+      - name: kora check (offline demo)
+        run: KORA_HOME=demo KORA_ENGINE=offline kora check
+
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start both containers as in the README
+        run: |
+          cp .env.example .env
+          cp .env.gateway.example .env.gateway
+          S=$(python3 -c "import secrets; print(secrets.token_urlsafe(48))")
+          sed -i "s/^KORA_GATEWAY_SECRET=$/KORA_GATEWAY_SECRET=$S/" .env .env.gateway
+          sed -i 's/^# KORA_ENGINE=offline/KORA_ENGINE=offline/' .env
+          docker compose up -d --build
+          for i in $(seq 1 60); do curl -sf localhost:8080/v1/health && break; sleep 2; done
+      - name: Ask, refuse, approve, admin
+        run: |
+          set -e
+          j() { python3 -c "import sys,json; d=json.load(sys.stdin); $1"; }
+          curl -sf localhost:8080/v1/ask -H 'Content-Type: application/json' -H 'X-KORA-User: robin' \
+            -d '{"question":"stock and sales figures","timeout_seconds":60}' | j "assert d['status']=='answered', d"
+          curl -sf localhost:8080/v1/ask -H 'Content-Type: application/json' -H 'X-KORA-User: alex' \
+            -d '{"question":"sales figures","timeout_seconds":60}' | j "assert d['jobs'][0]['status']=='rejected', d"
+          curl -sf localhost:8080/v1/ask -H 'Content-Type: application/json' -H 'X-KORA-User: sam' \
+            -d '{"question":"make a quote for Bayside High","timeout_seconds":60}' >/dev/null
+          ID=$(curl -sf localhost:8080/v1/approvals -H 'X-KORA-User: robin' | j "print(d[0]['id'])")
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:8080/v1/approvals/$ID/approve -H 'X-KORA-User: sam')" = 403
+          curl -sf -X POST localhost:8080/v1/approvals/$ID/approve -H 'X-KORA-User: robin' | j "assert d['status']=='applied', d"
+          curl -sf localhost:8080/v1/admin/schedule -H 'X-KORA-User: robin' | j "assert len(d)==2, d"
+          if curl -sf -m 3 localhost:8710/v1/health; then echo "gateway port is published"; exit 1; fi
+      - if: failure()
+        run: docker compose logs
