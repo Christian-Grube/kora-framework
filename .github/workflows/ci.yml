@@ -23,8 +23,13 @@ jobs:
       - run: pytest -q
       - name: kora check (offline demo)
         run: KORA_HOME=demo KORA_ENGINE=offline kora check
-      - name: Measurements (guard and routing)
-        run: kora eval guard && KORA_HOME=demo KORA_ENGINE=offline kora eval routing
+      - name: Measurements (guard, routing, contracts, load)
+        run: |
+          kora eval guard
+          KORA_HOME=demo KORA_ENGINE=offline kora eval routing
+          ERP_URL=https://erp.example.com/api kora contracts examples/gateways
+          kora bench --users 100 --questions 2
+          kora bench --users 100 --questions 2 --model-seconds 2 --workers 50
 
   compose:
     runs-on: ubuntu-latest

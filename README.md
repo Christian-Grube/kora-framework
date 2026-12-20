@@ -77,7 +77,7 @@ scheduler (cron, no AI) ──────────────────�
 - **Access** ([`kora/access.py`](kora/access.py)): dev users or OIDC tokens (Entra ID, SAP Cloud Identity Services, Okta, Keycloak); admission before a job is queued.
 - **Gateways** ([`kora/gateway.py`](kora/gateway.py), [`demo/gateways`](demo/gateways)): the only way to a system. Commands have a level (`read`, `draft`, `act`); the identity comes from the job, never from the worker; every call is audited; `draft` commands create approvals. Write them in Python, or describe a REST/OData system in YAML ([`kora/connectors.py`](kora/connectors.py), [`examples/gateways/erp.yaml`](examples/gateways/erp.yaml)).
 - **Gateway service** ([`kora/gateway_server.py`](kora/gateway_server.py), [`kora/ticket.py`](kora/ticket.py)): runs the gateways in their own container, the only place with system credentials. See below.
-- **Engines** ([`kora/engine.py`](kora/engine.py)): Claude API with tool use, or an offline engine without any model for demos and tests.
+- **Engines** ([`kora/engine.py`](kora/engine.py)): Claude with tool use on the Claude API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry, or an offline engine without any model for demos and tests.
 - **API, monitor, MCP, CLI** ([`kora/server.py`](kora/server.py), [`kora/monitor`](kora/monitor), [`kora/mcp_server.py`](kora/mcp_server.py), [`kora/cli.py`](kora/cli.py)).
 
 ## Use KORA in your company
@@ -194,6 +194,43 @@ The demo inbox contains one such mail. Measured with `kora eval guard`, rules on
 
 Read the last row as it is: the rules are a tripwire that makes attacks visible, not a wall. The protection is the fixed gateway commands and the human approval.
 
+## Model platforms
+
+Many companies may only use models through their cloud contract. `engine:` in `kora.yaml` (or `KORA_ENGINE`) picks the platform; skills and roles stay the same. KORA uses the Anthropic SDK's own client for each platform.
+
+| `engine:` | Platform | Settings | Install |
+|---|---|---|---|
+| `anthropic` | Claude API | `ANTHROPIC_API_KEY` | included |
+| `bedrock` | Amazon Bedrock | AWS credentials as usual, `KORA_AWS_REGION` or `AWS_REGION` | `pip install "kora-framework[bedrock]"` |
+| `vertex` | Google Cloud Vertex AI | Application Default Credentials, `KORA_VERTEX_PROJECT`, `KORA_VERTEX_REGION` (default `global`) | `pip install "kora-framework[vertex]"` |
+| `foundry` | Microsoft Foundry (Azure) | `ANTHROPIC_FOUNDRY_API_KEY`, `KORA_FOUNDRY_RESOURCE` | included |
+| `offline` | none | | included |
+
+Model names in `models:` are translated per platform: Bedrock gets the `anthropic.` prefix, Vertex uses the plain IDs, on Foundry you enter your deployment names. Tested with mocked clients; a run against each real platform needs an account there and is not part of CI.
+
+## Contract tests for YAML gateways
+
+A connector can name the OpenAPI description of its system, as a file or as a path on the live system:
+
+```yaml
+openapi: erp-openapi.yaml        # or /openapi.json, fetched with the connector's own credentials
+```
+
+`kora check` and `kora contracts [folder]` then compare every command with it: path and method exist, every required query parameter and body field is sent, nothing is sent that the system does not know, enum values fit, deprecated operations are named. Errors end with exit code 1, so the check can run in CI or on a schedule against the live description and catch a changed system before a worker runs into it.
+
+## Load measurement
+
+`kora bench` starts KORA with the demo company in its own process, with the offline engine instead of a model, and lets simulated people ask at the same time over the real API (ask, then poll the answer every 0.5 s like a chat front end). It costs nothing and measures what KORA itself adds; **the model is not part of it.** Measured on a laptop (AMD Ryzen 5 7430U, Python 3.14):
+
+| Run | Answers | Errors | Queue wait p95 | Job time in KORA p50 / p95 |
+|---|---|---|---|---|
+| 100 people × 3 questions, no model time | 300 | 0 | 1 ms | 3 ms / 7 ms |
+| 300 people × 2 questions, no model time | 600 | 0 | 1 ms | 3 ms / 6 ms |
+| 100 × 2, simulated model 3 s, pool of 20 | 200 | 0 | 8.1 s | (model) |
+| 100 × 2, simulated model 3 s, pool of 100 | 200 | 0 | 1 ms | (model) |
+
+So KORA's own share per job is a few milliseconds. With a real model, response time is model time plus queueing, and the queue is decided by the pool ceiling (`pool.max_workers`) and the rate limits of your model contract. The measurement found two bottlenecks that 1.4 removes: all database reads waited for one lock (now parallel readers in WAL mode), and the pool looked for new work only every 0.3 s (now woken by a signal).
+
 ## Similar skills and routing
 
 `kora check` warns when two skills look alike (description, keywords, gateway commands) and the orchestrator could confuse them. A skill can say what it does not do with `not_for:`. If a plan routes the same task to two similar skills, the audit records `routing.ambiguous`. `kora eval routing` runs your own example questions (`routing.yaml`) through the planning step and reports which landed at the wrong skill.
@@ -223,7 +260,7 @@ GitHub Actions runs the tests on Python 3.11 to 3.13 and starts both containers 
 
 ## Status and roadmap
 
-Version 1.3: guard against manipulated text, check for similar skills, routing tests, approver passed to target systems. Version 1.2: separate gateway service with signed job tickets, YAML connectors for REST/OData, the approval gate and admin tools in the REST API. Known limits are listed openly in section 10 of the [concept paper](https://kora-framework.dev/concept.html#limits). The pattern runs in daily production at a small online retailer; this repository is a clean reimplementation with a fictional company. Next: engine adapters for SAP Generative AI Hub, Azure OpenAI and Amazon Bedrock; vault adapters (Azure Key Vault, SAP Credential Store, HashiCorp Vault); token exchange on behalf of the person in YAML connectors; Kubernetes manifests; skill lifecycle tooling. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Version 1.4: Claude on Amazon Bedrock, Google Cloud Vertex AI and Microsoft Foundry; contract tests for YAML gateways against OpenAPI; load measurement with `kora bench` and two bottlenecks removed. Version 1.3: guard against manipulated text, check for similar skills, routing tests, approver passed to target systems. Version 1.2: separate gateway service with signed job tickets, YAML connectors for REST/OData, the approval gate and admin tools in the REST API. Known limits are listed openly in section 10 of the [concept paper](https://kora-framework.dev/concept.html#limits). The pattern runs in daily production at a small online retailer; this repository is a clean reimplementation with a fictional company. Next: engine adapters for other model families (SAP Generative AI Hub, Azure OpenAI); vault adapters (Azure Key Vault, SAP Credential Store, HashiCorp Vault); token exchange on behalf of the person in YAML connectors; Kubernetes manifests; skill lifecycle tooling. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Contact
 

@@ -26,7 +26,7 @@
     <p>An open framework for putting AI agents to productive work in real organisations: one orchestrator, an elastic pool of workers, skills with their own model and permissions, and a human approval gate.</p>
   </div>
   <img class="cover-img" src="assets/hero.webp" alt="">
-  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>December 2026</b><br>Version 1.3</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
+  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>December 2026</b><br>Version 1.4</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
 </section>
 
 <section class="toc print-only">
@@ -46,7 +46,7 @@
   </div>
 </section>
 <header class="screen-only">
-<div class="eyebrow">Concept · version 1.3 · December 2026</div>
+<div class="eyebrow">Concept · version 1.4 · December 2026</div>
 <h1>KORA: Knowledge-Orchestrated Runtime for Agents</h1>
 <p class="lead">An open framework for running AI agents in real companies. Author: Christian Grube.</p>
 </header>
@@ -54,7 +54,7 @@
 <h2>1. Summary</h2>
 <p>KORA is an architecture for putting AI agents to productive work in an organisation. It separates the conversation from the work: one orchestrator talks to people and splits requests into jobs; an elastic pool of short-lived workers executes them in parallel. Every worker is started for exactly one skill, and that skill declares the model it runs on and the permission profile it runs with. Permissions are enforced by a separate gateway service and the platform, not by instructions in a prompt. A shared, versioned knowledge base gives every worker the rules it needs, and nothing that affects the outside world happens without human approval.</p>
 <p>KORA is a pattern first and an implementation second. The building blocks are well known: queues, worker pools, scheduling, least privilege, gateways and approvals. What is new is that they work together in one open, vendor-neutral framework that a company can run itself. The pattern runs in the daily operations of a small online retailer.</p>
-<p>The open source version 1.3 is licensed under Apache 2.0. It contains the orchestrator, worker pool, scheduler, roles from the company directory, a separate gateway service, an approval API, admin tools, detection of manipulated text and a fictional demo company. The containers run in your own data centre or on any cloud that runs containers, such as SAP BTP, Azure, AWS or Google Cloud. As its model, the open source version uses the Anthropic API today, which is reachable from anywhere. Engines for Azure OpenAI, Amazon Bedrock and the SAP Generative AI Hub, and ready-made Kubernetes manifests, are still open (section 11). Section 10 openly names its limits.</p>
+<p>The open source version 1.4 is licensed under Apache 2.0. It contains the orchestrator, worker pool, scheduler, roles from the company directory, a separate gateway service, an approval API, admin tools, detection of manipulated text and a fictional demo company. The containers run in your own data centre or on any cloud that runs containers, such as SAP BTP, Azure, AWS or Google Cloud. As its model it uses Claude, through the Anthropic API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry, so through the cloud contract a company already has. Engines for other model families such as Azure OpenAI and the SAP Generative AI Hub, and ready-made Kubernetes manifests, are still open (section 11). Section 10 openly names its limits.</p>
 
 <h2>2. The problem</h2>
 <p>Most organisations start with one agent, and it works. Then the next team builds its own, and the next. By agent number ten the same three problems show up everywhere:</p>
@@ -350,28 +350,31 @@ mapping:
 
 <h3>10.4 Maintaining gateways</h3>
 <p><b>What KORA does.</b> Gateways run in their own service, the only place with credentials. REST and OData systems are described in YAML; one command is a few lines. The fixed list of commands is deliberate: every new command is a conscious decision.</p>
-<p><b>The limit.</b> Someone has to maintain the commands when a system changes, and a changed interface only shows up when it is called. Still open: contract tests against the systems' OpenAPI descriptions.</p>
+<p><b>Contract tests.</b> A YAML gateway can name the OpenAPI description of its system, as a file or as a path on the live system. <code>kora check</code> and <code>kora contracts</code> then compare every command with it: do path and method still exist, does the command send every required field, does it send anything the system does not know, is a value allowed, is the operation marked deprecated. Run regularly against the live description, a change shows up before a worker fails on it.</p>
+<p><b>The limit.</b> Someone still has to maintain the commands. The check only helps with systems that publish a current OpenAPI description, and it checks the shape of a call, not its meaning.</p>
 
 <h3>10.5 Evidence</h3>
-<p><b>What exists.</b> 59 automated tests that run on GitHub for every change, on Python 3.11 to 3.13, plus a full run with both containers. The measurement commands <code>kora eval guard</code> and <code>kora eval routing</code>. The figures from production in section 6.</p>
-<p><b>What is missing.</b> Error rates and response times with many concurrent users, measurements across different models, and an external security review.</p>
+<p><b>What exists.</b> 72 automated tests that run on GitHub for every change, on Python 3.11 to 3.13, plus a full run with both containers. The measurement commands <code>kora eval guard</code>, <code>kora eval routing</code>, <code>kora contracts</code> and <code>kora bench</code>. The figures from production in section 6.</p>
+<p><b>Load measurement.</b> <code>kora bench</code> starts KORA with the demo company in its own process, replaces the model with a simulated thinking time and lets many people ask at once over the real API. It measures only what KORA itself adds. On a laptop (AMD Ryzen 5 7430U), KORA answered 300 people with two questions each without a single error. A job cost KORA 3 milliseconds at the median and at most 7 for 95 percent of jobs, and no job waited longer than a millisecond in the queue. With three seconds of simulated model time and 100 questions at once, the pool ceiling decides the waiting time: with 20 workers the last jobs waited about 8 seconds, with 100 workers none did. The measurement found two bottlenecks that version 1.4 removes: all database reads waited for a single lock, and the pool looked for new work only every 0.3 seconds.</p>
+<p><b>What is missing.</b> The model is deliberately not part of this measurement. With a real model, its response time and the rate limits of the model contract come on top. Measurements across different models and an external security review are also missing.</p>
 
 <h2>11. Roadmap</h2>
-<p><b>Done</b> (versions 1.0 to 1.3):</p>
+<p><b>Done</b> (versions 1.0 to 1.4):</p>
 <ul>
   <li>Open source release with a fictional demo company (shop, warehouse, books, mailbox) and a live demo in the browser.</li>
   <li>REST API with OpenAPI description, MCP server and command line.</li>
-  <li>Engine for the Anthropic API with tool calling.</li>
+  <li>Engine for Claude with tool calling, through the Anthropic API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry.</li>
   <li>Separate gateway service with signed tickets; REST and OData connectors in YAML.</li>
   <li>Approval API for your own applications, with webhook and four-eyes principle; admin tools for schedule, status and audit.</li>
   <li>Guard against manipulated text, check for similar skills and routing tests.</li>
+  <li>Contract tests of YAML gateways against OpenAPI, and a load measurement without model costs.</li>
 </ul>
 <p><b>Open:</b></p>
 <ul>
-  <li>Engines for further model APIs (Azure OpenAI, Amazon Bedrock, SAP Generative AI Hub).</li>
+  <li>Engines for other model families (Azure OpenAI, SAP Generative AI Hub).</li>
   <li>Kubernetes manifests and an autoscaling example.</li>
   <li>Pre-filtering the skill catalog for large skill sets.</li>
-  <li>Refresh tokens in the gateway and contract tests for gateways.</li>
+  <li>Refresh tokens in the gateway.</li>
   <li>Skill lifecycle tooling: propose, test against recorded cases, promote.</li>
   <li>An external security test.</li>
 </ul>

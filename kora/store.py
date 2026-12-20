@@ -1,6 +1,7 @@
 """SQLite store: conversations, turns, jobs, approvals, audit. The single source of truth."""
 from __future__ import annotations
 import json, sqlite3, threading, time
+from contextlib import contextmanager
 from pathlib import Path
 
 SCHEMA = """
@@ -24,9 +25,11 @@ class Store:
     def __init__(self, path: Path | str):
         self.path = str(path)
         self._lock = threading.RLock()
+        self._local = threading.local()
         self._db = sqlite3.connect(self.path, check_same_thread=False, isolation_level=None)
         self._db.row_factory = sqlite3.Row
         self._db.execute("PRAGMA journal_mode=WAL")
+        self._db.execute("PRAGMA busy_timeout=5000")
         self._db.executescript(SCHEMA)
         cols = {r[1] for r in self._db.execute("PRAGMA table_info(approvals)")}
         if "note" not in cols:                       # added in 1.2: reason for a rejection, comment on an approval
@@ -36,17 +39,43 @@ class Store:
         if "flags" not in {r[1] for r in self._db.execute("PRAGMA table_info(jobs)")}:
             self._db.execute("ALTER TABLE jobs ADD COLUMN flags TEXT")
 
-    def q(self, sql: str, args=()) -> list[dict]:
+    # Writes go through one connection under one lock. Reads outside a write use a connection per thread:
+    # in WAL mode SQLite serves them in parallel, so many people polling their answers do not queue behind
+    # each other or behind the workers (found with `kora bench`, 1.4).
+    @contextmanager
+    def _write(self):
         with self._lock:
-            return [dict(r) for r in self._db.execute(sql, args).fetchall()]
+            self._local.writing = getattr(self._local, "writing", 0) + 1
+            try:
+                yield self._db
+            finally:
+                self._local.writing -= 1
+
+    def _reader(self) -> sqlite3.Connection:
+        if self.path == ":memory:" or getattr(self._local, "writing", 0):
+            return None
+        c = getattr(self._local, "reader", None)
+        if c is None:
+            c = sqlite3.connect(self.path, check_same_thread=False, isolation_level=None)
+            c.row_factory = sqlite3.Row
+            c.execute("PRAGMA busy_timeout=5000")
+            self._local.reader = c
+        return c
+
+    def q(self, sql: str, args=()) -> list[dict]:
+        r = self._reader()
+        if r is not None:
+            return [dict(x) for x in r.execute(sql, args).fetchall()]
+        with self._write() as db:
+            return [dict(x) for x in db.execute(sql, args).fetchall()]
 
     def one(self, sql: str, args=()) -> dict | None:
         rows = self.q(sql, args)
         return rows[0] if rows else None
 
     def x(self, sql: str, args=()) -> int:
-        with self._lock:
-            return self._db.execute(sql, args).lastrowid
+        with self._write() as db:
+            return db.execute(sql, args).lastrowid
 
     # conversations and messages
     def new_conversation(self, ident) -> int:
@@ -92,7 +121,7 @@ class Store:
 
     def taint(self, jid: int, finding: dict):
         """Mark a job: it has read content the guard considers manipulated."""
-        with self._lock:
+        with self._write():
             j = self.one("SELECT flags FROM jobs WHERE id=?", (jid,))
             flags = json.loads((j or {}).get("flags") or "[]")
             flags.append(finding)
@@ -104,7 +133,7 @@ class Store:
 
     def claim_next(self, busy_models: dict, max_per_model: dict) -> dict | None:
         """Atomically take the next waiting job, prompt jobs before scheduled ones, respecting per-model ceilings."""
-        with self._lock:
+        with self._write():
             for j in self.q("SELECT id, model FROM jobs WHERE status='waiting' ORDER BY (source!='prompt'), id"):
                 lim = max_per_model.get(j["model"])
                 if lim is not None and busy_models.get(j["model"], 0) >= lim:

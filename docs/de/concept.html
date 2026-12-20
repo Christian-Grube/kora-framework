@@ -26,7 +26,7 @@
     <p>Ein offenes Framework, mit dem KI-Agenten in echten Organisationen produktiv arbeiten: ein Orchestrator, ein elastischer Pool von Workern, Skills mit eigenem Modell und eigenen Rechten und eine menschliche Freigabe.</p>
   </div>
   <img class="cover-img" src="../assets/hero.webp" alt="">
-  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>Dezember 2026</b><br>Version 1.3</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
+  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>Dezember 2026</b><br>Version 1.4</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
 </section>
 
 <section class="toc print-only">
@@ -46,7 +46,7 @@
   </div>
 </section>
 <header class="screen-only">
-<div class="eyebrow">Konzept · Version 1.3 · Dezember 2026</div>
+<div class="eyebrow">Konzept · Version 1.4 · Dezember 2026</div>
 <h1>KORA: Knowledge-Orchestrated Runtime for Agents</h1>
 <p class="lead">Ein offenes Framework für den Betrieb von KI-Agenten in echten Unternehmen. Autor: Christian Grube.</p>
 </header>
@@ -54,7 +54,7 @@
 <h2>1. Zusammenfassung</h2>
 <p>KORA ist eine Architektur, mit der KI-Agenten in einer Organisation produktiv arbeiten. Sie trennt das Gespräch von der Arbeit. Ein Orchestrator spricht mit den Menschen und zerlegt Anfragen in Jobs, ein elastischer Pool kurzlebiger Worker führt sie parallel aus. Jeder Worker wird für genau einen Skill gestartet, und dieser Skill legt fest, auf welchem Modell und mit welchem Rechteprofil er läuft. Die Rechte setzen ein eigener Gateway-Dienst und die Plattform durch, nicht eine Anweisung im Prompt. Eine gemeinsame, versionierte Knowledge Base gibt jedem Worker die Regeln, die er braucht, und nichts, was nach außen wirkt, geschieht ohne menschliche Freigabe.</p>
 <p>KORA ist zuerst ein Muster und erst dann eine Implementierung. Die Bausteine sind bekannt: Queue, Worker-Pool, Zeitplanung, minimale Rechte, Gateways und Freigaben. Neu ist, dass sie in einem offenen, herstellerunabhängigen Rahmen zusammenarbeiten, den ein Unternehmen selbst betreiben kann. Das Muster läuft im täglichen Betrieb eines kleinen Onlinehändlers.</p>
-<p>Die Open-Source-Fassung 1.3 steht unter der Apache-Lizenz 2.0. Sie enthält Orchestrator, Worker-Pool, Scheduler, Rollen aus dem Firmenverzeichnis, einen eigenen Gateway-Dienst, eine Freigabe-API, Admin-Werkzeuge, eine Erkennung manipulierter Texte und eine erfundene Demo-Firma. Die Container laufen im eigenen Rechenzentrum oder in jeder Cloud, die Container betreibt, etwa SAP BTP, Azure, AWS oder Google Cloud. Als Modell nutzt die Open-Source-Fassung heute die Anthropic API, die von überall erreichbar ist. Engines für Azure OpenAI, Amazon Bedrock und den SAP Generative AI Hub sowie fertige Kubernetes-Manifeste sind noch offen (Abschnitt 11). Abschnitt 10 nennt offen, wo die Grenzen liegen.</p>
+<p>Die Open-Source-Fassung 1.4 steht unter der Apache-Lizenz 2.0. Sie enthält Orchestrator, Worker-Pool, Scheduler, Rollen aus dem Firmenverzeichnis, einen eigenen Gateway-Dienst, eine Freigabe-API, Admin-Werkzeuge, eine Erkennung manipulierter Texte und eine erfundene Demo-Firma. Die Container laufen im eigenen Rechenzentrum oder in jeder Cloud, die Container betreibt, etwa SAP BTP, Azure, AWS oder Google Cloud. Als Modell nutzt sie Claude, wahlweise über die Anthropic API, Amazon Bedrock, Google Cloud Vertex AI oder Microsoft Foundry, also über den Cloud-Vertrag, den eine Firma ohnehin hat. Engines für andere Modellfamilien wie Azure OpenAI und den SAP Generative AI Hub sowie fertige Kubernetes-Manifeste sind noch offen (Abschnitt 11). Abschnitt 10 nennt offen, wo die Grenzen liegen.</p>
 
 <h2>2. Das Problem</h2>
 <p>Die meisten Unternehmen beginnen mit einem Agenten, und er funktioniert. Dann baut das nächste Team einen eigenen, und das übernächste auch. Spätestens beim zehnten Agenten zeigen sich überall dieselben drei Probleme:</p>
@@ -350,28 +350,31 @@ mapping:
 
 <h3>10.4 Pflegeaufwand der Gateways</h3>
 <p><b>Was KORA tut.</b> Gateways laufen in einem eigenen Dienst, dem einzigen Ort mit Zugangsdaten. REST- und OData-Systeme werden in YAML beschrieben, ein Befehl sind wenige Zeilen. Die feste Liste von Befehlen ist Absicht: Jeder neue Befehl ist eine bewusste Entscheidung.</p>
-<p><b>Die Grenze.</b> Jemand muss die Befehle pflegen, wenn sich ein System ändert, und eine geänderte Schnittstelle fällt erst beim Aufruf auf. Offen sind Vertragstests gegen die OpenAPI-Beschreibungen der Systeme.</p>
+<p><b>Vertragstests.</b> Ein YAML-Gateway kann die OpenAPI-Beschreibung seines Systems nennen, als Datei oder als Pfad am laufenden System. <code>kora check</code> und <code>kora contracts</code> vergleichen dann jeden Befehl damit: Gibt es Pfad und Methode noch, schickt der Befehl alle Pflichtfelder mit, schickt er etwas, das das System nicht kennt, ist ein Wert erlaubt, ist die Schnittstelle als veraltet markiert. Läuft die Prüfung regelmäßig gegen die Beschreibung am laufenden System, fällt eine Änderung auf, bevor ein Worker daran scheitert.</p>
+<p><b>Die Grenze.</b> Jemand muss die Befehle weiter pflegen. Die Prüfung hilft nur bei Systemen, die eine aktuelle OpenAPI-Beschreibung veröffentlichen; sie prüft die Form eines Aufrufs, nicht seine Bedeutung.</p>
 
 <h3>10.5 Belege</h3>
-<p><b>Was es gibt.</b> 59 automatische Tests, die bei jeder Änderung auf GitHub laufen, auf Python 3.11 bis 3.13, dazu ein vollständiger Ablauf mit beiden Containern. Die Messbefehle <code>kora eval guard</code> und <code>kora eval routing</code>. Die Messwerte aus dem Betrieb in Abschnitt 6.</p>
-<p><b>Was fehlt.</b> Fehlerquoten und Antwortzeiten bei vielen gleichzeitigen Nutzern, Messungen mit verschiedenen Modellen und ein externes Sicherheitsgutachten.</p>
+<p><b>Was es gibt.</b> 72 automatische Tests, die bei jeder Änderung auf GitHub laufen, auf Python 3.11 bis 3.13, dazu ein vollständiger Ablauf mit beiden Containern. Die Messbefehle <code>kora eval guard</code>, <code>kora eval routing</code>, <code>kora contracts</code> und <code>kora bench</code>. Die Messwerte aus dem Betrieb in Abschnitt 6.</p>
+<p><b>Lastmessung.</b> <code>kora bench</code> startet KORA mit der Demo-Firma in einem eigenen Prozess, ersetzt das Modell durch eine simulierte Bedenkzeit und lässt viele Menschen gleichzeitig über die echte API fragen. Gemessen wird also nur, was KORA selbst hinzufügt. Auf einem Laptop (AMD Ryzen 5 7430U) beantwortete KORA 300 Menschen mit je zwei Fragen ohne einen Fehler. Ein Job kostete KORA im Mittel 3 Millisekunden, bei 95 Prozent der Jobs höchstens 7, und kein Job wartete länger als eine Millisekunde in der Warteschlange. Mit drei Sekunden simulierter Modellzeit und 100 Fragen zugleich bestimmt die Obergrenze des Pools die Wartezeit: Bei 20 Workern warteten die letzten Jobs rund 8 Sekunden, bei 100 Workern keine. Die Messung hat zwei Engstellen gefunden, die Version 1.4 behebt: Alle Lesezugriffe auf die Datenbank warteten auf eine einzige Sperre, und der Pool schaute nur alle 0,3 Sekunden nach neuer Arbeit.</p>
+<p><b>Was fehlt.</b> Das Modell ist in dieser Messung bewusst nicht enthalten. Mit einem echten Modell kommen dessen Antwortzeit und die Ratenlimits des Modellvertrags hinzu. Ebenso fehlen Messungen mit verschiedenen Modellen und ein externes Sicherheitsgutachten.</p>
 
 <h2>11. Roadmap</h2>
-<p><b>Erledigt</b> (Versionen 1.0 bis 1.3):</p>
+<p><b>Erledigt</b> (Versionen 1.0 bis 1.4):</p>
 <ul>
   <li>Open-Source-Veröffentlichung mit einer erfundenen Demo-Firma (Shop, Lager, Buchhaltung, Postfach) und Live-Demo im Browser.</li>
   <li>REST-API mit OpenAPI-Beschreibung, MCP-Server und Kommandozeile.</li>
-  <li>Engine für die Anthropic API mit Tool Calling.</li>
+  <li>Engine für Claude mit Tool Calling, über die Anthropic API, Amazon Bedrock, Google Cloud Vertex AI oder Microsoft Foundry.</li>
   <li>Eigener Gateway-Dienst mit signierten Tickets; REST- und OData-Anbindung per YAML.</li>
   <li>Freigabe-API für eigene Anwendungen, mit Webhook und Vier-Augen-Prinzip; Admin-Werkzeuge für Zeitplan, Status und Audit.</li>
   <li>Guard gegen manipulierte Texte, Prüfung auf ähnliche Skills und Routing-Tests.</li>
+  <li>Vertragstests der YAML-Gateways gegen OpenAPI und eine Lastmessung ohne Modellkosten.</li>
 </ul>
 <p><b>Offen:</b></p>
 <ul>
-  <li>Engines für weitere Modell-APIs (Azure OpenAI, Amazon Bedrock, SAP Generative AI Hub).</li>
+  <li>Engines für andere Modellfamilien (Azure OpenAI, SAP Generative AI Hub).</li>
   <li>Kubernetes-Manifeste und ein Beispiel für Autoscaling.</li>
   <li>Vorfilter des Skill-Katalogs für große Skill-Mengen.</li>
-  <li>Refresh-Tokens im Gateway und Vertragstests für Gateways.</li>
+  <li>Refresh-Tokens im Gateway.</li>
   <li>Werkzeuge für den Lebenszyklus von Skills: vorschlagen, an aufgezeichneten Fällen testen, hochstufen.</li>
   <li>Ein externer Sicherheitstest.</li>
 </ul>

@@ -12,6 +12,7 @@
       scope: api://erp/.default
     forward_user: X-On-Behalf-Of          # optional: tell the system whose request it is
     forward_approver: X-Approved-By       # optional: on an approved draft, who approved it
+    openapi: erp-openapi.yaml             # optional: the system's OpenAPI description; kora check compares every command with it
     commands:
       orders.open:
         level: read
@@ -165,11 +166,14 @@ class RestConnector:
             return {"status": r.status_code, "text": r.text[:2000]}
 
 
-def load_connector(path: Path, client: httpx.Client | None = None) -> Gateway:
+def load_connector(path: Path, client: httpx.Client | None = None) -> Gateway | None:
     spec = yaml.safe_load(path.read_text()) or {}
+    if "gateway" not in spec and ("openapi" in spec or "swagger" in spec):
+        return None                                   # a system's OpenAPI description lying next to its connector
     if "gateway" not in spec:
         raise ValueError(f"{path.name}: 'gateway' name missing")
     conn = RestConnector(spec, client)
+    conn.file = path
     gw = Gateway(spec["gateway"], spec.get("description", ""))
     gw.connector = conn
     for name, c in (spec.get("commands") or {}).items():

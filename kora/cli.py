@@ -1,6 +1,7 @@
-"""Command line: kora serve | gateway | ask | status | approvals | approve | reject | mcp | check | eval"""
+"""Command line: kora serve | gateway | ask | status | approvals | approve | reject | mcp | check | contracts | bench | eval"""
 from __future__ import annotations
 import argparse, json, os, sys
+from pathlib import Path
 import httpx
 
 
@@ -19,6 +20,13 @@ def main(argv=None):
     sub.add_parser("gateway", help="run the gateway service, the only process with system credentials")
     sub.add_parser("mcp", help="run the MCP server on stdio")
     sub.add_parser("check", help="validate kora.yaml, roles, skills and gateways; warn about overlapping skills")
+    c = sub.add_parser("contracts", help="compare YAML gateway commands with the OpenAPI descriptions of their systems (run where the gateways run)")
+    c.add_argument("folder", nargs="?", help="a gateways folder; default: the one in kora.yaml")
+    b = sub.add_parser("bench", help="load measurement with the demo company and a simulated model (costs nothing)")
+    b.add_argument("--users", type=int, default=20); b.add_argument("--questions", type=int, default=5)
+    b.add_argument("--model-seconds", type=float, default=0.0, help="simulated thinking time per job")
+    b.add_argument("--workers", type=int, default=20, help="pool ceiling")
+    b.add_argument("--poll", type=float, default=0.5, help="how often the simulated front end asks for the answer")
     e = sub.add_parser("eval", help="measure: guard (manipulated text) or routing (which skill gets a question)")
     e.add_argument("what", choices=["guard", "routing"])
     e.add_argument("file", nargs="?", help="guard: YAML with attack/benign lists; routing: YAML list of {question, expect}")
@@ -52,6 +60,39 @@ def main(argv=None):
         print(f"guard: {gd.GUARD.mode}")
         for o in k.overlaps:
             print(f"WARN overlapping skills: {o.text()}. Sharpen the descriptions or add not_for.")
+        from . import contracts
+        from . import gateway as gwm
+        issues, checked = contracts.check_all(gwm.REGISTRY) if gwm.BACKEND.kind == "local" else ([], [])
+        if gwm.BACKEND.kind != "local":
+            print("contracts: gateways run in the gateway service; run `kora contracts` there")
+        if checked:
+            print(f"contracts: {', '.join(checked)} checked against their OpenAPI descriptions")
+        for i in issues:
+            print(i.line())
+        if any(i.level == "error" for i in issues):
+            sys.exit("contract errors: a gateway command no longer fits its system")
+        print("ok"); return
+    if args.cmd == "bench":
+        from .bench import run
+        r = run(args.users, args.questions, args.model_seconds, args.workers, args.poll)
+        print(json.dumps(r, indent=1))
+        if r["errors"]:
+            sys.exit(1)
+        return
+    if args.cmd == "contracts":
+        from . import contracts, gateway as g
+        if args.folder:
+            folder = Path(args.folder)
+        else:
+            from . import config
+            folder = config.load().gateways_dir
+        g.load_gateways(folder)
+        issues, checked = contracts.check_all(g.REGISTRY)
+        print(f"checked: {', '.join(checked) or 'no connector names an OpenAPI description'}")
+        for i in issues:
+            print(i.line())
+        if any(i.level == "error" for i in issues):
+            sys.exit(1)
         print("ok"); return
     if args.cmd == "eval":
         _eval(args.what, args.file); return

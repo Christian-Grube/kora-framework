@@ -1,0 +1,29 @@
+# Excerpt of the ERP's OpenAPI description, as the system publishes it. kora contracts compares erp.yaml with it.
+openapi: 3.0.3
+info: { title: Example ERP, version: "2.4" }
+servers: [{ url: "https://erp.example.com/api" }]
+paths:
+  /orders:
+    get:
+      parameters:
+        - { name: customer, in: query, required: true, schema: { type: string } }
+        - { name: region, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string, enum: [open, shipped, closed] } }
+      responses: { "200": { description: orders } }
+  /quotes:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/QuoteIn" }
+      responses: { "201": { description: created } }
+components:
+  schemas:
+    QuoteIn:
+      type: object
+      required: [customer, amount]
+      properties:
+        customer: { type: string }
+        amount: { type: number }
+        requested_by: { type: string }

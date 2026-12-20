@@ -10,6 +10,9 @@ auth:                                 # credentials only by name; values come fr
   client_secret_env: ERP_CLIENT_SECRET
   scope: api://erp/.default
 forward_user: X-On-Behalf-Of          # optional: tell the system whose request it is
+forward_approver: X-Approved-By       # optional: on an approved draft, who approved it
+openapi: erp-openapi.yaml             # optional: kora check / kora contracts compare every command with it
+                                      # (or a path on the live system, e.g. /openapi.json)
 commands:
   orders.open:
     level: read

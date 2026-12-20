@@ -12,7 +12,7 @@ DEFAULT_MODELS = {"haiku": "claude-haiku-5-5", "sonnet": "claude-sonnet-5-5", "o
 class Config:
     home: Path
     company: str = "My company"
-    engine: str = "anthropic"                      # anthropic | offline
+    engine: str = "anthropic"                      # anthropic | bedrock | vertex | foundry | offline
     models: dict = field(default_factory=lambda: dict(DEFAULT_MODELS))
     orchestrator_model: str = "sonnet"
     max_workers: int = 3

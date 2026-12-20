@@ -76,6 +76,7 @@ class Kora:
         self._busy: dict[str, int] = {}
         self._busy_lock = threading.Lock()
         self._stop = threading.Event()
+        self._wake = threading.Event()             # set when a job arrives or a worker frees up; the pool does not poll
         self._next: dict[int, float] = {}
         self.pool = ThreadPoolExecutor(max_workers=max(1, cfg.max_workers), thread_name_prefix="worker")
 
@@ -166,6 +167,7 @@ class Kora:
                                      source="prompt", ident=ident, model=skill.model, profile=skill.permission, status=status)
             if err:
                 self.store.set_job(jid, error=err, finished=time.time())
+        self._wake.set()
         self.gather(tid)
 
     def gather(self, tid: int | None):
@@ -219,13 +221,13 @@ class Kora:
             with self._busy_lock:
                 busy_total = sum(self._busy.values())
             if busy_total >= self.cfg.max_workers:
-                time.sleep(0.2); continue
+                self._wake.wait(0.5); self._wake.clear(); continue
             with self._busy_lock:
                 job = self.store.claim_next(dict(self._busy), self.cfg.max_per_model)
                 if job:
                     self._busy[job["model"]] = self._busy.get(job["model"], 0) + 1
             if not job:
-                time.sleep(0.3); continue
+                self._wake.wait(0.5); self._wake.clear(); continue
             self.pool.submit(self._run_job, job)
 
     def _run_job(self, job: dict):
@@ -234,6 +236,7 @@ class Kora:
         finally:
             with self._busy_lock:
                 self._busy[job["model"]] -= 1
+            self._wake.set()
             self.gather(job["turn"])
 
     def execute(self, job: dict):
@@ -267,8 +270,10 @@ class Kora:
             self.access.admit(ident, skill_name)
         except access_mod.AccessDenied as e:
             log.warning("scheduler: %s", e); return None
-        return self.store.add_job(conversation=None, turn=None, skill=skill_name, task=task or skill.description,
-                                  source="schedule", ident=ident, model=skill.model, profile=skill.permission)
+        jid = self.store.add_job(conversation=None, turn=None, skill=skill_name, task=task or skill.description,
+                                 source="schedule", ident=ident, model=skill.model, profile=skill.permission)
+        self._wake.set()
+        return jid
 
     # Scheduler entries are numbered from 1 in the order of kora.yaml. Pause state survives a restart.
     def _entry(self, n: int) -> dict:
@@ -328,6 +333,7 @@ class Kora:
 
     def stop(self):
         self._stop.set()
+        self._wake.set()
 
     # ------------------------------------------------------------------ status for the monitor
     def status(self) -> dict:
