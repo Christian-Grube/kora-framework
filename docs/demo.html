@@ -59,6 +59,13 @@ main{display:grid;grid-template-columns:270px 1fr 270px;gap:10px;min-height:0}
 .slot.an.m-opus{border-color:var(--violet);background:rgba(139,92,246,.14)}
 .slot.an.m-haiku{border-color:var(--green);background:rgba(74,222,128,.1)}
 .gatezahl{font:700 20px "JetBrains Mono";color:var(--amber)}
+.plan{display:flex;flex-direction:column;gap:6px}
+.plan .z{display:grid;grid-template-columns:44px 1fr;gap:2px 8px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.03);border:1px solid var(--line);font-size:12px}
+.plan .z b{font-family:"JetBrains Mono";color:var(--cyan);font-weight:600}
+.plan .z .s{font-weight:600}.plan .z small{grid-column:2;color:var(--muted)}
+.plan .z.lauf{border-color:var(--green);background:rgba(74,222,128,.08)}.plan .z.lauf b{color:var(--green)}
+.plan .z .r{grid-column:2;font-family:"JetBrains Mono";font-size:11px;color:var(--muted)}
+.plan .z.erst{border-color:rgba(56,232,255,.45)}
 .lager{display:grid;grid-template-columns:1fr auto;gap:3px 8px;font-size:12px}
 .lager span:nth-child(even){font-family:"JetBrains Mono";text-align:right}
 .lager .tief{color:var(--red)}
@@ -106,7 +113,7 @@ main>.col:first-child{grid-area:log}.stage{grid-area:stage}main>.col:last-child{
   </div></div>
 
   <div class="col">
-    <div class="panel" style="flex:none"><h2>Warehouse</h2><div class="lager" id="lager"></div></div>
+    <div class="panel" style="flex:none"><h2>Scheduler · next runs</h2><div class="plan" id="plan"></div></div>
     <div class="panel" style="flex:1"><h2>Job queue <span id="q-n">0</span></h2><div class="liste" id="queue"></div></div>
   </div>
 </main>
@@ -125,13 +132,26 @@ const MIN = {"Floppy disk 3.5\" (10-pack)":50,"56k modem":8};
 let jobNr = 100, jobs = 0, leer = 0, tok = 0, gate = 0, minute = 9*60;
 const slots = [null,null,null,null];
 
+const PLAN = [
+  {skill:'fax-spam', model:'haiku', every:15, check:'pre-check: new faxes?'},
+  {skill:'customer-mail', model:'sonnet', every:10, check:'pre-check: unanswered mails?'},
+  {skill:'reorder-check', model:'haiku', every:60, check:'pre-check: stock below minimum?'},
+];
+const PSTAND = {};
+function naechster(p){ return (Math.floor(minute/p.every)+1)*p.every; }
+function hhmm(m){ return String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); }
 function lager(){
-  $('#lager').innerHTML = Object.entries(LAGER).map(([k,v]) =>
-    `<span>${k}</span><span class="${MIN[k] && v < MIN[k] ? 'tief' : ''}">${v}</span>`).join('');
+  const rows = PLAN.map(p => ({...p, t: naechster(p)})).sort((a,b) => a.t-b.t);
+  $('#plan').innerHTML = rows.map((p,i) => {
+    const st = PSTAND[p.skill] || {};
+    const cls = st.lauf ? 'z lauf' : (i===0 ? 'z erst' : 'z');
+    return `<div class="${cls}"><b>${st.lauf ? 'now' : hhmm(p.t)}</b><span class="s">${p.skill} <span class="chip m-${p.model}">${p.model}</span></span><small>${p.check}</small>${st.lauf ? '<span class="r">running now</span>' : (st.r ? `<span class="r">${st.r}</span>` : '')}</div>`;
+  }).join('');
+  if (!Object.values(PSTAND).some(x => x.lauf)) $('#sched-st').textContent = `next: ${rows[0].skill} · ${hhmm(rows[0].t)}`;
 }
 function kpi(){ $('#k-jobs').textContent = jobs; $('#k-leer').textContent = leer; $('#k-tok').textContent = tok.toLocaleString('en'); $('#gate').textContent = gate; }
 function uhr(){ $('#uhr').textContent = String(Math.floor(minute/60)%24).padStart(2,'0')+':'+String(minute%60).padStart(2,'0'); }
-setInterval(() => { minute++; uhr(); }, 900);
+setInterval(() => { minute++; uhr(); lager(); }, 900);
 
 // --- edges and particles
 const KANTEN = [['n-du','n-orch'],['n-orch','n-queue'],['n-sched','n-queue'],['n-queue','n-pool'],['n-pool','n-gate'],['n-kb','n-pool'],['n-orch','n-kb'],['n-pool','n-tools'],['n-gate','n-du']];
@@ -213,9 +233,11 @@ async function frage(text, plan, antwort){
 }
 
 async function zeitplan(skill, model, perm, task, opts){
+  PSTAND[skill] = {lauf:true}; lager();
   $('#sched-st').textContent = `now: ${skill}`; blink('n-sched');
   const j = job(skill, model, perm, task); queue.push(j); queueZeigen(); await puls('n-sched','n-queue','#4ade80');
   blink('n-sched',false); await arbeiten(j, opts.dauer||1500, opts.ergebnis||'', opts);
+  PSTAND[skill] = {r: opts.leer ? 'nothing to do · 0 tokens' : 'job #{n} queued'.replace('{n}', j.nr)}; lager();
 }
 
 const SZENEN = [
