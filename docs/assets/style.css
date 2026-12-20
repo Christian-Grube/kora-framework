@@ -179,6 +179,7 @@ footer .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
   .zitat{color:#0b1020;border-left-color:#7c3aed;font-size:17pt}
   .zitat cite{color:#555}
   pre.code,.doc .prompt{background:#f5f6fa;color:#111;border-color:#ccd}
-  table,pre,figure,.glance,.doc ol,.doc ul{page-break-inside:avoid}
+  table,pre,figure,.glance,.doc li{page-break-inside:avoid}
+  pre.code{white-space:pre-wrap;overflow:visible;font-size:8pt}
   .doc p{orphans:3;widows:3}
 }

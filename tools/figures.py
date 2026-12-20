@@ -97,3 +97,33 @@ if __name__ == "__main__":
         (out/f"architecture-{sp}.svg").write_text(architektur(sp))
         (out/f"before-after-{sp}.svg").write_text(vorher_nachher(sp))
     print("ok")
+
+A = {
+ "en": [("Chat window","person signed in with Entra ID"),("Entra ID","issues a token for KORA, on behalf of the person"),
+        ("KORA admission","checks the token, maps groups to KORA roles"),("Conversation 88","identity written once"),
+        ("Job 413","inherits the identity"),("Gateway","takes identity from the job, uses the destination"),("SAP","checks the person's own roles")],
+ "de": [("Chatfenster","Person mit Entra ID angemeldet"),("Entra ID","stellt ein Token für KORA aus, im Namen der Person"),
+        ("KORA-Zulassung","prüft das Token, bildet Gruppen auf KORA-Rollen ab"),("Gespräch 88","Identität einmal festgehalten"),
+        ("Job 413","erbt die Identität"),("Gateway","holt die Identität vom Job, nutzt die Destination"),("SAP","prüft die eigenen Rollen der Person")],
+}
+def ablauf(sp):
+    k = "w"+sp; s = A[sp]
+    o = [f'<svg viewBox="0 0 1000 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="{s[0][0]} … {s[-1][0]}">', DEFS.format(k=k)]
+    pos = [(0,20),(250,20),(500,20),(750,20),(750,200),(500,200),(250,200)]
+    for i,((t,u),(x,y)) in enumerate(zip(s,pos)):
+        art = "gate" if i==6 else ("core" if i in (2,3,4) else ("cyan" if i==5 else "n"))
+        o.append(box(x,y,230,96,t,"",art=art).replace(f'y="{y+54.0}"', f'y="{y+38}"', 1))
+        # subtitle wrapped
+        words = u.split(); lines=[""]
+        for w in words:
+            if len(lines[-1])+len(w) > 30: lines.append(w)
+            else: lines[-1] = (lines[-1]+" "+w).strip()
+        for j,l in enumerate(lines):
+            o.append(f'<text x="{x+115}" y="{y+64+j*15}" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">{l}</text>')
+        o.append(f'<circle cx="{x+16}" cy="{y+16}" r="11" fill="#38e8ff"/><text x="{x+16}" y="{y+20}" text-anchor="middle" style="font-family:\'JetBrains Mono\',monospace;font-size:11px;font-weight:700" fill="#0b1020">{i+1}</text>')
+    o += [linie("M232 68H248",k), linie("M482 68H498",k), linie("M732 68H748",k), linie("M865 118V198",k),
+          linie("M748 248H732",k), linie("M498 248H482",k)]
+    o.append(linie("M250 248H115V118",k,amber=True))
+    back = {"en":"answer returns to the same chat window","de":"Antwort geht zurück ins selbe Chatfenster"}[sp]
+    o.append(f'<text x="0" y="320" style="font-family:\'JetBrains Mono\',monospace;font-size:11px" fill="#ffb547">{back}</text>')
+    o.append('</svg>'); return "".join(o)

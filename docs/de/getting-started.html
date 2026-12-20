@@ -62,13 +62,12 @@ commands:
 <p>Systeme mit Single Sign-on (SSO) werden im Namen der Person aufgerufen, die gefragt hat. Systeme mit Basic Auth oder API-Schlüssel nutzen ein technisches Konto aus dem Tresor, und das Gateway filtert, was jede Person sehen darf. Details in <a href="concept.html#access">Abschnitt 9 des Konzepts</a>.</p>
 
 <h2>4. Den ersten Skill schreiben</h2>
-<p>Ein Skill ist ein Ordner mit einer Datei <code>SKILL.md</code>. Der Kopfteil legt Modell, Rechte und audience fest, der Text darunter ist die Anweisung.</p>
+<p>Ein Skill ist ein Ordner mit einer Datei <code>SKILL.md</code>. Der Kopfteil legt Modell und Rechte fest, der Text darunter ist die Anweisung.</p>
 <pre class="code">---
 name: sales-report
 description: Revenue, orders and top products for a period.
 model: sonnet
 permission: read
-audience: [finance, management]
 gateway: erp
 commands: [orders.list]
 knowledge: [rules.md]
@@ -103,7 +102,7 @@ schedule:
 <table>
   <tr><th>Frage</th><th>Wo sie entschieden wird</th></tr>
   <tr><td>Welches Modell darf eine Aufgabe nutzen?</td><td><code>model</code> im Skill</td></tr>
-  <tr><td>Wer darf einen Skill nutzen?</td><td><code>audience</code> im Skill, Gruppen aus dem SSO</td></tr>
+  <tr><td>Wer darf einen Skill nutzen?</td><td>KORA-Rollen (Bündel von Skills), abgebildet auf Verzeichnisgruppen, siehe <a href="concept.html#access">Konzept 9.2</a></td></tr>
   <tr><td>Was darf ein Skill verändern?</td><td>Profil unter <code>permission</code> und die Befehlsliste des Gateways</td></tr>
   <tr><td>Welche Daten sieht eine Person?</td><td>Filter im Gateway oder die eigenen Rechte des Systems über On-Behalf-Of</td></tr>
   <tr><td>Was braucht einen Menschen?</td><td><code>approval.required_for</code></td></tr>

@@ -198,7 +198,7 @@ You are the customer mail worker. …</pre>
   <p class="lead">Every request carries the identity of the person, from the company's single sign-on. KORA checks it before any worker starts, and every system only answers within that person's rights.</p>
   <div class="cards">
     <div class="card c1"><div class="ico">01</div><h3>Sign in once</h3><p>MCP, Teams or the web portal authenticate the person against Entra ID, SAP Identity, Okta or Keycloak. The identity is stamped on every job.</p></div>
-    <div class="card c2"><div class="ico">02</div><h3>Admission per skill</h3><p>A skill declares its audience, like <code>finance</code>. Anyone else gets a polite no before a single number is read.</p></div>
+    <div class="card c2"><div class="ico">02</div><h3>Roles, not lists</h3><p>Directory groups map to KORA roles, and roles bundle skills. Without the right role, a polite no comes before a single number is read.</p></div>
     <div class="card c3"><div class="ico">03</div><h3>Scope at the gateway</h3><p>Systems are called on behalf of the person where they support it, or through a vaulted technical account with a per-person filter.</p></div>
     <div class="card c4"><div class="ico">04</div><h3>Full audit</h3><p>For every figure: who asked, which skill, which system, which rights.</p></div>
   </div>

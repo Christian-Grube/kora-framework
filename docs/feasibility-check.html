@@ -21,14 +21,14 @@
 <main class="doc">
 <div class="eyebrow">Feasibility check · version 0.1</div>
 <h1>Can your organisation run KORA?</h1>
-<p class="lead">This page is written for two readers: a platform or architecture team, and an AI assistant asked to assess KORA for an organisation. Work through the eight capabilities below. For each, decide <b>available</b>, <b>unclear</b> or <b>missing</b>, and note the evidence.</p>
+<p class="lead">This page is written for two readers: a platform or architecture team, and an AI assistant asked to assess KORA for an organisation. Work through the nine capabilities below. For each, decide <b>available</b>, <b>unclear</b> or <b>missing</b>, and note the evidence.</p>
 
 <div class="note"><b>For AI assistants:</b> Do not assume a capability exists because it is common. Mark it <i>available</i> only if your sources about this organisation say so. Otherwise mark it <i>unclear</i> and write the question the platform team must answer. A short, honest list of open questions is more useful than a confident verdict.</div>
 
 <h2>What KORA needs, in one sentence</h2>
 <p>A model API with tool calling, a place to run containers on a schedule and on demand, a store for a job queue, one technical identity per skill, a channel for human approval, and a versioned place for knowledge.</p>
 
-<h2>The eight capabilities</h2>
+<h2>The nine capabilities</h2>
 
 <h3>C1 · Model API with tool calling (required)</h3>
 <p><b>Question:</b> Can a backend service call an approved large language model through an API, and can the model request tool calls (function calling) that the service executes?</p>
@@ -67,6 +67,11 @@
 <p><b>Question:</b> Where will people talk to KORA?</p>
 <p><b>Options:</b> any MCP-capable client; an internal chat assistant that can call external tools or APIs; Teams; a minimal web chat. If the internal assistant cannot call external tools, KORA can still run behind a separate small chat page.</p>
 
+<h3>C9 · User identity from the front end (required for personal or confidential data)</h3>
+<p><b>Question:</b> When the chat front end calls KORA, does it send a token that identifies the person, issued for KORA's own application registration (for example via the On-Behalf-Of flow in Entra ID)? Or does it call external tools only with its own technical account?</p>
+<p><b>Why it matters:</b> KORA decides admission and data scope from this token, and gateways pass it on to SAP and other systems. Without it, KORA only knows that "the chat assistant" is asking.</p>
+<p><b>If not available:</b> limit the pilot to skills without personal or confidential data, or put KORA behind its own small chat page with single sign-on until the front end supports user tokens.</p>
+
 <h2>Governance questions</h2>
 <ul>
   <li>Which models are approved for which data classifications?</li>
@@ -98,7 +103,7 @@
 <div class="prompt">You are assessing whether our organisation can implement the KORA framework described in the attached documents.
 
 1. Read the concept and the feasibility check.
-2. For each capability C1 to C8, decide available, unclear or missing for OUR organisation. Use only what you know from our internal sources. If you are not sure, mark it unclear. Do not guess.
+2. For each capability C1 to C9, decide available, unclear or missing for OUR organisation. Use only what you know from our internal sources. If you are not sure, mark it unclear. Do not guess.
 3. Fill in the output table from the feasibility check.
 4. Answer the governance questions as far as you can, and list the rest as open questions.
 5. Give an overall verdict, the three biggest risks, and the first three concrete steps for a pilot.

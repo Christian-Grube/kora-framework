@@ -174,24 +174,74 @@
 <h3>9.1 Every request carries an identity</h3>
 <p>Front ends authenticate the person, not the agent. The MCP front end uses the authorization flow of the MCP specification (OAuth 2.1) against the company identity provider, for example Microsoft Entra ID, SAP Cloud Identity Services, Okta or Keycloak. A chat in Teams or a web portal uses the existing single sign-on. The result is a verified identity with its groups or roles, which travels with the conversation and is written onto every job the orchestrator creates. The orchestrator cannot change it, and a worker cannot see or forge it.</p>
 
-<h3>9.2 Three checks, none of them in the prompt</h3>
+<h3>9.2 Roles: from directory group to skill</h3>
+<p>Skills are not assigned to people one by one, and directory groups are not written into skills. KORA uses three layers, so that a new skill or a new employee changes exactly one place:</p>
 <ol>
-  <li><b>Admission, before a job is queued.</b> Each skill declares who may use it, for example <code>audience: [finance, management]</code>. The queue refuses jobs whose identity is not in that audience. The orchestrator is told "not permitted" and says so; no worker starts and no data is touched.</li>
+  <li><b>Directory group</b>, maintained in the company's identity system (Microsoft Entra ID, SAP Cloud Identity Services, or requested and approved through an access governance tool such as SAP GRC). Example: <code>ENTRA-Finance-Controlling</code>.</li>
+  <li><b>KORA role</b>, a bundle of skills maintained in KORA. Example: <code>finance-basic</code> contains the skills revenue, open items and cost centres.</li>
+  <li><b>Mapping</b> from directory groups to KORA roles.</li>
+</ol>
+<pre class="code">roles:
+  finance-basic:
+    skills: [revenue, open-items, cost-centres]
+    scope:  { region: from-directory }     # used by gateways with technical users
+  finance-posting:
+    skills: [posting-proposal]             # drafts only, approval gate decides
+  sales:
+    skills: [customer-mail, quotes, stock]
+
+mapping:
+  ENTRA-Finance-Controlling:  [finance-basic]
+  ENTRA-Finance-Accounting:   [finance-basic, finance-posting]
+  ENTRA-Sales:                [sales]</pre>
+<ul>
+  <li>A new skill is added to a role; everyone with that role can use it. Nothing changes in the identity system.</li>
+  <li>A new employee joins a directory group, as for any other application. Nothing changes in KORA.</li>
+  <li>Access governance stays where it is: roles are requested, approved and checked for segregation of duties in the existing tool. KORA publishes its roles and the skills they contain.</li>
+  <li>The file is versioned in the knowledge base; every change needs approval. "Who may do what" is answered by one file.</li>
+</ul>
+
+<h3>9.3 Walkthrough: from the chat window to the data</h3>
+<p>An employee opens the company's internal chat assistant and types "Get my finance figures". How does KORA know who is asking, where do the data come from, and how is everything linked?</p>
+<figure class="figure"><svg viewBox="0 0 1000 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Chat window … SAP"><defs><marker id="pfwen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7d89b8"/></marker>
+<marker id="pawen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ffb547"/></marker></defs><rect x="0" y="20" width="230" height="96" rx="12" fill="#121a33" stroke="rgba(255,255,255,.22)" stroke-width="1.6"/><text x="115.0" y="58" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Chat window</text><text x="115.0" y="84.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7"></text><text x="115" y="84" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">person signed in with Entra ID</text><circle cx="16" cy="36" r="11" fill="#38e8ff"/><text x="16" y="40" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700" fill="#0b1020">1</text><rect x="250" y="20" width="230" height="96" rx="12" fill="#121a33" stroke="rgba(255,255,255,.22)" stroke-width="1.6"/><text x="365.0" y="58" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Entra ID</text><text x="365.0" y="84.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7"></text><text x="365" y="84" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">issues a token for KORA, on</text><text x="365" y="99" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">behalf of the person</text><circle cx="266" cy="36" r="11" fill="#38e8ff"/><text x="266" y="40" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700" fill="#0b1020">2</text><rect x="500" y="20" width="230" height="96" rx="12" fill="rgba(139,92,246,.12)" stroke="#8b5cf6" stroke-width="1.6"/><text x="615.0" y="58" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">KORA admission</text><text x="615.0" y="84.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7"></text><text x="615" y="84" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">checks the token, maps groups</text><text x="615" y="99" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">to KORA roles</text><circle cx="516" cy="36" r="11" fill="#38e8ff"/><text x="516" y="40" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700" fill="#0b1020">3</text><rect x="750" y="20" width="230" height="96" rx="12" fill="rgba(139,92,246,.12)" stroke="#8b5cf6" stroke-width="1.6"/><text x="865.0" y="58" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Conversation 88</text><text x="865.0" y="84.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7"></text><text x="865" y="84" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">identity written once</text><circle cx="766" cy="36" r="11" fill="#38e8ff"/><text x="766" y="40" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700" fill="#0b1020">4</text><rect x="750" y="200" width="230" height="96" rx="12" fill="rgba(139,92,246,.12)" stroke="#8b5cf6" stroke-width="1.6"/><text x="865.0" y="238" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Job 413</text><text x="865.0" y="264.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7"></text><text x="865" y="264" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">inherits the identity</text><circle cx="766" cy="216" r="11" fill="#38e8ff"/><text x="766" y="220" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700" fill="#0b1020">5</text><rect x="500" y="200" width="230" height="96" rx="12" fill="rgba(56,232,255,.08)" stroke="#38e8ff" stroke-width="1.6"/><text x="615.0" y="238" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Gateway</text><text x="615.0" y="264.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7"></text><text x="615" y="264" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">takes identity from the job,</text><text x="615" y="279" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">uses the destination</text><circle cx="516" cy="216" r="11" fill="#38e8ff"/><text x="516" y="220" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700" fill="#0b1020">6</text><rect x="250" y="200" width="230" height="96" rx="12" fill="rgba(255,181,71,.08)" stroke="#ffb547" stroke-width="1.6"/><text x="365.0" y="238" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">SAP</text><text x="365.0" y="264.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7"></text><text x="365" y="264" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">checks the person's own roles</text><circle cx="266" cy="216" r="11" fill="#38e8ff"/><text x="266" y="220" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700" fill="#0b1020">7</text><path d="M232 68H248" fill="none" stroke="#7d89b8" stroke-width="2" marker-end="url(#pfwen)"/><path d="M482 68H498" fill="none" stroke="#7d89b8" stroke-width="2" marker-end="url(#pfwen)"/><path d="M732 68H748" fill="none" stroke="#7d89b8" stroke-width="2" marker-end="url(#pfwen)"/><path d="M865 118V198" fill="none" stroke="#7d89b8" stroke-width="2" marker-end="url(#pfwen)"/><path d="M748 248H732" fill="none" stroke="#7d89b8" stroke-width="2" marker-end="url(#pfwen)"/><path d="M498 248H482" fill="none" stroke="#7d89b8" stroke-width="2" marker-end="url(#pfwen)"/><path d="M250 248H115V118" fill="none" stroke="#ffb547" stroke-width="2" marker-end="url(#pawen)"/><text x="0" y="320" style="font-family:'JetBrains Mono',monospace;font-size:11px" fill="#ffb547">answer returns to the same chat window</text></svg><figcaption>Figure 3. From the chat window to SAP and back: the identity travels with the conversation and the job, never with the worker.</figcaption></figure>
+<ol>
+  <li><b>Chat window.</b> The employee is signed in with Entra ID, as for mail or Teams.</li>
+  <li><b>Token for KORA.</b> KORA is registered in Entra ID as an application. The chat assistant exchanges the person's token for one issued to KORA (On-Behalf-Of flow). It contains, among other claims:
+<pre class="code">{
+  "aud": "api://kora",               // valid for KORA only
+  "oid": "7f3a…",                    // the person's fixed Entra id
+  "upn": "jane.doe@example.com",
+  "groups": ["ENTRA-Finance-Controlling"],
+  "exp": 1766250000                  // expires in one hour
+}</pre>
+  The chat assistant calls KORA through MCP or the API with this token: <code>Authorization: Bearer eyJ0eXAi…</code></li>
+  <li><b>Admission.</b> KORA verifies the signature with Microsoft's public keys, then issuer, audience and expiry. A forged or altered token is rejected here. The groups are mapped to KORA roles (section 9.2).</li>
+  <li><b>Conversation.</b> KORA opens conversation 88 and writes the identity onto it: <code>user: jane.doe, roles: finance-basic</code>.</li>
+  <li><b>Job.</b> The orchestrator plans job 413 for the skill <i>revenue</i>. The job inherits identity and roles from conversation 88; the orchestrator cannot change them. The skill is in one of the person's roles, so the job is admitted.</li>
+  <li><b>Gateway.</b> The worker only says "revenue for job 413". The gateway reads the identity from job 413 in the queue and calls SAP through the destination on behalf of the person (section 9.7).</li>
+  <li><b>SAP</b> checks the person's own roles and returns what they may see. The result belongs to job 413, job 413 belongs to conversation 88, and the orchestrator's answer returns as the response to the original call, into the same chat window. A colleague's conversation never sees it.</li>
+</ol>
+<p><b>Prerequisite:</b> step 2. The chat front end must be able to obtain a token on behalf of the user for an external API and send it along. If it calls external tools only with its own technical account, the token says "chat assistant", not the person, and KORA cannot tell who is asking. For personal or confidential data that is not acceptable. This is capability C9 in the <a href="feasibility-check.html">feasibility check</a>.</p>
+
+<h3>9.4 Three checks, none of them in the prompt</h3>
+<ol>
+  <li><b>Admission, before a job is queued.</b> The person's KORA roles (section 9.2) list the skills they may use. The queue refuses jobs for any other skill. The orchestrator is told "not permitted" and says so; no worker starts and no data is touched.</li>
   <li><b>Data scope, at the gateway.</b> A permitted skill can still be narrower per person: a sales manager sees the figures of their region, a controller sees all regions. The gateway that connects the system applies this filter based on the identity on the job, not on anything the model writes.</li>
   <li><b>Delegated access, where the system supports it.</b> If a system understands single sign-on, the gateway calls it on behalf of the person (OAuth token exchange, RFC 8693, or the On-Behalf-Of flow). The system's own authorisation then decides, exactly as if the person had logged in.</li>
 </ol>
 
-<h3>9.3 Example: "Show me the figures for August"</h3>
+<h3>9.5 Example: "Show me the figures for August"</h3>
 <p>An employee in customer service asks KORA through the MCP front end in their editor. The request arrives with their identity: groups <code>customer-service</code>, <code>staff</code>.</p>
 <ol>
   <li>The orchestrator plans one job for the skill <code>sales-report</code>.</li>
-  <li>The queue checks the skill's audience, <code>[finance, management]</code>. The employee is in neither group. The job is rejected and logged.</li>
+  <li>The queue checks the employee's KORA roles. <code>sales-report</code> is only in <code>finance-basic</code>, which the employee does not have. The job is rejected and logged.</li>
   <li>KORA answers: "You do not have access to financial figures. Your manager or the finance team can request access." No model ever read a number.</li>
   <li>The same question from a controller passes admission; the gateway to the accounting system receives the controller's identity and returns the figures for the controller's entities only.</li>
 </ol>
 <p>The orchestrator itself never had access to the figures in either case. It only plans; it holds no data rights. That is why a clever prompt cannot talk it into revealing anything.</p>
 
-<h3>9.4 Connecting systems from outside</h3>
+<h3>9.6 Connecting systems from outside</h3>
 <p>Every system is connected through exactly one gateway: a small, reviewed program with a fixed list of commands, or an MCP server. Workers never get a password, a token or a network route of their own.</p>
 <table>
   <tr><th>System offers</th><th>How the gateway connects</th><th>Who decides access</th></tr>
@@ -204,7 +254,7 @@
 </table>
 <p>Secrets live in the platform's vault (for example HashiCorp Vault, Azure Key Vault or the SAP BTP Credential Store) and are injected into the gateway process only. Rotating a password means changing one entry, not ten agent configurations.</p>
 
-<h3 id="sap">9.5 Reference: connecting SAP through SAP BTP</h3>
+<h3 id="sap">9.7 Reference: connecting SAP through SAP BTP</h3>
 <p>This is the complete path for an enterprise on SAP BTP with Microsoft Entra ID, from the person's group membership to the authorisation check inside SAP. The worker appears in it only once, and it never holds a token, a password or a destination.</p>
 
 <h4>Step A: groups and roles</h4>
@@ -212,7 +262,7 @@
   <li>Group membership is maintained in one place: <b>Microsoft Entra ID</b>, for example <code>KORA-Finance</code>, <code>KORA-Controlling-West</code>, <code>KORA-Users</code>.</li>
   <li><b>SAP Cloud Identity Services</b> (Identity Authentication as proxy to Entra ID, Identity Provisioning for the group sync) makes these groups available on BTP.</li>
   <li>In the BTP subaccount, each group is mapped to a <b>role collection</b> of the KORA application, for example <code>KORA_Finance</code>. The role collection carries the scopes KORA checks.</li>
-  <li>Each skill names the role collections it requires (<code>audience</code>). The mapping table lives in the knowledge base, under version control, and changes only with approval.</li>
+  <li>KORA maps these role collections (or the directory groups directly) to KORA roles, as described in section 9.2.</li>
 </ul>
 
 <h4>Step B: the request and the admission check</h4>
@@ -220,7 +270,7 @@
   <li>The employee is signed in to the chat front end (for example an internal chat assistant or Teams) with Entra ID.</li>
   <li>The front end calls the KORA MCP or API endpoint on BTP with the user's token for the KORA application (XSUAA or Identity Authentication, depending on the setup).</li>
   <li>The KORA <b>admission service</b> validates the token (signature, issuer, audience, expiry) and reads user id and role collections.</li>
-  <li>The orchestrator plans jobs. For each job the admission service compares the skill's <code>audience</code> with the role collections. Not permitted: the job is rejected and logged, no worker starts.</li>
+  <li>The orchestrator plans jobs. For each job the admission service checks whether the skill is in one of the person's KORA roles. Not permitted: the job is rejected and logged, no worker starts.</li>
   <li>Permitted: the job is queued with the user id, the roles, and a reference to the user token, which is stored encrypted, server side, for the lifetime of the job only.</li>
 </ol>
 
@@ -258,12 +308,12 @@
   <li>Does the system support user propagation (principal propagation, SAML bearer, OAuth)? If yes, use it.</li>
   <li>If not: create a technical user with read access only, store it in a destination, never in KORA.</li>
   <li>Define the gateway commands: one command per business question, fixed fields, no free queries.</li>
-  <li>Define which role collections may use the skill (<code>audience</code>) and, for technical users, which filter the gateway applies per role.</li>
+  <li>Add the skill to the right KORA roles and, for technical users, define which filter the gateway applies per role.</li>
   <li>Test with two people of different rights and compare with what they see in SAP directly.</li>
   <li>Document the destination, the users and the filter in the knowledge base.</li>
 </ol>
 
-<h3>9.6 Audit</h3>
+<h3>9.8 Audit</h3>
 <p>Each job records the person, the skill, the model, the permission profile, the gateway commands it called and the result. For any figure that reached a person, the log answers who asked, which skill fetched it, from which system, and under which rights.</p>
 
 <h2>10. Roadmap</h2>

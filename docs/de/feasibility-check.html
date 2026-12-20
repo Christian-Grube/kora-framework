@@ -21,14 +21,14 @@
 <main class="doc">
 <div class="eyebrow">Umsetzbarkeits-Check · Version 0.1</div>
 <h1>Kann Ihr Unternehmen KORA betreiben?</h1>
-<p class="lead">Diese Seite richtet sich an zwei Leser: an ein Plattform- oder Architekturteam und an einen KI-Assistenten, der KORA für ein Unternehmen bewerten soll. Gehen Sie die acht Fähigkeiten unten der Reihe nach durch. Entscheiden Sie für jede, ob sie <b>verfügbar</b>, <b>unklar</b> oder <b>fehlt</b>, und halten Sie den Beleg fest.</p>
+<p class="lead">Diese Seite richtet sich an zwei Leser: an ein Plattform- oder Architekturteam und an einen KI-Assistenten, der KORA für ein Unternehmen bewerten soll. Gehen Sie die neun Fähigkeiten unten der Reihe nach durch. Entscheiden Sie für jede, ob sie <b>verfügbar</b>, <b>unklar</b> oder <b>fehlt</b>, und halten Sie den Beleg fest.</p>
 
 <div class="note"><b>Für KI-Assistenten:</b> Nehmen Sie nicht an, dass eine Fähigkeit vorhanden ist, nur weil sie verbreitet ist. Markieren Sie sie nur dann als <i>verfügbar</i>, wenn Ihre Quellen zu diesem Unternehmen das belegen. Andernfalls markieren Sie sie als <i>unklar</i> und formulieren die Frage, die das Plattformteam beantworten muss. Eine kurze, ehrliche Liste offener Fragen nützt mehr als ein selbstsicheres Urteil.</div>
 
 <h2>Was KORA braucht, in einem Satz</h2>
 <p>Eine Modell-API mit Tool Calling, einen Ort, an dem Container nach Zeitplan und auf Abruf laufen, einen Speicher für die Job Queue, eine technische Identität je Skill, einen Kanal für menschliche Freigaben und einen versionierten Ort für Wissen.</p>
 
-<h2>Die acht Fähigkeiten</h2>
+<h2>Die neun Fähigkeiten</h2>
 
 <h3>C1 · Modell-API mit Tool Calling (erforderlich)</h3>
 <p><b>Frage:</b> Kann ein Backend-Dienst ein freigegebenes großes Sprachmodell über eine API aufrufen, und kann das Modell Tool-Aufrufe (Function Calling) anfordern, die der Dienst dann ausführt?</p>
@@ -67,6 +67,11 @@
 <p><b>Frage:</b> Wo sprechen Menschen mit KORA?</p>
 <p><b>Optionen:</b> jeder MCP-fähige Client; ein interner Chat-Assistent, der externe Tools oder APIs aufrufen kann; Teams; ein schlanker Web-Chat. Kann der interne Assistent keine externen Tools aufrufen, lässt sich KORA trotzdem hinter einer eigenen kleinen Chat-Seite betreiben.</p>
 
+<h3>C9 · Identität des Users aus dem Frontend (erforderlich bei personenbezogenen oder vertraulichen Daten)</h3>
+<p><b>Frage:</b> Schickt der Chat beim Aufruf von KORA ein Token mit, das die Person ausweist und für die eigene App-Registrierung von KORA ausgestellt ist (zum Beispiel über den On-Behalf-Of-Ablauf in Entra ID)? Oder ruft er externe Werkzeuge nur mit seinem eigenen technischen Konto auf?</p>
+<p><b>Warum es wichtig ist:</b> KORA entscheidet anhand dieses Tokens über Zulassung und Datenumfang, und die Gateways reichen es an SAP und andere Systeme weiter. Ohne Token weiß KORA nur, dass „der Chat-Assistent“ fragt.</p>
+<p><b>Falls nicht vorhanden:</b> Den Pilot auf Skills ohne personenbezogene oder vertrauliche Daten beschränken, oder KORA hinter eine eigene kleine Chatseite mit SSO stellen, bis das Frontend User-Tokens unterstützt.</p>
+
 <h2>Fragen zur Governance</h2>
 <ul>
   <li>Welche Modelle sind für welche Datenklassifizierungen freigegeben?</li>
@@ -98,7 +103,7 @@
 <div class="prompt">Du prüfst, ob unser Unternehmen das KORA Framework umsetzen kann, das in den angehängten Dokumenten beschrieben ist.
 
 1. Lies das Konzept und den Umsetzbarkeits-Check.
-2. Entscheide für jede Fähigkeit C1 bis C8, ob sie in UNSEREM Unternehmen verfügbar ist, unklar ist oder fehlt. Stütze dich nur auf das, was du aus unseren internen Quellen weißt. Wenn du dir nicht sicher bist, markiere sie als unklar. Rate nicht.
+2. Entscheide für jede Fähigkeit C1 bis C9, ob sie in UNSEREM Unternehmen verfügbar ist, unklar ist oder fehlt. Stütze dich nur auf das, was du aus unseren internen Quellen weißt. Wenn du dir nicht sicher bist, markiere sie als unklar. Rate nicht.
 3. Fülle die Tabelle aus dem Abschnitt „Ausgabeformat“ des Umsetzbarkeits-Checks aus.
 4. Beantworte die Fragen zur Governance, soweit du kannst, und führe den Rest als offene Fragen auf.
 5. Gib ein Gesamturteil ab (Pilot jetzt möglich, Pilot nach Klärung der offenen Fragen möglich, nicht umsetzbar), nenne die drei größten Risiken und die ersten drei konkreten Schritte für einen Pilot.

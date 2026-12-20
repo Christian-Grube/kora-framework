@@ -62,13 +62,12 @@ commands:
 <p>Single sign-on systems are called on behalf of the person who asked. Systems with basic auth or API keys use a technical account from the vault, and the gateway filters what each person may see. Details in <a href="concept.html#access">concept section 9</a>.</p>
 
 <h2>4. Write your first skill</h2>
-<p>A skill is a folder with a <code>SKILL.md</code>. The front matter decides model, rights and audience; the text below is the instruction.</p>
+<p>A skill is a folder with a <code>SKILL.md</code>. The front matter decides model and rights; the text below is the instruction.</p>
 <pre class="code">---
 name: sales-report
 description: Revenue, orders and top products for a period.
 model: sonnet
 permission: read
-audience: [finance, management]
 gateway: erp
 commands: [orders.list]
 knowledge: [rules.md]
@@ -103,7 +102,7 @@ schedule:
 <table>
   <tr><th>Question</th><th>Where it is decided</th></tr>
   <tr><td>Which model may a task use?</td><td><code>model</code> in the skill</td></tr>
-  <tr><td>Who may use a skill?</td><td><code>audience</code> in the skill, groups from single sign-on</td></tr>
+  <tr><td>Who may use a skill?</td><td>KORA roles (bundles of skills) mapped to directory groups, see <a href="concept.html#access">concept 9.2</a></td></tr>
   <tr><td>What may a skill change?</td><td><code>permission</code> profile and the gateway's command list</td></tr>
   <tr><td>Which data does a person see?</td><td>gateway filter or the system's own rights via on-behalf-of</td></tr>
   <tr><td>What needs a human?</td><td><code>approval.required_for</code></td></tr>
