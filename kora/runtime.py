@@ -63,6 +63,7 @@ class Kora:
         self._busy: dict[str, int] = {}
         self._busy_lock = threading.Lock()
         self._stop = threading.Event()
+        self._next: dict[int, float] = {}
         self.pool = ThreadPoolExecutor(max_workers=max(1, cfg.max_workers), thread_name_prefix="worker")
 
     # ------------------------------------------------------------------ knowledge
@@ -243,16 +244,56 @@ class Kora:
         return self.store.add_job(conversation=None, turn=None, skill=skill_name, task=task or skill.description,
                                   source="schedule", ident=ident, model=skill.model, profile=skill.permission)
 
+    # Scheduler entries are numbered from 1 in the order of kora.yaml. Pause state survives a restart.
+    def _entry(self, n: int) -> dict:
+        if not 1 <= n <= len(self.cfg.schedule):
+            raise KeyError(f"no schedule entry {n}")
+        return self.cfg.schedule[n - 1]
+
+    def schedule_view(self) -> list[dict]:
+        state = {r["entry"]: r for r in self.store.q("SELECT * FROM schedule_state")}
+        out = []
+        for n, e in enumerate(self.cfg.schedule, 1):
+            st = state.get(n, {})
+            last = self.store.job(st["last_job"]) if st.get("last_job") else None
+            out.append({"entry": n, "skill": e["skill"], "cron": e["cron"], "task": e.get("task") or self.skills[e["skill"]].description,
+                        "paused": bool(st.get("paused")), "paused_by": st.get("paused_by"),
+                        "next_run": None if st.get("paused") else self._next.get(n) or croniter(e["cron"], time.time()).get_next(float),
+                        "last_run": st.get("last_run"), "last_job": st.get("last_job"),
+                        "last_status": last["status"] if last else None})
+        return out
+
+    def set_paused(self, n: int, paused: bool, by: str) -> dict:
+        e = self._entry(n)
+        self.store.x("INSERT INTO schedule_state(entry,paused,paused_by) VALUES(?,?,?) "
+                     "ON CONFLICT(entry) DO UPDATE SET paused=excluded.paused, paused_by=excluded.paused_by",
+                     (n, int(paused), by if paused else None))
+        self.store.audit(user=by, job=None, skill=e["skill"], kind="schedule.paused" if paused else "schedule.resumed", entry=n)
+        return next(x for x in self.schedule_view() if x["entry"] == n)
+
+    def run_entry(self, n: int, by: str | None = None) -> int | None:
+        """Enqueue one schedule entry now. Returns the job id, or None if the same skill is still queued or running."""
+        e = self._entry(n)
+        jid = self.enqueue_scheduled(e["skill"], e.get("task"))
+        self.store.x("INSERT INTO schedule_state(entry,last_run,last_job) VALUES(?,?,?) "
+                     "ON CONFLICT(entry) DO UPDATE SET last_run=excluded.last_run, last_job=coalesce(excluded.last_job, last_job)",
+                     (n, time.time(), jid))
+        if by:
+            self.store.audit(user=by, job=jid, skill=e["skill"], kind="schedule.run_now", entry=n)
+        return jid
+
     def run_scheduler(self):
-        entries = [(e, croniter(e["cron"], time.time())) for e in self.cfg.schedule]
-        nxt = [it.get_next(float) for _, it in entries]
-        log.info("scheduler started with %d entries", len(entries))
+        its = {n: croniter(e["cron"], time.time()) for n, e in enumerate(self.cfg.schedule, 1)}
+        self._next.update({n: it.get_next(float) for n, it in its.items()})
+        log.info("scheduler started with %d entries", len(its))
         while not self._stop.is_set():
             now = time.time()
-            for i, (e, it) in enumerate(entries):
-                if now >= nxt[i]:
-                    self.enqueue_scheduled(e["skill"], e.get("task"))
-                    nxt[i] = it.get_next(float)
+            paused = {r["entry"] for r in self.store.q("SELECT entry FROM schedule_state WHERE paused=1")}
+            for n, it in its.items():
+                if now >= self._next[n]:
+                    if n not in paused:
+                        self.run_entry(n)
+                    self._next[n] = it.get_next(float)
             time.sleep(1)
 
     def start(self):

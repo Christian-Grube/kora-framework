@@ -8,7 +8,7 @@ worker never sees. Draft commands do not change anything: they create an approva
 applied only after a human approves.
 """
 from __future__ import annotations
-import importlib.util, inspect, json, os, sys
+import hashlib, hmac, importlib.util, inspect, json, os, sys, threading, time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
@@ -131,19 +131,72 @@ def invoke(store, skills: dict, job_id: int, full: str, args: dict | None = None
         aid = store.add_approval(job=job_id, user=job["user"], gateway=gw.name, command=cmd.name,
                                  summary=result["summary"], payload=result.get("payload", {}))
         result = {"approval": aid, "status": "waiting for human approval", "summary": result["summary"]}
+        notify("approval.created", approval_view(store.approval(aid)))
     store.audit(user=job["user"], job=job_id, skill=skill.name, kind="gateway.call", command=full,
                 args=clean, scope=job["scope"], level=cmd.level)
     return result
 
 
-def apply_approval(store, aid: int, decided_by: str) -> Any:
+def notify(event: str, data: dict) -> None:
+    """Tell another application about approvals (KORA_WEBHOOK_URL). The body is signed with
+    HMAC-SHA256 over the raw JSON (header X-KORA-Signature: sha256=<hex>, secret KORA_WEBHOOK_SECRET).
+    Sent in the background; a failing receiver never blocks a worker."""
+    url = os.environ.get("KORA_WEBHOOK_URL")
+    if not url:
+        return
+    body = json.dumps({"event": event, "data": data, "ts": time.time()}, default=str).encode()
+    headers = {"Content-Type": "application/json", "X-KORA-Event": event}
+    secret = os.environ.get("KORA_WEBHOOK_SECRET")
+    if secret:
+        headers["X-KORA-Signature"] = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    threading.Thread(target=_post, args=(url, body, headers), daemon=True, name="webhook").start()
+
+
+def _post(url: str, body: bytes, headers: dict) -> None:
+    import httpx
+    for attempt in range(3):
+        try:
+            if httpx.post(url, content=body, headers=headers, timeout=10).status_code < 500:
+                return
+        except httpx.HTTPError:
+            pass
+        time.sleep(2 ** attempt)
+
+
+def approval_view(a: dict) -> dict:
+    return {"id": a["id"], "status": a["status"], "summary": a["summary"], "action": f"{a['gateway']}.{a['command']}",
+            "requested_by": a["user"], "job": a["job"], "created": a["created"], "decided_by": a.get("decided_by"),
+            "decided": a.get("decided"), "note": a.get("note")}
+
+
+def decide(store, aid: int, decided_by: str, decision: str, note: str | None = None, *,
+           self_approval: bool = False, via: str | None = None) -> dict:
+    """The one place where a human decision on a draft is carried out. approve runs the gateway's
+    apply function, reject only records the reason. Both are audited and announced by webhook."""
+    if decision not in ("approve", "reject"):
+        raise GatewayError("decision must be approve or reject")
     a = store.approval(aid)
     if not a or a["status"] != "pending":
         raise GatewayError(f"approval {aid} is not pending")
-    gw, cmd = find(f"{a['gateway']}.{a['command']}")
-    result = cmd.apply(a["payload"]) if cmd.apply else {"note": "approved, nothing to apply"}
-    import time
-    store.x("UPDATE approvals SET status='applied', decided_by=?, decided=?, result=? WHERE id=?",
-            (decided_by, time.time(), json.dumps(result, default=str), aid))
-    store.audit(user=decided_by, job=a["job"], skill=None, kind="approval.applied", approval=aid, command=f"{a['gateway']}.{a['command']}")
-    return result
+    if decision == "approve" and a["user"] == decided_by and not self_approval:
+        raise GatewayError("four-eyes principle: a draft from your own request needs another approver")
+    if decision == "reject":
+        store.x("UPDATE approvals SET status='rejected', decided_by=?, decided=?, note=? WHERE id=? AND status='pending'",
+                (decided_by, time.time(), note, aid))
+        store.audit(user=decided_by, job=a["job"], skill=None, kind="approval.rejected", approval=aid, note=note, via=via)
+        result = None
+    else:
+        gw, cmd = find(f"{a['gateway']}.{a['command']}")
+        result = cmd.apply(a["payload"]) if cmd.apply else {"note": "approved, nothing to apply"}
+        store.x("UPDATE approvals SET status='applied', decided_by=?, decided=?, result=?, note=? WHERE id=?",
+                (decided_by, time.time(), json.dumps(result, default=str), note, aid))
+        store.audit(user=decided_by, job=a["job"], skill=None, kind="approval.applied", approval=aid,
+                    command=f"{a['gateway']}.{a['command']}", note=note, via=via)
+    view = approval_view(store.approval(aid))
+    notify("approval.decided", view)
+    return {**view, "result": result}
+
+
+def apply_approval(store, aid: int, decided_by: str) -> Any:
+    """Kept for callers of 1.1: approve without a note."""
+    return decide(store, aid, decided_by, "approve", self_approval=True)["result"]

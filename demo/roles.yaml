@@ -12,6 +12,9 @@ roles:
   manager:
     approver: true
     skills: [reorder-check]
+  kora-admin:                             # runs KORA: scheduler, queue, audit. Sees no business data by itself.
+    admin: true
+    skills: []
   ops-scheduler:                          # technical identity of the scheduler
     skills: [customer-mail, reorder-check]
 
@@ -21,3 +24,4 @@ mapping:                                  # groups from Entra ID, SAP Cloud Iden
   TR-Finance:      [finance-basic]
   TR-Finance-West: [finance-west]
   TR-Managers:     [manager]
+  TR-KORA-Admins:  [kora-admin]

@@ -24,7 +24,7 @@ auth:
 dev_users:                   # only used in dev mode
   alex:  { groups: [TR-Staff] }
   sam:   { groups: [TR-Sales] }
-  robin: { groups: [TR-Finance, TR-Managers] }
+  robin: { groups: [TR-Finance, TR-Managers, TR-KORA-Admins] }
   jo:    { groups: [TR-Finance-West], region: west }
 
 api_keys:                    # for systems that can only call a REST API (chat assistants, low-code, workflows)
@@ -43,5 +43,8 @@ scheduler_identity:          # scheduled jobs run under this technical identity
 schedule:                    # the scheduler never thinks; it only enqueues
   - { cron: "*/10 * * * *", skill: customer-mail, task: "Check for unanswered customer mails and draft replies." }
   - { cron: "0 * * * *",    skill: reorder-check, task: "Compare stock with minimums and draft a purchase order if needed." }
+
+approvals:
+  self_approval: false       # four-eyes principle: nobody approves a draft from their own request
 
 database: data/kora.db

@@ -160,3 +160,176 @@ def test_openapi_describes_v1(app):
     ops = {op["operationId"] for p in spec["paths"].values() for op in p.values()}
     assert {"askKora", "getAnswer", "listMySkills", "health"} <= ops
     assert "X-API-Key" in str(spec["components"]["securitySchemes"])
+
+
+# ---------------------------------------------------------------- 1.2: approval gate for other apps
+R, S, A = ({"X-KORA-User": u} for u in ("robin", "sam", "alex"))
+
+
+def quote(c):
+    ask(c, "sam", "make a quote for Bayside High")
+    return c.get("/v1/approvals", headers=S).json()[-1]
+
+
+def test_v1_approvals_visible_to_requester_and_approver_only(app):
+    c, _ = app
+    a = quote(c)
+    assert a["status"] == "pending" and a["action"].endswith("quote.draft") and a["requested_by"] == "sam"
+    assert a["details"], "the full draft must be visible before deciding"
+    assert any(x["id"] == a["id"] for x in c.get("/v1/approvals", headers=R).json())
+    assert c.get("/v1/approvals", headers=A).json() == []
+    assert c.get(f"/v1/approvals/{a['id']}", headers=A).status_code == 404
+
+
+def test_v1_approve_applies_once_and_records_note(app):
+    c, k = app
+    a = quote(c)
+    assert c.post(f"/v1/approvals/{a['id']}/approve", headers=S).status_code == 403
+    r = c.post(f"/v1/approvals/{a['id']}/approve", json={"note": "ok, price checked"}, headers=R)
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["status"] == "applied" and d["decided_by"] == "robin" and d["note"] == "ok, price checked"
+    assert d["result"]["to"] == "Bayside High"
+    assert c.post(f"/v1/approvals/{a['id']}/approve", headers=R).status_code == 409
+    assert c.post(f"/v1/approvals/{a['id']}/reject", headers=R).status_code == 409
+    assert k.store.one("SELECT count(*) n FROM audit WHERE kind='approval.applied'")["n"] == 1
+
+
+def test_v1_reject_changes_nothing_and_keeps_reason(app):
+    c, k = app
+    a = quote(c)
+    r = c.post(f"/v1/approvals/{a['id']}/reject", json={"note": "price too low"}, headers=R)
+    assert r.status_code == 200 and r.json()["status"] == "rejected" and r.json()["result"] is None
+    assert k.store.approval(a["id"])["note"] == "price too low"
+    rej = c.get("/v1/approvals", params={"status": "rejected"}, headers=S).json()
+    assert [x["id"] for x in rej] == [a["id"]]
+    assert c.get("/v1/approvals", params={"status": "nonsense"}, headers=R).status_code == 400
+
+
+def test_four_eyes_principle(app):
+    c, k = app
+    a = quote(c)
+    k.store.x("UPDATE approvals SET user='robin' WHERE id=?", (a["id"],))
+    r = c.post(f"/v1/approvals/{a['id']}/approve", headers=R)
+    assert r.status_code == 409 and "four-eyes" in r.json()["detail"]
+    k.cfg.approvals["self_approval"] = True
+    assert c.post(f"/v1/approvals/{a['id']}/approve", headers=R).status_code == 200
+
+
+def test_chat_app_decides_on_behalf_of_the_person(app):
+    c, k = app
+    a = quote(c)
+    as_alex = {"X-API-Key": "chat-secret-123", "X-KORA-On-Behalf-Of": "alex"}
+    as_robin = {"X-API-Key": "chat-secret-123", "X-KORA-On-Behalf-Of": "robin"}
+    assert c.post(f"/v1/approvals/{a['id']}/approve", headers=as_alex).status_code == 404
+    r = c.post(f"/v1/approvals/{a['id']}/approve", headers=as_robin)
+    assert r.status_code == 200 and r.json()["decided_by"] == "robin"
+    import json as _j
+    d = _j.loads(k.store.one("SELECT detail FROM audit WHERE kind='approval.applied'")["detail"])
+    assert d["via"] == "chat-assistant"
+
+
+def test_reporting_key_is_no_approver(app):
+    c, _ = app
+    a = quote(c)
+    r = c.post(f"/v1/approvals/{a['id']}/approve", headers={"X-API-Key": "report-secret-456"})
+    assert r.status_code == 404      # fixed identity: neither requester nor approver, draft is invisible
+
+
+def test_webhook_is_signed(app, monkeypatch):
+    import hashlib, hmac, json as _j, threading
+    from kora import gateway
+    got, done = [], threading.Event()
+    def fake_post(url, body, headers):
+        got.append((url, body, headers))
+        if len(got) == 2:
+            done.set()
+    monkeypatch.setattr(gateway, "_post", fake_post)
+    monkeypatch.setenv("KORA_WEBHOOK_URL", "https://app.example/kora")
+    monkeypatch.setenv("KORA_WEBHOOK_SECRET", "hook-secret")
+    c, _ = app
+    a = quote(c)
+    c.post(f"/v1/approvals/{a['id']}/reject", json={"note": "no"}, headers=R)
+    assert done.wait(5)
+    events = [h["X-KORA-Event"] for _, _, h in got]
+    assert events == ["approval.created", "approval.decided"]
+    for url, body, h in got:
+        assert url == "https://app.example/kora"
+        assert h["X-KORA-Signature"] == "sha256=" + hmac.new(b"hook-secret", body, hashlib.sha256).hexdigest()
+    assert _j.loads(got[1][1])["data"]["status"] == "rejected"
+
+
+def test_internal_api_still_decides(app):
+    c, _ = app
+    a = quote(c)
+    assert c.post(f"/api/approvals/{a['id']}/maybe", headers=R).status_code == 400
+    assert c.post(f"/api/approvals/{a['id']}/reject", headers=R).json() == {"rejected": a["id"]}
+
+
+# ---------------------------------------------------------------- 1.2: admin tools
+def test_admin_needs_admin_role(app):
+    c, _ = app
+    for path in ("/v1/admin/schedule", "/v1/admin/status", "/v1/admin/audit"):
+        assert c.get(path, headers=S).status_code == 403
+        assert c.get(path, headers={"X-API-Key": "report-secret-456"}).status_code == 403
+    me = c.get("/v1/me", headers=R).json()
+    assert me["admin"] is True and me["approver"] is True
+
+
+def test_schedule_list_pause_resume_run(app):
+    c, k = app
+    sch = c.get("/v1/admin/schedule", headers=R).json()
+    assert [e["skill"] for e in sch] == ["customer-mail", "reorder-check"]
+    assert all(e["next_run"] and not e["paused"] for e in sch)
+    p = c.post("/v1/admin/schedule/1/pause", headers=R).json()
+    assert p["paused"] and p["paused_by"] == "robin" and p["next_run"] is None
+    r = c.post("/v1/admin/schedule/1/run", headers=R).json()
+    assert r["job"], "run now works while paused"
+    for _ in range(100):
+        if k.store.job(r["job"])["status"] not in ("waiting", "running"):
+            break
+        time.sleep(0.05)
+    e = c.get("/v1/admin/schedule", headers=R).json()[0]
+    assert e["last_job"] == r["job"] and e["last_status"] in ("done", "empty") and e["last_run"]
+    assert not c.post("/v1/admin/schedule/1/resume", headers=R).json()["paused"]
+    assert c.post("/v1/admin/schedule/9/pause", headers=R).status_code == 404
+    kinds = [x["kind"] for x in c.get("/v1/admin/audit", params={"kind": "schedule."}, headers=R).json()]
+    assert kinds == ["schedule.resumed", "schedule.run_now", "schedule.paused"]
+
+
+def test_paused_entry_is_skipped_by_the_scheduler(app):
+    c, k = app
+    c.post("/v1/admin/schedule/2/pause", headers=R)
+    k._next[2] = 0                       # due now
+    time.sleep(2.5)
+    assert k.store.one("SELECT count(*) n FROM jobs WHERE skill='reorder-check' AND source='schedule'")["n"] == 0
+    assert k._next[2] > time.time()      # moved on to the next slot instead of piling up
+    c.post("/v1/admin/schedule/2/resume", headers=R)
+    k._next[2] = 0
+    time.sleep(2.5)
+    assert k.store.one("SELECT count(*) n FROM jobs WHERE skill='reorder-check' AND source='schedule'")["n"] == 1
+
+
+def test_pause_survives_restart(app, tmp_path):
+    c, k = app
+    c.post("/v1/admin/schedule/1/pause", headers=R)
+    from kora.runtime import Kora
+    k2 = Kora(k.cfg, store=None)
+    assert k2.schedule_view()[0]["paused"] is True
+
+
+def test_admin_status_and_job(app):
+    c, _ = app
+    d = ask(c, "robin", "stock")
+    s = c.get("/v1/admin/status", headers=R).json()
+    assert {"queue", "running", "pool", "approvals", "today"} <= set(s)
+    jid = d["jobs"][0]["id"]
+    assert c.get(f"/v1/admin/jobs/{jid}", headers=R).json()["skill"] == "stock-keeper"
+    assert c.get("/v1/admin/jobs/99999", headers=R).status_code == 404
+
+
+def test_openapi_lists_new_operations(app):
+    c, _ = app
+    ops = {o["operationId"] for p in c.get("/openapi.json").json()["paths"].values() for o in p.values()}
+    assert {"listApprovals", "getApproval", "approveDraft", "rejectDraft", "listSchedule", "pauseSchedule",
+            "resumeSchedule", "runScheduleNow", "getStatus", "getAudit", "getJob", "whoAmI"} <= ops

@@ -21,6 +21,7 @@ class Identity:
     roles: list = field(default_factory=list)       # KORA roles after mapping
     scope: dict = field(default_factory=dict)       # data scope for gateways, e.g. {"region": "west"}
     approver: bool = False
+    admin: bool = False                             # may see and steer the scheduler, queue and audit
     via: str | None = None                          # API key name, if the request came with one
 
 
@@ -47,13 +48,14 @@ class Access:
 
     def identity(self, user: str, groups: list[str], claims: dict | None = None) -> Identity:
         roles = self.roles_for_groups(groups)
-        scope, approver = {}, False
+        scope, approver, admin = {}, False, False
         for r in roles:
             spec = self.cfg.roles.get(r) or {}
             approver = approver or bool(spec.get("approver"))
+            admin = admin or bool(spec.get("admin"))
             for k, v in (spec.get("scope") or {}).items():
                 scope[k] = (claims or {}).get(k, v) if v == "from-directory" else v
-        return Identity(user=user, groups=groups, roles=roles, scope=scope, approver=approver)
+        return Identity(user=user, groups=groups, roles=roles, scope=scope, approver=approver, admin=admin)
 
     def scheduler_identity(self) -> Identity:
         s = self.cfg.scheduler_identity or {}
@@ -120,6 +122,7 @@ class Access:
                 for r in spec["roles"]:
                     rs = self.cfg.roles.get(r) or {}
                     ident.approver = ident.approver or bool(rs.get("approver"))
+                    ident.admin = ident.admin or bool(rs.get("admin"))
                     ident.scope.update({k: v for k, v in (rs.get("scope") or {}).items() if v != "from-directory"})
         ident.via = name
         return ident

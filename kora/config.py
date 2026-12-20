@@ -25,6 +25,7 @@ class Config:
     schedule: list = field(default_factory=list)
     roles: dict = field(default_factory=dict)
     mapping: dict = field(default_factory=dict)
+    approvals: dict = field(default_factory=lambda: {"self_approval": False})
     database: Path | None = None
 
     @property
@@ -60,6 +61,7 @@ def load(home: str | os.PathLike | None = None) -> Config:
         schedule=raw.get("schedule", []),
         roles=(roles or {}).get("roles", {}),
         mapping=(roles or {}).get("mapping", {}),
+        approvals={"self_approval": False, **(raw.get("approvals") or {})},
     )
     db = os.environ.get("KORA_DB") or raw.get("database") or "data/kora.db"
     cfg.database = (home / db) if not Path(db).is_absolute() else Path(db)

@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS jobs(id INTEGER PRIMARY KEY, conversation INTEGER, tu
 CREATE TABLE IF NOT EXISTS approvals(id INTEGER PRIMARY KEY, job INTEGER, user TEXT, gateway TEXT, command TEXT,
     summary TEXT, payload TEXT, status TEXT, decided_by TEXT, result TEXT, created REAL, decided REAL);
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, ts REAL, user TEXT, job INTEGER, skill TEXT, kind TEXT, detail TEXT);
+CREATE TABLE IF NOT EXISTS schedule_state(entry INTEGER PRIMARY KEY, paused INTEGER DEFAULT 0, paused_by TEXT,
+    last_run REAL, last_job INTEGER);
 CREATE INDEX IF NOT EXISTS jobs_status ON jobs(status);
 """
 
@@ -26,6 +28,9 @@ class Store:
         self._db.row_factory = sqlite3.Row
         self._db.execute("PRAGMA journal_mode=WAL")
         self._db.executescript(SCHEMA)
+        cols = {r[1] for r in self._db.execute("PRAGMA table_info(approvals)")}
+        if "note" not in cols:                       # added in 1.2: reason for a rejection, comment on an approval
+            self._db.execute("ALTER TABLE approvals ADD COLUMN note TEXT")
 
     def q(self, sql: str, args=()) -> list[dict]:
         with self._lock:

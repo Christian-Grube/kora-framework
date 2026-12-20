@@ -6,7 +6,7 @@ Two layers:
   /api/...  internal API used by the monitor, the CLI and the MCP server.
 """
 from __future__ import annotations
-import logging, os, time
+import json, logging, os, time
 from pathlib import Path
 from fastapi import Body, Depends, FastAPI, Header, HTTPException, Security
 from fastapi.middleware.cors import CORSMiddleware
@@ -49,6 +49,38 @@ class SkillOut(BaseModel):
     name: str
     description: str
     permission: str
+
+
+class ApprovalOut(BaseModel):
+    id: int
+    status: str = Field(..., description="pending, applied or rejected")
+    summary: str = Field(..., description="What would happen, in one line, e.g. 'Quote Q-1996-0042 to Bayside High, 2,988.00 $'.")
+    action: str = Field(..., description="Gateway command that runs on approval, e.g. quote.draft")
+    requested_by: str = Field(..., description="Person (or technical identity) whose request produced the draft")
+    job: int | None = None
+    created: float = Field(..., description="Unix time")
+    decided_by: str | None = None
+    decided: float | None = None
+    note: str | None = Field(None, description="Comment on the approval or reason for the rejection")
+    details: dict | None = Field(None, description="The full draft as the gateway will apply it")
+    result: dict | list | str | None = Field(None, description="What the system returned when the draft was applied")
+
+
+class DecisionIn(BaseModel):
+    note: str | None = Field(None, max_length=2000, description="Optional comment; for a rejection, the reason.")
+
+
+class ScheduleOut(BaseModel):
+    entry: int = Field(..., description="Number of the entry in kora.yaml, from 1")
+    skill: str
+    cron: str
+    task: str
+    paused: bool
+    paused_by: str | None = None
+    next_run: float | None = Field(None, description="Unix time of the next run; empty while paused")
+    last_run: float | None = None
+    last_job: int | None = None
+    last_status: str | None = Field(None, description="Status of the last job: done, empty (pre-check found nothing), failed ...")
 
 
 def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
@@ -130,11 +162,129 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
     def v1_health():
         return {"ok": True, "version": VERSION}
 
+    # ------------------------------------------------------------------ /v1 approvals: the approval gate for other apps
+    def approval_out(a: dict, result=None) -> ApprovalOut:
+        v = gateway.approval_view(a)
+        res = a.get("result")
+        if isinstance(res, str):
+            try:
+                res = json.loads(res)
+            except ValueError:
+                pass
+        return ApprovalOut(**v, details=a.get("payload"), result=result if result is not None else res)
+
+    def visible(a: dict | None, me: Identity) -> dict:
+        if not a or not (me.approver or a["user"] == me.user):
+            raise HTTPException(404, "no such approval")
+        return a
+
+    @app.get("/v1/approvals", response_model=list[ApprovalOut], operation_id="listApprovals", tags=["approvals"],
+             summary="Drafts that wait for a human decision",
+             description="Approvers see every draft, everyone else only drafts from their own requests. "
+                         "status=all also returns decided drafts (newest first, up to limit).")
+    def v1_approvals(status: str = "pending", limit: int = 100, me: Identity = Depends(ident)):
+        if status not in ("pending", "applied", "rejected", "all"):
+            raise HTTPException(400, "status must be pending, applied, rejected or all")
+        where, args = ("", ()) if status == "all" else ("WHERE status=?", (status,))
+        rows = kora.store.q(f"SELECT id FROM approvals {where} ORDER BY id {'ASC' if status == 'pending' else 'DESC'} LIMIT ?",
+                            (*args, min(max(limit, 1), 1000)))
+        out = [kora.store.approval(r["id"]) for r in rows]
+        return [approval_out(a) for a in out if me.approver or a["user"] == me.user]
+
+    @app.get("/v1/approvals/{approval_id}", response_model=ApprovalOut, operation_id="getApproval", tags=["approvals"],
+             summary="One draft with all details")
+    def v1_approval(approval_id: int, me: Identity = Depends(ident)):
+        return approval_out(visible(kora.store.approval(approval_id), me))
+
+    def v1_decide(approval_id: int, decision: str, body: DecisionIn | None, me: Identity) -> ApprovalOut:
+        visible(kora.store.approval(approval_id), me)
+        if not me.approver:
+            raise HTTPException(403, "only roles with approver: true may decide")
+        try:
+            d = gateway.decide(kora.store, approval_id, me.user, decision, (body.note if body else None),
+                               self_approval=bool(kora.cfg.approvals.get("self_approval")), via=me.via)
+        except gateway.GatewayError as e:
+            raise HTTPException(409, str(e))
+        return approval_out(kora.store.approval(approval_id), d["result"])
+
+    @app.post("/v1/approvals/{approval_id}/approve", response_model=ApprovalOut, operation_id="approveDraft",
+              tags=["approvals"], summary="Approve a draft; the gateway applies it at once",
+              description="Needs a role with approver: true. Under the four-eyes principle nobody approves a draft "
+                          "from their own request (kora.yaml approvals.self_approval).")
+    def v1_approve(approval_id: int, body: DecisionIn | None = Body(None), me: Identity = Depends(ident)):
+        return v1_decide(approval_id, "approve", body, me)
+
+    @app.post("/v1/approvals/{approval_id}/reject", response_model=ApprovalOut, operation_id="rejectDraft",
+              tags=["approvals"], summary="Reject a draft; nothing is changed in any system")
+    def v1_reject(approval_id: int, body: DecisionIn | None = Body(None), me: Identity = Depends(ident)):
+        return v1_decide(approval_id, "reject", body, me)
+
+    # ------------------------------------------------------------------ /v1 admin: running KORA
+    def admin(me: Identity = Depends(ident)) -> Identity:
+        if not me.admin:
+            raise HTTPException(403, "needs a role with admin: true")
+        return me
+
+    @app.get("/v1/admin/schedule", response_model=list[ScheduleOut], operation_id="listSchedule", tags=["admin"],
+             summary="Scheduler entries with next and last run")
+    def v1_schedule(me: Identity = Depends(admin)):
+        return kora.schedule_view()
+
+    def entry(n: int, fn):
+        try:
+            return fn()
+        except KeyError:
+            raise HTTPException(404, f"no schedule entry {n}")
+
+    @app.post("/v1/admin/schedule/{entry_id}/pause", response_model=ScheduleOut, operation_id="pauseSchedule",
+              tags=["admin"], summary="Pause one scheduler entry (survives a restart)")
+    def v1_pause(entry_id: int, me: Identity = Depends(admin)):
+        return entry(entry_id, lambda: kora.set_paused(entry_id, True, me.user))
+
+    @app.post("/v1/admin/schedule/{entry_id}/resume", response_model=ScheduleOut, operation_id="resumeSchedule",
+              tags=["admin"], summary="Resume a paused scheduler entry")
+    def v1_resume(entry_id: int, me: Identity = Depends(admin)):
+        return entry(entry_id, lambda: kora.set_paused(entry_id, False, me.user))
+
+    @app.post("/v1/admin/schedule/{entry_id}/run", operation_id="runScheduleNow", tags=["admin"],
+              summary="Run one scheduler entry now, also while paused",
+              description="Returns the job id, or job null if the same skill is already queued or running.")
+    def v1_run(entry_id: int, me: Identity = Depends(admin)):
+        return {"entry": entry_id, "job": entry(entry_id, lambda: kora.run_entry(entry_id, me.user))}
+
+    @app.get("/v1/admin/status", operation_id="getStatus", tags=["admin"],
+             summary="Queue, running workers, pool limits, pending approvals and today's numbers")
+    def v1_status(me: Identity = Depends(admin)):
+        s = kora.status()
+        return {k: s[k] for k in ("company", "engine", "pool", "queue", "running", "approvals", "today", "skills")}
+
+    @app.get("/v1/admin/jobs/{job_id}", operation_id="getJob", tags=["admin"], summary="One job with result or error")
+    def v1_job(job_id: int, me: Identity = Depends(admin)):
+        j = kora.store.job(job_id)
+        if not j:
+            raise HTTPException(404, "no such job")
+        return j
+
+    @app.get("/v1/admin/audit", operation_id="getAudit", tags=["admin"],
+             summary="Audit log, newest first: asks, gateway calls, refusals, decisions, scheduler actions")
+    def v1_audit(limit: int = 100, kind: str | None = None, user: str | None = None, me: Identity = Depends(admin)):
+        where, args = [], []
+        if kind:
+            where.append("kind LIKE ?"); args.append(kind.rstrip("*") + "%")
+        if user:
+            where.append("user=?"); args.append(user)
+        sql = "SELECT * FROM audit" + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY id DESC LIMIT ?"
+        rows = kora.store.q(sql, (*args, min(max(limit, 1), 1000)))
+        for r in rows:
+            r["detail"] = json.loads(r["detail"] or "{}")
+        return rows
+
     # ------------------------------------------------------------------ /api: monitor, CLI, MCP
+    @app.get("/v1/me", operation_id="whoAmI", tags=["v1"], summary="Who KORA thinks the caller is")
     @app.get("/api/whoami", tags=["internal"])
     def whoami(me: Identity = Depends(ident)):
         return {"user": me.user, "groups": me.groups, "roles": me.roles, "scope": me.scope, "approver": me.approver,
-                "skills": sorted(kora.access.skills_for_roles(me.roles))}
+                "admin": me.admin, "via": me.via, "skills": sorted(kora.access.skills_for_roles(me.roles))}
 
     @app.post("/api/ask", tags=["internal"])
     def ask(body: dict = Body(...), me: Identity = Depends(ident)):
@@ -181,17 +331,12 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
     def decide(aid: int, decision: str, me: Identity = Depends(ident)):
         if not me.approver:
             raise HTTPException(403, "only roles with approver: true may decide")
-        if decision == "approve":
-            try:
-                return {"applied": gateway.apply_approval(kora.store, aid, me.user)}
-            except gateway.GatewayError as e:
-                raise HTTPException(409, str(e))
-        if decision == "reject":
-            kora.store.x("UPDATE approvals SET status='rejected', decided_by=?, decided=? WHERE id=? AND status='pending'",
-                         (me.user, time.time(), aid))
-            kora.store.audit(user=me.user, job=None, skill=None, kind="approval.rejected", approval=aid)
-            return {"rejected": aid}
-        raise HTTPException(400, "decision must be approve or reject")
+        try:
+            d = gateway.decide(kora.store, aid, me.user, decision,
+                               self_approval=bool(kora.cfg.approvals.get("self_approval")), via=me.via)
+        except gateway.GatewayError as e:
+            raise HTTPException(400 if "decision must" in str(e) else 409, str(e))
+        return {"applied": d["result"]} if decision == "approve" else {"rejected": aid}
 
     @app.get("/api/audit", tags=["internal"])
     def audit(limit: int = 100, me: Identity = Depends(ident)):

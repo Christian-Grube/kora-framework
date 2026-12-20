@@ -21,6 +21,17 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {"turn": {"type": "integer"}}, "required": ["turn"]}},
     {"name": "status", "description": "What KORA is doing right now: queue, running workers, pending approvals.",
      "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "approvals", "description": "Drafts that wait for a human decision (quotes, mails, orders). Approvers see all, others their own.",
+     "inputSchema": {"type": "object", "properties": {
+         "status": {"type": "string", "enum": ["pending", "applied", "rejected", "all"], "description": "Default pending."}}}},
+    {"name": "decide", "description": "Approve or reject one draft. Only after the person has clearly said so; approving applies it in the target system.",
+     "inputSchema": {"type": "object", "properties": {
+         "id": {"type": "integer"}, "decision": {"type": "string", "enum": ["approve", "reject"]},
+         "note": {"type": "string", "description": "Comment, or the reason for a rejection."}},
+         "required": ["id", "decision"]}},
+    {"name": "schedule", "description": "Admin: scheduler entries with next and last run. With action pause, resume or run for one entry.",
+     "inputSchema": {"type": "object", "properties": {
+         "entry": {"type": "integer"}, "action": {"type": "string", "enum": ["list", "pause", "resume", "run"]}}}},
 ]
 
 
@@ -44,6 +55,20 @@ def call(name: str, args: dict) -> str:
         elif name == "status":
             s = c.get("/api/status").json()
             return json.dumps({k: s[k] for k in ("queue", "running", "approvals", "today")}, indent=1, default=str)
+        elif name == "approvals":
+            r = c.get("/v1/approvals", params={"status": args.get("status", "pending")}); r.raise_for_status()
+            rows = r.json()
+            return "\n".join(f"#{a['id']} [{a['status']}] {a['action']} for {a['requested_by']}: {a['summary']}" for a in rows) or "nothing waiting"
+        elif name == "decide":
+            r = c.post(f"/v1/approvals/{int(args['id'])}/{args['decision']}", json={"note": args.get("note")})
+            return r.text if r.status_code >= 400 else json.dumps(r.json(), indent=1, default=str)
+        elif name == "schedule":
+            act = args.get("action", "list")
+            if act == "list":
+                r = c.get("/v1/admin/schedule")
+            else:
+                r = c.post(f"/v1/admin/schedule/{int(args['entry'])}/{act}")
+            return r.text if r.status_code >= 400 else json.dumps(r.json(), indent=1, default=str)
         else:
             raise ValueError(name)
         r.raise_for_status()

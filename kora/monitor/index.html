@@ -54,6 +54,7 @@ button.ghost{background:#121a33;border:1px solid var(--line)}button.no{backgroun
     <div class="panel"><h2>Done · log</h2><div id="log"></div></div>
   </div>
   <div>
+    <div class="panel"><h2>Scheduler <span id="s-n"></span></h2><div id="sched" class="muted">admins only</div></div>
     <div class="panel"><h2 class="gate">Approval gate <span id="g-n"></span></h2><div id="gate" class="muted">nothing waiting</div></div>
     <div class="panel"><h2>Skills</h2><div id="skills"></div></div>
   </div>
@@ -62,15 +63,25 @@ button.ghost{background:#121a33;border:1px solid var(--line)}button.no{backgroun
 const $=s=>document.querySelector(s), esc=t=>String(t??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 const H=()=>({'Content-Type':'application/json','X-KORA-User':$('#user').value});
 async function users(){const u=await (await fetch('/api/dev-users')).json(); if(!u.length){$('#userrow').style.display='none';return}
-  $('#user').innerHTML=u.map(n=>`<option>${n}</option>`).join(''); $('#user').onchange=me; me();}
+  $('#user').innerHTML=u.map(n=>`<option>${n}</option>`).join(''); const q=new URLSearchParams(location.search).get('user'); if(q&&u.includes(q))$('#user').value=q; $('#user').onchange=me; me();}
 async function me(){const r=await fetch('/api/whoami',{headers:H()}); if(!r.ok)return; const d=await r.json();
-  $('#roles').textContent='roles: '+(d.roles.join(', ')||'none')+(d.scope.region?' · region '+d.scope.region:'')+(d.approver?' · approver':'');}
+  $('#roles').textContent='roles: '+(d.roles.join(', ')||'none')+(d.scope.region?' · region '+d.scope.region:'')+(d.approver?' · approver':'')+(d.admin?' · admin':''); ADMIN=d.admin; sched();}
+let ADMIN=false;
+const hm=t=>t?new Date(t*1000).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):'–';
+async function sched(){ if(!ADMIN){$('#sched').textContent='admins only'; $('#s-n').textContent=''; return}
+  const r=await fetch('/v1/admin/schedule',{headers:H()}); if(!r.ok)return; const e=await r.json();
+  $('#s-n').textContent=e.filter(x=>!x.paused).length+'/'+e.length+' active';
+  $('#sched').innerHTML=e.map(x=>`<div class="e"><span class="r">${x.paused?'paused':'next '+hm(x.next_run)}</span><b>${esc(x.skill)}</b><span class="chip">${esc(x.cron)}</span>`+
+    `<small>last ${hm(x.last_run)}${x.last_status?' · '+x.last_status:''}${x.paused_by?' · paused by '+esc(x.paused_by):''}</small>`+
+    `<div class="row"><button onclick="act(${x.entry},'run')">Run now</button><button class="no" onclick="act(${x.entry},'${x.paused?'resume':'pause'}')">${x.paused?'Resume':'Pause'}</button></div></div>`).join('')||'no entries';}
+async function act(n,a){const r=await fetch(`/v1/admin/schedule/${n}/${a}`,{method:'POST',headers:H()}); if(!r.ok)alert((await r.json()).detail); sched();}
 $('#send').onclick=async()=>{const text=$('#q').value.trim()||$('#q').placeholder; $('#state').textContent='orchestrator is planning …'; $('#answer').textContent='';
   let r=await (await fetch('/api/ask',{method:'POST',headers:H(),body:JSON.stringify({text})})).json();
   for(let i=0;i<600&&!['answered','failed'].includes(r.status);i++){await new Promise(s=>setTimeout(s,700));
     r=await (await fetch('/api/turns/'+r.turn,{headers:H()})).json(); $('#state').textContent=r.jobs.map(j=>`#${j.id} ${j.skill}: ${j.status}`).join(' · ')||r.status;}
   $('#answer').textContent=r.answer||''; };
-async function decide(id,d){const r=await fetch(`/api/approvals/${id}/${d}`,{method:'POST',headers:H()}); if(!r.ok)alert((await r.json()).detail);}
+async function decide(id,d){let note=null; if(d==='reject'){note=prompt('Reason for the rejection (optional)'); if(note===null)return}
+  const r=await fetch(`/v1/approvals/${id}/${d}`,{method:'POST',headers:H(),body:JSON.stringify({note})}); if(!r.ok)alert((await r.json()).detail);}
 async function tick(){
   const s=await (await fetch('/api/status')).json();
   $('#co').textContent=s.company; $('#eng').textContent='engine: '+s.engine;
@@ -84,7 +95,7 @@ async function tick(){
   $('#turns').innerHTML=s.turns.map(t=>`<div class="e"><span class="r">${t.status}</span><b>${esc(t.question)}</b><small>${esc(t.answer)}</small></div>`).join('');
   $('#skills').innerHTML=s.skills.map(k=>`<div class="e"><b>${esc(k.name)}</b><span class="chip m-${k.model}">${k.model}</span><span class="chip">${k.permission}</span></div>`).join('');
 }
-users(); tick(); setInterval(tick,1000);
+users(); tick(); setInterval(tick,1000); setInterval(sched,5000);
 </script>
 </body>
 </html>
