@@ -9,7 +9,7 @@ KORA is a framework for running AI agents in companies: orchestrator, job queue,
 - `kora/runtime.py`: orchestrator (plan, gather), worker pool, scheduler, status. Start here.
 - `kora/access.py`: identity (dev users, OIDC), group → role → skill mapping, admission.
 - `kora/gateway.py`: gateway framework, permission levels, approvals, audit.
-- `kora/engine.py`: AnthropicEngine (tool use loop) and OfflineEngine (no model).
+- `kora/engine.py`: AnthropicEngine (tool-use loop) and OfflineEngine (no model).
 - `kora/store.py`: SQLite schema and queue claiming.
 - `kora/server.py`, `kora/cli.py`, `kora/mcp_server.py`, `kora/monitor/index.html`: front ends.
 - `demo/`: a complete example project (kora.yaml, roles.yaml, skills, gateways, knowledge).

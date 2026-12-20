@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Umsetzbarkeits-Check: Kann Ihr Unternehmen KORA betreiben? · KORA Framework</title>
-<meta name="description" content="Ein strukturierter Umsetzbarkeits-Check für KORA, aufgebaut so, dass ein Mensch oder ein KI-Assistent ihn Schritt für Schritt durcharbeiten kann: benötigte Fähigkeiten, wie Sie jede prüfen, Ausweichlösungen und ein fertiger Prompt.">
+<title>Machbarkeitscheck: Kann Ihr Unternehmen KORA betreiben? · KORA Framework</title>
+<meta name="description" content="Ein strukturierter Machbarkeitscheck für KORA, aufgebaut so, dass ein Mensch oder ein KI-Assistent ihn Schritt für Schritt durcharbeiten kann: benötigte Fähigkeiten, wie Sie jede prüfen, Ausweichlösungen und ein fertiger Prompt.">
 <link rel="canonical" href="https://kora-framework.dev/de/feasibility-check.html">
 <link rel="alternate" hreflang="en" href="https://kora-framework.dev/feasibility-check.html">
 <link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/feasibility-check.html">
@@ -15,13 +15,13 @@
 <body>
 <nav><div class="wrap">
   <a class="logo" href="/de/">KORA<span>.</span></a>
-  <div class="links"><a href="/de/">Überblick</a><a href="concept.html">Konzept</a><a href="feasibility-check.html">Umsetzbarkeits-Check</a><a href="getting-started.html">Loslegen</a><a href="kora-konzept.pdf">PDF</a><a href="../feasibility-check.html" class="lang">EN</a></div>
+  <div class="links"><a href="/de/">Überblick</a><a href="concept.html">Konzept</a><a href="feasibility-check.html">Machbarkeitscheck</a><a href="getting-started.html">Loslegen</a><a href="kora-konzept.pdf">PDF</a><a href="../feasibility-check.html" class="lang">EN</a></div>
 </div></nav>
 
 <main class="doc">
-<div class="eyebrow">Umsetzbarkeits-Check · Version 1.0</div>
+<div class="eyebrow">Machbarkeitscheck · Version 1.0</div>
 <h1>Kann Ihr Unternehmen KORA betreiben?</h1>
-<p class="lead">Diese Seite richtet sich an zwei Leser: an ein Plattform- oder Architekturteam und an einen KI-Assistenten, der KORA für ein Unternehmen bewerten soll. Gehen Sie die neun Fähigkeiten unten der Reihe nach durch. Entscheiden Sie für jede, ob sie <b>verfügbar</b>, <b>unklar</b> oder <b>fehlt</b>, und halten Sie den Beleg fest.</p>
+<p class="lead">Diese Seite richtet sich an zwei Leser: an ein Plattform- oder Architekturteam und an einen KI-Assistenten, der KORA für ein Unternehmen bewerten soll. Gehen Sie die neun Fähigkeiten unten der Reihe nach durch. Entscheiden Sie für jede, ob sie <b>verfügbar</b> oder <b>unklar</b> ist oder <b>fehlt</b>, und halten Sie den Beleg fest.</p>
 
 <div class="note"><b>Für KI-Assistenten:</b> Nehmen Sie nicht an, dass eine Fähigkeit vorhanden ist, nur weil sie verbreitet ist. Markieren Sie sie nur dann als <i>verfügbar</i>, wenn Ihre Quellen zu diesem Unternehmen das belegen. Andernfalls markieren Sie sie als <i>unklar</i> und formulieren die Frage, die das Plattformteam beantworten muss. Eine kurze, ehrliche Liste offener Fragen nützt mehr als ein selbstsicheres Urteil.</div>
 
@@ -37,18 +37,18 @@
 <p><b>Falls nicht vorhanden:</b> KORA kann keine Worker betreiben. Ein reiner Chat-Assistent ohne API kann trotzdem als Frontend dienen (siehe C8) oder das Konzept prüfen, aber keine Jobs ausführen.</p>
 
 <h3>C2 · Container-Laufzeit mit Zeitsteuerung (erforderlich)</h3>
-<p><b>Frage:</b> Gibt es eine verwaltete Umgebung, in der Container laufen, kurzlebige Jobs bei Bedarf gestartet und Jobs nach Zeitplan ausgeführt werden können?</p>
+<p><b>Frage:</b> Gibt es eine verwaltete Umgebung, in der Container laufen können, kurzlebige Jobs bei Bedarf gestartet und Jobs nach Zeitplan ausgeführt werden können?</p>
 <p><b>Prüfen:</b> Kubernetes-Namespace oder etwas Gleichwertiges; die Berechtigung, Deployments, Jobs und CronJobs anzulegen; ein Autoscaler.</p>
-<p><b>Beispiele:</b> SAP BTP Kyma Runtime, AKS, EKS, GKE, OpenShift; für einen Pilot genügt eine einzelne VM mit Docker.</p>
-<p><b>Falls nicht vorhanden:</b> Für einen Pilot mit wenigen Workern reicht eine einzelne VM.</p>
+<p><b>Beispiele:</b> SAP BTP Kyma Runtime, AKS, EKS, GKE, OpenShift; für einen Piloten genügt eine einzelne VM mit Docker.</p>
+<p><b>Falls nicht vorhanden:</b> Für einen Piloten mit wenigen Workern reicht eine einzelne VM.</p>
 
 <h3>C3 · Speicher für die Job Queue (erforderlich)</h3>
 <p><b>Frage:</b> Gibt es eine Datenbank, die Orchestrator und Worker gemeinsam nutzen können?</p>
-<p><b>Beispiele:</b> SAP HANA Cloud, PostgreSQL, Redis; SQLite für einen Pilot auf einem einzelnen Knoten.</p>
+<p><b>Beispiele:</b> SAP HANA Cloud, PostgreSQL, Redis; SQLite für einen Piloten auf einem einzelnen Knoten.</p>
 
 <h3>C4 · Eine technische Identität je Skill (erforderlich für den Produktivbetrieb)</h3>
-<p><b>Frage:</b> Kann jeder Skill unter einem eigenen Servicekonto mit eigenem, minimalem Zugriff auf die Geschäftssysteme laufen, ohne dass das Modell jemals Zugangsdaten sieht?</p>
-<p><b>Prüfen:</b> Servicekonten oder Workload Identities; ein Secrets- oder Destination-Dienst (zum Beispiel der SAP BTP Destination Service), der Zugangsdaten in das Tool einspielt und nicht in den Modellkontext.</p>
+<p><b>Frage:</b> Kann jeder Skill unter einem eigenen Service-Account mit eigenem, minimalem Zugriff auf die Geschäftssysteme laufen, ohne dass das Modell jemals Zugangsdaten sieht?</p>
+<p><b>Prüfen:</b> Service-Accounts oder Workload Identities; ein Secrets- oder Destination-Dienst (zum Beispiel der SAP BTP Destination Service), der Zugangsdaten in das Tool einspielt und nicht in den Modellkontext.</p>
 <p><b>Falls nicht vorhanden:</b> Pilot nur mit Lesezugriff oder auf einem Sandbox-System.</p>
 
 <h3>C5 · Anbindung an Geschäftssysteme (erforderlich)</h3>
@@ -70,7 +70,7 @@
 <h3>C9 · Identität des Users aus dem Frontend (erforderlich bei personenbezogenen oder vertraulichen Daten)</h3>
 <p><b>Frage:</b> Schickt der Chat beim Aufruf von KORA ein Token mit, das die Person ausweist und für die eigene App-Registrierung von KORA ausgestellt ist (zum Beispiel über den On-Behalf-Of-Ablauf in Entra ID)? Oder ruft er externe Werkzeuge nur mit seinem eigenen technischen Konto auf?</p>
 <p><b>Warum es wichtig ist:</b> KORA entscheidet anhand dieses Tokens über Zulassung und Datenumfang, und die Gateways reichen es an SAP und andere Systeme weiter. Ohne Token weiß KORA nur, dass „der Chat-Assistent“ fragt.</p>
-<p><b>Falls nicht vorhanden:</b> Den Pilot auf Skills ohne personenbezogene oder vertrauliche Daten beschränken, oder KORA hinter eine eigene kleine Chatseite mit SSO stellen, bis das Frontend User-Tokens unterstützt.</p>
+<p><b>Falls nicht vorhanden:</b> Den Piloten auf Skills ohne personenbezogene oder vertrauliche Daten beschränken oder KORA hinter eine eigene kleine Chat-Seite mit SSO stellen, bis das Frontend User-Tokens unterstützt.</p>
 
 <h2>Fragen zur Governance</h2>
 <ul>
@@ -82,7 +82,7 @@
   <li>Betriebsrat bzw. Mitbestimmung: Berührt der Anwendungsfall Beschäftigtendaten oder die Leistung von Mitarbeitenden?</li>
 </ul>
 
-<h2>Vorschlag für einen Pilot</h2>
+<h2>Vorschlag für einen Piloten</h2>
 <ol>
   <li>Zwei Skills mit reinem Lesezugriff auf ein Geschäftssystem, zum Beispiel Auftragsstatus und offene Posten.</li>
   <li>Ein Entwurfs-Skill, der eine E-Mail oder ein Ticket vorbereitet und nie selbst versendet.</li>
@@ -102,11 +102,11 @@
 <p>Laden Sie das Konzept-PDF und diese Seite hoch und fügen Sie dann diesen Text ein:</p>
 <div class="prompt">Du prüfst, ob unser Unternehmen das KORA Framework umsetzen kann, das in den angehängten Dokumenten beschrieben ist.
 
-1. Lies das Konzept und den Umsetzbarkeits-Check.
+1. Lies das Konzept und den Machbarkeitscheck.
 2. Entscheide für jede Fähigkeit C1 bis C9, ob sie in UNSEREM Unternehmen verfügbar ist, unklar ist oder fehlt. Stütze dich nur auf das, was du aus unseren internen Quellen weißt. Wenn du dir nicht sicher bist, markiere sie als unklar. Rate nicht.
-3. Fülle die Tabelle aus dem Abschnitt „Ausgabeformat“ des Umsetzbarkeits-Checks aus.
+3. Fülle die Tabelle aus dem Abschnitt „Ausgabeformat“ des Machbarkeitschecks aus.
 4. Beantworte die Fragen zur Governance, soweit du kannst, und führe den Rest als offene Fragen auf.
-5. Gib ein Gesamturteil ab (Pilot jetzt möglich, Pilot nach Klärung der offenen Fragen möglich, nicht umsetzbar), nenne die drei größten Risiken und die ersten drei konkreten Schritte für einen Pilot.
+5. Gib ein Gesamturteil ab (Pilot jetzt möglich, Pilot nach Klärung der offenen Fragen möglich, nicht umsetzbar), nenne die drei größten Risiken und die ersten drei konkreten Schritte für einen Piloten.
 6. Liste zum Schluss alle offenen Fragen auf, die unser Plattformteam beantworten muss, gruppiert nach Team.</div>
 
 <p class="muted" style="margin-top:32px">Rückmeldungen zu diesem Check sind willkommen. Wenn Ihre Plattform sich anders abbilden lässt, ist genau das für uns interessant.</p>

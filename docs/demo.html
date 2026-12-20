@@ -222,25 +222,25 @@ const SZENEN = [
   async () => frage('Show me the current stock and our August sales, and at the same time finish the quote for Bayside High: 120 neon windbreakers.', [
       {job:['stock-keeper','haiku','read','Full stock list with reorder levels'], dauer:1900, ergebnis:'10 items, 2 below minimum (floppies, 56k modems)', opt:{tokens:3400}},
       {job:['sales-report','sonnet','read','Sales for August'], dauer:2700, ergebnis:'August: 1,812 orders, $48,230 revenue', opt:{tokens:12600}},
-      {job:['books','opus','finance','Price and margin for 120 windbreakers'], dauer:3400, ergebnis:'$24.90 each, 32 % margin, above the 30 % floor', opt:{tokens:21800}},
+      {job:['books','opus','finance','Price and margin for 120 windbreakers'], dauer:3400, ergebnis:'$24.90 each, 32% margin, above the 30% floor', opt:{tokens:21800}},
       {job:['quote-writer','sonnet','draft','Quote for Bayside High'], dauer:3000, ergebnis:'quote Q-0412 drafted, delivery in 2 weeks', opt:{tokens:9400, zuGate:true}}],
-    'Stock: 10 items, floppy disks (46) and 56k modems (5) are below minimum. August: 1,812 orders and $48,230 revenue, slap bracelets on top. The quote for Bayside High is drafted: 120 neon windbreakers at $24.90, 32 % margin, delivery in two weeks. It is waiting at the gate for your approval.'),
+    'Stock: 10 items, floppy disks (46) and 56k modems (5) are below minimum. August: 1,812 orders and $48,230 revenue, slap bracelets on top. The quote for Bayside High is drafted: 120 neon windbreakers at $24.90, 32% margin, delivery in two weeks. It is waiting at the gate for your approval.'),
   async () => zeitplan('fax-spam','haiku','act','Sort incoming faxes', {leer:true}),
   async () => frage('How many lava lamps are left, and did anyone email about the see-through pager?', [
       {job:['stock-keeper','haiku','read','Count lava lamps by colour'], dauer:1600, ergebnis:'37 lava lamps (12 orange, 25 blue)', opt:{tokens:3100}},
-      {job:['customer-mail','sonnet','draft','Find mails about the see-through pager'], dauer:2600, ergebnis:'1 mail from Ms. Kowalski, reply drafted', opt:{tokens:14200, zuGate:true}}],
-    'You have 37 lava lamps: 12 orange and 25 blue. Ms. Kowalski asked when her see-through pager ships. It is in stock, so I drafted a reply promising dispatch tomorrow. The draft is waiting at the gate for you.'),
+      {job:['customer-mail','sonnet','draft','Find mails about the see-through pager'], dauer:2600, ergebnis:'1 mail from Ms Kowalski, reply drafted', opt:{tokens:14200, zuGate:true}}],
+    'You have 37 lava lamps: 12 orange and 25 blue. Ms Kowalski asked when her see-through pager ships. It is in stock, so I drafted a reply promising dispatch tomorrow. The draft is waiting at the gate for you.'),
   async () => zeitplan('reorder-check','haiku','draft','Compare stock with reorder levels', {dauer:1700, ergebnis:'floppy disks and 56k modems below minimum, purchase order drafted', tokens:4800, zuGate:true}),
   async () => zeitplan('customer-mail','sonnet','draft','New customer mails', {leer:true}),
   async () => frage('Does a floppy disk really hold 1.44 MB? A customer is asking. Also: what did we sell this week?', [
       {job:['customer-mail','sonnet','draft','Answer the floppy capacity question'], dauer:2200, ergebnis:'reply drafted: yes, 1.44 MB formatted', opt:{tokens:9800, zuGate:true}},
       {job:['sales-report','sonnet','read','Sales this week'], dauer:2400, ergebnis:'214 orders, slap bracelets lead', opt:{tokens:11200}}],
-    'Yes, a high-density 3.5 inch floppy holds 1.44 MB once formatted; the reply is drafted and waiting at the gate. This week we had 214 orders. Slap bracelets lead with 96 sold, followed by glow yo-yos with 41.'),
+    'Yes, a high-density 3.5-inch floppy holds 1.44 MB once formatted; the reply is drafted and waiting at the gate. This week we had 214 orders. Slap bracelets lead with 96 sold, followed by glow yo-yos with 41.'),
   async () => frage('A school wants 120 neon windbreakers. Can we do it, and what would the margin be?', [
       {job:['stock-keeper','haiku','read','Check neon windbreakers'], dauer:1500, ergebnis:'31 in stock, 89 missing', opt:{tokens:2900}},
-      {job:['books','opus','finance','Margin for 120 windbreakers'], dauer:3200, ergebnis:'margin 34 % at list price, 29 % with 10 % school discount', opt:{tokens:22400}},
-      {job:['supplier-desk','sonnet','draft','Ask supplier for 89 windbreakers'], dauer:2600, ergebnis:'supplier inquiry drafted', opt:{tokens:8700, zuGate:true}}],
-    'We have 31 neon windbreakers, so 89 are missing; I drafted an inquiry to the supplier. At list price the margin is 34 %. A 10 % school discount would bring it to 29 %, just under your 30 % floor. You decide whether to offer the discount.'),
+      {job:['books','opus','finance','Margin for 120 windbreakers'], dauer:3200, ergebnis:'margin 34% at list price, 29% with 10% school discount', opt:{tokens:22400}},
+      {job:['supplier-desk','sonnet','draft','Ask supplier for 89 windbreakers'], dauer:2600, ergebnis:'supplier enquiry drafted', opt:{tokens:8700, zuGate:true}}],
+    'We have 31 neon windbreakers, so 89 are missing; I drafted an enquiry to the supplier. At list price the margin is 34%. A 10% school discount would bring it to 29%, just under your 30% floor. You decide whether to offer the discount.'),
   async () => zeitplan('fax-spam','haiku','act','Sort incoming faxes', {dauer:1300, ergebnis:'3 faxes: 2 spam ("You won a cruise!"), 1 order filed', tokens:2100}),
   async () => { $('#antwort').textContent = 'You approved 2 drafts at the gate. They were sent.'; gate = Math.max(0, gate-2); kpi(); blink('n-gate'); await puls('n-gate','n-du','#ffb547'); blink('n-gate',false); await pause(1500); },
 ];

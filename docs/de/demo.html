@@ -227,7 +227,7 @@ const SZENEN = [
       {job:['sales-report','sonnet','read','Umsatz August'], dauer:2700, ergebnis:'August: 1.812 Bestellungen, 48.230 $ Umsatz', opt:{tokens:12600}},
       {job:['books','opus','finance','Preis und Marge für 120 Windjacken'], dauer:3400, ergebnis:'24,90 $ pro Stück, 32 % Marge, über der 30-%-Grenze', opt:{tokens:21800}},
       {job:['quote-writer','sonnet','draft','Angebot für die Bayside High'], dauer:3000, ergebnis:'Angebot Q-0412 entworfen, Lieferung in 2 Wochen', opt:{tokens:9400, zuGate:true}}],
-    'Lager: 10 Artikel, Disketten (46) und 56k-Modems (5) liegen unter dem Mindestbestand. August: 1.812 Bestellungen und 48.230 $ Umsatz, vorne liegen die Schnapparmbänder. Das Angebot für die Bayside High ist entworfen: 120 Neon-Windjacken zu 24,90 $, 32 % Marge, Lieferung in zwei Wochen. Es wartet am Approval Gate auf Ihre Freigabe.'),
+    'Lager: 10 Artikel, Disketten (46) und 56k-Modems (5) liegen unter dem Mindestbestand. August: 1.812 Bestellungen und 48.230 $ Umsatz, vorn liegen die Schnapparmbänder. Das Angebot für die Bayside High ist entworfen: 120 Neon-Windjacken zu 24,90 $, 32 % Marge, Lieferung in zwei Wochen. Es wartet am Approval Gate auf Ihre Freigabe.'),
   async () => zeitplan('fax-spam','haiku','act','Eingehende Faxe sortieren', {leer:true}),
   async () => frage('Wie viele Lavalampen haben wir noch, und hat jemand wegen des durchsichtigen Pagers geschrieben?', [
       {job:['stock-keeper','haiku','read','Lavalampen nach Farbe zählen'], dauer:1600, ergebnis:'37 Lavalampen (12 orange, 25 blau)', opt:{tokens:3100}},
@@ -244,7 +244,7 @@ const SZENEN = [
       {job:['books','opus','finance','Marge für 120 Windjacken'], dauer:3200, ergebnis:'Marge 34 % zum Listenpreis, 29 % mit 10 % Schulrabatt', opt:{tokens:22400}},
       {job:['supplier-desk','sonnet','draft','Lieferant nach 89 Windjacken fragen'], dauer:2600, ergebnis:'Lieferantenanfrage entworfen', opt:{tokens:8700, zuGate:true}}],
     'Wir haben 31 Neon-Windjacken, es fehlen also 89. Eine Anfrage an den Lieferanten habe ich entworfen. Zum Listenpreis liegt die Marge bei 34 %. Mit 10 % Schulrabatt sinkt sie auf 29 % und damit knapp unter Ihre Untergrenze von 30 %. Ob Sie den Rabatt anbieten, entscheiden Sie.'),
-  async () => zeitplan('fax-spam','haiku','act','Eingehende Faxe sortieren', {dauer:1300, ergebnis:'3 Faxe: 2 Spam ("Sie haben eine Kreuzfahrt gewonnen!"), 1 Bestellung abgelegt', tokens:2100}),
+  async () => zeitplan('fax-spam','haiku','act','Eingehende Faxe sortieren', {dauer:1300, ergebnis:'3 Faxe: 2 Spam („Sie haben eine Kreuzfahrt gewonnen!“), 1 Bestellung abgelegt', tokens:2100}),
   async () => { $('#antwort').textContent = 'Sie haben 2 Entwürfe am Gate freigegeben. Beide wurden versendet.'; gate = Math.max(0, gate-2); kpi(); blink('n-gate'); await puls('n-gate','n-du','#ffb547'); blink('n-gate',false); await pause(1500); },
 ];
 

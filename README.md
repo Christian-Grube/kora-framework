@@ -1,6 +1,6 @@
 # KORA Framework
 
-**Run AI agents like a well-run company.** KORA (Knowledge-Orchestrated Runtime for Agents) is an open source framework for putting AI agents to productive work in real organisations: one orchestrator, an elastic pool of parallel workers, skills that carry their own model and permissions, role-based access from your identity provider, gateways to business systems, and a human approval gate.
+**Run AI agents like a well-run company.** KORA (Knowledge-Orchestrated Runtime for Agents) is an open-source framework for putting AI agents to productive work in real organisations: one orchestrator, an elastic pool of parallel workers, skills that carry their own model and permissions, role-based access from your identity provider, gateways to business systems, and a human approval gate.
 
 [Website](https://kora-framework.dev) · [Concept](https://kora-framework.dev/concept.html) · [Get started](https://kora-framework.dev/getting-started.html) · [Live demo](https://kora-framework.dev/demo.html) · [Feasibility check](https://kora-framework.dev/feasibility-check.html) · [Deutsch](https://kora-framework.dev/de/)
 
@@ -64,7 +64,7 @@ scheduler (cron, no AI) ──────────────────�
                                        draft commands ──► approval gate ──► human approves ──► applied
 ```
 
-- **Orchestrator** ([`kora/runtime.py`](kora/runtime.py)): reads the message, the conversation and the skill catalog and returns a plan of jobs. It never touches data. When all jobs of a turn are done it writes one answer.
+- **Orchestrator** ([`kora/runtime.py`](kora/runtime.py)): reads the message, the conversation and the skill catalogue and returns a plan of jobs. It never touches data. When all jobs of a turn are done it writes one answer.
 - **Job queue** ([`kora/store.py`](kora/store.py)): SQLite table; every job has a number, skill, task, identity, model, status, result and token count.
 - **Worker pool**: starts one worker per job below `max_workers` and `max_per_model`; prompt jobs before scheduled ones.
 - **Skills** ([`demo/skills`](demo/skills)): `SKILL.md` files with front matter (`model`, `permission`, `gateways`, `precheck`, `knowledge`) and an instruction.
@@ -78,13 +78,13 @@ scheduler (cron, no AI) ──────────────────�
 
 1. Copy `demo/` to a folder of your own and set `KORA_HOME` to it.
 2. Describe the company in `knowledge/*.md`.
-3. Write a gateway per system in `gateways/*.py` (see [`demo/gateways/totally_rad.py`](demo/gateways/totally_rad.py)). Use your platform's secret store (`ctx.secret`), prefer user propagation (for example SAP BTP destinations with principal propagation).
+3. Write a gateway per system in `gateways/*.py` (see [`demo/gateways/totally_rad.py`](demo/gateways/totally_rad.py)). Use your platform's secret store (`ctx.secret`); prefer user propagation (for example SAP BTP destinations with principal propagation).
 4. Write skills in `skills/<name>/SKILL.md`; start read-only.
 5. Map your directory groups to KORA roles in `roles.yaml`.
 6. Switch `auth.mode` to `oidc` with your issuer, JWKS URL and audience.
 7. Connect people: MCP (`kora mcp`), your chat, or the API. Run a pilot and measure.
 
-Details, including identity propagation and connecting SAP through BTP, are in the [concept](https://kora-framework.dev/concept.html#access) and the [get started guide](https://kora-framework.dev/getting-started.html).
+Details, including identity propagation and connecting SAP through BTP, are in the [concept](https://kora-framework.dev/concept.html#access) and the [getting-started guide](https://kora-framework.dev/getting-started.html).
 
 ### Connect an MCP client
 
@@ -96,7 +96,7 @@ Details, including identity propagation and connecting SAP through BTP, are in t
 }
 ```
 
-In production use `KORA_TOKEN` with a token for KORA's application registration instead of `KORA_USER`.
+In production, use `KORA_TOKEN` with a token for KORA's application registration instead of `KORA_USER`.
 
 ## API
 

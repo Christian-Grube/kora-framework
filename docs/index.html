@@ -69,14 +69,14 @@
 <section id="insight" class="insight"><div class="wrap">
   <div class="eyebrow">Anthropic's guidance</div>
   <blockquote>“Don’t build agents,<br>build skills instead.”</blockquote>
-  <p class="quelle">Barry Zhang and Mahesh Murag, Anthropic, AI Engineer Code 2025 · <a href="https://www.youtube.com/watch?v=CEvIs9y1uog" target="_blank" rel="noopener">Watch the talk ▶</a></p>
+  <p class="quelle">Barry Zhang and Mahesh Murag, Anthropic, AI Engineer Code Summit 2025 · <a href="https://www.youtube.com/watch?v=CEvIs9y1uog" target="_blank" rel="noopener">Watch the talk ▶</a></p>
   <p class="lead">One general agent, with expertise packaged as skills it loads when needed. That solves knowledge for one agent. It does not say how a company runs many of these jobs in parallel, safely, within budget and under human control. <span class="grad">KORA builds on this idea and turns it into an operating model.</span></p>
 </div></section>
 
 <section id="demo"><div class="wrap wide">
   <div class="eyebrow">See it run</div>
   <h2>A day at Totally Rad Trading Co.</h2>
-  <p class="lead"><b>Watch it ask three things at once: stock, August sales and a customer quote. Four workers run in parallel, each with its own model and rights.</b> A fictional 1990s retailer with lava lamps, slap bracelets, floppy disks and see-through pagers in stock. Watch the orchestrator split questions into jobs, the pool run them in parallel, scheduled jobs end in zero tokens, and every draft wait at the gate.</p>
+  <p class="lead"><b>Watch it ask three things at once: stock, August sales and a customer quote. Four workers run in parallel (the quote also needs a margin check), each with its own model and rights.</b> A fictional 1996 retailer with lava lamps, slap bracelets, floppy disks and see-through pagers in stock. Watch the orchestrator split questions into jobs, the pool run them in parallel, scheduled jobs end in zero tokens, and every draft wait at the gate.</p>
   <div style="margin-top:32px;border-radius:20px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 80px rgba(139,92,246,.15)">
     <iframe src="demo.html" title="KORA live demo, simulated" loading="lazy" style="display:block;width:100%;height:800px;border:0;background:#0b1020"></iframe>
   </div>
@@ -182,7 +182,7 @@ You are the customer mail worker. …</pre>
   <div>
     <div class="eyebrow">Approval gate</div>
     <h2>Nothing leaves without a human.</h2>
-    <p class="lead">Agents prepare, people decide. Every outward action, an email, a payment, an order, lands on a desk as a draft or a proposal. The approval is one tap, on a phone if you like.</p>
+    <p class="lead">Agents prepare, people decide. Every outward action (an email, a payment, an order) lands on a desk as a draft or a proposal. The approval is one tap, on a phone if you like.</p>
     <ul class="check">
       <li><b>Drafts, not sends.</b> Workers in <code>draft</code> can only ever create drafts.</li>
       <li><b>Decisions in one place.</b> Open questions from all workers collect in one list.</li>
@@ -229,10 +229,10 @@ You are the customer mail worker. …</pre>
   <p class="lead">KORA needs three things: a model API with tool calling, a place to run containers, and a way for a human to approve. The worker engine is replaceable.</p>
   <table>
     <tr><th>Building block</th><th>Small business today</th><th>Enterprise on SAP BTP</th><th>Other clouds</th></tr>
-    <tr><td>Worker engine</td><td>Claude Code CLI, headless</td><td>own agent loop via Generative AI Hub</td><td>own agent loop via Azure OpenAI, Bedrock, Vertex</td></tr>
+    <tr><td>Worker engine</td><td>Claude Code CLI, headless</td><td>own agent loop via the Generative AI Hub</td><td>own agent loop via Azure OpenAI, Bedrock, Vertex</td></tr>
     <tr><td>Containers &amp; scaling</td><td>Docker on one server</td><td>Kyma (Kubernetes)</td><td>AKS, EKS, GKE</td></tr>
     <tr><td>Queue</td><td>SQLite</td><td>SAP HANA Cloud or PostgreSQL</td><td>PostgreSQL, Redis</td></tr>
-    <tr><td>Permissions</td><td>OS users + sudo whitelist</td><td>service accounts, Destination service</td><td>workload identities</td></tr>
+    <tr><td>Permissions</td><td>OS users + sudo allow list</td><td>service accounts, Destination service</td><td>workload identities</td></tr>
     <tr><td>Approval</td><td>web page and phone</td><td>Build Process Automation, Teams</td><td>Teams, Slack, email</td></tr>
     <tr><td>Front end</td><td>any MCP client</td><td>Joule, internal chat, Teams</td><td>any MCP client</td></tr>
   </table>
@@ -243,7 +243,7 @@ You are the customer mail worker. …</pre>
   <div class="eyebrow">Field-tested</div>
   <h2>Born in a real business, not in a demo.</h2>
   <p class="lead">KORA started as the back office of a small online retailer: orders, customer mail, suppliers, bookkeeping, stock, events. Ten scheduled jobs and a dozen skills run every day. Most scheduled runs find nothing to do and cost nothing. Questions asked in a terminal run in parallel on the server while the developer keeps building.</p>
-  <p class="muted" style="margin-top:16px">The open source release ships with a fictional demo company with its own warehouse, shop, books, mailbox and purchasing, so you can see every part working without real data, even without an API key.</p>
+  <p class="muted" style="margin-top:16px">The open-source release ships with a fictional demo company with its own warehouse, shop, books, mailbox and purchasing, so you can see every part working without real data, even without an API key.</p>
 </div></section>
 
 <section id="start"><div class="wrap">

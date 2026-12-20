@@ -48,7 +48,7 @@
 
 <h3>C4 · One technical identity per skill (required for production)</h3>
 <p><b>Question:</b> Can each skill run under its own service account with its own, minimal access to business systems, without the model ever seeing credentials?</p>
-<p><b>Verify:</b> service accounts or workload identities; a secrets or destination service (for example SAP BTP Destination service) that injects credentials into the tool, not into the model context.</p>
+<p><b>Verify:</b> service accounts or workload identities; a secrets or destination service (for example the SAP BTP Destination service) that injects credentials into the tool, not into the model context.</p>
 <p><b>If missing:</b> pilot only with read-only data or a sandbox system.</p>
 
 <h3>C5 · Connectors to business systems (required)</h3>
@@ -92,7 +92,7 @@
 
 <h2>Output format</h2>
 <table>
-  <tr><th>ID</th><th>Capability</th><th>Status</th><th>Evidence</th><th>Open question for platform team</th></tr>
+  <tr><th>ID</th><th>Capability</th><th>Status</th><th>Evidence</th><th>Open question for the platform team</th></tr>
   <tr><td>C1</td><td>Model API with tool calling</td><td>available / unclear / missing</td><td>source</td><td>…</td></tr>
   <tr><td>…</td><td>…</td><td>…</td><td>…</td><td>…</td></tr>
 </table>

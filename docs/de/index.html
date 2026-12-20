@@ -70,7 +70,7 @@
 <section id="insight" class="insight"><div class="wrap">
   <div class="eyebrow">Der Ansatz von Anthropic</div>
   <blockquote>“Don’t build agents,<br>build skills instead.”</blockquote>
-  <p class="quelle">Barry Zhang und Mahesh Murag, Anthropic, AI Engineer Code 2025 · <a href="https://www.youtube.com/watch?v=CEvIs9y1uog" target="_blank" rel="noopener">Vortrag ansehen ▶</a></p>
+  <p class="quelle">Barry Zhang und Mahesh Murag, Anthropic, AI Engineer Code Summit 2025 · <a href="https://www.youtube.com/watch?v=CEvIs9y1uog" target="_blank" rel="noopener">Vortrag ansehen ▶</a></p>
   <p class="lead">Ein allgemeiner Agent, dessen Fachwissen als Skills verpackt ist, die er bei Bedarf lädt. Damit ist das Wissensproblem für einen Agenten gelöst. Offen bleibt, wie ein Unternehmen viele solcher Aufgaben parallel betreibt, sicher, im Budget und unter menschlicher Kontrolle. <span class="grad">KORA baut auf dieser Idee auf und macht daraus ein Betriebsmodell.</span></p>
 </div></section>
 
@@ -133,7 +133,7 @@
   <div>
     <div class="eyebrow">Skills</div>
     <h2>Ein Skill bringt sein eigenes Modell und seine eigenen Rechte mit.</h2>
-    <p class="lead">KORA baut auf dem offenen Format <a href="https://agentskills.io">Agent Skills</a> auf. Ein Skill ist ein Ordner mit einer <code>SKILL.md</code>. KORA ergänzt, was ein Unternehmen braucht: welches Modell ihn ausführt, worauf er zugreifen darf, und einen günstigen Pre-Check, der die KI ganz überspringt, wenn nichts zu tun ist.</p>
+    <p class="lead">KORA baut auf dem offenen Format <a href="https://agentskills.io">Agent Skills</a> auf. Ein Skill ist ein Ordner mit einer <code>SKILL.md</code>. KORA ergänzt, was ein Unternehmen braucht: welches Modell ihn ausführt, worauf er zugreifen darf und einen günstigen Pre-Check, der die KI ganz überspringt, wenn nichts zu tun ist.</p>
     <pre class="code" style="margin-top:24px"><span class="c">---</span>
 <span class="k">name</span>: <span class="s">customer-mail</span>
 <span class="k">description</span>: <span class="s">Neue Kundenmails lesen, Vorgängen zuordnen,
@@ -170,7 +170,7 @@ Du bist der Worker für Kundenmails. …</pre>
     <h2>Hochskalieren, wenn es brennt. Nachts auf null.</h2>
     <p class="lead">Der Pool ist kein festes Team. Worker starten, wenn Jobs eintreffen, und beenden sich, wenn sie fertig sind. Ein Mensch legt die Obergrenze fest, und KORA arbeitet darunter.</p>
     <ul class="check">
-      <li><b>Obergrenze je Pool</b> schützt Ihr Budget, Ihr Token-Kontingent und die Rate Limits der angebundenen Systeme.</li>
+      <li><b>Obergrenze je Pool</b> schützt Ihr Budget, Ihr Tokenkontingent und die Ratenlimits der angebundenen Systeme.</li>
       <li><b>Obergrenze je Modell</b> sorgt dafür, dass das teure Modell die Ausnahme bleibt, zum Beispiel höchstens ein Worker mit großem Modell gleichzeitig.</li>
       <li><b>Pre-Checks ohne KI</b> beenden einen geplanten Job in Millisekunden, wenn nichts zu tun ist. Die meisten geplanten Läufe kosten null Tokens.</li>
       <li><b>Gleiches Muster, jede Größe.</b> Auf einem kleinen Server ist es ein Thread-Pool, auf Kubernetes sind es Pods mit Autoscaler.</li>
@@ -233,7 +233,7 @@ Du bist der Worker für Kundenmails. …</pre>
     <tr><td>Worker-Engine</td><td>Claude Code CLI, headless</td><td>eigene Agentenschleife über Generative AI Hub</td><td>eigene Agentenschleife über Azure OpenAI, Bedrock, Vertex</td></tr>
     <tr><td>Container &amp; Skalierung</td><td>Docker auf einem Server</td><td>Kyma (Kubernetes)</td><td>AKS, EKS, GKE</td></tr>
     <tr><td>Queue</td><td>SQLite</td><td>SAP HANA Cloud oder PostgreSQL</td><td>PostgreSQL, Redis</td></tr>
-    <tr><td>Berechtigungen</td><td>Betriebssystem-Benutzer + sudo-Whitelist</td><td>Service Accounts, Destination Service</td><td>Workload Identities</td></tr>
+    <tr><td>Berechtigungen</td><td>Betriebssystembenutzer + sudo-Whitelist</td><td>Service-Accounts, Destination Service</td><td>Workload Identities</td></tr>
     <tr><td>Freigabe</td><td>Webseite und Handy</td><td>Build Process Automation, Teams</td><td>Teams, Slack, E-Mail</td></tr>
     <tr><td>Frontend</td><td>beliebiger MCP-Client</td><td>Joule, interner Chat, Teams</td><td>beliebiger MCP-Client</td></tr>
   </table>
@@ -243,8 +243,8 @@ Du bist der Worker für Kundenmails. …</pre>
 <section id="field"><div class="wrap">
   <div class="eyebrow">Praxiserprobt</div>
   <h2>Entstanden in einem echten Betrieb, nicht in einer Demo.</h2>
-  <p class="lead">KORA begann als Backoffice eines kleinen Onlinehändlers: Bestellungen, Kundenmails, Lieferanten, Buchhaltung, Lager, Veranstaltungen. Zehn geplante Jobs und ein Dutzend Skills laufen jeden Tag. Die meisten geplanten Läufe finden nichts zu tun und kosten nichts. Fragen aus dem Terminal laufen parallel auf dem Server, während der Entwickler weiterbaut.</p>
-  <p class="muted" style="margin-top:16px">Die Open-Source-Fassung kommt mit einem fiktiven Demo-Unternehmen samt Lager, Shop, Buchhaltung, Postfach und Einkauf. So sehen Sie jeden Teil in Aktion, ganz ohne echte Daten und sogar ohne API-Schlüssel.</p>
+  <p class="lead">KORA begann als Backoffice eines kleinen Onlinehändlers: Bestellungen, Kundenmails, Lieferanten, Buchhaltung, Lager, Veranstaltungen. Zehn geplante Jobs und ein Dutzend Skills laufen jeden Tag. Die meisten geplanten Läufe haben nichts zu tun und kosten nichts. Fragen aus dem Terminal laufen parallel auf dem Server, während der Entwickler weiterbaut.</p>
+  <p class="muted" style="margin-top:16px">Die Open-Source-Fassung bringt ein fiktives Demo-Unternehmen mit, samt Lager, Shop, Buchhaltung, Postfach und Einkauf. So sehen Sie jeden Teil in Aktion, ganz ohne echte Daten und sogar ohne API-Schlüssel.</p>
 </div></section>
 
 <section id="start"><div class="wrap">

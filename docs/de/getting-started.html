@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Loslegen · KORA Framework</title>
-<meta name="description" content="So installieren Sie KORA, binden Ihre Systeme an, schreiben Skills, regeln Rechte und Single Sign-on und starten einen ersten Pilot in Ihrem Unternehmen.">
+<meta name="description" content="So installieren Sie KORA, binden Ihre Systeme an, schreiben Skills, regeln Rechte und Single Sign-on und starten einen ersten Piloten in Ihrem Unternehmen.">
 <link rel="canonical" href="https://kora-framework.dev/de/getting-started.html">
 <link rel="alternate" hreflang="en" href="https://kora-framework.dev/getting-started.html">
 <link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/getting-started.html">
@@ -21,11 +21,11 @@
 <main class="doc">
 <div class="eyebrow">Loslegen</div>
 <h1>KORA ins eigene Unternehmen bringen</h1>
-<p class="lead">Starten Sie die Demo-Firma in fünf Minuten und passen Sie KORA dann Schritt für Schritt an: Ihr Wissen, Ihre Systeme, Ihre Skills, Ihre Rollen. Alles auf dieser Seite funktioniert mit dem Code im <a href="https://github.com/NoQuarter/kora-framework">GitHub-Repository</a>.</p>
+<p class="lead">Starten Sie das Demo-Unternehmen in fünf Minuten und passen Sie KORA dann Schritt für Schritt an: Ihr Wissen, Ihre Systeme, Ihre Skills, Ihre Rollen. Alles auf dieser Seite funktioniert mit dem Code im <a href="https://github.com/NoQuarter/kora-framework">GitHub-Repository</a>.</p>
 
 <h2>Was Sie brauchen</h2>
 <ul>
-  <li>Docker oder Python 3.11 und neuer.</li>
+  <li>Docker oder Python 3.11 oder neuer.</li>
   <li>Für echte Antworten einen Claude-API-Schlüssel. Ohne Schlüssel läuft das ganze System mit der <b>Offline-Engine</b> ganz ohne Modell. Das reicht, um jeden Teil arbeiten zu sehen.</li>
   <li>Später für den Betrieb: Ihren Identity Provider (OIDC) und Zugang zu den Systemen, die Sie anbinden wollen.</li>
 </ul>
@@ -93,7 +93,7 @@ knowledge: [rules.md]
 precheck: null              # z. B. mailbox.inbox.count: 0 heißt gar kein KI-Aufruf
 ---
 Berichte Umsatz und Aufträge für den angefragten Monat. Nenne die drei stärksten Produkte.</pre>
-<p>Beginnen Sie mit Skills, die nur lesen. <code>draft</code>-Skills kommen dazu, sobald die Antworten Vertrauen haben. Alles mit Wirkung nach außen geht über das Approval Gate.</p>
+<p>Beginnen Sie mit Skills, die nur lesen. <code>draft</code>-Skills kommen dazu, sobald Sie den Antworten vertrauen. Alles mit Wirkung nach außen geht über das Approval Gate.</p>
 
 <h2>5. Gruppen auf Rollen abbilden</h2>
 <pre class="code">roles:
@@ -130,7 +130,7 @@ mapping:
 </ul>
 
 <h2>8. Pilot fahren und messen</h2>
-<p>Wählen Sie einen Bereich für vier bis sechs Wochen. Messen Sie die Antwortzeit, den Anteil der Entwürfe, die ohne Änderung freigegeben werden, die Tokens je Job (im Monitor und unter <code>/api/status</code>), den Anteil zeitgesteuerter Läufe ohne Tokenverbrauch und die abgelehnten Anfragen. In großen Unternehmen lohnt sich vorher der <a href="feasibility-check.html">Umsetzbarkeits-Check</a>.</p>
+<p>Wählen Sie einen Bereich für vier bis sechs Wochen. Messen Sie die Antwortzeit, den Anteil der Entwürfe, die ohne Änderung freigegeben werden, die Tokens je Job (im Monitor und unter <code>/api/status</code>), den Anteil zeitgesteuerter Läufe ohne Tokenverbrauch und die abgelehnten Anfragen. In großen Unternehmen lohnt sich vorher der <a href="feasibility-check.html">Machbarkeitscheck</a>.</p>
 
 <h2>Checkliste zum Anpassen</h2>
 <table>
