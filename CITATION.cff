@@ -4,7 +4,8 @@ title: "KORA Framework: Knowledge-Orchestrated Runtime for Agents"
 authors:
   - family-names: Grube
     given-names: Christian
-version: 0.1.0
+    email: chris@kora-framework.dev
+version: 1.0.0
 date-released: 2026-12-20
 license: Apache-2.0
 url: "https://kora-framework.dev"

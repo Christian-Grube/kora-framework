@@ -120,7 +120,11 @@ pip install -e ".[test]" && pytest
 
 ## Status and roadmap
 
-Version 0.1. The pattern runs in daily production at a small online retailer; this repository is a clean reimplementation with a fictional company. Next: engine adapters for SAP Generative AI Hub, Azure OpenAI and Amazon Bedrock; process isolation per worker (separate OS user or container); Kubernetes manifests; skill lifecycle tooling. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Version 1.0. The pattern runs in daily production at a small online retailer; this repository is a clean reimplementation with a fictional company. Next: engine adapters for SAP Generative AI Hub, Azure OpenAI and Amazon Bedrock; process isolation per worker (separate OS user or container); Kubernetes manifests; skill lifecycle tooling. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Contact
+
+Questions, pilots, ideas: **chris@kora-framework.dev**, or open an [issue](https://github.com/NoQuarter/kora-framework/issues).
 
 ## Author and licence
 

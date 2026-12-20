@@ -14,7 +14,7 @@ MONITOR = Path(__file__).parent / "monitor" / "index.html"
 
 def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
     kora = kora or Kora(config.load())
-    app = FastAPI(title="KORA", version="0.1.0", description="KORA API: ask, follow turns, approve drafts, read the audit log.")
+    app = FastAPI(title="KORA", version="1.0.0", description="KORA API: ask, follow turns, approve drafts, read the audit log.")
     app.state.kora = kora
     if start:
         kora.start()

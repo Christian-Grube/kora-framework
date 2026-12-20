@@ -33,4 +33,4 @@ Key facts:
 - [demo/](https://github.com/NoQuarter/kora-framework/tree/main/demo): example project
 
 ## Author
-- Christian Grube
+- Christian Grube, chris@kora-framework.dev
