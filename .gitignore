@@ -4,3 +4,7 @@ __pycache__/
 .env
 *_cred*.txt
 .venv/
+*.egg-info/
+__pycache__/
+demo/data/*.db*
+.env
