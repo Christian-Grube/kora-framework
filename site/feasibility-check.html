@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Feasibility check: can your organisation run KORA? · KORA Framework</title>
+<meta name="description" content="A structured feasibility check for KORA, written so that a person or an AI assistant can work through it step by step: required capabilities, how to verify each one, fallbacks, and a ready-to-use prompt.">
+<link rel="canonical" href="https://kora-framework.dev/feasibility-check.html">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="/">KORA<span>.</span></a>
+  <div class="links"><a href="/">Overview</a><a href="concept.html">Concept</a><a href="feasibility-check.html">Feasibility check</a><a href="kora-concept.pdf">PDF</a></div>
+</div></nav>
+
+<main class="doc">
+<div class="eyebrow">Feasibility check · version 0.1</div>
+<h1>Can your organisation run KORA?</h1>
+<p class="lead">This page is written for two readers: a platform or architecture team, and an AI assistant asked to assess KORA for an organisation. Work through the eight capabilities below. For each, decide <b>available</b>, <b>unclear</b> or <b>missing</b>, and note the evidence.</p>
+
+<div class="note"><b>For AI assistants:</b> Do not assume a capability exists because it is common. Mark it <i>available</i> only if your sources about this organisation say so. Otherwise mark it <i>unclear</i> and write the question the platform team must answer. A short, honest list of open questions is more useful than a confident verdict.</div>
+
+<h2>What KORA needs, in one sentence</h2>
+<p>A model API with tool calling, a place to run containers on a schedule and on demand, a store for a job queue, one technical identity per skill, a channel for human approval, and a versioned place for knowledge.</p>
+
+<h2>The eight capabilities</h2>
+
+<h3>C1 · Model API with tool calling (required)</h3>
+<p><b>Question:</b> Can a backend service call an approved large language model through an API, and can the model request tool calls (function calling) that the service executes?</p>
+<p><b>Verify:</b> API documentation of the internal AI platform; a test call with a tool definition that returns a <code>tool_use</code> or <code>function_call</code> response.</p>
+<p><b>Examples:</b> SAP Generative AI Hub (SAP AI Core), Azure OpenAI, Amazon Bedrock, Google Vertex AI, Anthropic API.</p>
+<p><b>If missing:</b> KORA cannot run workers. A chat-only assistant without an API can still serve as a front end (see C8) or review the concept, but not execute jobs.</p>
+
+<h3>C2 · Container runtime with scheduling (required)</h3>
+<p><b>Question:</b> Is there a managed place to run containers, start short-lived jobs on demand, and run jobs on a schedule?</p>
+<p><b>Verify:</b> Kubernetes namespace or equivalent; permission to create Deployments, Jobs and CronJobs; an autoscaler.</p>
+<p><b>Examples:</b> SAP BTP Kyma runtime, AKS, EKS, GKE, OpenShift; for a pilot, a single VM with Docker.</p>
+<p><b>If missing:</b> a single VM is enough for a pilot with a few workers.</p>
+
+<h3>C3 · Store for the job queue (required)</h3>
+<p><b>Question:</b> Is there a database the orchestrator and workers can share?</p>
+<p><b>Examples:</b> SAP HANA Cloud, PostgreSQL, Redis; SQLite for a single-node pilot.</p>
+
+<h3>C4 · One technical identity per skill (required for production)</h3>
+<p><b>Question:</b> Can each skill run under its own service account with its own, minimal access to business systems, without the model ever seeing credentials?</p>
+<p><b>Verify:</b> service accounts or workload identities; a secrets or destination service (for example SAP BTP Destination service) that injects credentials into the tool, not into the model context.</p>
+<p><b>If missing:</b> pilot only with read-only data or a sandbox system.</p>
+
+<h3>C5 · Connectors to business systems (required)</h3>
+<p><b>Question:</b> Which systems should the first skills read from, and is there an API for each (OData, REST, MCP server)?</p>
+<p><b>Verify:</b> list of APIs per system and whether read-only access can be granted separately from write access.</p>
+
+<h3>C6 · Human approval channel (required)</h3>
+<p><b>Question:</b> Where will people approve drafts and decisions?</p>
+<p><b>Examples:</b> SAP Build Process Automation, Microsoft Teams adaptive cards, a simple internal web page.</p>
+
+<h3>C7 · Versioned knowledge (recommended)</h3>
+<p><b>Question:</b> Is there a Git service the team may use for skills and rules?</p>
+<p><b>Examples:</b> GitHub Enterprise, GitLab, Azure DevOps, Bitbucket. Optional: a vector store for large document collections.</p>
+
+<h3>C8 · Front end (recommended)</h3>
+<p><b>Question:</b> Where will people talk to KORA?</p>
+<p><b>Options:</b> any MCP-capable client; an internal chat assistant that can call external tools or APIs; Teams; a minimal web chat. If the internal assistant cannot call external tools, KORA can still run behind a separate small chat page.</p>
+
+<h2>Governance questions</h2>
+<ul>
+  <li>Which models are approved for which data classifications?</li>
+  <li>May model inputs contain personal data? Is masking available (for example in SAP Generative AI Hub orchestration)?</li>
+  <li>Who owns the budget ceiling for the pool?</li>
+  <li>Which actions may never be automated, even with approval?</li>
+  <li>Logging and retention: where do job records and model outputs go, and for how long?</li>
+  <li>Works council or employee representation: does the use case touch employee data or performance?</li>
+</ul>
+
+<h2>Suggested pilot</h2>
+<ol>
+  <li>Two read-only skills on one business system, for example order status and open items.</li>
+  <li>One draft skill that prepares an email or a ticket, never sends.</li>
+  <li>Pool ceiling 3, at most 1 large-model worker.</li>
+  <li>Four weeks, with measured tokens per request, share of zero-token scheduled runs, and approval turnaround.</li>
+</ol>
+
+<h2>Output format</h2>
+<table>
+  <tr><th>ID</th><th>Capability</th><th>Status</th><th>Evidence</th><th>Open question for platform team</th></tr>
+  <tr><td>C1</td><td>Model API with tool calling</td><td>available / unclear / missing</td><td>source</td><td>…</td></tr>
+  <tr><td>…</td><td>…</td><td>…</td><td>…</td><td>…</td></tr>
+</table>
+<p>Then: an overall verdict (<i>pilot possible now</i>, <i>pilot possible after open questions</i>, <i>not feasible</i>), the three biggest risks, and the first three steps.</p>
+
+<h2>Prompt for an internal AI assistant</h2>
+<p>Upload the concept PDF and this page, then paste:</p>
+<div class="prompt">You are assessing whether our organisation can implement the KORA framework described in the attached documents.
+
+1. Read the concept and the feasibility check.
+2. For each capability C1 to C8, decide available, unclear or missing for OUR organisation. Use only what you know from our internal sources. If you are not sure, mark it unclear. Do not guess.
+3. Fill in the output table from the feasibility check.
+4. Answer the governance questions as far as you can, and list the rest as open questions.
+5. Give an overall verdict, the three biggest risks, and the first three concrete steps for a pilot.
+6. Finally, list every open question our platform team must answer, grouped by team.</div>
+
+<p class="muted" style="margin-top:32px">Feedback on this check is welcome. If your platform maps differently, that is exactly what we want to learn.</p>
+</main>
+<footer><div class="wrap"><div>KORA Framework · <a href="/">kora-framework.dev</a></div><div>Created by AUTHOR_NAME</div></div></footer>
+</body>
+</html>

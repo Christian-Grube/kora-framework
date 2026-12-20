@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The KORA concept · KORA Framework</title>
+<meta name="description" content="The KORA concept in full: orchestrator, job queue, scheduler, elastic worker pool, skills with model and permissions, knowledge base, approval gate, engines, scaling limits and deployment patterns.">
+<link rel="canonical" href="https://kora-framework.dev/concept.html">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="/">KORA<span>.</span></a>
+  <div class="links"><a href="/">Overview</a><a href="concept.html">Concept</a><a href="feasibility-check.html">Feasibility check</a><a href="kora-concept.pdf">PDF</a></div>
+</div></nav>
+
+<main class="doc">
+<div class="eyebrow">Concept · version 0.1 · December 2026</div>
+<h1>KORA: Knowledge-Orchestrated Runtime for Agents</h1>
+<p class="lead">An open framework for running AI agents in real companies. Author: AUTHOR_NAME.</p>
+
+<h2>1. Summary</h2>
+<p>KORA is an architecture for putting AI agents to productive work in an organisation. It separates the conversation from the work: one orchestrator talks to people and splits requests into jobs; an elastic pool of short-lived workers executes them in parallel. Every worker is started for exactly one skill, and that skill declares the model it runs on and the permission profile it runs with. Permissions are enforced by the operating system or platform, not by instructions in a prompt. A shared, versioned knowledge base gives every worker the rules it needs, and nothing that affects the outside world happens without a human approval.</p>
+<p>KORA is a pattern first and an implementation second. The reference implementation runs on a single server with Claude Code as the worker engine. The same design maps to Kubernetes and to enterprise AI platforms such as SAP BTP with the Generative AI Hub.</p>
+
+<h2>2. The problem</h2>
+<ul>
+  <li><b>One agent with every key.</b> A single assistant with access to mail, accounting and the shop is a single point of failure and impossible to audit.</li>
+  <li><b>Sequential work.</b> A conversational agent handles one request at a time; the person waits, and so does the next question.</li>
+  <li><b>Permissions as text.</b> When the only barrier is an instruction in the prompt, a misunderstanding becomes a real action.</li>
+  <li><b>The largest model for every task.</b> Routine checks run on the most expensive model and burn quota for nothing.</li>
+  <li><b>Knowledge in heads and chats.</b> Rules agreed with an agent are lost with the conversation.</li>
+</ul>
+
+<h2>3. Design principles</h2>
+<ol>
+  <li><b>One voice, many hands.</b> People talk to one orchestrator. Work happens in workers.</li>
+  <li><b>The orchestrator has no data access.</b> It plans, delegates and summarises. It cannot leak or change what it cannot reach.</li>
+  <li><b>Least privilege per skill.</b> A worker gets exactly the model, tool and permission its skill declares, nothing more.</li>
+  <li><b>Enforced, not requested.</b> Permissions are enforced below the model: OS users, sudo whitelists, service accounts.</li>
+  <li><b>No AI when there is nothing to do.</b> Scheduled jobs run a deterministic pre-check first.</li>
+  <li><b>Humans own the outside world.</b> Anything with external effect is a draft or a proposal until approved.</li>
+  <li><b>Knowledge is code.</b> Rules and skills are plain text under version control.</li>
+</ol>
+
+<h2>4. Architecture</h2>
+<h3>4.1 Orchestrator</h3>
+<p>Receives a message, reads the conversation history and the knowledge index, and returns a plan: a short reply plus a list of jobs <code>{skill, task}</code>. It runs without tools. Independent questions become separate jobs. When all jobs of a message are finished, the orchestrator gathers the results and writes one answer, with decisions for the person in a separate final paragraph. If no skill fits, it proposes a new one instead of improvising.</p>
+<h3>4.2 Job queue</h3>
+<p>Every job is a row with a number, skill, task, source (prompt, schedule, orchestrator), status (waiting, running, done, failed, empty, cancelled), model, profile, timestamps, result and token counts. The queue is the single source of truth for what the system is doing and has done.</p>
+<h3>4.3 Scheduler</h3>
+<p>Plain cron. It never thinks and never works; it only enqueues jobs for skills at fixed times. A scheduled job for a skill that is already waiting or running is not enqueued twice.</p>
+<h3>4.4 Worker pool</h3>
+<p>Picks waiting jobs, prompt jobs before scheduled ones, and starts a worker per job up to a ceiling set by a human. A second ceiling per model limits expensive models. For scheduled jobs the worker first runs the skill's pre-check without AI; a result of zero ends the job immediately with status <i>empty</i> and zero tokens. Otherwise it starts the engine with the skill's model, system text, knowledge and the single permitted tool, enforces a timeout, and records result and token usage.</p>
+<h3>4.5 Skills</h3>
+<p>KORA uses the open Agent Skills format (<code>SKILL.md</code> with front matter) and extends it with operational fields:</p>
+<table>
+  <tr><th>Field</th><th>Meaning</th></tr>
+  <tr><td><code>name</code>, <code>description</code></td><td>standard fields; the description is what the orchestrator routes on</td></tr>
+  <tr><td><code>model</code></td><td>which model runs this skill</td></tr>
+  <tr><td><code>permission</code></td><td>one of the permission profiles</td></tr>
+  <tr><td><code>tool</code>, <code>commands</code></td><td>the single whitelisted tool and the subcommands the worker may call</td></tr>
+  <tr><td><code>precheck</code></td><td>deterministic command returning the amount of work; 0 skips the AI</td></tr>
+  <tr><td><code>knowledge</code></td><td>which parts of the knowledge base the worker loads</td></tr>
+  <tr><td><code>activity</code></td><td>a short label shown while the worker runs</td></tr>
+</table>
+<p>Skills move through a lifecycle: <b>proposed</b> (the orchestrator found a gap), <b>draft</b> (written, runs only on request), <b>tested</b> (verified on real cases), <b>trusted</b> (may run on a schedule).</p>
+<h3>4.6 Permission profiles</h3>
+<table>
+  <tr><th>Profile</th><th>Allowed</th><th>Never</th></tr>
+  <tr><td><code>read</code></td><td>look up</td><td>change</td></tr>
+  <tr><td><code>draft</code></td><td>prepare drafts, notes, tasks</td><td>send, book</td></tr>
+  <tr><td><code>act</code></td><td>reversible internal changes</td><td>external effects, money</td></tr>
+  <tr><td><code>finance</code></td><td>read books, propose bookings</td><td>pay</td></tr>
+  <tr><td><code>private</code></td><td>a separated private area</td><td>company data</td></tr>
+  <tr><td><code>admin</code></td><td>build and change skills</td><td>run unattended</td></tr>
+</table>
+<p>Reference enforcement: the engine runs as an unprivileged OS user with no access to credentials; its only allowed command is <code>sudo -n tool NAME …</code> for a whitelisted tool. The tool runs with the credentials and implements what the profile allows. On Kubernetes the same idea uses one service account per skill.</p>
+<h3>4.7 Knowledge base</h3>
+<p>Markdown files in Git: rules, decisions, notes, and the skills themselves. The orchestrator reads an index; workers load only what their skill names. The developer session that builds KORA uses the same knowledge, so what is learned while building is known while running.</p>
+<h3>4.8 Approval gate</h3>
+<p>All drafts and decisions collect in one place, approvable from a phone. Workers can create drafts and decision requests but cannot release them.</p>
+<h3>4.9 Front ends</h3>
+<p>KORA exposes itself as an MCP server with three tools: <code>ask</code> (hand over a request, optionally with context, wait or return a conversation number), <code>answer</code> (fetch a result later) and <code>status</code> (what is running). Any MCP-capable client becomes a front end: a developer terminal, a desktop assistant, an enterprise chat. A live monitor shows queue, pool, orchestrator, scheduler and gate, read-only.</p>
+
+<h2>5. Lifecycle of a request</h2>
+<ol>
+  <li>A person asks: "How was revenue in November, and are there new customer emails?"</li>
+  <li>The front end passes the message and context to the orchestrator.</li>
+  <li>The orchestrator returns two jobs: <code>revenue</code> and <code>customer-mail</code>.</li>
+  <li>The pool starts two workers in parallel: one <code>read</code> worker on a mid-size model, one <code>draft</code> worker.</li>
+  <li>Both finish; the orchestrator writes one combined answer. Drafts wait at the gate.</li>
+  <li>The person approves or edits the drafts. Only then is anything sent.</li>
+</ol>
+
+<h2>6. Scaling and limits</h2>
+<p>Memory and CPU are rarely the bottleneck: a worker mostly waits for the model. In practice the limits are, in this order:</p>
+<ol>
+  <li><b>Model quota or budget.</b> Parallel workers do not use more tokens, they use them faster. The pool ceiling and the per-model ceiling are budget controls.</li>
+  <li><b>Rate limits of connected systems</b> such as shop, ERP and mailbox.</li>
+  <li><b>Human approval capacity.</b> More workers produce more drafts.</li>
+  <li><b>The queue store.</b> SQLite is enough for dozens of concurrent jobs; beyond that use a server database.</li>
+</ol>
+<p>Measured in the reference deployment: the orchestrator costs roughly 6,000 tokens per request; most scheduled runs end in the pre-check with zero tokens; parallel workers answered two independent questions in about the time of the slower one.</p>
+
+<h2>7. How KORA relates to other approaches</h2>
+<table>
+  <tr><th></th><th>Single assistant</th><th>Coding agent orchestrators</th><th>KORA</th></tr>
+  <tr><td>Parallel work</td><td class="no">no</td><td class="yes">yes</td><td class="yes">yes</td></tr>
+  <tr><td>Model per task</td><td class="no">no</td><td class="part">partly</td><td class="yes">declared per skill</td></tr>
+  <tr><td>Permissions</td><td class="part">prompt or global</td><td class="part">often bypassed for speed</td><td class="yes">per skill, OS-enforced</td></tr>
+  <tr><td>Zero-cost idle runs</td><td class="no">no</td><td class="no">no</td><td class="yes">pre-check</td></tr>
+  <tr><td>Human gate for external effects</td><td class="part">varies</td><td class="part">PR review</td><td class="yes">built in</td></tr>
+  <tr><td>Target</td><td>individuals</td><td>software repositories</td><td>business operations</td></tr>
+</table>
+<p>KORA does not compete with model vendors' agent features; it uses them. Subagents, skills and MCP are building blocks. KORA adds the operating layer a company needs around them: queue, pool, scheduling, permissions, approval and audit.</p>
+
+<h2>8. Deployment patterns</h2>
+<h3>8.1 Small business, one server</h3>
+<p>Docker Compose with an application container and a pool container, SQLite, cron, OS-level permissions, Claude Code as engine, MCP for the terminal, a web monitor. This is the reference implementation.</p>
+<h3>8.2 Enterprise on SAP BTP</h3>
+<ul>
+  <li><b>Model access:</b> Generative AI Hub in SAP AI Core, with a model that supports tool calling.</li>
+  <li><b>Runtime:</b> Kyma; orchestrator as a deployment, workers as jobs or pods scaled by an autoscaler, scheduler as Kubernetes CronJobs.</li>
+  <li><b>Queue:</b> SAP HANA Cloud or PostgreSQL.</li>
+  <li><b>Permissions:</b> one service account per skill; system access through the Destination service; tools as MCP servers in the cluster.</li>
+  <li><b>Approval:</b> SAP Build Process Automation or Microsoft Teams.</li>
+  <li><b>Front end:</b> Joule, an internal chat assistant, or Teams, connected through MCP or a small API.</li>
+</ul>
+<p>The only new component compared with the reference implementation is the worker engine: a short agent loop that calls the model API, executes requested tools and returns the result.</p>
+
+<h2>9. Roadmap</h2>
+<ol>
+  <li>Open source release with a fictional demo company (shop, warehouse, books, mailbox).</li>
+  <li>Engine adapter for plain model APIs with tool calling.</li>
+  <li>Kubernetes manifests and an autoscaling example.</li>
+  <li>Skill lifecycle tooling: propose, test against recorded cases, promote.</li>
+</ol>
+
+<h2>10. Glossary</h2>
+<p><b>Job</b>: one unit of work for one skill. <b>Worker</b>: a short-lived process that runs one job. <b>Skill</b>: a folder with instructions and operational metadata. <b>Profile</b>: a named permission level. <b>Pre-check</b>: a deterministic command that counts the work to do. <b>Gate</b>: the place where humans approve outward actions.</p>
+</main>
+<footer><div class="wrap"><div>KORA Framework · <a href="/">kora-framework.dev</a></div><div>Created by AUTHOR_NAME</div></div></footer>
+</body>
+</html>

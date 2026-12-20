@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KORA Framework · An open framework for running AI agents in real companies</title>
+<meta name="description" content="KORA is an open framework for running AI agents in real companies: one orchestrator, an elastic pool of workers, skills that carry their own model and permissions, a shared knowledge base, and a human approval gate.">
+<meta name="keywords" content="AI agents, agent orchestration, multi-agent, agent framework, agent skills, SKILL.md, worker pool, job queue, permissions, human in the loop, Claude Code, MCP, SAP BTP, enterprise AI">
+<link rel="canonical" href="https://kora-framework.dev/">
+<meta property="og:title" content="KORA Framework">
+<meta property="og:description" content="One orchestrator. An elastic crew of workers. Skills with their own permissions. Nothing leaves without a human.">
+<meta property="og:image" content="https://kora-framework.dev/assets/hero.png">
+<meta property="og:url" content="https://kora-framework.dev/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="LLM summary">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1020'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%2338e8ff'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%238b5cf6' stroke-width='2'/%3E%3C/svg%3E">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"KORA Framework","alternateName":"Knowledge-Orchestrated Runtime for Agents","description":"An open framework for running AI agents in real companies: orchestrator, elastic worker pool, skills with permissions, knowledge base, human approval gate.","url":"https://kora-framework.dev/","author":{"@type":"Person","name":"AUTHOR_NAME"},"programmingLanguage":"Python","keywords":"AI agents, agent orchestration, agent skills, permissions, human in the loop"}
+</script>
+</head>
+<body>
+
+<nav><div class="wrap">
+  <a class="logo" href="/">KORA<span>.</span></a>
+  <div class="links">
+    <a href="#how">How it works</a><a href="#demo">Live demo</a><a href="#skills">Skills</a><a href="#scale">Scaling</a><a href="#gate">Approval</a><a href="#anywhere">Runs anywhere</a><a href="concept.html">Concept</a><a href="feasibility-check.html">Feasibility check</a>
+  </div>
+</div></nav>
+
+<section class="hero"><div class="wrap grid">
+  <div>
+    <div class="eyebrow">Knowledge-Orchestrated Runtime for Agents</div>
+    <h1>Run AI agents like a <span class="grad">well-run company.</span></h1>
+    <p class="lead" style="margin-top:20px">KORA is an open framework for putting AI agents to work in real businesses. One orchestrator talks to you. An elastic crew of workers does the jobs in parallel. Every skill carries its own model and its own permissions. And nothing leaves the building without a human.</p>
+    <div class="cta">
+      <a class="btn primary" href="concept.html">Read the concept</a>
+      <a class="btn" href="feasibility-check.html">Can we run this? Feasibility check</a>
+      <a class="btn" href="kora-concept.pdf">PDF</a>
+    </div>
+    <div class="facts">
+      <div><b>1</b>voice to talk to</div>
+      <div><b>N</b>workers, elastic</div>
+      <div><b>6</b>permission profiles</div>
+      <div><b>0</b>tokens when idle</div>
+    </div>
+  </div>
+  <img src="assets/hero.png" alt="An orchestrator core dispatching jobs to a pool of worker modules, with a knowledge library behind and an approval gate in front" width="1536" height="1024">
+</div></section>
+
+<section id="problem"><div class="wrap">
+  <div class="eyebrow">The problem</div>
+  <h2>Agents are powerful. Companies need more than power.</h2>
+  <p class="lead">Today most agent setups are either one big assistant with every key on the ring, or a coding tool that was never meant to run accounting, email and stock. That breaks the moment a real company depends on it.</p>
+  <div class="cards">
+    <div class="card c1"><div class="ico">01</div><h3>Everything in one agent</h3><p>One context, one model, all permissions. It is slow, expensive and impossible to audit.</p></div>
+    <div class="card c2"><div class="ico">02</div><h3>Sequential by design</h3><p>Two questions wait for each other. Your main session is busy while the agent looks things up.</p></div>
+    <div class="card c3"><div class="ico">03</div><h3>Trust instead of control</h3><p>Permissions live in a prompt. If the model misreads it, it can still send, book or delete.</p></div>
+    <div class="card c4"><div class="ico">04</div><h3>The biggest model for everything</h3><p>A spam check runs on the same model as a quarterly report. Most of the tokens are wasted.</p></div>
+  </div>
+</div></section>
+
+<section id="how"><div class="wrap">
+  <div class="eyebrow">How it works</div>
+  <h2>One orchestrator. A crew of workers. A gate in front of the world.</h2>
+  <p class="lead">KORA separates thinking about the work from doing the work. The orchestrator never touches data. It splits your request into jobs, the pool runs them in parallel, and the orchestrator gathers the results into one answer.</p>
+  <div class="flow">
+    <svg viewBox="0 0 1000 380" role="img" aria-label="KORA flow: you, orchestrator, job queue, worker pool, approval gate, outside world; scheduler feeds the queue; knowledge base feeds orchestrator and workers">
+      <defs>
+        <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#38e8ff"/></marker>
+        <linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#38e8ff"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient>
+      </defs>
+      <style>
+        .n{fill:rgba(255,255,255,.04);stroke:rgba(255,255,255,.18);stroke-width:1.2}
+        .t{fill:#e6e9f5;font:600 15px 'Space Grotesk',sans-serif;text-anchor:middle}
+        .st{fill:#9aa3c2;font:12px 'Inter',sans-serif;text-anchor:middle}
+        .l{stroke:#38e8ff;stroke-width:1.6;fill:none;marker-end:url(#a);opacity:.85}
+        .d{stroke:#8b5cf6;stroke-width:1.4;fill:none;stroke-dasharray:5 5;opacity:.8}
+        .slot{fill:rgba(56,232,255,.18);stroke:#38e8ff}
+        .slot.off{fill:rgba(255,255,255,.03);stroke:rgba(255,255,255,.2)}
+      </style>
+      <rect class="n" x="20" y="150" width="120" height="70" rx="14"/><text class="t" x="80" y="182">You</text><text class="st" x="80" y="202">one conversation</text>
+      <rect class="n" x="190" y="140" width="170" height="90" rx="16" style="stroke:url(#g);stroke-width:2"/><text class="t" x="275" y="178">Orchestrator</text><text class="st" x="275" y="198">splits, delegates,</text><text class="st" x="275" y="214">gathers one answer</text>
+      <rect class="n" x="410" y="150" width="140" height="70" rx="14"/><text class="t" x="480" y="182">Job queue</text><text class="st" x="480" y="202">every job numbered</text>
+      <rect class="n" x="410" y="20" width="140" height="64" rx="14"/><text class="t" x="480" y="48">Scheduler</text><text class="st" x="480" y="67">only enqueues</text>
+      <rect class="n" x="600" y="120" width="190" height="130" rx="16"/><text class="t" x="695" y="146">Worker pool</text>
+      <rect class="slot" x="618" y="160" width="46" height="34" rx="8"/><rect class="slot" x="672" y="160" width="46" height="34" rx="8"/><rect class="slot off" x="726" y="160" width="46" height="34" rx="8"/>
+      <text class="st" x="695" y="222">skill · model · permission</text><text class="st" x="695" y="238">per worker</text>
+      <rect class="n" x="840" y="150" width="140" height="70" rx="14" style="stroke:#ffb547"/><text class="t" x="910" y="182">Approval gate</text><text class="st" x="910" y="202">a human decides</text>
+      <rect class="n" x="600" y="300" width="190" height="62" rx="14"/><text class="t" x="695" y="328">Knowledge base</text><text class="st" x="695" y="347">rules, notes, skills · versioned</text>
+      <rect class="n" x="840" y="300" width="140" height="62" rx="14"/><text class="t" x="910" y="328">Tools &amp; systems</text><text class="st" x="910" y="347">shop, mail, ERP, books</text>
+      <path class="l" d="M140 185H188"/><path class="l" d="M360 185H408"/><path class="l" d="M480 84V148"/><path class="l" d="M550 185H598"/><path class="l" d="M790 185H838"/>
+      <path class="l" d="M910 150V110Q910 100 900 100H90Q80 100 80 110V148"/>
+      <path class="d" d="M695 300V252"/><path class="d" d="M600 330H275V232"/><path class="d" d="M790 330H838"/>
+    </svg>
+  </div>
+  <ol class="steps" style="margin-top:36px">
+    <li><b>You ask once.</b> "How was revenue in November, and are there new customer emails?"</li>
+    <li><b>The orchestrator splits it.</b> Two independent questions become two jobs, each assigned to the right skill. The orchestrator itself has no data access.</li>
+    <li><b>The pool runs them in parallel.</b> Each worker starts with exactly one skill, one model and one permission profile, then disappears.</li>
+    <li><b>The orchestrator gathers.</b> When all jobs are done, you get one answer, with anything you need to decide in its own last paragraph.</li>
+    <li><b>The gate holds what goes outside.</b> Emails are drafts, bookings are proposals. A human approves; only then does anything leave.</li>
+  </ol>
+</div></section>
+
+<section id="demo"><div class="wrap">
+  <div class="eyebrow">See it run</div>
+  <h2>A day at Totally Rad Trading Co.</h2>
+  <p class="lead">A fictional 1990s retailer with lava lamps, slap bracelets, floppy disks and see-through pagers in stock. Watch the orchestrator split questions into jobs, the pool run them in parallel, scheduled jobs end in zero tokens, and every draft wait at the gate.</p>
+  <div style="margin-top:32px;border-radius:20px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 80px rgba(139,92,246,.15)">
+    <iframe src="demo.html" title="KORA live demo, simulated" loading="lazy" style="display:block;width:100%;height:720px;border:0;background:#0b1020"></iframe>
+  </div>
+  <p class="muted" style="margin-top:12px;font-size:14px">Simulation with a fictional company. <a href="demo.html">Open full screen</a>.</p>
+</div></section>
+
+<section id="skills"><div class="wrap split">
+  <div>
+    <div class="eyebrow">Skills</div>
+    <h2>A skill brings its own model and its own permissions.</h2>
+    <p class="lead">KORA builds on the open <a href="https://agentskills.io">Agent Skills</a> format. A skill is a folder with a <code>SKILL.md</code>. KORA adds what a company needs: which model runs it, what it may touch, and a cheap pre-check that skips the AI entirely when there is nothing to do.</p>
+    <pre class="code" style="margin-top:24px"><span class="c">---</span>
+<span class="k">name</span>: <span class="s">customer-mail</span>
+<span class="k">description</span>: <span class="s">Read new customer emails, link them to cases,
+  draft replies. Never sends.</span>
+<span class="k">model</span>: <span class="v">sonnet</span>          <span class="c"># haiku | sonnet | opus | any API model</span>
+<span class="k">permission</span>: <span class="v">draft</span>      <span class="c"># read | draft | act | finance | private | admin</span>
+<span class="k">tool</span>: <span class="s">mailbox</span>         <span class="c"># the only command this worker may run</span>
+<span class="k">precheck</span>: <span class="s">count_new</span>   <span class="c"># 0 → job ends, zero tokens</span>
+<span class="k">knowledge</span>: [<span class="s">tone-of-voice</span>, <span class="s">case-rules</span>]
+<span class="c">---</span>
+You are the customer mail worker. …</pre>
+  </div>
+  <img src="assets/skills.png" alt="Floating skill cards, each with a padlock badge for its permission level" width="1024" height="1024" loading="lazy">
+</div></section>
+
+<section id="perm"><div class="wrap">
+  <div class="eyebrow">Permissions</div>
+  <h2>Enforced by the operating system, not by the prompt.</h2>
+  <p class="lead">Each worker runs as an unprivileged user that cannot read credentials. It may call exactly one whitelisted tool. The tool holds the keys and decides what the profile allows. A confused model cannot exceed its profile, because the system will not let it.</p>
+  <table>
+    <tr><th>Profile</th><th>May</th><th>May not</th><th>Typical skills</th></tr>
+    <tr><td><code>read</code></td><td>look up data</td><td>change anything</td><td>revenue report, calendar, weekly summary</td></tr>
+    <tr><td><code>draft</code></td><td>prepare emails, notes, tasks</td><td>send or book</td><td>customer mail, status updates</td></tr>
+    <tr><td><code>act</code></td><td>reversible internal changes</td><td>external effects, money</td><td>spam triage, filing</td></tr>
+    <tr><td><code>finance</code></td><td>read books, propose bookings</td><td>pay, transfer</td><td>bookkeeping review</td></tr>
+    <tr><td><code>private</code></td><td>access a private, separated area</td><td>touch company data</td><td>personal finances</td></tr>
+    <tr><td><code>admin</code></td><td>build and change skills</td><td>run without a human</td><td>the workshop (a developer session)</td></tr>
+  </table>
+</div></section>
+
+<section id="scale"><div class="wrap split rev">
+  <div>
+    <div class="eyebrow">Elastic pool</div>
+    <h2>Scale up for the rush. Scale to zero at night.</h2>
+    <p class="lead">The pool is not a fixed team. Workers start when jobs arrive and stop when they are done. A human sets the ceiling; KORA works below it.</p>
+    <ul class="check">
+      <li><b>Ceiling per pool</b> protects your budget, your token quota and the rate limits of the systems behind it.</li>
+      <li><b>Ceiling per model</b> keeps the expensive model rare, for example at most one large-model worker at a time.</li>
+      <li><b>Pre-checks without AI</b> end a scheduled job in milliseconds when there is nothing to do. Most scheduled runs cost zero tokens.</li>
+      <li><b>Same pattern, any size.</b> On one small server it is a thread pool. On Kubernetes it is pods with an autoscaler.</li>
+    </ul>
+  </div>
+  <img src="assets/pool.png" alt="An elastic cluster of worker modules scaling up and down below a glowing ceiling" width="1024" height="1024" loading="lazy">
+</div></section>
+
+<section id="gate"><div class="wrap split">
+  <div>
+    <div class="eyebrow">Approval gate</div>
+    <h2>Nothing leaves without a human.</h2>
+    <p class="lead">Agents prepare, people decide. Every outward action, an email, a payment, an order, lands on a desk as a draft or a proposal. The approval is one tap, on a phone if you like.</p>
+    <ul class="check">
+      <li><b>Drafts, not sends.</b> Workers in <code>draft</code> can only ever create drafts.</li>
+      <li><b>Decisions in one place.</b> Open questions from all workers collect in one list.</li>
+      <li><b>Everything is traceable.</b> Every job has a number, an input, a result, a model and a token count.</li>
+    </ul>
+  </div>
+  <img src="assets/gate.png" alt="A luminous gate where outgoing documents wait for approval" width="1024" height="1024" loading="lazy">
+</div></section>
+
+<section id="knowledge"><div class="wrap split rev">
+  <div>
+    <div class="eyebrow">Knowledge base</div>
+    <h2>One shared memory. Versioned like code.</h2>
+    <p class="lead">Rules, decisions and notes live in plain Markdown, in Git. The orchestrator reads the index; each worker loads only the knowledge its skill names. The developer session that builds KORA and the workers that run it share the same memory.</p>
+    <ul class="check">
+      <li><b>Small context per worker</b>: only what the skill needs, so it stays fast and cheap.</li>
+      <li><b>Reviewable</b>: every change to a rule is a diff someone can read.</li>
+      <li><b>Learns by design</b>: a missing capability becomes a proposed skill, then draft, tested, trusted.</li>
+    </ul>
+  </div>
+  <img src="assets/knowledge.png" alt="A shared knowledge library connected by light threads to workers and a central core" width="1024" height="1024" loading="lazy">
+</div></section>
+
+<section id="anywhere"><div class="wrap">
+  <div class="eyebrow">Runs anywhere</div>
+  <h2>A pattern, not a product lock-in.</h2>
+  <p class="lead">KORA needs three things: a model API with tool calling, a place to run containers, and a way for a human to approve. The worker engine is replaceable.</p>
+  <table>
+    <tr><th>Building block</th><th>Small business today</th><th>Enterprise on SAP BTP</th><th>Other clouds</th></tr>
+    <tr><td>Worker engine</td><td>Claude Code CLI, headless</td><td>own agent loop via Generative AI Hub</td><td>own agent loop via Azure OpenAI, Bedrock, Vertex</td></tr>
+    <tr><td>Containers &amp; scaling</td><td>Docker on one server</td><td>Kyma (Kubernetes)</td><td>AKS, EKS, GKE</td></tr>
+    <tr><td>Queue</td><td>SQLite</td><td>SAP HANA Cloud or PostgreSQL</td><td>PostgreSQL, Redis</td></tr>
+    <tr><td>Permissions</td><td>OS users + sudo whitelist</td><td>service accounts, Destination service</td><td>workload identities</td></tr>
+    <tr><td>Approval</td><td>web page and phone</td><td>Build Process Automation, Teams</td><td>Teams, Slack, email</td></tr>
+    <tr><td>Front end</td><td>any MCP client</td><td>Joule, internal chat, Teams</td><td>any MCP client</td></tr>
+  </table>
+  <p class="note">Status: the small-business setup is in daily production. The engine adapter for plain model APIs is designed and next on the roadmap. Use the <a href="feasibility-check.html">feasibility check</a> to see what your platform already offers.</p>
+</div></section>
+
+<section id="field"><div class="wrap">
+  <div class="eyebrow">Field-tested</div>
+  <h2>Born in a real business, not in a demo.</h2>
+  <p class="lead">KORA started as the back office of a small online retailer: orders, customer mail, suppliers, bookkeeping, stock, events. Ten scheduled jobs and a dozen skills run every day. Most scheduled runs find nothing to do and cost nothing. Questions asked in a terminal run in parallel on the server while the developer keeps building.</p>
+  <p class="muted" style="margin-top:16px">For the open source release, KORA ships with a fictional demo company with its own shop, warehouse and books, so you can see every part working without real data.</p>
+</div></section>
+
+<section id="start"><div class="wrap">
+  <div class="eyebrow">Get involved</div>
+  <h2>Open source, early, and looking for practitioners.</h2>
+  <p class="lead">The concept is public. The reference implementation and the demo company are being prepared for release on GitHub. If you run agents in a real organisation, your experience is the most valuable contribution.</p>
+  <div class="cta">
+    <a class="btn primary" href="concept.html">Read the full concept</a>
+    <a class="btn" href="feasibility-check.html">Run the feasibility check</a>
+    <a class="btn" href="https://github.com/GITHUB_USER/kora-framework">GitHub (coming soon)</a>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  <div><b style="color:var(--text)">KORA Framework</b> · Knowledge-Orchestrated Runtime for Agents</div>
+  <div>Created by AUTHOR_NAME · <a href="llms.txt">llms.txt</a> · <a href="kora-concept.pdf">Concept PDF</a></div>
+</div></footer>
+</body>
+</html>

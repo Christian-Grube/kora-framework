@@ -1,0 +1,24 @@
+# KORA Framework
+
+> KORA (Knowledge-Orchestrated Runtime for Agents) is an open framework for running AI agents in real companies. One orchestrator talks to people and splits requests into jobs; an elastic pool of short-lived workers runs the jobs in parallel; every skill declares its own model and permission profile, enforced by the operating system or platform rather than by the prompt; a shared, versioned knowledge base informs all workers; and nothing with external effect happens without human approval.
+
+Key ideas:
+- The orchestrator has no data access. It plans, delegates and gathers one answer.
+- Skills use the open Agent Skills format (SKILL.md) plus operational fields: model, permission, tool, precheck, knowledge.
+- Permission profiles: read, draft, act, finance, private, admin.
+- Scheduled jobs run a deterministic pre-check first; if there is no work, they end with zero tokens.
+- The pool scales up and down below a ceiling set by a human, with a separate ceiling per model.
+- Front end via MCP (tools: ask, answer, status); a read-only live monitor shows queue, pool and approvals.
+- Runs on a single server with Docker (reference implementation, Claude Code as worker engine) and maps to Kubernetes and enterprise AI platforms such as SAP BTP (Generative AI Hub, Kyma).
+- Status: concept public; reference implementation in daily production at a small online retailer; open source release with a fictional demo company in preparation.
+
+## Docs
+
+- [Overview](https://kora-framework.dev/): what KORA is and why
+- [Concept](https://kora-framework.dev/concept.html): full architecture, lifecycle, scaling limits, deployment patterns, comparison
+- [Feasibility check](https://kora-framework.dev/feasibility-check.html): eight capabilities to verify, governance questions, pilot plan, and a prompt for internal AI assistants
+- [Concept PDF](https://kora-framework.dev/kora-concept.pdf)
+
+## Author
+
+- AUTHOR_NAME
