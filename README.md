@@ -9,7 +9,7 @@
 - **Pre-checks without AI**: scheduled jobs with nothing to do cost zero tokens.
 - **Nothing leaves without a human**: drafts and proposals wait at an approval gate.
 
-Website: https://kora-framework.dev · Concept: [site/concept.html](site/concept.html) · Feasibility check: [site/feasibility-check.html](site/feasibility-check.html) · Live demo: [site/demo.html](site/demo.html)
+Website: https://kora-framework.dev · Concept: [docs/concept.html](docs/concept.html) · Feasibility check: [docs/feasibility-check.html](docs/feasibility-check.html) · Live demo: [docs/demo.html](docs/demo.html)
 
 ## Status
 
