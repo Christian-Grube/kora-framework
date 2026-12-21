@@ -122,6 +122,56 @@ def local_catalog() -> dict[str, dict]:
     return out
 
 
+def _secret_names(spec) -> set[str]:
+    """Names of the environment variables a YAML gateway reads: every *_env value, and env of stdio MCP servers."""
+    out: set[str] = set()
+    if isinstance(spec, dict):
+        for k, v in spec.items():
+            if k.endswith("_env") and isinstance(v, str) and v:
+                out.add(v)
+            elif k == "env" and isinstance(v, list):
+                out.update(x for x in v if isinstance(x, str))
+            elif k == "env" and isinstance(v, dict):
+                out.update(str(x) for x in v)
+            else:
+                out |= _secret_names(v)
+    elif isinstance(spec, list):
+        for v in spec:
+            out |= _secret_names(v)
+    return out
+
+
+def _host(url: str | None) -> str | None:
+    """Scheme and host only: paths and queries can carry tokens."""
+    if not url:
+        return None
+    from urllib.parse import urlsplit
+    u = urlsplit(url)
+    return f"{u.scheme}://{u.hostname}" + (f":{u.port}" if u.port else "") if u.hostname else None
+
+
+def local_gateways() -> dict[str, dict]:
+    """What kind of system each loaded gateway talks to, where, and whether its credentials are set.
+    Never the values of credentials, never paths or queries of URLs."""
+    out = {}
+    for g in REGISTRY.values():
+        kind = getattr(g, "kind", "python")
+        spec = getattr(g, "spec", None) or {}
+        env = lambda key: spec.get(key) or os.environ.get(spec.get(key + "_env") or "")
+        if kind == "rest":
+            target = _host(env("base_url"))
+        elif kind == "mcp":
+            target = _host(env("url")) if spec.get("transport", "http") != "stdio" else f"stdio: {spec.get('command', '?')}"
+        elif kind == "a2a":
+            target = _host(env("agent_card_url") or spec.get("url"))
+        else:
+            target = None
+        out[g.name] = {"kind": kind, "description": g.description, "target": target,
+                       "secrets": {n: bool(os.environ.get(n)) for n in sorted(_secret_names(spec))},
+                       "commands": sorted(g.commands)}
+    return out
+
+
 def run_local(claims: dict, full: str, args: dict, store=None) -> Any:
     """Execute one command in this process. Used by the local backend and by the gateway service."""
     gw, cmd = find(full)
@@ -140,6 +190,9 @@ class LocalBackend:
 
     def catalog(self) -> dict:
         return local_catalog()
+
+    def gateways(self) -> dict:
+        return local_gateways()
 
     def call(self, claims: dict, full: str, args: dict, store=None) -> Any:
         return run_local(claims, full, args, store)
@@ -183,6 +236,12 @@ class RemoteBackend:
                         raise GatewayError(f"gateway service at {self.url} not reachable: {e}")
                     time.sleep(1)
         return self._catalog
+
+    def gateways(self) -> dict:
+        from .ticket import sign
+        r = self.http.get("/v1/gateways", headers={"X-KORA-Ticket": sign({"kind": "catalog"}, self.secret, 60)})
+        r.raise_for_status()
+        return r.json()
 
     def call(self, claims: dict, full: str, args: dict, store=None) -> Any:
         from .ticket import sign
@@ -245,7 +304,12 @@ def invoke(store, skills: dict, job_id: int, full: str, args: dict | None = None
     claims = {"job": job_id, "user": job["user"], "roles": job["roles"], "scope": job["scope"], "skill": skill.name,
               "commands": skill.gateway_commands + ([skill.precheck] if skill.precheck else []),
               "levels": [lv for lv in LEVELS if skill.allows(lv)]}
-    result = BACKEND.call(claims, full, clean, store)
+    try:
+        result = BACKEND.call(claims, full, clean, store)
+    except Exception as e:
+        store.audit(user=job["user"], job=job_id, skill=skill.name, kind="gateway.error", command=full,
+                    level=spec["level"], error=_short_error(e), backend=BACKEND.kind)
+        raise
     if spec["level"] != "draft":
         result, verdict = guard.GUARD.check(result)
         if verdict.suspect:
@@ -269,6 +333,13 @@ def invoke(store, skills: dict, job_id: int, full: str, args: dict | None = None
     store.audit(user=job["user"], job=job_id, skill=skill.name, kind="gateway.call", command=full,
                 args=clean, scope=job["scope"], level=spec["level"], backend=BACKEND.kind)
     return result
+
+
+def _short_error(e: Exception) -> str:
+    """Error text for the audit: type and first line, without URL queries, which can carry tokens."""
+    import re
+    text = re.sub(r"\?[^\s'\"]*", "?…", str(e).splitlines()[0] if str(e) else "")
+    return f"{type(e).__name__}: {text}"[:200]
 
 
 def notify(event: str, data: dict) -> None:

@@ -428,6 +428,158 @@ class Kora:
             "skills": [{"name": s.name, "model": s.model, "permission": s.permission} for s in self.skills.values()],
         }
 
+    def connections(self) -> dict:
+        """Everything KORA is connected to, for the connections view: who comes in (people, API keys, A2A agents,
+        the scheduler), which systems it reaches through gateways, how they did over the last 24 hours, and which
+        skill may use which command at which level. Names of credentials and whether they are set, never values."""
+        now = time.time()
+        day = now - 86400
+        q = self.store.q
+        rows = q("SELECT ts,user,skill,kind,detail FROM audit WHERE ts>? AND (kind LIKE 'gateway.%' OR kind LIKE 'guard.%' "
+                 "OR kind IN ('ask','a2a.message','approval.applied','approval.rejected','admission.denied')) "
+                 "ORDER BY id LIMIT 50000", (day,))
+        for r in rows:
+            r["detail"] = json.loads(r["detail"] or "{}")
+
+        # --- what comes in
+        a2a_turns = {r["detail"].get("turn") for r in rows if r["kind"] == "a2a.message"}
+        inbound: dict[str, dict] = {}
+
+        def bump(key, label, kind, ts, user):
+            e = inbound.setdefault(key, {"name": label, "kind": kind, "requests": 0, "people": set(), "last": None})
+            e["requests"] += 1
+            e["people"].add(user)
+            e["last"] = ts
+        for r in rows:
+            if r["kind"] == "ask" and r["detail"].get("turn") not in a2a_turns:
+                via = r["detail"].get("via")
+                bump("key:" + via if via else "people", f"API key {via}" if via else "People (chat, MCP, REST)",
+                     "api" if via else "people", r["ts"], r["user"])
+            elif r["kind"] == "a2a.message":
+                bump("a2a", "A2A agents", "a2a", r["ts"], r["user"])
+        sched = q("SELECT count(*) n, max(created) last FROM jobs WHERE created>? AND source='schedule'", (day,))[0]
+        if sched["n"]:
+            inbound["schedule"] = {"name": "Scheduler", "kind": "schedule", "requests": sched["n"], "people": set(), "last": sched["last"]}
+        inbound_list = [{**v, "people": len(v["people"])} for v in inbound.values()]
+
+        # --- what goes out
+        error = None
+        try:
+            catalog = gateway.BACKEND.catalog()
+            gws = gateway.BACKEND.gateways()
+        except Exception as e:                                  # gateway service not reachable
+            error = gateway._short_error(e)
+            catalog, gws = {}, {}
+        pending = {}
+        for a in q("SELECT gateway, count(*) n FROM approvals WHERE status='pending' GROUP BY gateway"):
+            pending[a["gateway"]] = a["n"]
+        stats: dict[str, dict] = {}
+
+        def st(name):
+            return stats.setdefault(name, {"calls": 0, "drafts": 0, "errors": 0, "denied": 0, "guard": 0, "applied": 0,
+                                           "rejected": 0, "last": None, "last_error": None, "health": "idle",
+                                           "hours": [0] * 24, "error_hours": [0] * 24, "commands": {}, "skills": set(), "users": set()})
+        approvals_gw = {a["id"]: a["gateway"] for a in q("SELECT id, gateway FROM approvals WHERE decided>?", (day,))}
+        for r in rows:
+            d, kind = r["detail"], r["kind"]
+            cmd = d.get("command") or ""
+            if kind in ("approval.applied", "approval.rejected"):
+                gname = cmd.partition(".")[0] if cmd else approvals_gw.get(d.get("approval"))
+                if gname:
+                    st(gname)["applied" if kind == "approval.applied" else "rejected"] += 1
+                continue
+            if not cmd or "." not in cmd:
+                continue
+            g = st(cmd.partition(".")[0])
+            if kind == "gateway.call":
+                g["calls"] += 1
+                g["drafts"] += d.get("level") == "draft"
+                g["commands"][cmd] = g["commands"].get(cmd, 0) + 1
+                g["hours"][min(23, int((now - r["ts"]) // 3600))] += 1
+                g["last"], g["health"] = r["ts"], "ok"
+                g["skills"].add(r["skill"])
+                g["users"].add(r["user"])
+            elif kind == "gateway.error":
+                g["errors"] += 1
+                g["hours"][min(23, int((now - r["ts"]) // 3600))] += 1
+                g["error_hours"][min(23, int((now - r["ts"]) // 3600))] += 1
+                g["users"].add(r["user"])
+                g["last"], g["health"] = r["ts"], "error"
+                g["last_error"] = {"ts": r["ts"], "text": d.get("error"), "command": cmd}
+            elif kind == "gateway.denied":
+                g["denied"] += 1
+            elif kind.startswith("guard."):
+                g["guard"] += 1
+        names = sorted(set(gws) | {c.partition(".")[0] for c in catalog})
+        gateways = []
+        for name in names:
+            info = gws.get(name, {"kind": "unknown", "description": "", "target": None, "secrets": {}})
+            s = st(name)
+            commands = []
+            for full, spec in sorted(catalog.items()):
+                if full.partition(".")[0] != name:
+                    continue
+                users = [{"skill": sk.name, "allowed": sk.allows(spec["level"])}
+                         for sk in self.skills.values() if full in sk.gateway_commands or full == sk.precheck]
+                commands.append({"name": full, "level": spec["level"], "description": spec.get("description", ""),
+                                 "calls": s["commands"].get(full, 0), "skills": users})
+            health = s["health"]
+            if any(v is False for v in info.get("secrets", {}).values()):
+                health = "config" if health != "error" else health
+            gateways.append({"name": name, "kind": info["kind"], "description": info.get("description", ""),
+                             "target": info.get("target"), "secrets": info.get("secrets", {}), "health": health,
+                             "pending": pending.get(name, 0), "commands": commands,
+                             **{k: s[k] for k in ("calls", "drafts", "errors", "denied", "guard", "applied", "rejected",
+                                                  "last", "last_error", "hours", "error_hours")},
+                             "skills": sorted(x for x in s["skills"] if x), "people": len(s["users"])})
+
+        models = q("SELECT model, count(*) jobs, coalesce(sum(tokens_in+tokens_out),0) tokens FROM jobs WHERE created>? "
+                   "GROUP BY model ORDER BY model", (day,))
+        # --- skill library: what each skill does, may do, who may use it and how much it ran
+        levels = {full: spec["level"] for full, spec in catalog.items()}
+        usage = {u["skill"]: u for u in q(
+            "SELECT skill, count(*) jobs, coalesce(sum(tokens_in+tokens_out),0) tokens, max(created) last, "
+            "sum(CASE WHEN status='failed' THEN 1 ELSE 0 END) failed, sum(CASE WHEN status='empty' THEN 1 ELSE 0 END) empty "
+            "FROM jobs WHERE created>? GROUP BY skill", (day,))}
+        roles_of = {}
+        for role, rc in (self.cfg.roles or {}).items():
+            for name in (rc or {}).get("skills", []) or []:
+                roles_of.setdefault(name, []).append(role)
+        groups_of_role = {}
+        for grp, rs in (self.cfg.mapping or {}).items():
+            for role in rs or []:
+                groups_of_role.setdefault(role, []).append(grp)
+        skills = []
+        for sk in self.skills.values():
+            cmds = sk.gateway_commands + ([sk.precheck] if sk.precheck and sk.precheck not in sk.gateway_commands else [])
+            u = usage.get(sk.name, {})
+            rs = sorted(roles_of.get(sk.name, []))
+            skills.append({
+                "name": sk.name, "model": sk.model, "permission": sk.permission, "description": sk.description,
+                "not_for": sk.not_for, "activity": sk.activity, "knowledge": sk.knowledge, "precheck": sk.precheck,
+                "commands": cmds,
+                "rights": [{"command": c, "level": levels.get(c, "unknown"),
+                            "allowed": levels.get(c) in ("read", "draft", "act") and sk.allows(levels[c])} for c in cmds],
+                "roles": rs, "groups": sorted({g for role in rs for g in groups_of_role.get(role, [])}),
+                "schedule": [e.get("cron") for e in self.cfg.schedule if e.get("skill") == sk.name],
+                "jobs": u.get("jobs", 0), "tokens": u.get("tokens", 0), "failed": u.get("failed", 0) or 0,
+                "empty": u.get("empty", 0) or 0, "last": u.get("last"),
+            })
+        leader = q("SELECT holder FROM kora_leases WHERE name='scheduler' AND expires>=?", (now,))
+        return {
+            "company": self.cfg.company, "engine": self.cfg.engine, "generated": now,
+            "backend": gateway.BACKEND.kind, "backend_error": error,
+            "instances": {"store": self.store.kind, "this": self.instance, "live": sorted(self.store.live_instances()),
+                          "scheduler": leader[0]["holder"] if leader else None},
+            "inbound": sorted(inbound_list, key=lambda x: -x["requests"]),
+            "gateways": gateways, "skills": skills, "models": models,
+            "today": {"calls": sum(g["calls"] for g in gateways), "drafts": sum(g["drafts"] for g in gateways),
+                      "errors": sum(g["errors"] for g in gateways), "denied": sum(g["denied"] for g in gateways),
+                      "guard": sum(g["guard"] for g in gateways), "pending": sum(pending.values()),
+                      "refused": sum(1 for r in rows if r["kind"] == "admission.denied"),
+                      "tokens": sum(m["tokens"] for m in models)},
+        }
+
 
 def _json(text: str) -> dict:
     m = re.search(r"\{.*\}", text, re.S)

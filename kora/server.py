@@ -20,6 +20,7 @@ from .runtime import Kora
 from . import __version__ as VERSION
 
 MONITOR = Path(__file__).parent / "monitor" / "index.html"
+CONNECTIONS = Path(__file__).parent / "monitor" / "connections.html"
 
 
 # Models of the /v1 REST API (module level, so the OpenAPI schema can resolve them)
@@ -258,6 +259,17 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
     def v1_status(me: Identity = Depends(admin)):
         s = kora.status()
         return {k: s[k] for k in ("company", "engine", "pool", "queue", "running", "approvals", "today", "skills")}
+
+    @app.get("/v1/admin/connections", operation_id="getConnections", tags=["admin"],
+             summary="Everything KORA is connected to: entry points, gateways with health and numbers, rights matrix",
+             description="Last 24 hours. Shows names of credentials and whether they are set, never their values; "
+                         "of URLs only scheme and host.")
+    def v1_connections(me: Identity = Depends(admin)):
+        return kora.connections()
+
+    @app.get("/connections", include_in_schema=False)
+    def connections_page():
+        return FileResponse(CONNECTIONS)
 
     @app.get("/v1/admin/jobs/{job_id}", operation_id="getJob", tags=["admin"], summary="One job with result or error")
     def v1_job(job_id: int, me: Identity = Depends(admin)):

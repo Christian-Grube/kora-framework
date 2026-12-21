@@ -35,6 +35,7 @@ button.ghost{background:#121a33;border:1px solid var(--line)}button.no{backgroun
 <body>
 <header>
   <div class="brand">KORA<i>.</i> monitor</div><div class="co" id="co"></div><span class="tag" id="eng"></span>
+  <a href="/connections" id="conn" style="color:var(--cyan);font-size:12px">connections →</a>
   <div class="kpis"><div class="kpi"><b id="k-jobs">0</b>jobs today</div><div class="kpi"><b id="k-empty">0</b>pre-check, 0 tokens</div>
   <div class="kpi"><b id="k-rej">0</b>refused</div><div class="kpi"><b id="k-tok">0</b>tokens</div></div>
 </header>
@@ -63,7 +64,7 @@ button.ghost{background:#121a33;border:1px solid var(--line)}button.no{backgroun
 const $=s=>document.querySelector(s), esc=t=>String(t??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 const H=()=>({'Content-Type':'application/json','X-KORA-User':$('#user').value});
 async function users(){const u=await (await fetch('/api/dev-users')).json(); if(!u.length){$('#userrow').style.display='none';return}
-  $('#user').innerHTML=u.map(n=>`<option>${n}</option>`).join(''); const q=new URLSearchParams(location.search).get('user'); if(q&&u.includes(q))$('#user').value=q; $('#user').onchange=me; me();}
+  $('#user').innerHTML=u.map(n=>`<option>${n}</option>`).join(''); const q=new URLSearchParams(location.search).get('user'); if(q&&u.includes(q))$('#user').value=q; $('#user').onchange=()=>{$('#conn').href='/connections?user='+encodeURIComponent($('#user').value); me()}; $('#conn').href='/connections?user='+encodeURIComponent($('#user').value); me();}
 async function me(){const r=await fetch('/api/whoami',{headers:H()}); if(!r.ok)return; const d=await r.json();
   $('#roles').textContent='roles: '+(d.roles.join(', ')||'none')+(d.scope.region?' · region '+d.scope.region:'')+(d.approver?' · approver':'')+(d.admin?' · admin':''); ADMIN=d.admin; sched();}
 let ADMIN=false;

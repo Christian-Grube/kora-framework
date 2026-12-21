@@ -198,10 +198,10 @@ def load_connector(path: Path, client: httpx.Client | None = None) -> Gateway | 
     kind = spec.get("type", "rest")
     if kind == "mcp":                                 # an MCP server as gateway (mcp_client.py)
         from .mcp_client import load_mcp
-        return load_mcp(spec, path, client)
+        return _tag(load_mcp(spec, path, client), "mcp", spec)
     if kind == "a2a":                                 # a remote agent as gateway (a2a.py)
         from .a2a import load_a2a
-        return load_a2a(spec, path, client)
+        return _tag(load_a2a(spec, path, client), "a2a", spec)
     if kind != "rest":
         raise ValueError(f"{path.name}: unknown type {kind}")
     conn = RestConnector(spec, client)
@@ -210,6 +210,12 @@ def load_connector(path: Path, client: httpx.Client | None = None) -> Gateway | 
     gw.connector = conn
     for name, c in (spec.get("commands") or {}).items():
         _register(gw, conn, name, c)
+    return _tag(gw, "rest", spec)
+
+
+def _tag(gw: Gateway, kind: str, spec: dict) -> Gateway:
+    """Remember what kind of system a YAML gateway talks to, for the connections view."""
+    gw.kind, gw.spec = kind, spec
     return gw
 
 

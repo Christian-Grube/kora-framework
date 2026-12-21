@@ -2,10 +2,11 @@
 
     KORA_HOME=/app/demo KORA_GATEWAY_SECRET=... kora gateway        # port KORA_GATEWAY_PORT, default 8710
 
-It loads the project's gateways (Python modules and YAML connectors) and answers three calls from the
+It loads the project's gateways (Python modules and YAML connectors) and answers four calls from the
 KORA core, each with a ticket signed by the core:
 
     GET  /v1/catalog   which commands exist (level, description, parameters)
+    GET  /v1/gateways  kind and host of each gateway, whether its credentials are set (not their values)
     POST /v1/call      run one command for one job
     POST /v1/apply     carry out an approved draft
 
@@ -89,6 +90,11 @@ def create_gateway_app(home: Path | None = None, secret: bytes | None = None, au
     def get_catalog(x_kora_ticket: str = Header(...)):
         check(x_kora_ticket, "catalog")
         return catalog
+
+    @app.get("/v1/gateways")
+    def get_gateways(x_kora_ticket: str = Header(...)):
+        check(x_kora_ticket, "catalog")
+        return gateway.local_gateways()      # kind, host, whether credentials are set; never their values
 
     @app.post("/v1/call")
     def call(body: CallIn):
