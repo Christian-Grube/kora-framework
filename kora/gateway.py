@@ -114,8 +114,11 @@ def local_catalog() -> dict[str, dict]:
     for g in REGISTRY.values():
         for c in g.commands.values():
             accepts = sorted(set(inspect.signature(c.fn).parameters) - {"ctx"}) if not getattr(c.fn, "accepts", None) else list(c.fn.accepts)
-            out[f"{g.name}.{c.name}"] = {"level": c.level, "description": c.description, "params": c.params,
-                                         "accepts": accepts, "applies": c.apply is not None}
+            entry = {"level": c.level, "description": c.description, "params": c.params, "accepts": accepts,
+                     "applies": c.apply is not None}
+            if getattr(c.fn, "describe", None):          # MCP tools: parameters and text come from the server
+                entry.update(c.fn.describe())
+            out[f"{g.name}.{c.name}"] = entry
     return out
 
 
