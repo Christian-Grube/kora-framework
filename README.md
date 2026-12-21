@@ -218,6 +218,29 @@ openapi: erp-openapi.yaml        # or /openapi.json, fetched with the connector'
 
 `kora check` and `kora contracts [folder]` then compare every command with it: path and method exist, every required query parameter and body field is sent, nothing is sent that the system does not know, enum values fit, deprecated operations are named. Errors end with exit code 1, so the check can run in CI or on a schedule against the live description and catch a changed system before a worker runs into it.
 
+## Databases and several instances
+
+KORA keeps everything (conversations, jobs, approvals, audit) in one database. SQLite is the default and right for one instance. To run several instances side by side, for load or for availability, point them at the same PostgreSQL or SAP HANA Cloud database:
+
+| Setting (`KORA_DB_URL`, or `database:` in kora.yaml) | Database | Install |
+|---|---|---|
+| `data/kora.db` | SQLite file, one instance | built in |
+| `postgresql://user:pw@host:5432/kora` | PostgreSQL 12 or later | `pip install "kora-framework[postgres]"` |
+| `hana://user:pw@host:443/?schema=KORA` | SAP HANA Cloud | `pip install "kora-framework[hana]"` |
+| `vcap:postgresql` · `vcap:hana` | the service bound to the app on Cloud Foundry (SAP BTP) | as above |
+
+What happens once is decided in the database, never in the memory of one process:
+
+- **Planning.** Every instance plans at most `pool.max_planners` turns at once (default 4); further questions wait as turns in the database. Any instance with a free planner takes the oldest waiting turn, so a busy instance hands work to an idle one.
+- **Jobs.** Claiming a job is a short transaction behind a lock row. The per-model ceilings (`max_per_model`, e.g. one opus job at a time) count running jobs in the database and therefore hold across all instances. `max_workers` stays per instance.
+- **Gathering.** One compare-and-set update moves a finished turn to gathering, so exactly one instance writes the answer.
+- **Scheduler.** One instance holds the scheduler lease (renewed every second, taken over after 15 s). The leader also fails jobs and plannings of instances that stopped without a heartbeat for 30 s, and gathers their turns.
+- **Gateway service.** With several gateway instances set `KORA_GATEWAY_DB` (same forms): applied approvals are shared, so a replayed ticket is refused by every instance.
+
+Tables are created on start (`kora db init` does it explicitly). Older SQLite files get new columns automatically. `kora db copy` copies a SQLite file into the database in `KORA_DB_URL` and keeps the ids. `kora db ddl --dialect hana` prints the tables, e.g. for an HDI container whose runtime user may not create tables. `KORA_DB_POOL` sets the connections per instance (default 10).
+
+Status: SQLite and PostgreSQL run the full test suite. HANA is covered by dialect tests with a simulated driver only and still needs a run against a real HANA Cloud instance.
+
 ## Load measurement
 
 `kora bench` starts KORA with the demo company in its own process, with the offline engine instead of a model, and lets simulated people ask at the same time over the real API (ask, then poll the answer every 0.5 s like a chat front end). It costs nothing and measures what KORA itself adds; **the model is not part of it.** Measured on a laptop (AMD Ryzen 5 7430U, Python 3.14):
@@ -254,6 +277,7 @@ OpenAPI docs at `/docs`.
 
 ```bash
 pip install -e ".[test]" && pytest
+KORA_TEST_DB_URL=postgresql://kora@127.0.0.1:5432/kora_test pytest    # the same suite on PostgreSQL (empties the tables)
 ```
 
 GitHub Actions runs the tests on Python 3.11 to 3.13 and starts both containers as described above for every push and pull request.

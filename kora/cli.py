@@ -1,4 +1,4 @@
-"""Command line: kora serve | gateway | ask | status | approvals | approve | reject | mcp | check | contracts | bench | eval"""
+"""Command line: kora serve | gateway | ask | status | approvals | approve | reject | mcp | check | contracts | bench | eval | db"""
 from __future__ import annotations
 import argparse, json, os, sys
 from pathlib import Path
@@ -36,6 +36,10 @@ def main(argv=None):
     for d in ("approve", "reject"):
         x = sub.add_parser(d); x.add_argument("id", type=int)
     sub.add_parser("whoami")
+    d = sub.add_parser("db", help="database: create the tables, print their DDL, copy a SQLite file into a database server")
+    d.add_argument("action", choices=["init", "ddl", "copy"])
+    d.add_argument("--dialect", choices=["sqlite", "postgresql", "hana"], help="ddl: print for this database")
+    d.add_argument("--source", help="copy: the SQLite file to copy from (default: KORA_DB or data/kora.db)")
     args = p.parse_args(argv)
 
     if args.cmd == "serve":
@@ -50,6 +54,9 @@ def main(argv=None):
         cfg = config.load(); k = Kora(cfg)
         from . import gateway as g
         print(f"company: {cfg.company}\nengine:  {cfg.engine}\nskills:  {', '.join(k.skills)}")
+        from .store import describe
+        print(f"store:   {k.store.kind} {describe(cfg.database)}, instance {k.instance}, "
+              f"{cfg.max_planners} planners, {cfg.max_workers} workers")
         print(f"gateways: {g.BACKEND.kind}" + (f" ({cfg.gateway_url})" if cfg.gateway_url else "") + f", {len(g.BACKEND.catalog())} commands")
         for r, spec in cfg.roles.items():
             missing = [s for s in spec.get("skills", []) if s not in k.skills]
@@ -72,6 +79,26 @@ def main(argv=None):
         if any(i.level == "error" for i in issues):
             sys.exit("contract errors: a gateway command no longer fits its system")
         print("ok"); return
+    if args.cmd == "db":
+        from . import config, store as st
+        if args.action == "ddl":           # e.g. for an HDI container, where the runtime user may not create tables
+            d = {"sqlite": st.Dialect, "postgresql": st.PostgresDialect, "hana": st.HanaDialect}[args.dialect or "sqlite"]()
+            for t, cols in st.TABLES.items():
+                print(d.ddl(t, cols) + ";")
+            for i in st.INDEXES:
+                print(d.index(*i) + ";")
+            return
+        cfg = config.load()
+        if args.action == "init":
+            s = st.Store(cfg.database); print(f"tables ready in {st.describe(cfg.database)}"); s.close(); return
+        src = st.Store(args.source or os.environ.get("KORA_DB") or cfg.home / "data/kora.db")
+        if str(cfg.database) == src.target:
+            sys.exit("set KORA_DB_URL to the target database; it is the same as the source")
+        dst = st.Store(cfg.database)
+        for t, n in st.copy(src, dst).items():
+            print(f"{t}: {n} rows")
+        print(f"copied into {st.describe(cfg.database)}")
+        return
     if args.cmd == "bench":
         from .bench import run
         r = run(args.users, args.questions, args.model_seconds, args.workers, args.poll)

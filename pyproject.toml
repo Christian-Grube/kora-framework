@@ -20,6 +20,8 @@ dependencies = [
 test = ["pytest>=8"]
 bedrock = ["anthropic[bedrock]>=2.20"]   # engine: bedrock
 vertex = ["anthropic[vertex]>=2.20"]     # engine: vertex
+postgres = ["psycopg[binary,pool]>=3.1"] # database: postgresql://
+hana = ["hdbcli>=2.19"]                  # database: hana://
 
 [project.scripts]
 kora = "kora.cli:main"

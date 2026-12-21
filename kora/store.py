@@ -1,88 +1,514 @@
-"""SQLite store: conversations, turns, jobs, approvals, audit. The single source of truth."""
-from __future__ import annotations
-import json, sqlite3, threading, time
-from contextlib import contextmanager
-from pathlib import Path
+"""The store: conversations, turns, jobs, approvals, audit, leases. The single source of truth.
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS conversations(id INTEGER PRIMARY KEY, user TEXT, roles TEXT, scope TEXT, created REAL);
-CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, conversation INTEGER, role TEXT, text TEXT, created REAL);
-CREATE TABLE IF NOT EXISTS turns(id INTEGER PRIMARY KEY, conversation INTEGER, question TEXT, status TEXT,
-    answer TEXT, tokens INTEGER DEFAULT 0, created REAL, finished REAL);
-CREATE TABLE IF NOT EXISTS jobs(id INTEGER PRIMARY KEY, conversation INTEGER, turn INTEGER, skill TEXT, task TEXT,
-    source TEXT, user TEXT, roles TEXT, scope TEXT, status TEXT, model TEXT, profile TEXT, result TEXT, error TEXT,
-    tokens_in INTEGER DEFAULT 0, tokens_out INTEGER DEFAULT 0, created REAL, started REAL, finished REAL);
-CREATE TABLE IF NOT EXISTS approvals(id INTEGER PRIMARY KEY, job INTEGER, user TEXT, gateway TEXT, command TEXT,
-    summary TEXT, payload TEXT, status TEXT, decided_by TEXT, result TEXT, created REAL, decided REAL);
-CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, ts REAL, user TEXT, job INTEGER, skill TEXT, kind TEXT, detail TEXT);
-CREATE TABLE IF NOT EXISTS schedule_state(entry INTEGER PRIMARY KEY, paused INTEGER DEFAULT 0, paused_by TEXT,
-    last_run REAL, last_job INTEGER);
-CREATE INDEX IF NOT EXISTS jobs_status ON jobs(status);
+Three backends, chosen by the database setting (KORA_DB_URL, KORA_DB or `database` in kora.yaml):
+
+    data/kora.db                              SQLite file (default; one instance)
+    postgresql://user:pw@host:5432/kora       PostgreSQL (several instances)
+    hana://user:pw@host:443/?schema=KORA      SAP HANA Cloud (several instances)
+    vcap:postgresql | vcap:hana               credentials of a service bound on Cloud Foundry
+
+KORA writes its SQL once, in a small common dialect: `?` placeholders, the column name `user`, no upserts,
+no database-specific functions except substr and coalesce. Each backend translates it (placeholders,
+quoting of reserved words, type names) and turns rows into plain dicts with lower-case keys.
+
+Several KORA instances can share one PostgreSQL or HANA database. Everything that must happen once is
+decided in the database, never in process memory: claiming a job (a lock row serialises claims, so the
+per-model ceilings hold across instances), claiming a turn for planning, claiming the gathering of a
+turn, the scheduler lease and the gateway's set of applied approvals.
 """
+from __future__ import annotations
+import json, os, queue, re, sqlite3, threading, time
+from contextlib import contextmanager
+from decimal import Decimal
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
+
+# column kinds: id (auto increment primary key), key (text primary key), ikey (integer primary key),
+# int, int0 (default 0), real, short (compared and indexed), long (free text, JSON)
+TABLES: dict[str, list[tuple[str, str]]] = {
+    "conversations": [("id", "id"), ("user", "short"), ("roles", "long"), ("scope", "long"), ("created", "real")],
+    "messages": [("id", "id"), ("conversation", "int"), ("role", "short"), ("text", "long"), ("created", "real")],
+    "turns": [("id", "id"), ("conversation", "int"), ("question", "long"), ("status", "short"), ("answer", "long"),
+              ("tokens", "int0"), ("created", "real"), ("finished", "real"),
+              ("planner", "short"), ("planned", "real")],                      # 1.5: which instance plans the turn
+    "jobs": [("id", "id"), ("conversation", "int"), ("turn", "int"), ("skill", "short"), ("task", "long"),
+             ("source", "short"), ("user", "short"), ("roles", "long"), ("scope", "long"), ("status", "short"),
+             ("model", "short"), ("profile", "short"), ("result", "long"), ("error", "long"),
+             ("tokens_in", "int0"), ("tokens_out", "int0"), ("created", "real"), ("started", "real"),
+             ("finished", "real"), ("flags", "long"),                         # 1.3: guard findings
+             ("worker", "short")],                                            # 1.5: which instance runs the job
+    "approvals": [("id", "id"), ("job", "int"), ("user", "short"), ("gateway", "short"), ("command", "short"),
+                  ("summary", "long"), ("payload", "long"), ("status", "short"), ("decided_by", "short"),
+                  ("result", "long"), ("created", "real"), ("decided", "real"),
+                  ("note", "long"), ("warning", "long")],                     # 1.2 and 1.3
+    "audit": [("id", "id"), ("ts", "real"), ("user", "short"), ("job", "int"), ("skill", "short"), ("kind", "short"),
+              ("detail", "long")],
+    "schedule_state": [("entry", "ikey"), ("paused", "int0"), ("paused_by", "short"), ("last_run", "real"),
+                       ("last_job", "int")],
+    "kora_leases": [("name", "key"), ("holder", "short"), ("expires", "real")],   # scheduler leader, live instances
+    "kora_locks": [("name", "key")],                                             # rows locked to serialise claims
+    "gateway_applied": [("approval", "ikey"), ("at", "real")],                   # approvals a gateway has carried out
+}
+INDEXES = [("jobs_status", "jobs", "status"), ("jobs_turn", "jobs", "turn"), ("turns_status", "turns", "status"),
+           ("messages_conversation", "messages", "conversation"), ("approvals_status", "approvals", "status")]
+LOCKS = ("claim",)
+PRIO = "CASE WHEN source='prompt' THEN 0 ELSE 1 END"   # prompt jobs before scheduled ones
 
 
-class Store:
-    def __init__(self, path: Path | str):
-        self.path = str(path)
+def _split_literals(sql: str) -> list[tuple[bool, str]]:
+    """Split SQL into (is_literal, text) parts so translations never touch quoted strings."""
+    return [(i % 2 == 1, p) for i, p in enumerate(re.split(r"('(?:[^']|'')*')", sql))]
+
+
+class Dialect:
+    name = "sqlite"
+    reserved: dict[str, str] = {}
+    types = {"id": "INTEGER PRIMARY KEY", "key": "TEXT PRIMARY KEY", "ikey": "INTEGER PRIMARY KEY", "int": "INTEGER",
+             "int0": "INTEGER DEFAULT 0", "real": "REAL", "short": "TEXT", "long": "TEXT"}
+    lock_sql: str | None = None                       # SQLite: BEGIN IMMEDIATE already serialises writers
+
+    def col(self, name: str) -> str:
+        return self.reserved.get(name, name)
+
+    def sql(self, sql: str) -> str:
+        if not self.reserved:
+            return sql
+        out = []
+        for lit, part in _split_literals(sql):
+            if not lit:
+                for word, quoted in self.reserved.items():
+                    part = re.sub(rf'(?<![\w"]){word}(?![\w"(])', quoted, part)
+            out.append(part)
+        return "".join(out)
+
+    def returning_id(self, sql: str) -> str:
+        return sql
+
+    def ddl(self, table: str, cols: list[tuple[str, str]]) -> str:
+        body = ", ".join(f"{self.col(n)} {self.types[k]}" for n, k in cols)
+        return f"CREATE TABLE IF NOT EXISTS {table}({body})"
+
+    def add_column(self, table: str, name: str, kind: str) -> str:
+        return f"ALTER TABLE {table} ADD COLUMN {self.col(name)} {self.types[kind].replace(' PRIMARY KEY', '')}"
+
+    def index(self, name: str, table: str, col: str) -> str:
+        return f"CREATE INDEX IF NOT EXISTS {name} ON {table}({self.col(col)})"
+
+
+class PostgresDialect(Dialect):
+    name = "postgresql"
+    reserved = {"user": '"user"'}
+    types = {"id": "BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY", "key": "TEXT PRIMARY KEY",
+             "ikey": "BIGINT PRIMARY KEY", "int": "BIGINT", "int0": "BIGINT DEFAULT 0", "real": "DOUBLE PRECISION",
+             "short": "TEXT", "long": "TEXT"}
+    lock_sql = "SELECT name FROM kora_locks WHERE name=? FOR UPDATE"
+
+    def sql(self, sql: str) -> str:
+        out = []
+        for lit, part in _split_literals(super().sql(sql)):
+            part = part.replace("%", "%%")             # psycopg reads % as a placeholder everywhere
+            out.append(part if lit else part.replace("?", "%s"))
+        return "".join(out)
+
+    def returning_id(self, sql: str) -> str:
+        return sql.rstrip().rstrip(";") + " RETURNING id"
+
+    def add_column(self, table, name, kind):
+        return f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {self.col(name)} {self.types[kind]}"
+
+
+class HanaDialect(Dialect):
+    """SAP HANA: unquoted names are upper case, so rows come back with upper-case keys (the backend lowers them).
+    USER is a function name in HANA and is quoted; NCLOB holds free text, NVARCHAR anything compared or indexed."""
+    name = "hana"
+    reserved = {"user": '"USER"'}
+    types = {"id": "BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY", "key": "NVARCHAR(256) PRIMARY KEY",
+             "ikey": "BIGINT PRIMARY KEY", "int": "BIGINT", "int0": "BIGINT DEFAULT 0", "real": "DOUBLE",
+             "short": "NVARCHAR(256)", "long": "NCLOB"}
+    lock_sql = "SELECT name FROM kora_locks WHERE name=? FOR UPDATE"
+
+    def sql(self, sql: str) -> str:
+        out = []
+        for lit, part in _split_literals(super().sql(sql)):
+            out.append(part if lit else re.sub(r"\bsubstr\(", "SUBSTRING(", part, flags=re.I))
+        return "".join(out)
+
+    def ddl(self, table, cols):                       # HANA has no CREATE TABLE IF NOT EXISTS: the backend checks first
+        body = ", ".join(f"{self.col(n)} {self.types[k]}" for n, k in cols)
+        return f"CREATE COLUMN TABLE {table}({body})"
+
+    def add_column(self, table, name, kind):
+        return f"ALTER TABLE {table} ADD ({self.col(name)} {self.types[kind]})"
+
+    def index(self, name, table, col):
+        return f"CREATE INDEX {name} ON {table}({self.col(col)})"
+
+
+def _clean(v):
+    if isinstance(v, Decimal):
+        return int(v) if v == v.to_integral_value() else float(v)
+    if hasattr(v, "read") and not isinstance(v, (str, bytes)):    # HANA LOB
+        v = v.read()
+    return v
+
+
+# ---------------------------------------------------------------------------------------------- backends
+class SQLiteBackend:
+    """One write connection under one lock; reads use a connection per thread (WAL serves them in parallel,
+    found with `kora bench`, 1.4). Transactions use BEGIN IMMEDIATE, which also serialises other processes."""
+    dialect = Dialect()
+    integrity_errors = (sqlite3.IntegrityError,)
+
+    def __init__(self, path: str):
+        self.path = path
         self._lock = threading.RLock()
         self._local = threading.local()
-        self._db = sqlite3.connect(self.path, check_same_thread=False, isolation_level=None)
+        self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         self._db.row_factory = sqlite3.Row
         self._db.execute("PRAGMA journal_mode=WAL")
         self._db.execute("PRAGMA busy_timeout=5000")
-        self._db.executescript(SCHEMA)
-        cols = {r[1] for r in self._db.execute("PRAGMA table_info(approvals)")}
-        if "note" not in cols:                       # added in 1.2: reason for a rejection, comment on an approval
-            self._db.execute("ALTER TABLE approvals ADD COLUMN note TEXT")
-        if "warning" not in cols:                    # added in 1.3: the guard found manipulated text in this job
-            self._db.execute("ALTER TABLE approvals ADD COLUMN warning TEXT")
-        if "flags" not in {r[1] for r in self._db.execute("PRAGMA table_info(jobs)")}:
-            self._db.execute("ALTER TABLE jobs ADD COLUMN flags TEXT")
 
-    # Writes go through one connection under one lock. Reads outside a write use a connection per thread:
-    # in WAL mode SQLite serves them in parallel, so many people polling their answers do not queue behind
-    # each other or behind the workers (found with `kora bench`, 1.4).
     @contextmanager
-    def _write(self):
-        with self._lock:
-            self._local.writing = getattr(self._local, "writing", 0) + 1
-            try:
+    def connection(self, write: bool):
+        if write or self.path == ":memory:":
+            with self._lock:
                 yield self._db
-            finally:
-                self._local.writing -= 1
-
-    def _reader(self) -> sqlite3.Connection:
-        if self.path == ":memory:" or getattr(self._local, "writing", 0):
-            return None
+            return
         c = getattr(self._local, "reader", None)
         if c is None:
             c = sqlite3.connect(self.path, check_same_thread=False, isolation_level=None)
             c.row_factory = sqlite3.Row
             c.execute("PRAGMA busy_timeout=5000")
             self._local.reader = c
-        return c
+        yield c
+
+    @contextmanager
+    def tx(self):
+        with self._lock:
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                yield self._db
+            except BaseException:
+                self._db.execute("ROLLBACK")
+                raise
+            self._db.execute("COMMIT")
+
+    def execute(self, conn, sql, args):
+        return conn.execute(sql, args)
+
+    def fetch(self, cur) -> list[dict]:
+        return [dict(r) for r in cur.fetchall()]
+
+    def lastid(self, conn, cur) -> int:
+        return cur.lastrowid
+
+    def columns(self, conn, table) -> set[str] | None:
+        cols = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+        return cols or None
+
+    def init_lock(self):
+        return self.tx()
+
+    def close(self):
+        self._db.close()
+
+
+class PostgresBackend:
+    dialect = PostgresDialect()
+
+    def __init__(self, url: str, pool_size: int = 10):
+        import psycopg
+        from psycopg.rows import dict_row
+        from psycopg_pool import ConnectionPool
+        self.integrity_errors = (psycopg.IntegrityError,)
+        psycopg.connect(url, connect_timeout=10).close()   # fail now with the real reason, not with a pool timeout
+        self.pool = ConnectionPool(url, min_size=1, max_size=pool_size, open=True,
+                                   kwargs={"autocommit": True, "row_factory": dict_row})
+
+    @contextmanager
+    def connection(self, write: bool):
+        with self.pool.connection() as c:
+            yield c
+
+    @contextmanager
+    def tx(self):
+        with self.pool.connection() as c, c.transaction():
+            yield c
+
+    def execute(self, conn, sql, args):
+        return conn.execute(sql, tuple(args))         # always with params: the dialect doubled every %
+
+    def fetch(self, cur) -> list[dict]:
+        return [{k: _clean(v) for k, v in r.items()} for r in cur.fetchall()] if cur.description else []
+
+    def lastid(self, conn, cur) -> int:
+        return cur.fetchone()["id"]
+
+    def columns(self, conn, table):
+        rows = conn.execute("SELECT column_name FROM information_schema.columns "
+                            "WHERE table_schema=current_schema() AND table_name=%s", (table,)).fetchall()
+        return {r["column_name"] for r in rows} or None
+
+    @contextmanager
+    def init_lock(self):                               # instances starting together must not create tables twice
+        with self.tx() as c:
+            c.execute("SELECT pg_advisory_xact_lock(4711530)")
+            yield c
+
+    def close(self):
+        self.pool.close()
+
+
+class HanaBackend:
+    """SAP HANA Cloud through hdbcli. hdbcli connections are not thread-safe: a small pool hands one to each
+    operation. Not tested against a real HANA system yet; the dialect is unit-tested with a fake driver."""
+    dialect = HanaDialect()
+
+    def __init__(self, params: dict, pool_size: int = 10, connect=None):
+        if connect is None:
+            from hdbcli import dbapi
+            connect = dbapi.connect
+            self.integrity_errors = (dbapi.IntegrityError,)
+        else:
+            self.integrity_errors = (getattr(connect, "IntegrityError", Exception),)
+        self._params, self._connect = params, connect
+        self._free: queue.LifoQueue = queue.LifoQueue()
+        self._sem = threading.BoundedSemaphore(pool_size)
+
+    @contextmanager
+    def _get(self):
+        with self._sem:
+            try:
+                c = self._free.get_nowait()
+            except queue.Empty:
+                c = self._connect(**self._params)
+            try:
+                yield c
+            except BaseException:
+                try:
+                    c.rollback()
+                except Exception:
+                    c = None                           # broken connection: drop it
+                raise
+            finally:
+                if c is not None:
+                    self._free.put(c)
+
+    @contextmanager
+    def connection(self, write: bool):
+        with self._get() as c:
+            c.setautocommit(True)
+            yield c
+
+    @contextmanager
+    def tx(self):
+        with self._get() as c:
+            c.setautocommit(False)
+            try:
+                yield c
+            except BaseException:
+                c.rollback()
+                c.setautocommit(True)
+                raise
+            c.commit()
+            c.setautocommit(True)
+
+    def execute(self, conn, sql, args):
+        cur = conn.cursor()
+        cur.execute(sql, tuple(args)) if args else cur.execute(sql)
+        return cur
+
+    def fetch(self, cur) -> list[dict]:
+        if not cur.description:
+            return []
+        names = [d[0].lower() for d in cur.description]
+        return [{n: _clean(v) for n, v in zip(names, row)} for row in cur.fetchall()]
+
+    def lastid(self, conn, cur) -> int:
+        c = conn.cursor()
+        c.execute("SELECT CURRENT_IDENTITY_VALUE() FROM DUMMY")
+        return int(c.fetchone()[0])
+
+    def columns(self, conn, table):
+        c = conn.cursor()
+        c.execute("SELECT COLUMN_NAME FROM TABLE_COLUMNS WHERE SCHEMA_NAME=CURRENT_SCHEMA AND TABLE_NAME=?",
+                  (table.upper(),))
+        return {r[0].lower() for r in c.fetchall()} or None
+
+    @contextmanager
+    def init_lock(self):
+        with self.tx() as c:
+            yield c
+
+    def close(self):
+        while not self._free.empty():
+            self._free.get_nowait().close()
+
+
+def _vcap(kind: str) -> str | dict:
+    """Credentials of a bound service on Cloud Foundry (VCAP_SERVICES). Read at runtime by the app itself."""
+    services = json.loads(os.environ.get("VCAP_SERVICES") or "{}")
+    for label, instances in services.items():
+        for s in instances:
+            names = {label, *(s.get("tags") or [])}
+            if kind == "postgresql" and names & {"postgresql", "postgresql-db", "postgres"}:
+                c = s["credentials"]
+                if c.get("uri"):
+                    return c["uri"]
+                return (f"postgresql://{c['username']}:{c['password']}@{c['hostname']}:{c['port']}/{c['dbname']}"
+                        "?sslmode=require")
+            if kind == "hana" and names & {"hana", "hanatrial"}:
+                c = s["credentials"]
+                p = {"address": c["host"], "port": int(c["port"]), "user": c["user"], "password": c["password"],
+                     "encrypt": True, "sslValidateCertificate": True}
+                if c.get("schema"):
+                    p["currentSchema"] = c["schema"]
+                return p
+    raise RuntimeError(f"no bound {kind} service found in VCAP_SERVICES")
+
+
+def hana_params(url: str) -> dict:
+    u = urlparse(url)
+    q = {k: v[-1] for k, v in parse_qs(u.query).items()}
+    p = {"address": u.hostname, "port": u.port or 443, "user": unquote(u.username or ""),
+         "password": unquote(u.password or ""), "encrypt": q.get("encrypt", "true").lower() != "false",
+         "sslValidateCertificate": q.get("validate", "true").lower() != "false"}
+    if q.get("schema"):
+        p["currentSchema"] = q["schema"]
+    return p
+
+
+def backend_for(target, pool_size: int | None = None):
+    pool_size = pool_size or int(os.environ.get("KORA_DB_POOL", "10"))
+    t = str(target)
+    if t.startswith("vcap:"):
+        kind = t.split(":", 1)[1]
+        cred = _vcap(kind)
+        return PostgresBackend(cred, pool_size) if kind == "postgresql" else HanaBackend(cred, pool_size)
+    if t.startswith(("postgresql://", "postgres://")):
+        return PostgresBackend(t, pool_size)
+    if t.startswith("hana://"):
+        return HanaBackend(hana_params(t), pool_size)
+    return SQLiteBackend(t)
+
+
+def describe(target) -> str:
+    """Where the store lives, without credentials (for logs and kora check)."""
+    t = str(target)
+    if "://" in t:
+        u = urlparse(t)
+        return f"{u.scheme}://{u.hostname}:{u.port or ''}{u.path}"
+    return t
+
+
+# ---------------------------------------------------------------------------------------------- store
+class Store:
+    def __init__(self, target: Path | str, backend=None):
+        self.target = str(target)
+        self.path = self.target                        # kept for callers of 1.4
+        self.b = backend or backend_for(target)
+        self.d = self.b.dialect
+        self._local = threading.local()
+        self._init_schema()
+
+    @property
+    def kind(self) -> str:
+        return self.d.name
+
+    # ------------------------------------------------------------------ schema
+    def schema_sql(self) -> list[str]:
+        out = [self.d.ddl(t, cols) for t, cols in TABLES.items()]
+        out += [self.d.index(*i) for i in INDEXES]
+        return out
+
+    def _init_schema(self):
+        with self.b.init_lock() as c:
+            for table, cols in TABLES.items():
+                have = self.b.columns(c, table)
+                if have is None:
+                    self.b.execute(c, self.d.ddl(table, cols), ())
+                    continue
+                for name, kind in cols:                # older files: add what later versions brought
+                    if name not in have:
+                        self.b.execute(c, self.d.add_column(table, name, kind), ())
+            for name, table, col in INDEXES:
+                if self.d.name == "hana":
+                    cur = c.cursor()
+                    cur.execute("SELECT COUNT(*) FROM INDEXES WHERE SCHEMA_NAME=CURRENT_SCHEMA AND INDEX_NAME=?",
+                                (name.upper(),))
+                    if cur.fetchone()[0]:
+                        continue
+                self.b.execute(c, self.d.index(name, table, col), ())
+            for name in LOCKS:
+                sql = self.d.sql("SELECT name FROM kora_locks WHERE name=?")
+                if not self.b.fetch(self.b.execute(c, sql, (name,))):
+                    self.b.execute(c, self.d.sql("INSERT INTO kora_locks(name) VALUES(?)"), (name,))
+
+    # ------------------------------------------------------------------ primitives
+    @contextmanager
+    def _conn(self, write: bool):
+        t = getattr(self._local, "tx", None)
+        if t is not None:
+            yield t
+        else:
+            with self.b.connection(write) as c:
+                yield c
+
+    @contextmanager
+    def tx(self):
+        """One transaction. Calls to q, x and changed inside it (same thread) take part in it."""
+        if getattr(self._local, "tx", None) is not None:
+            yield self
+            return
+        with self.b.tx() as c:
+            self._local.tx = c
+            try:
+                yield self
+            finally:
+                self._local.tx = None
 
     def q(self, sql: str, args=()) -> list[dict]:
-        r = self._reader()
-        if r is not None:
-            return [dict(x) for x in r.execute(sql, args).fetchall()]
-        with self._write() as db:
-            return [dict(x) for x in db.execute(sql, args).fetchall()]
+        sql = self.d.sql(sql)
+        with self._conn(False) as c:
+            return self.b.fetch(self.b.execute(c, sql, args))
 
     def one(self, sql: str, args=()) -> dict | None:
         rows = self.q(sql, args)
         return rows[0] if rows else None
 
     def x(self, sql: str, args=()) -> int:
-        with self._write() as db:
-            return db.execute(sql, args).lastrowid
+        """Run a write. For an INSERT into a table with an id, return the new id."""
+        m = re.match(r"\s*INSERT\s+INTO\s+(\w+)", sql, re.I)
+        with_id = bool(m) and any(k == "id" for _, k in TABLES.get(m.group(1), []))
+        sql = self.d.sql(sql)
+        if with_id:
+            sql = self.d.returning_id(sql)
+        with self._conn(True) as c:
+            cur = self.b.execute(c, sql, args)
+            return self.b.lastid(c, cur) if with_id else cur.rowcount
 
     def changed(self, sql: str, args=()) -> int:
         """Run a write and return the number of changed rows (for compare-and-set updates)."""
-        with self._write() as db:
-            return db.execute(sql, args).rowcount
+        with self._conn(True) as c:
+            return self.b.execute(c, self.d.sql(sql), args).rowcount
 
-    # conversations and messages
+    def upsert(self, table: str, key: str, value, **cols):
+        """Update a row, or insert it if it is missing. Safe when two instances do it at once."""
+        if cols:
+            sets = ",".join(f"{k}=?" for k in cols)
+            if self.changed(f"UPDATE {table} SET {sets} WHERE {key}=?", (*cols.values(), value)):
+                return
+        names = [key, *cols]
+        try:
+            self.x(f"INSERT INTO {table}({','.join(names)}) VALUES({','.join('?' * len(names))})", (value, *cols.values()))
+        except self.b.integrity_errors:              # someone else inserted it a moment ago
+            if cols:
+                self.changed(f"UPDATE {table} SET {sets} WHERE {key}=?", (*cols.values(), value))
+
+    def close(self):
+        self.b.close()
+
+    # ------------------------------------------------------------------ conversations and messages
     def new_conversation(self, ident) -> int:
         return self.x("INSERT INTO conversations(user,roles,scope,created) VALUES(?,?,?,?)",
                       (ident.user, json.dumps(ident.roles), json.dumps(ident.scope), time.time()))
@@ -93,13 +519,16 @@ class Store:
             c["roles"] = json.loads(c["roles"]); c["scope"] = json.loads(c["scope"])
         return c
 
+    def conversations_of(self, user: str) -> set[int]:
+        return {r["id"] for r in self.q("SELECT id FROM conversations WHERE user=?", (user,))}
+
     def add_message(self, cid: int, role: str, text: str):
         self.x("INSERT INTO messages(conversation,role,text,created) VALUES(?,?,?,?)", (cid, role, text, time.time()))
 
     def history(self, cid: int, n: int = 10) -> list[dict]:
         return list(reversed(self.q("SELECT role,text FROM messages WHERE conversation=? ORDER BY id DESC LIMIT ?", (cid, n))))
 
-    # turns
+    # ------------------------------------------------------------------ turns
     def new_turn(self, cid: int, question: str) -> int:
         return self.x("INSERT INTO turns(conversation,question,status,created) VALUES(?,?,?,?)", (cid, question, "planning", time.time()))
 
@@ -110,7 +539,23 @@ class Store:
         cols = ",".join(f"{k}=?" for k in kw)
         self.x(f"UPDATE turns SET {cols} WHERE id=?", (*kw.values(), tid))
 
-    # jobs
+    def claim_turn(self, planner: str, tid: int | None = None) -> int | None:
+        """Take a turn that waits for planning: the given one, or the oldest. Only one instance gets it."""
+        ids = [tid] if tid else [r["id"] for r in
+                                  self.q("SELECT id FROM turns WHERE status='planning' AND planner IS NULL ORDER BY id LIMIT 5")]
+        for i in ids:
+            if self.changed("UPDATE turns SET planner=?, planned=? WHERE id=? AND status='planning' AND planner IS NULL",
+                            (planner, time.time(), i)):
+                return i
+        return None
+
+    def claim_gather(self, tid: int) -> bool:
+        """Move a running turn to gathering once none of its jobs waits or runs. True for exactly one caller."""
+        return bool(self.changed(
+            "UPDATE turns SET status='gathering' WHERE id=? AND status='running' AND NOT EXISTS "
+            "(SELECT 1 FROM jobs WHERE turn=? AND status IN ('waiting','running'))", (tid, tid)))
+
+    # ------------------------------------------------------------------ jobs
     def add_job(self, *, conversation, turn, skill, task, source, ident, model, profile, status="waiting") -> int:
         return self.x("""INSERT INTO jobs(conversation,turn,skill,task,source,user,roles,scope,status,model,profile,created)
                          VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
@@ -126,31 +571,100 @@ class Store:
 
     def taint(self, jid: int, finding: dict):
         """Mark a job: it has read content the guard considers manipulated."""
-        with self._write():
+        with self.tx():
             j = self.one("SELECT flags FROM jobs WHERE id=?", (jid,))
             flags = json.loads((j or {}).get("flags") or "[]")
             flags.append(finding)
-            self._db.execute("UPDATE jobs SET flags=? WHERE id=?", (json.dumps(flags[-10:]), jid))
+            self.x("UPDATE jobs SET flags=? WHERE id=?", (json.dumps(flags[-10:]), jid))
 
     def set_job(self, jid: int, **kw):
         cols = ",".join(f"{k}=?" for k in kw)
         self.x(f"UPDATE jobs SET {cols} WHERE id=?", (*kw.values(), jid))
 
-    def claim_next(self, busy_models: dict, max_per_model: dict) -> dict | None:
-        """Atomically take the next waiting job, prompt jobs before scheduled ones, respecting per-model ceilings."""
-        with self._write():
-            for j in self.q("SELECT id, model FROM jobs WHERE status='waiting' ORDER BY (source!='prompt'), id"):
+    def scheduled_pending(self, skill: str) -> bool:
+        return self.one("SELECT id FROM jobs WHERE skill=? AND source='schedule' AND status IN ('waiting','running')",
+                        (skill,)) is not None
+
+    def claim_next(self, busy_models: dict | None, max_per_model: dict, worker: str = "") -> dict | None:
+        """Take the next waiting job, prompt jobs before scheduled ones, respecting per-model ceilings.
+
+        The ceilings count running jobs in the database, so they hold across instances. A lock row serialises
+        claims (two instances could otherwise both see "0 opus jobs running" and both start one); a claim is
+        a few milliseconds, so this is no bottleneck. busy_models is ignored and kept for callers of 1.4."""
+        with self.tx():
+            if self.d.lock_sql:
+                self.q(self.d.lock_sql, ("claim",))
+            running = {r["model"]: r["n"] for r in
+                       self.q("SELECT model, count(*) n FROM jobs WHERE status='running' GROUP BY model")}
+            for j in self.q(f"SELECT id, model FROM jobs WHERE status='waiting' ORDER BY {PRIO}, id LIMIT 200"):
                 lim = max_per_model.get(j["model"])
-                if lim is not None and busy_models.get(j["model"], 0) >= lim:
+                if lim is not None and running.get(j["model"], 0) >= lim:
                     continue
-                self._db.execute("UPDATE jobs SET status='running', started=? WHERE id=? AND status='waiting'", (time.time(), j["id"]))
-                return self.job(j["id"])
+                if self.changed("UPDATE jobs SET status='running', started=?, worker=? WHERE id=? AND status='waiting'",
+                                (time.time(), worker, j["id"])):
+                    return self.job(j["id"])
         return None
 
     def turn_jobs(self, tid: int) -> list[dict]:
         return self.q("SELECT * FROM jobs WHERE turn=? ORDER BY id", (tid,))
 
-    # approvals
+    # ------------------------------------------------------------------ leases: scheduler leader, live instances
+    def lease(self, name: str, holder: str, ttl: float) -> bool:
+        """Take or renew a lease. True while this holder has it; another holder gets it once it expired."""
+        now = time.time()
+        if self.changed("UPDATE kora_leases SET holder=?, expires=? WHERE name=? AND (holder=? OR expires<?)",
+                        (holder, now + ttl, name, holder, now)):
+            return True
+        try:
+            self.x("INSERT INTO kora_leases(name,holder,expires) VALUES(?,?,?)", (name, holder, now + ttl))
+            return True
+        except self.b.integrity_errors:
+            return False
+
+    def release(self, name: str, holder: str):
+        self.changed("DELETE FROM kora_leases WHERE name=? AND holder=?", (name, holder))
+
+    def live_instances(self) -> set[str]:
+        return {r["holder"] for r in self.q("SELECT holder FROM kora_leases WHERE name LIKE 'instance:%' AND expires>=?",
+                                            (time.time(),))}
+
+    def reap(self) -> list[int]:
+        """Jobs and turns of instances that stopped without finishing them: mark them failed.
+        Returns the turns whose jobs were failed, so the caller can gather them."""
+        live = self.live_instances()
+        turns = []
+        for j in self.q("SELECT id, turn, worker FROM jobs WHERE status='running'"):
+            if j["worker"] and j["worker"] not in live:
+                if self.changed("UPDATE jobs SET status='failed', error=?, finished=? WHERE id=? AND status='running'",
+                                ("the KORA instance running this job stopped", time.time(), j["id"])) and j["turn"]:
+                    turns.append(j["turn"])
+        for t in self.q("SELECT id, planner FROM turns WHERE status='planning' AND planner IS NOT NULL"):
+            if t["planner"] not in live:
+                self.changed("UPDATE turns SET status='failed', answer=?, finished=? WHERE id=? AND status='planning'",
+                             ("Planning was interrupted because a KORA instance stopped. Please ask again.", time.time(), t["id"]))
+        self.changed("DELETE FROM kora_leases WHERE name LIKE 'instance:%' AND expires<?", (time.time() - 3600,))
+        return turns
+
+    # ------------------------------------------------------------------ schedule state
+    def schedule_state(self) -> dict[int, dict]:
+        return {r["entry"]: r for r in self.q("SELECT * FROM schedule_state")}
+
+    def set_schedule(self, entry: int, **cols):
+        self.upsert("schedule_state", "entry", entry, **cols)
+
+    # ------------------------------------------------------------------ gateway: approvals carried out
+    def mark_applied(self, approval: int) -> bool:
+        """True for the first caller only, across all gateway instances sharing this database."""
+        try:
+            self.x("INSERT INTO gateway_applied(approval,at) VALUES(?,?)", (approval, time.time()))
+            return True
+        except self.b.integrity_errors:
+            return False
+
+    def unmark_applied(self, approval: int):
+        self.changed("DELETE FROM gateway_applied WHERE approval=?", (approval,))
+
+    # ------------------------------------------------------------------ approvals
     def add_approval(self, *, job, user, gateway, command, summary, payload, warning=None) -> int:
         return self.x("""INSERT INTO approvals(job,user,gateway,command,summary,payload,status,created,warning)
                          VALUES(?,?,?,?,?,?,?,?,?)""",
@@ -162,7 +676,37 @@ class Store:
             a["payload"] = json.loads(a["payload"] or "{}")
         return a
 
-    # audit
+    # ------------------------------------------------------------------ audit
     def audit(self, *, user, job, skill, kind, **detail):
         self.x("INSERT INTO audit(ts,user,job,skill,kind,detail) VALUES(?,?,?,?,?,?)",
                (time.time(), user, job, skill, kind, json.dumps(detail, default=str)))
+
+
+def copy(src: Store, dst: Store, batch: int = 500) -> dict[str, int]:
+    """Copy all rows from one store into another (e.g. a SQLite file into PostgreSQL), keeping the ids.
+    The target must be empty. Afterwards the id counters of the target continue after the highest id.
+    Leases and lock rows belong to running instances and are not copied."""
+    counts = {}
+    skip = ("kora_locks", "kora_leases")
+    for table, cols in TABLES.items():
+        if table not in skip and dst.one(f"SELECT count(*) n FROM {table}")["n"]:
+            raise RuntimeError(f"target table {table} is not empty")
+    for table, cols in TABLES.items():
+        if table in skip:
+            continue
+        names = [n for n, _ in cols]
+        rows = src.q(f"SELECT {','.join(names)} FROM {table} ORDER BY {names[0]}")
+        ins = f"INSERT INTO {table}({','.join(names)}) VALUES({','.join('?' * len(names))})"
+        sql = dst.d.sql(ins)
+        with dst.tx():
+            with dst._conn(True) as c:
+                for r in rows:
+                    dst.b.execute(c, sql, tuple(r[n] for n in names))
+        counts[table] = len(rows)
+        if cols[0][1] == "id" and rows:
+            nxt = max(r["id"] for r in rows) + 1
+            if dst.kind == "postgresql":
+                dst.q(f"SELECT setval(pg_get_serial_sequence('{table}','id'), ?, false)", (nxt,))
+            elif dst.kind == "hana":
+                dst.x(f"ALTER TABLE {table} ALTER (id BIGINT GENERATED BY DEFAULT AS IDENTITY (START WITH {nxt}))")
+    return counts
