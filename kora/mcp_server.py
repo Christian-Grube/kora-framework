@@ -45,6 +45,18 @@ def _client() -> httpx.Client:
     return httpx.Client(base_url=os.environ.get("KORA_URL", "http://localhost:8080"), headers=h, timeout=300)
 
 
+class Refused(Exception):
+    """KORA said no (403, 404, 409 ...): reported to the MCP client as a tool error (isError)."""
+
+
+def _detail(r) -> str:
+    try:
+        d = r.json().get("detail")
+    except ValueError:
+        d = None
+    return f"{r.status_code}: {d or r.text[:300]}"
+
+
 def call(name: str, args: dict) -> str:
     with _client() as c:
         if name == "ask":
@@ -57,22 +69,29 @@ def call(name: str, args: dict) -> str:
             s = c.get("/api/status").json()
             return json.dumps({k: s[k] for k in ("queue", "running", "approvals", "today")}, indent=1, default=str)
         elif name == "approvals":
-            r = c.get("/v1/approvals", params={"status": args.get("status", "pending")}); r.raise_for_status()
+            r = c.get("/v1/approvals", params={"status": args.get("status", "pending")})
+            if r.status_code >= 400:
+                raise Refused(_detail(r))
             rows = r.json()
             return "\n".join(f"#{a['id']} [{a['status']}] {a['action']} for {a['requested_by']}: {a['summary']}" for a in rows) or "nothing waiting"
         elif name == "decide":
             r = c.post(f"/v1/approvals/{int(args['id'])}/{args['decision']}", json={"note": args.get("note")})
-            return r.text if r.status_code >= 400 else json.dumps(r.json(), indent=1, default=str)
+            if r.status_code >= 400:
+                raise Refused(_detail(r))
+            return json.dumps(r.json(), indent=1, default=str)
         elif name == "schedule":
             act = args.get("action", "list")
             if act == "list":
                 r = c.get("/v1/admin/schedule")
             else:
                 r = c.post(f"/v1/admin/schedule/{int(args['entry'])}/{act}")
-            return r.text if r.status_code >= 400 else json.dumps(r.json(), indent=1, default=str)
+            if r.status_code >= 400:
+                raise Refused(_detail(r))
+            return json.dumps(r.json(), indent=1, default=str)
         else:
             raise ValueError(name)
-        r.raise_for_status()
+        if r.status_code >= 400:
+            raise Refused(_detail(r))
         d = r.json()
         if d.get("status") == "answered":
             return d["answer"] + f"\n\n(conversation {d['conversation']}, turn {d['turn']})"
@@ -95,6 +114,8 @@ def main():
             p = msg["params"]
             try:
                 res = {"content": [{"type": "text", "text": call(p["name"], p.get("arguments") or {})}]}
+            except Refused as e:
+                res = {"content": [{"type": "text", "text": f"KORA refused: {e}"}], "isError": True}
             except Exception as e:
                 res = {"content": [{"type": "text", "text": f"KORA error: {e}"}], "isError": True}
         elif mid is None:

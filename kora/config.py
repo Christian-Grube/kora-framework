@@ -20,7 +20,8 @@ class Config:
     max_planners: int = 4                          # turns planned at once by this instance; more wait in the queue
     worker_timeout: int = 600
     auth: dict = field(default_factory=lambda: {"mode": "dev"})
-    dev_users: dict = field(default_factory=dict)
+    dev_users: dict = field(default_factory=dict)  # dev mode only: who may sign in with X-KORA-User
+    users: dict = field(default_factory=dict)      # any mode: people an on-behalf-of API key may name (groups, attributes)
     api_keys: list = field(default_factory=list)
     scheduler_identity: dict = field(default_factory=lambda: {"user": "kora-scheduler", "roles": []})
     schedule: list = field(default_factory=list)
@@ -59,7 +60,8 @@ def load(home: str | os.PathLike | None = None) -> Config:
         max_planners=int(os.environ.get("KORA_MAX_PLANNERS") or pool.get("max_planners", 4)),
         worker_timeout=int(pool.get("worker_timeout", 600)),
         auth=raw.get("auth", {"mode": "dev"}),
-        dev_users=raw.get("dev_users", raw.get("users", {})),
+        dev_users=raw.get("dev_users") or raw.get("users") or {},
+        users=raw.get("users") or {},
         api_keys=raw.get("api_keys", []),
         scheduler_identity=raw.get("scheduler_identity", {"user": "kora-scheduler", "roles": []}),
         schedule=raw.get("schedule", []),

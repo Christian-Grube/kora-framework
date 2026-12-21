@@ -56,7 +56,12 @@ class Access:
             approver = approver or bool(spec.get("approver"))
             admin = admin or bool(spec.get("admin"))
             for k, v in (spec.get("scope") or {}).items():
-                scope[k] = (claims or {}).get(k, v) if v == "from-directory" else v
+                if v == "from-directory":
+                    if (claims or {}).get(k) in (None, "", []):
+                        raise AccessDenied(f"role {r} takes {k!r} from the directory, but the sign-in of {user} has no "
+                                           f"{k!r} attribute. Ask the directory team to set it.")
+                    v = claims[k]
+                scope[k] = v
         return Identity(user=user, groups=groups, roles=roles, scope=scope, approver=approver, admin=admin)
 
     def scheduler_identity(self) -> Identity:
@@ -104,21 +109,31 @@ class Access:
                 found = spec
         return found
 
+    def _directory(self) -> dict:
+        """People KORA knows without a token of their own: `users:` always, `dev_users:` in dev mode only."""
+        if self.mode == "dev":
+            return {**self.cfg.dev_users, **self.cfg.users}
+        return dict(self.cfg.users)
+
     def _identity_for_key(self, spec: dict, on_behalf_of: str | None) -> Identity:
         """A key either stands for one fixed identity (a technical user with its own roles), or, when
         on_behalf_of is allowed, for a trusted system that names the person it is asking for. The named
-        person must be known (users in kora.yaml); KORA then applies that person's roles, never more."""
+        person must be known: listed under `users:` in kora.yaml with groups and directory attributes. KORA then
+        applies that person's roles, never more. In auth mode oidc only `users:` counts; `dev_users:` (the demo
+        people) are for dev mode only, so leftover demo users cannot be named in production."""
         name = spec.get("name", "api-key")
         if on_behalf_of:
             if not spec.get("on_behalf_of"):
                 raise AccessDenied(f"API key {name} may not act on behalf of other users")
-            known = self.cfg.dev_users.get(on_behalf_of)
+            known = self._directory().get(on_behalf_of)
             if known is None:
-                raise AccessDenied(f"unknown user {on_behalf_of!r}")
+                raise AccessDenied(f"unknown user {on_behalf_of!r}"
+                                   + (" (in auth mode oidc people for on-behalf-of keys are listed under users:, "
+                                      "not dev_users:)" if self.mode != "dev" and on_behalf_of in self.cfg.dev_users else ""))
             ident = self.identity(on_behalf_of, list(known.get("groups", [])), known)
         else:
             user = spec.get("user") or name
-            known = self.cfg.dev_users.get(user, {})
+            known = self._directory().get(user, {})
             groups = list(spec.get("groups") or known.get("groups", []))
             ident = self.identity(user, groups, known)
             ident.roles += [r for r in spec.get("roles", []) if r not in ident.roles]

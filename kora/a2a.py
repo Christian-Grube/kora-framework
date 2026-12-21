@@ -45,8 +45,12 @@ class A2AError(RuntimeError):
 
 def text_of(parts: list | None) -> str:
     out = []
-    for p in parts or []:
-        if p.get("kind", "text") == "text" and "text" in p:
+    if not isinstance(parts, list):                 # malformed message: no text, the caller gets a clear error
+        return ""
+    for p in parts:
+        if not isinstance(p, dict):
+            continue
+        if p.get("kind", "text") == "text" and isinstance(p.get("text"), str):
             out.append(p["text"])
         elif p.get("kind") == "data" or "data" in p:
             import json

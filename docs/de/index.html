@@ -279,7 +279,8 @@ Du bist der Worker für Kundenmails. …</pre>
   <h2>Open Source, in einer frühen Phase und offen für Praktiker.</h2>
   <p class="lead">Konzept, Code und Demo-Unternehmen liegen auf GitHub unter der Apache-2.0-Lizenz. Aktuell ist Version 1.6 vom 21. Dezember 2026. Die Demo läuft in fünf Minuten, mit der Offline-Engine sogar ohne API-Schlüssel. Wenn Sie Agenten in einer echten Organisation betreiben, ist Ihre Erfahrung der wertvollste Beitrag.</p>
   <pre class="code" style="margin-top:20px">git clone https://github.com/Christian-Grube/kora-framework
-cd kora-framework &amp;&amp; cp .env.example .env
+cd kora-framework &amp;&amp; cp .env.example .env &amp;&amp; cp .env.gateway.example .env.gateway
+# denselben Zufallswert (mind. 32 Zeichen) als KORA_GATEWAY_SECRET in beide Dateien eintragen
 docker compose up --build     # http://localhost:8080</pre><p style="display:none"></p>
   <p style="margin-top:18px">Fragen, ein Pilot im eigenen Unternehmen oder Erfahrungen zum Teilen? Schreiben Sie an <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a>.</p>
   <div class="cta">

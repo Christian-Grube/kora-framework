@@ -105,6 +105,18 @@ class GatewayError(Exception):
     pass
 
 
+class GatewayUnavailable(GatewayError):
+    """The gateway service cannot be reached. Nothing was carried out; a draft stays pending."""
+
+
+class ApplyFailed(GatewayError):
+    """The target system refused or failed to carry out an approved draft. Nothing was recorded as applied."""
+
+
+class SignInRequired(GatewayError):
+    """The action signs in to the target system as the approver, who has no sign-in token here."""
+
+
 LEVELS = ("read", "draft", "act")
 
 
@@ -230,7 +242,11 @@ class RemoteBackend:
         self._catalog: dict | None = None
 
     def _post(self, path: str, body: dict) -> Any:
-        r = self.http.post(path, json=body)
+        import httpx
+        try:
+            r = self.http.post(path, json=body)
+        except httpx.TransportError as e:
+            raise GatewayUnavailable(f"gateway service not reachable ({type(e).__name__}); nothing was carried out") from e
         if r.status_code >= 400:
             try:
                 detail = r.json().get("detail")
@@ -355,6 +371,13 @@ def invoke(store, skills: dict, job_id: int, full: str, args: dict | None = None
             warning = ("Created by a job that read content which looks manipulated: "
                        + " | ".join(f"{f['command']}: {f['evidence']}" for f in job["flags"][:3])
                        + ". Check the draft carefully before approving.")
+        same = (store.open_draft_like(gname, cname, result.get("payload", {}))
+                if hasattr(store, "open_draft_like") and not store.waited_on(job_id, job.get("turn")) else None)
+        if same:                                # the same action already waits for a human: no second draft
+            store.audit(user=job["user"], job=job_id, skill=skill.name, kind="gateway.draft_exists", command=full,
+                        approval=same)
+            return {"approval": same, "status": "already waiting for human approval (same draft as before, not created again)",
+                    "summary": result["summary"]}
         aid = store.add_approval(job=job_id, user=job["user"], gateway=gname, command=cname,
                                  summary=result["summary"], payload=result.get("payload", {}), warning=warning)
         result = {"approval": aid, "status": "waiting for human approval", "summary": result["summary"]}
@@ -362,6 +385,20 @@ def invoke(store, skills: dict, job_id: int, full: str, args: dict | None = None
     store.audit(user=job["user"], job=job_id, skill=skill.name, kind="gateway.call", command=full,
                 args=clean, scope=job["scope"], level=spec["level"], backend=BACKEND.kind)
     return result
+
+
+def _apply_error(e: Exception) -> GatewayError:
+    """Turn what went wrong while carrying out a draft into a clear error. The draft is pending again."""
+    from .connectors import NoSignIn
+    if isinstance(e, NoSignIn) or "signs in as the person" in str(e):
+        return SignInRequired("this action signs in to the target system as the approver, and there is no sign-in "
+                              "token for you here (dev mode, API key or expired sign-in). Sign in through the identity "
+                              "provider and approve again. The draft is still pending.")
+    if isinstance(e, GatewayUnavailable):
+        return GatewayUnavailable(f"{e} The draft is still pending.")
+    if isinstance(e, GatewayError):
+        return ApplyFailed(f"{e} The draft is still pending.")
+    return ApplyFailed(f"carrying out the draft failed ({_short_error(e)}). The draft is still pending.")
 
 
 def _short_error(e: Exception) -> str:
@@ -429,9 +466,11 @@ def decide(store, aid: int, decided_by: str, decision: str, note: str | None = N
         try:
             result = BACKEND.apply(f"{a['gateway']}.{a['command']}", {**a["payload"], "approved_by": decided_by}, aid, decided_by,
                                    **({"assertion": assertion} if assertion else {}))
-        except Exception:
+        except Exception as e:
             store.x("UPDATE approvals SET status='pending', decided_by=NULL, decided=NULL WHERE id=? AND status='applying'", (aid,))
-            raise
+            store.audit(user=decided_by, job=a["job"], skill=None, kind="approval.failed", approval=aid,
+                        command=f"{a['gateway']}.{a['command']}", error=_short_error(e), via=via)
+            raise _apply_error(e) from e
         store.x("UPDATE approvals SET status='applied', decided_by=?, decided=?, result=?, note=? WHERE id=?",
                 (decided_by, time.time(), json.dumps(result, default=str), note, aid))
         store.audit(user=decided_by, job=a["job"], skill=None, kind="approval.applied", approval=aid,

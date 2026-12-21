@@ -150,7 +150,8 @@ def _eval(what: str, file: str | None):
         from .guard import Guard
         files = [file] if file else [str(p) for p in sorted((Path(__file__).resolve().parent.parent / "tests" / "data").glob("guard_*.yaml"))]
         if not files:
-            sys.exit("give a YAML file with attack: and benign: lists")
+            sys.exit("give a YAML file with attack: and benign: lists (the measured corpora are in tests/data of the "
+                     "source repository; a pip install does not include them)")
         g = Guard()
         for f in files:
             d = yaml.safe_load(Path(f).read_text())

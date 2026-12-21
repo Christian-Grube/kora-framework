@@ -30,11 +30,20 @@ def _pct(values: list[float], p: float) -> float:
     return v[min(len(v) - 1, int(round(p / 100 * (len(v) - 1))))]
 
 
+def demo_home() -> Path:
+    """The demo company to copy: next to the package in a source checkout, else KORA_HOME (the container image
+    keeps it in /app/demo). A plain pip install has no demo; then say so instead of failing on a missing path."""
+    for p in (Path(__file__).resolve().parent.parent / "demo", Path(os.environ.get("KORA_HOME", "") or "/nonexistent")):
+        if (p / "kora.yaml").exists() and (p / "skills").is_dir():
+            return p
+    raise SystemExit("kora bench needs the demo company: run it from a source checkout or set KORA_HOME to the demo folder")
+
+
 def run(users: int = 20, questions: int = 5, model_seconds: float = 0.0, workers: int = 20, poll: float = 0.5) -> dict:
     """KORA runs in its own process (as in production); this process only plays the people."""
     import httpx, subprocess, sys
     from .store import Store
-    root = Path(__file__).resolve().parent.parent / "demo"
+    root = demo_home()
     tmp = Path(tempfile.mkdtemp(prefix="kora-bench-"))
     home = tmp / "demo"
     shutil.copytree(root, home, ignore=shutil.ignore_patterns("*.db*", "__pycache__"))

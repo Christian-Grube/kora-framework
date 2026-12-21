@@ -102,7 +102,7 @@ def test_conversation_belongs_to_its_user(app):
     c, _ = app
     d = ask(c, "robin", "stock")
     r = c.get(f"/api/turns/{d['turn']}", headers={"X-KORA-User": "alex"})
-    assert r.status_code == 403
+    assert r.status_code == 404                     # 1.8: the same answer as for a turn that does not exist
 
 
 # ---------------------------------------------------------------- REST for API-only systems

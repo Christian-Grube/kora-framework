@@ -15,9 +15,11 @@ the core, that the command belongs to the job's skill and that the skill's permi
 level. Every call is written as one JSON line to stdout (or KORA_GATEWAY_AUDIT). Keep the port inside the
 cluster network; it never needs to be reachable from outside.
 
-An approval is carried out once. With one gateway instance the service remembers applied approvals in
-memory. With several instances set KORA_GATEWAY_DB (same forms as KORA_DB_URL): the instances then share
-that list in the database, and a ticket replayed against another instance is refused as well.
+An approval is carried out once. The service remembers applied approvals in a small SQLite file,
+KORA_HOME/data/gateway-applied.db, so a restart does not forget them (mount that directory as a volume).
+With several instances set KORA_GATEWAY_DB (same forms as KORA_DB_URL): the instances then share that list
+in the database, and a ticket replayed against another instance is refused as well. KORA_GATEWAY_DB=memory
+keeps the list in memory only (tests; a restart forgets it).
 """
 from __future__ import annotations
 import hmac, json, logging, os, sys, threading, time
@@ -66,6 +68,24 @@ class _MemoryApplied:
             self._ids.discard(aid)
 
 
+def _applied_store(home: Path):
+    """Where applied approvals are remembered: KORA_GATEWAY_DB, else a SQLite file under KORA_HOME/data that
+    survives a restart. Falls back to memory, with a warning, only if that directory cannot be written."""
+    db = os.environ.get("KORA_GATEWAY_DB", "").strip()
+    if db.lower() == "memory":
+        return _MemoryApplied()
+    from .store import Store
+    if db:
+        return Store(db)
+    path = home / "data" / "gateway-applied.db"
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        return Store(path)
+    except OSError as e:
+        log.warning("cannot keep applied approvals in %s (%s): kept in memory, a restart forgets them", path, e)
+        return _MemoryApplied()
+
+
 def create_gateway_app(home: Path | None = None, secret: bytes | None = None, audit_to=None, applied_store=None) -> FastAPI:
     home = Path(home or os.environ.get("KORA_HOME", ".")).resolve()
     secret = secret or secret_from_env()
@@ -77,12 +97,17 @@ def create_gateway_app(home: Path | None = None, secret: bytes | None = None, au
     catalog = gateway.local_catalog()
     app = FastAPI(title="KORA gateway service", version=VERSION, docs_url=None, redoc_url=None, openapi_url=None)
 
-    def check(token: str, kind: str) -> dict:
+    def check(token: str, kind: str, need: dict | None = None) -> dict:
         try:
-            return verify(token, secret, kind)
+            c = verify(token, secret, kind)
         except TicketError as e:
             _audit(audit_to, kind="gateway.ticket_refused", reason=str(e))
             raise HTTPException(401, str(e))
+        for k, t in (need or {}).items():   # signed by the core, but still checked: a bad claim is a 400, not a crash
+            if not isinstance(c.get(k), t):
+                _audit(audit_to, kind="gateway.ticket_refused", reason=f"claim {k} missing or malformed")
+                raise HTTPException(400, f"ticket claim {k} is missing or malformed")
+        return c
 
     @app.get("/v1/health")
     def health():
@@ -111,7 +136,7 @@ def create_gateway_app(home: Path | None = None, secret: bytes | None = None, au
 
     @app.post("/v1/call")
     def call(body: CallIn):
-        c = check(body.ticket, "job")
+        c = check(body.ticket, "job", {"commands": list, "levels": list})
         rec = {"job": c.get("job"), "user": c.get("user"), "skill": c.get("skill"), "command": body.command}
         spec = catalog.get(body.command)
         if spec is None:
@@ -123,6 +148,10 @@ def create_gateway_app(home: Path | None = None, secret: bytes | None = None, au
         if spec["level"] not in c.get("levels", []):
             _audit(audit_to, kind="gateway.denied", reason=f"level {spec['level']}", **rec)
             raise HTTPException(403, f"skill {c.get('skill')} may not use {spec['level']} command {body.command}")
+        if not (isinstance(c.get("job"), int) and isinstance(c.get("user"), str) and isinstance(c.get("skill"), str)
+                and isinstance(c.get("roles", []), list) and isinstance(c.get("scope", {}), dict)):
+            _audit(audit_to, kind="gateway.ticket_refused", reason="claims malformed", **rec)
+            raise HTTPException(400, "ticket claims job, user, skill, roles or scope are missing or malformed")
         args = {k: v for k, v in body.args.items() if k in set(spec["accepts"])}
         assertion = matching_assertion(c, body.assertion, rec)
         try:
@@ -138,24 +167,22 @@ def create_gateway_app(home: Path | None = None, secret: bytes | None = None, au
 
     # approvals this service has carried out: a replayed or repeated ticket is refused
     if applied_store is None:
-        db = os.environ.get("KORA_GATEWAY_DB")
-        if db:
-            from .store import Store
-            applied_store = Store(db)
-        else:
-            applied_store = _MemoryApplied()
+        applied_store = _applied_store(home)
 
     @app.post("/v1/apply")
     def apply(body: ApplyIn):
-        c = check(body.ticket, "apply")
+        c = check(body.ticket, "apply", {"approval": int, "command": str})
         rec = {"approval": c.get("approval"), "by": c.get("by"), "command": c.get("command")}
-        if c.get("approval") is None or not applied_store.mark_applied(c.get("approval")):
-            _audit(audit_to, kind="gateway.denied", reason="approval missing or already applied", **rec)
-            raise HTTPException(409, "this approval was already applied")
+        if not isinstance(c.get("payload") or {}, dict):
+            _audit(audit_to, kind="gateway.ticket_refused", reason="claim payload malformed", **rec)
+            raise HTTPException(400, "ticket claim payload is malformed")
         spec = catalog.get(c.get("command"))
-        if spec is None or spec["level"] != "draft":
+        if spec is None or spec["level"] != "draft":   # checked before the id is used up: a refusal leaves it free
             _audit(audit_to, kind="gateway.denied", reason="not a draft command", **rec)
             raise HTTPException(403, "only draft commands can be applied")
+        if not applied_store.mark_applied(c.get("approval")):
+            _audit(audit_to, kind="gateway.denied", reason="approval already applied", **rec)
+            raise HTTPException(409, "this approval was already applied")
         try:
             assertion = matching_assertion(c, body.assertion, rec)
             result = gateway.apply_local(c["command"], c.get("payload") or {}, assertion=assertion)
