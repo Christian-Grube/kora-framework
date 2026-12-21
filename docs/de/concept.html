@@ -20,14 +20,14 @@
 
 <main class="doc">
 <section class="cover print-only">
-  <div class="cover-top"><span>KORA FRAMEWORK</span><span>KONZEPTPAPIER · VERSION 1.5</span></div>
+  <div class="cover-top"><span>KORA FRAMEWORK</span><span>KONZEPTPAPIER · VERSION 1.6</span></div>
   <div class="cover-title">
     <div class="cover-kicker">Knowledge-Orchestrated Runtime for Agents</div>
     <h1>KI&#8209;Agenten führen wie ein gut geführtes Unternehmen.</h1>
     <p>Ein offenes Framework, mit dem KI-Agenten in echten Organisationen produktiv arbeiten: ein Orchestrator, ein elastischer Pool von Workern, Skills mit eigenem Modell und eigenen Rechten und eine menschliche Freigabe.</p>
   </div>
   <img class="cover-img" src="../assets/hero.webp" alt="">
-  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>21. Dezember 2026</b><br>Version 1.5</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
+  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>21. Dezember 2026</b><br>Version 1.6</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
 </section>
 
 <section class="toc print-only">
@@ -47,7 +47,7 @@
   </div>
 </section>
 <header class="screen-only">
-<div class="eyebrow">Konzept · Version 1.5 · 21. Dezember 2026</div>
+<div class="eyebrow">Konzept · Version 1.6 · 21. Dezember 2026</div>
 <h1>KORA: Knowledge-Orchestrated Runtime for Agents</h1>
 <p class="lead">Ein offenes Framework für den Betrieb von KI-Agenten in echten Unternehmen. Autor: Christian Grube.</p>
 </header>
@@ -55,7 +55,7 @@
 <h2>1. Zusammenfassung</h2>
 <p>KORA ist eine Architektur, mit der KI-Agenten in einer Organisation produktiv arbeiten. Sie trennt das Gespräch von der Arbeit. Ein Orchestrator spricht mit den Menschen und zerlegt Anfragen in Jobs, ein elastischer Pool kurzlebiger Worker führt sie parallel aus. Jeder Worker wird für genau einen Skill gestartet, und dieser Skill legt fest, auf welchem Modell und mit welchem Rechteprofil er läuft. Die Rechte setzen ein eigener Gateway-Dienst und die Plattform durch, nicht eine Anweisung im Prompt. Eine gemeinsame, versionierte Knowledge Base gibt jedem Worker die Regeln, die er braucht. Nichts mit Wirkung nach außen passiert, wenn das Profil des Skills es nicht erlaubt, und Entwürfe warten auf eine menschliche Freigabe.</p>
 <p>KORA ist zuerst ein Muster und erst dann eine Implementierung. Die Bausteine sind bekannt: Queue, Worker-Pool, Zeitplanung, minimale Rechte, Gateways und Freigaben. Neu ist, dass sie in einem offenen, herstellerunabhängigen Rahmen zusammenarbeiten, den ein Unternehmen selbst betreiben kann. Das Muster läuft im täglichen Betrieb eines kleinen Onlinehändlers.</p>
-<p>Die Open-Source-Fassung 1.5 steht unter der Apache-Lizenz 2.0. Sie enthält Orchestrator, Worker-Pool, Scheduler, Rollen aus dem Firmenverzeichnis, einen eigenen Gateway-Dienst, eine Freigabe-API, Admin-Werkzeuge, eine Erkennung manipulierter Texte und eine erfundene Demo-Firma. Neu in 1.5: Mehrere Instanzen laufen auf einer gemeinsamen PostgreSQL- oder SAP-HANA-Cloud-Datenbank. MCP-Server und A2A-Agenten anderer Hersteller werden als Gateways angebunden, und KORA ist selbst ein A2A-Server. Eine Connections-Ansicht zeigt alles, was angebunden ist, mit einer Skill-Bibliothek und einer Rechte-Matrix. Die Container laufen im eigenen Rechenzentrum oder in jeder Cloud, die Container betreibt, etwa SAP BTP, Azure, AWS oder Google Cloud. Als Modell nutzt sie Claude, wahlweise über die Anthropic API, Amazon Bedrock, Google Cloud Vertex AI oder Microsoft Foundry, also über den Cloud-Vertrag, den eine Firma ohnehin hat. Engines für andere Modellfamilien wie Azure OpenAI und den SAP Generative AI Hub sowie fertige Kubernetes-Manifeste sind noch offen (Abschnitt 11). Abschnitt 10 nennt offen, wo die Grenzen liegen.</p>
+<p>Die Open-Source-Fassung 1.6 steht unter der Apache-Lizenz 2.0. Sie enthält Orchestrator, Worker-Pool, Scheduler, Rollen aus dem Firmenverzeichnis, einen eigenen Gateway-Dienst, eine Freigabe-API, Admin-Werkzeuge, eine Erkennung manipulierter Texte und eine erfundene Demo-Firma. Neu in 1.6: Der Orchestrator plant Ketten aus Schritten, die auf den Ergebnissen anderer aufbauen. Seit 1.5 laufen mehrere Instanzen auf einer gemeinsamen PostgreSQL- oder SAP-HANA-Cloud-Datenbank. MCP-Server und A2A-Agenten anderer Hersteller werden als Gateways angebunden, und KORA ist selbst ein A2A-Server. Eine Connections-Ansicht zeigt alles, was angebunden ist, mit einer Skill-Bibliothek und einer Rechte-Matrix. Die Container laufen im eigenen Rechenzentrum oder in jeder Cloud, die Container betreibt, etwa SAP BTP, Azure, AWS oder Google Cloud. Als Modell nutzt sie Claude, wahlweise über die Anthropic API, Amazon Bedrock, Google Cloud Vertex AI oder Microsoft Foundry, also über den Cloud-Vertrag, den eine Firma ohnehin hat. Engines für andere Modellfamilien wie Azure OpenAI und den SAP Generative AI Hub sowie fertige Kubernetes-Manifeste sind noch offen (Abschnitt 11). Abschnitt 10 nennt offen, wo die Grenzen liegen.</p>
 
 <h2>2. Das Problem</h2>
 <p>Die meisten Unternehmen beginnen mit einem Agenten, und er funktioniert. Dann baut das nächste Team einen eigenen, und das übernächste auch. Spätestens beim zehnten Agenten zeigen sich überall dieselben drei Probleme:</p>
@@ -85,9 +85,9 @@
 <figure class="figure"><svg viewBox="-12 -12 1024 444" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="KORA-Architektur"><defs><marker id="pfade" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7d89b8"/></marker>
 <marker id="paade" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ffb547"/></marker></defs><rect x="0" y="216" width="1000" height="96" rx="16" fill="rgba(56,232,255,.04)" stroke="rgba(56,232,255,.35)" stroke-width="1.4"/><text x="20" y="258" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Worker-Pool</text><text x="20" y="278" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">elastisch, 0 bis N</text><rect x="0" y="0" width="192" height="66" rx="12" fill="#121a33" stroke="rgba(255,255,255,.22)" stroke-width="1.6"/><text x="96.0" y="30.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Mensch</text><text x="96.0" y="49.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">Chat, Sprache, Telefon</text><rect x="336" y="0" width="327" height="66" rx="12" fill="rgba(139,92,246,.12)" stroke="#8b5cf6" stroke-width="1.6"/><text x="499.5" y="30.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Orchestrator</text><text x="499.5" y="49.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">plant, verteilt, sammelt</text><rect x="806" y="0" width="192" height="66" rx="12" fill="#121a33" stroke="rgba(255,255,255,.22)" stroke-width="1.6"/><text x="902.0" y="30.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Scheduler</text><text x="902.0" y="49.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">ohne KI, Zeit und Ereignisse</text><rect x="0" y="114" width="192" height="60" rx="12" fill="rgba(255,181,71,.08)" stroke="#ffb547" stroke-width="1.6"/><text x="96.0" y="141.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Approval Gate</text><text x="96.0" y="160.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">wartet auf einen Menschen</text><rect x="336" y="114" width="327" height="60" rx="12" fill="#121a33" stroke="rgba(255,255,255,.22)" stroke-width="1.6"/><text x="499.5" y="141.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Job Queue</text><text x="499.5" y="160.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">Skill, Eingabe, Status, Priorität</text><rect x="232" y="234" width="236" height="60" rx="12" fill="rgba(56,232,255,.08)" stroke="#38e8ff" stroke-width="1.6"/><text x="350.0" y="261.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Worker</text><text x="350.0" y="280.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">Lager · Haiku · read</text><rect x="492" y="234" width="236" height="60" rx="12" fill="rgba(56,232,255,.08)" stroke="#38e8ff" stroke-width="1.6"/><text x="610.0" y="261.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Worker</text><text x="610.0" y="280.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">Antwort · Sonnet · draft</text><rect x="752" y="234" width="236" height="60" rx="12" fill="#121a33" stroke="rgba(255,255,255,.25)" stroke-width="1.6" stroke-dasharray="6 5"/><text x="870.0" y="261.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#8b93b8">Freier Platz</text><text x="870.0" y="280.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">startet beim nächsten Job</text><rect x="0" y="354" width="456" height="60" rx="12" fill="rgba(139,92,246,.12)" stroke="#8b5cf6" stroke-width="1.6"/><text x="228.0" y="381.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Knowledge Base</text><text x="228.0" y="400.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">Regeln, Notizen, Skills · versioniert</text><rect x="543" y="354" width="456" height="60" rx="12" fill="#121a33" stroke="rgba(255,255,255,.22)" stroke-width="1.6"/><text x="771.0" y="381.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Systeme</text><text x="771.0" y="400.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">je ein Zugang: ERP, Mail, Shop, Buchhaltung</text><path d="M194 33H334" fill="none" stroke="#7d89b8" stroke-width="2" marker-start="url(#pfade)" marker-end="url(#pfade)"/><path d="M499 66V112" fill="none" stroke="#7d89b8" stroke-width="2" marker-end="url(#pfade)"/><path d="M902 66V144H665" fill="none" stroke="#7d89b8" stroke-width="2" marker-end="url(#pfade)"/><path d="M499 174V214" fill="none" stroke="#7d89b8" stroke-width="2" marker-end="url(#pfade)"/><path d="M96 216V176" fill="none" stroke="#ffb547" stroke-width="2" marker-end="url(#paade)"/><path d="M96 114V68" fill="none" stroke="#ffb547" stroke-width="2" marker-end="url(#paade)"/><path d="M228 354V314" fill="none" stroke="#7d89b8" stroke-width="2" marker-end="url(#pfade)"/><path d="M770 314V352" fill="none" stroke="#7d89b8" stroke-width="2" marker-start="url(#pfade)" marker-end="url(#pfade)"/><text x="509" y="94" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:11px" fill="#b4bbd8">Jobs</text><text x="912" y="104" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:11px" fill="#b4bbd8">Zeitplan</text><text x="509" y="200" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:11px" fill="#b4bbd8">startet Worker</text><text x="106" y="200" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:11px" fill="#b4bbd8">Entwürfe</text><text x="106" y="94" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:11px" fill="#b4bbd8">Freigabe</text><text x="240" y="338" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:11px" fill="#b4bbd8">Worker laden Skills</text><text x="780" y="338" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:11px" fill="#b4bbd8">Daten</text></svg><figcaption>Abbildung 2. Architektur: ein Kopf, viele Hände. Der Orchestrator plant, der Pool arbeitet, das Approval Gate entscheidet, was hinausgeht.</figcaption></figure>
 <h3>4.1 Orchestrator</h3>
-<p>Der Orchestrator nimmt eine Nachricht entgegen, liest den Gesprächsverlauf und den Index der Knowledge Base und gibt einen Plan zurück: eine kurze Antwort und eine Liste von Jobs <code>{skill, task}</code>. Er arbeitet ohne Tools. Unabhängige Fragen werden zu getrennten Jobs. Sind alle Jobs einer Nachricht erledigt, sammelt der Orchestrator die Ergebnisse und schreibt eine einzige Antwort. Entscheidungen, die der Mensch treffen muss, stehen dabei in einem eigenen Schlussabsatz. Passt kein Skill, schlägt er einen neuen vor, statt zu improvisieren.</p>
+<p>Der Orchestrator nimmt eine Nachricht entgegen, liest den Gesprächsverlauf und den Index der Knowledge Base und gibt einen Plan zurück: eine kurze Antwort und eine Liste von Jobs <code>{skill, task}</code>. Er arbeitet ohne Tools. Unabhängige Fragen werden zu getrennten Jobs; ein Schritt, der die Ergebnisse anderer braucht, wartet auf sie (Abschnitt 4.12). Sind alle Jobs einer Nachricht erledigt, sammelt der Orchestrator die Ergebnisse und schreibt eine einzige Antwort. Entscheidungen, die der Mensch treffen muss, stehen dabei in einem eigenen Schlussabsatz. Passt kein Skill, schlägt er einen neuen vor, statt zu improvisieren.</p>
 <h3>4.2 Job Queue</h3>
-<p>Jeder Job ist eine Zeile mit Nummer, Skill, Aufgabe, Quelle (Prompt, Zeitplan, Orchestrator), Status (wartend, laufend, erledigt, fehlgeschlagen, leer, abgebrochen), Modell, Profil, Zeitstempeln, Ergebnis und Tokenverbrauch. Die Queue ist die einzige verbindliche Quelle dafür, was das System gerade tut und bereits getan hat.</p>
+<p>Jeder Job ist eine Zeile mit Nummer, Skill, Aufgabe, Quelle (Prompt, Zeitplan, Orchestrator), Status (blockiert, wartend, laufend, erledigt, fehlgeschlagen, leer, abgebrochen), Modell, Profil, Zeitstempeln, Ergebnis und Tokenverbrauch. Die Queue ist die einzige verbindliche Quelle dafür, was das System gerade tut und bereits getan hat.</p>
 <h3>4.3 Scheduler</h3>
 <p>Einfaches cron. Der Scheduler denkt nicht und arbeitet nicht; er reiht lediglich zu festen Zeiten Jobs für Skills in die Queue ein. Wartet oder läuft für einen Skill bereits ein Job, wird kein zweiter eingereiht.</p>
 <h3>4.4 Worker-Pool</h3>
@@ -142,6 +142,23 @@
   <li><b>Modelle und Instanzen:</b> Jobs und Tokens je Modell, laufende Instanzen und welche den Scheduler hält.</li>
 </ul>
 <p>Dieselben Daten liefert <code>GET /v1/admin/connections</code>.</p>
+<h3>4.12 Ketten: Schritte, die aufeinander aufbauen</h3>
+<p>Manche Anfragen bestehen nicht aus unabhängigen Fragen: A und B lesen, vergleichen, mit dem Ergebnis C fragen und dem Menschen eine Antwort geben. Eine solche Anfrage plant der Orchestrator als Kette. Jeder Job bekommt eine kurze <code>id</code>; ein Job, der die Ergebnisse anderer braucht, nennt sie unter <code>after</code>. In der Demo-Firma: Bestand und Augustumsatz lesen, dann die Marge der Artikel prüfen, die gut laufen, aber knapp werden.</p>
+<pre class="code">{"jobs": [
+  {"id": "a", "skill": "stock-keeper", "task": "Bestand aller Artikel"},
+  {"id": "b", "skill": "sales-report", "task": "Umsatz im August"},
+  {"id": "c", "skill": "margin-check", "task": "Marge der Artikel, die gut laufen, aber knapp werden", "after": ["a", "b"]}
+]}</pre>
+<ul>
+  <li><b>Parallel, wo es geht.</b> <code>a</code> und <code>b</code> laufen parallel. <code>c</code> wird als <i>blockiert</i> gespeichert und startet, sobald beide fertig sind. Sein Worker erhält ihre Ergebnisse im Anschluss an seine Aufgabe, als Daten gekennzeichnet, nie als Anweisungen; der Guard prüft sie wie jedes Gateway-Ergebnis.</li>
+  <li><b>Eigene Rechte je Schritt.</b> Jeder Schritt behält seinen eigenen Skill, sein Modell und sein Rechteprofil. Kein Worker braucht Zugriff auf alle Systeme der Kette.</li>
+  <li><b>Freigabe in der Kette.</b> Erzeugt ein Schritt einen Entwurf, warten die Schritte danach, bis ein Mensch entscheidet. Freigegeben: Die Kette läuft weiter. Abgelehnt: Die Schritte danach starten nicht, und die Antwort sagt, warum.</li>
+  <li><b>Ein Fehler stoppt nur, was davon abhängt.</b> Ein fehlgeschlagener oder abgewiesener Schritt stoppt die Schritte, die ihn brauchen; unabhängige Schritte laufen weiter. Unbekannte Schrittnamen und Kreise schlagen sichtbar fehl, statt hängen zu bleiben.</li>
+  <li><b>Guard-Markierungen werden vererbt.</b> Hat ein Schritt Inhalte gelesen, die der Guard markiert hat, tragen die Schritte danach die Markierung. Keiner von ihnen darf dann einen <code>act</code>-Befehl ausführen.</li>
+  <li><b>Nichts wartet in einem Thread.</b> Blockierte Jobs sind Zeilen in der Datenbank. Wer einen Job beendet oder über einen Entwurf entscheidet, bringt die Kette weiter, und der Scheduler schaut alle 10 Sekunden nach Entscheidungen, die auf einer anderen Instanz gefallen sind. Der Planer ist frei für die nächste Anfrage, sobald der Plan in der Queue steht.</li>
+  <li><b>Begrenzt.</b> Ein Plan erzeugt höchstens 12 Jobs. Ein längerer Plan wird gekürzt, und Schritte, die auf gekürzte Jobs warten, schlagen fehl.</li>
+</ul>
+<p>Ein Beispiel aus dem Geschäftsalltag: Um das Angebot eines Lieferanten zu prüfen, schlägt ein Schritt den Lieferanten im ERP nach, einer liest die bestehenden Verträge, einer prüft die Anwendungslandschaft und einer die Sicherheitsanforderungen, alle vier parallel. Ein letzter Schritt erhält ihre Ergebnisse und schreibt die Bewertung. Jeder Worker sieht nur sein eigenes System, und eine Anfrage kann so viele Worker starten, wie der Plan braucht.</p>
 
 <h2>5. Ablauf einer Anfrage</h2>
 <ol>
@@ -152,6 +169,7 @@
   <li>Beide sind fertig, und der Orchestrator schreibt eine gemeinsame Antwort. Die Entwürfe warten am Gate.</li>
   <li>Der Mensch gibt die Entwürfe frei oder bearbeitet sie. Erst dann wird etwas versendet.</li>
 </ol>
+<p>Hier sind die beiden Fragen unabhängig, also laufen beide Jobs zugleich. Braucht ein Schritt die Ergebnisse anderer, plant der Orchestrator stattdessen eine Kette (Abschnitt 4.12): Der abhängige Schritt wartet als blockierter Job, startet, sobald seine vorherigen Schritte fertig sind, und die Antwort kommt, wenn die ganze Kette durchgelaufen ist.</p>
 
 <h2>6. Skalierung und Grenzen</h2>
 <p>Arbeitsspeicher und CPU sind selten der Engpass, denn ein Worker wartet die meiste Zeit auf das Modell. In der Praxis greifen die Grenzen in dieser Reihenfolge:</p>
@@ -161,6 +179,7 @@
   <li><b>Kapazität für menschliche Freigaben.</b> Mehr Worker erzeugen mehr Entwürfe.</li>
   <li><b>Der Speicher der Queue.</b> SQLite reicht für Dutzende gleichzeitiger Jobs und eine Instanz; darüber hinaus empfiehlt sich PostgreSQL oder SAP HANA Cloud.</li>
 </ol>
+<p>Warten kostet keinen Thread. Ein Schritt einer Kette, der auf vorherige Schritte oder auf eine Freigabe wartet, ist eine Zeile in der Datenbank, kein schlafender Prozess. <code>/api/ask</code> und <code>/v1/ask</code> warten in der Event-Loop auf Antworten, statt einen Server-Thread zu belegen. So können Tausende Aufrufer gleichzeitig warten.</p>
 <h3>6.1 Mehrere Instanzen</h3>
 <p>Für Last oder Ausfallsicherheit laufen mehrere KORA-Instanzen nebeneinander auf derselben PostgreSQL- oder SAP-HANA-Cloud-Datenbank (<code>KORA_DB_URL</code>). Was nur einmal geschehen darf, entscheidet die Datenbank, nie der Speicher eines Prozesses:</p>
 <ul>
@@ -411,8 +430,14 @@ mapping:
   <li>Die Agent Card ist bewusst öffentlich. Sie nennt Namen und Beschreibungen der Skills, aber keine Rollen, Profile, Gateways oder Modelle.</li>
 </ul>
 
+<h3>10.8 Neu in 1.6: Ketten, mit offenen Kanten</h3>
+<ul>
+  <li><b>Keine Dateianhänge.</b> Eine Kette startet mit einer Frage, noch nicht mit einem Dokument, das in den Chat gelegt wird, etwa dem Angebot eines Lieferanten als PDF.</li>
+  <li><b>Abschließende Zusammenfassung.</b> Der Orchestrator schreibt die Antwort weiterhin aus allen Ergebnissen, auch wenn die Kette mit einem eigenen Bewertungsschritt endet. Das kostet einen zusätzlichen Modellaufruf.</li>
+</ul>
+
 <h2>11. Roadmap</h2>
-<p><b>Erledigt</b> (Versionen 1.0 bis 1.5):</p>
+<p><b>Erledigt</b> (Versionen 1.0 bis 1.6):</p>
 <ul>
   <li>Open-Source-Veröffentlichung mit einer erfundenen Demo-Firma (Shop, Lager, Buchhaltung, Postfach) und Live-Demo im Browser.</li>
   <li>REST-API mit OpenAPI-Beschreibung, MCP-Server und Kommandozeile.</li>
@@ -425,6 +450,8 @@ mapping:
   <li>1.5: MCP-Server und A2A-Agenten als Gateways, KORA als A2A-Server.</li>
   <li>1.5: Connections-Ansicht mit Skill-Bibliothek und Rechte-Matrix.</li>
   <li>1.5: Sicherheitsfixes: Dev-Modus nur auf Loopback, ein freigegebener Entwurf wird genau einmal angewendet, Pfadwerte werden kodiert, <code>/api/status</code> braucht eine Identität, der Gateway-Dienst lauscht standardmäßig auf 127.0.0.1.</li>
+  <li>1.6: Ketten aus Jobs, die auf den Ergebnissen anderer aufbauen, mit eigenen Rechten je Schritt, Warten auf Freigaben und vererbten Guard-Markierungen.</li>
+  <li>1.6: Warten auf Antworten, ohne einen Server-Thread zu belegen; blockierte Schritte sind Zeilen in der Datenbank.</li>
 </ul>
 <p><b>Offen:</b></p>
 <ul>
@@ -434,12 +461,13 @@ mapping:
   <li>Kubernetes-Manifeste und ein Beispiel für Autoscaling.</li>
   <li>Vorfilter des Skill-Katalogs für große Skill-Mengen.</li>
   <li>Refresh-Tokens im Gateway.</li>
+  <li>Dateianhänge im Chat als Eingang für eine Kette.</li>
   <li>Werkzeuge für den Lebenszyklus von Skills: vorschlagen, an aufgezeichneten Fällen testen, hochstufen.</li>
   <li>Ein externer Sicherheitstest.</li>
 </ul>
 
 <h2>12. Glossar</h2>
-<p><b>Job</b>: eine Arbeitseinheit für einen Skill. <b>Worker</b>: ein kurzlebiger Prozess, der einen Job ausführt. <b>Skill</b>: ein Ordner mit Anweisungen und betrieblichen Metadaten. <b>Profil</b>: eine benannte Rechtestufe. <b>Pre-Check</b>: ein deterministischer Befehl, der die anstehende Arbeit zählt. <b>Gate</b>: die Stelle, an der Menschen Handlungen mit Wirkung nach außen freigeben. <b>Guard</b>: die Prüfung jedes Gateway-Ergebnisses auf Text, der die KI manipulieren soll. <b>Gateway-Dienst</b>: der eigene Prozess, der als einziger Zugangsdaten hält. <b>MCP-Gateway</b>: ein MCP-Server, angebunden als Gateway, von dem nur freigegebene Tools mit festgelegter Stufe nutzbar sind. <b>A2A</b>: Agent2Agent, ein offenes Protokoll, über das Agenten verschiedener Hersteller miteinander sprechen; KORA nutzt es als Gateway und als Server. <b>Connections-Ansicht</b>: die Admin-Seite mit Landkarte, Systemen, Skill-Bibliothek und Rechte-Matrix. <b>Instanz</b>: ein laufender KORA-Kern; mehrere Instanzen teilen sich eine Datenbank. <b>Lease</b>: das befristete Recht einer Instanz, den Scheduler zu führen; ohne Erneuerung übernimmt eine andere.</p>
+<p><b>Job</b>: eine Arbeitseinheit für einen Skill. <b>Kette</b>: Jobs eines Plans, bei denen ein Schritt auf die Ergebnisse vorheriger Schritte wartet. <b>Worker</b>: ein kurzlebiger Prozess, der einen Job ausführt. <b>Skill</b>: ein Ordner mit Anweisungen und betrieblichen Metadaten. <b>Profil</b>: eine benannte Rechtestufe. <b>Pre-Check</b>: ein deterministischer Befehl, der die anstehende Arbeit zählt. <b>Gate</b>: die Stelle, an der Menschen Handlungen mit Wirkung nach außen freigeben. <b>Guard</b>: die Prüfung jedes Gateway-Ergebnisses auf Text, der die KI manipulieren soll. <b>Gateway-Dienst</b>: der eigene Prozess, der als einziger Zugangsdaten hält. <b>MCP-Gateway</b>: ein MCP-Server, angebunden als Gateway, von dem nur freigegebene Tools mit festgelegter Stufe nutzbar sind. <b>A2A</b>: Agent2Agent, ein offenes Protokoll, über das Agenten verschiedener Hersteller miteinander sprechen; KORA nutzt es als Gateway und als Server. <b>Connections-Ansicht</b>: die Admin-Seite mit Landkarte, Systemen, Skill-Bibliothek und Rechte-Matrix. <b>Instanz</b>: ein laufender KORA-Kern; mehrere Instanzen teilen sich eine Datenbank. <b>Lease</b>: das befristete Recht einer Instanz, den Scheduler zu führen; ohne Erneuerung übernimmt eine andere.</p>
 </main>
 <footer><div class="wrap"><div>KORA Framework · <a href="/de/">kora-framework.dev</a></div><div>Erstellt von Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/de/impressum.html">Impressum</a> · <a href="/de/datenschutz.html">Datenschutz</a></div></div></footer>
 </body>

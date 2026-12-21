@@ -5,6 +5,7 @@
 Key facts:
 - Problem it solves: one agent per use case leads to copied knowledge, permissions nobody can audit, fixed capacity and the most expensive model for every task.
 - The orchestrator has no data access and no tools. It plans jobs and gathers one answer.
+- Chains (since 1.6): planned jobs carry an id and "after" (ids of jobs whose results they need). Jobs without "after" run in parallel; a dependent job is stored as blocked and starts once those are done, receiving their results as data, scanned by the guard. Every step keeps its own skill, model and rights. A draft holds the steps after it until a human decides; a rejected draft or a failed step stops only the steps that need it. Guard marks are inherited, so later steps may not act. At most 12 jobs per plan. Nothing waits in a thread: blocked jobs are database rows, and /api/ask and /v1/ask wait in the event loop.
 - Skills: SKILL.md (Agent Skills format) plus model, permission (read, draft, act), gateways, precheck, knowledge.
 - Roles: roles.yaml maps directory groups (Entra ID, SAP Cloud Identity Services, Okta, Keycloak, GRC) to KORA roles; roles bundle skills, add a data scope and an approver flag.
 - Admission happens before a job is queued; refused requests never start a worker.
@@ -15,14 +16,14 @@ Key facts:
 - Front ends: REST API /v1 with OpenAPI and API keys for systems that can only call an API (on-behalf-of for trusted systems), MCP server (tools ask, answer, status), A2A server for agents of other vendors (agent card at /.well-known/agent-card.json, JSON-RPC at /a2a; callers sign in like any front end and can ask, never approve), CLI, live monitor.
 - Databases: SQLite for one instance; PostgreSQL or SAP HANA Cloud (KORA_DB_URL) for several instances. Job claims, per-model ceilings, bounded planners and the scheduler lease are decided in the database. HANA is so far tested with a simulated driver only.
 - Connections view (/connections, admins; GET /v1/admin/connections): map of entry points, KORA and systems with health; per-system calls, drafts, approvals, errors, guard hits and credential names (never values); skill library with what each skill may do per system and who may use it; rights matrix skill x system; models and live instances.
-- Current version: 1.5.0, released 2026-12-21.
+- Current version: 1.6.0, released 2026-12-21.
 - Demo company: Totally Rad Trading Co., a fictional 1996 retailer, with warehouse, shop, books, mailbox and purchasing.
 - Quick start: git clone https://github.com/Christian-Grube/kora-framework && cd kora-framework && cp .env.example .env && docker compose up --build
 
 ## Docs
 - [Overview](https://kora-framework.dev/): what KORA is and why
 - [Get started](https://kora-framework.dev/getting-started.html): install, project layout, gateways (incl. MCP and A2A), skills, roles, single sign-on, MCP and A2A front ends, several instances, pilot
-- [Concept](https://kora-framework.dev/concept.html): architecture, lifecycle, identity and access (section 9), SAP via BTP (9.7), scaling and several instances, deployment, known limits (section 10)
+- [Concept](https://kora-framework.dev/concept.html): architecture, chains (4.12), lifecycle, identity and access (section 9), SAP via BTP (9.7), scaling and several instances, deployment, known limits (section 10)
 - [Feasibility check](https://kora-framework.dev/feasibility-check.html): nine capabilities, governance questions, pilot plan, prompt for internal AI assistants
 - [Concept PDF](https://kora-framework.dev/kora-concept.pdf)
 - [German version](https://kora-framework.dev/de/)
@@ -32,6 +33,7 @@ Key facts:
 - [README](https://github.com/Christian-Grube/kora-framework/blob/main/README.md)
 - [README: MCP servers as gateways](https://github.com/Christian-Grube/kora-framework/blob/main/README.md#mcp-servers-as-gateways)
 - [README: A2A, agents of other vendors](https://github.com/Christian-Grube/kora-framework/blob/main/README.md#a2a-agents-of-other-vendors)
+- [README: chains, one step builds on another](https://github.com/Christian-Grube/kora-framework/blob/main/README.md#chains-one-step-builds-on-another)
 - [README: connections view and skill library](https://github.com/Christian-Grube/kora-framework/blob/main/README.md#connections-view-and-skill-library)
 - [README: databases and several instances](https://github.com/Christian-Grube/kora-framework/blob/main/README.md#databases-and-several-instances)
 - [AGENTS.md](https://github.com/Christian-Grube/kora-framework/blob/main/AGENTS.md): map of the code and rules for AI coding agents

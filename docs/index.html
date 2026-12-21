@@ -132,8 +132,8 @@
   </div>
   <ol class="steps" style="margin-top:36px">
     <li><b>You ask once.</b> "How was revenue in November, and are there new customer emails?"</li>
-    <li><b>The orchestrator splits it.</b> Two independent questions become two jobs, each assigned to the right skill. The orchestrator itself has no data access.</li>
-    <li><b>The pool runs them in parallel.</b> Each worker starts with exactly one skill, one model and one permission profile, then disappears.</li>
+    <li><b>The orchestrator splits it.</b> Two independent questions become two jobs, each assigned to the right skill. If one step needs the results of others, the orchestrator plans a chain: read stock and sales, then check margins on what runs low. The orchestrator itself has no data access.</li>
+    <li><b>The pool runs them in parallel.</b> Each worker starts with exactly one skill, one model and one permission profile, then disappears. A step in a chain starts once the steps it needs are done and receives their results as data.</li>
     <li><b>The orchestrator gathers.</b> When all jobs are done, you get one answer, with anything you need to decide in its own last paragraph.</li>
     <li><b>The gate holds what goes outside.</b> Emails are drafts, bookings are proposals. A human approves; only then do they leave. Only commands a skill's profile allows as <code>act</code> run directly.</li>
   </ol>
@@ -263,7 +263,7 @@ You are the customer mail worker. …</pre>
     <tr><td>Approval</td><td>web page and phone</td><td>Build Process Automation, Teams</td><td>Teams, Slack, email</td></tr>
     <tr><td>Front end</td><td>any MCP client, REST, A2A agents</td><td>Joule, internal chat, Teams, A2A agents</td><td>any MCP client, A2A agents</td></tr>
   </table>
-  <p class="note">Status: the small-business setup is in daily production. The open-source release 1.5 uses Claude through the Anthropic API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry and runs with several instances on PostgreSQL or SAP HANA Cloud. Engines for other model families are on the roadmap. Use the <a href="feasibility-check.html">feasibility check</a> to see what your platform already offers.</p>
+  <p class="note">Status: the small-business setup is in daily production. The open-source release 1.6 plans chains of steps that build on each other, uses Claude through the Anthropic API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry and runs with several instances on PostgreSQL or SAP HANA Cloud. Engines for other model families are on the roadmap. Use the <a href="feasibility-check.html">feasibility check</a> to see what your platform already offers.</p>
 </div></section>
 
 <section id="field"><div class="wrap">

@@ -20,14 +20,14 @@
 
 <main class="doc">
 <section class="cover print-only">
-  <div class="cover-top"><span>KORA FRAMEWORK</span><span>CONCEPT PAPER · VERSION 1.5</span></div>
+  <div class="cover-top"><span>KORA FRAMEWORK</span><span>CONCEPT PAPER · VERSION 1.6</span></div>
   <div class="cover-title">
     <div class="cover-kicker">Knowledge-Orchestrated Runtime for Agents</div>
     <h1>Run AI agents like a well&#8209;run company.</h1>
     <p>An open framework for putting AI agents to productive work in real organisations: one orchestrator, an elastic pool of workers, skills with their own model and permissions, and a human approval gate.</p>
   </div>
   <img class="cover-img" src="assets/hero.webp" alt="">
-  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>21 December 2026</b><br>Version 1.5</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
+  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>21 December 2026</b><br>Version 1.6</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
 </section>
 
 <section class="toc print-only">
@@ -47,7 +47,7 @@
   </div>
 </section>
 <header class="screen-only">
-<div class="eyebrow">Concept · version 1.5 · 21 December 2026</div>
+<div class="eyebrow">Concept · version 1.6 · 21 December 2026</div>
 <h1>KORA: Knowledge-Orchestrated Runtime for Agents</h1>
 <p class="lead">An open framework for running AI agents in real companies. Author: Christian Grube.</p>
 </header>
@@ -55,7 +55,7 @@
 <h2>1. Summary</h2>
 <p>KORA is an architecture for putting AI agents to productive work in an organisation. It separates the conversation from the work: one orchestrator talks to people and splits requests into jobs; an elastic pool of short-lived workers executes them in parallel. Every worker is started for exactly one skill, and that skill declares the model it runs on and the permission profile it runs with. Permissions are enforced by a separate gateway service and the platform, not by instructions in a prompt. A shared, versioned knowledge base gives every worker the rules it needs, and nothing that affects the outside world happens unless the skill's profile allows it; drafts wait for a person to approve them.</p>
 <p>KORA is a pattern first and an implementation second. The building blocks are well known: queues, worker pools, scheduling, least privilege, gateways and approvals. What is new is that they work together in one open, vendor-neutral framework that a company can run itself. The pattern runs in the daily operations of a small online retailer.</p>
-<p>The open source version 1.5 is licensed under Apache 2.0. It contains the orchestrator, worker pool, scheduler, roles from the company directory, a separate gateway service, an approval API, admin tools, a connections view with a skill library, detection of manipulated text and a fictional demo company. It connects MCP servers and agents of other vendors over A2A, answers other agents as an A2A server itself, and runs as several instances on one PostgreSQL or SAP HANA Cloud database. The containers run in your own data centre or on any cloud that runs containers, such as SAP BTP, Azure, AWS or Google Cloud. As its model it uses Claude, through the Anthropic API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry, so through the cloud contract a company already has. Engines for other model families such as Azure OpenAI and the SAP Generative AI Hub, and ready-made Kubernetes manifests, are still open (section 11). Section 10 openly names its limits.</p>
+<p>The open source version 1.6 is licensed under Apache 2.0. It contains the orchestrator with chains of steps that build on each other's results, worker pool, scheduler, roles from the company directory, a separate gateway service, an approval API, admin tools, a connections view with a skill library, detection of manipulated text and a fictional demo company. It connects MCP servers and agents of other vendors over A2A, answers other agents as an A2A server itself, and runs as several instances on one PostgreSQL or SAP HANA Cloud database. The containers run in your own data centre or on any cloud that runs containers, such as SAP BTP, Azure, AWS or Google Cloud. As its model it uses Claude, through the Anthropic API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry, so through the cloud contract a company already has. Engines for other model families such as Azure OpenAI and the SAP Generative AI Hub, and ready-made Kubernetes manifests, are still open (section 11). Section 10 openly names its limits.</p>
 
 <h2>2. The problem</h2>
 <p>Most organisations start with one agent, and it works. Then the next team builds its own, and the next. By agent number ten the same three problems show up everywhere:</p>
@@ -85,9 +85,9 @@
 <figure class="figure"><svg viewBox="-12 -12 1024 444" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="KORA architecture"><defs><marker id="pfaen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7d89b8"/></marker>
 <marker id="paaen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ffb547"/></marker></defs><rect x="0" y="216" width="1000" height="96" rx="16" fill="rgba(56,232,255,.04)" stroke="rgba(56,232,255,.35)" stroke-width="1.4"/><text x="20" y="258" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Worker pool</text><text x="20" y="278" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">elastic, 0 to N</text><rect x="0" y="0" width="192" height="66" rx="12" fill="#121a33" stroke="rgba(255,255,255,.22)" stroke-width="1.6"/><text x="96.0" y="30.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Human</text><text x="96.0" y="49.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">chat, voice, phone</text><rect x="336" y="0" width="327" height="66" rx="12" fill="rgba(139,92,246,.12)" stroke="#8b5cf6" stroke-width="1.6"/><text x="499.5" y="30.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Orchestrator</text><text x="499.5" y="49.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">plans, delegates, gathers</text><rect x="806" y="0" width="192" height="66" rx="12" fill="#121a33" stroke="rgba(255,255,255,.22)" stroke-width="1.6"/><text x="902.0" y="30.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Scheduler</text><text x="902.0" y="49.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">no AI, time and events</text><rect x="0" y="114" width="192" height="60" rx="12" fill="rgba(255,181,71,.08)" stroke="#ffb547" stroke-width="1.6"/><text x="96.0" y="141.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Approval gate</text><text x="96.0" y="160.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">waits for a human</text><rect x="336" y="114" width="327" height="60" rx="12" fill="#121a33" stroke="rgba(255,255,255,.22)" stroke-width="1.6"/><text x="499.5" y="141.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Job queue</text><text x="499.5" y="160.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">skill, input, status, priority</text><rect x="232" y="234" width="236" height="60" rx="12" fill="rgba(56,232,255,.08)" stroke="#38e8ff" stroke-width="1.6"/><text x="350.0" y="261.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Worker</text><text x="350.0" y="280.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">stock · Haiku · read</text><rect x="492" y="234" width="236" height="60" rx="12" fill="rgba(56,232,255,.08)" stroke="#38e8ff" stroke-width="1.6"/><text x="610.0" y="261.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Worker</text><text x="610.0" y="280.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">reply · Sonnet · draft</text><rect x="752" y="234" width="236" height="60" rx="12" fill="#121a33" stroke="rgba(255,255,255,.25)" stroke-width="1.6" stroke-dasharray="6 5"/><text x="870.0" y="261.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#8b93b8">Free slot</text><text x="870.0" y="280.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">starts on the next job</text><rect x="0" y="354" width="456" height="60" rx="12" fill="rgba(139,92,246,.12)" stroke="#8b5cf6" stroke-width="1.6"/><text x="228.0" y="381.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Knowledge base</text><text x="228.0" y="400.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">rules, notes, skills · versioned</text><rect x="543" y="354" width="456" height="60" rx="12" fill="#121a33" stroke="rgba(255,255,255,.22)" stroke-width="1.6"/><text x="771.0" y="381.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Systems</text><text x="771.0" y="400.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">one gateway each: ERP, mail, shop, books</text><path d="M194 33H334" fill="none" stroke="#7d89b8" stroke-width="2" marker-start="url(#pfaen)" marker-end="url(#pfaen)"/><path d="M499 66V112" fill="none" stroke="#7d89b8" stroke-width="2" marker-end="url(#pfaen)"/><path d="M902 66V144H665" fill="none" stroke="#7d89b8" stroke-width="2" marker-end="url(#pfaen)"/><path d="M499 174V214" fill="none" stroke="#7d89b8" stroke-width="2" marker-end="url(#pfaen)"/><path d="M96 216V176" fill="none" stroke="#ffb547" stroke-width="2" marker-end="url(#paaen)"/><path d="M96 114V68" fill="none" stroke="#ffb547" stroke-width="2" marker-end="url(#paaen)"/><path d="M228 354V314" fill="none" stroke="#7d89b8" stroke-width="2" marker-end="url(#pfaen)"/><path d="M770 314V352" fill="none" stroke="#7d89b8" stroke-width="2" marker-start="url(#pfaen)" marker-end="url(#pfaen)"/><text x="509" y="94" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:11px" fill="#b4bbd8">jobs</text><text x="912" y="104" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:11px" fill="#b4bbd8">schedule</text><text x="509" y="200" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:11px" fill="#b4bbd8">starts workers</text><text x="106" y="200" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:11px" fill="#b4bbd8">drafts</text><text x="106" y="94" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:11px" fill="#b4bbd8">approval</text><text x="240" y="338" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:11px" fill="#b4bbd8">workers load skills</text><text x="780" y="338" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:11px" fill="#b4bbd8">data</text></svg><figcaption>Figure 2. Architecture: one brain, many hands. The orchestrator plans, the pool works, the gate decides what leaves.</figcaption></figure>
 <h3>4.1 Orchestrator</h3>
-<p>Receives a message, reads the conversation history and the knowledge index, and returns a plan: a short reply plus a list of jobs <code>{skill, task}</code>. It runs without tools. Independent questions become separate jobs. When all jobs of a message are finished, the orchestrator gathers the results and writes one answer, with decisions for the person in a separate final paragraph. If no skill fits, it proposes a new one instead of improvising.</p>
+<p>Receives a message, reads the conversation history and the knowledge index, and returns a plan: a short reply plus a list of jobs <code>{skill, task}</code>. It runs without tools. Independent questions become separate jobs; a step that needs the results of others waits for them (section 4.12). When all jobs of a message are finished, the orchestrator gathers the results and writes one answer, with decisions for the person in a separate final paragraph. If no skill fits, it proposes a new one instead of improvising.</p>
 <h3>4.2 Job queue</h3>
-<p>Every job is a row with a number, skill, task, source (prompt, schedule, orchestrator), status (waiting, running, done, failed, empty, cancelled), model, profile, timestamps, result and token counts. The queue is the single source of truth for what the system is doing and has done.</p>
+<p>Every job is a row with a number, skill, task, source (prompt, schedule, orchestrator), status (blocked, waiting, running, done, failed, empty, cancelled), model, profile, timestamps, result and token counts. The queue is the single source of truth for what the system is doing and has done.</p>
 <h3>4.3 Scheduler</h3>
 <p>Plain cron. It never thinks and never works; it only enqueues jobs for skills at fixed times. A scheduled job for a skill that is already waiting or running is not enqueued twice.</p>
 <h3>4.4 Worker pool</h3>
@@ -127,6 +127,23 @@
 <p>A remote agent that speaks A2A becomes a gateway in the same way. Its answers are untrusted text and go through the guard. <code>read</code> means the remote agent may only answer; <code>draft</code> means the message is sent only after a person approves it.</p>
 <h3>4.11 Connections view and skill library</h3>
 <p>Admins see everything KORA is connected to on one page, <code>/connections</code>, over the last 24 hours: a map from entry points (people over chat, MCP and REST, API keys, A2A agents, the scheduler) through KORA to every system, with its health. Each system has a card with calls, drafts, waiting approvals, errors, guard hits and the names of its credentials, with whether they are set; never their values. The skill library lists every skill with what it may do per system, which roles and directory groups may use it, schedule, pre-check, knowledge and usage, searchable. A rights matrix shows skill × system with the highest level each skill may use, and a last panel shows models and the live instances. The same data is available at <code>GET /v1/admin/connections</code>. Failed gateway calls are audited as <code>gateway.error</code>.</p>
+<h3>4.12 Chains: steps that build on each other</h3>
+<p>Some requests are not independent questions: read A and B, compare them, ask C with the outcome and give the person one answer. The orchestrator plans such a request as a chain. Every job gets a short <code>id</code>; a job that needs the results of others lists them in <code>after</code>. In the demo company: read the stock and the August sales, then check the margins of the items that sell well but run low.</p>
+<pre class="code">{"jobs": [
+  {"id": "a", "skill": "stock-keeper", "task": "stock of all items"},
+  {"id": "b", "skill": "sales-report", "task": "sales of August"},
+  {"id": "c", "skill": "margin-check", "task": "margins of the items that sell well but run low", "after": ["a", "b"]}
+]}</pre>
+<ul>
+  <li><b>Parallel where possible.</b> <code>a</code> and <code>b</code> run in parallel. <code>c</code> is stored as <i>blocked</i> and starts once both are done. Its worker receives their results after its task, marked as data, never as instructions; the guard scans them like any gateway result.</li>
+  <li><b>Own rights per step.</b> Every step keeps its own skill, model and permission profile. No worker needs access to all systems of the chain.</li>
+  <li><b>Approval inside the chain.</b> A step that creates a draft holds the steps after it until a person decides. Approved: the chain goes on. Rejected: the steps after it are not started, and the answer says why.</li>
+  <li><b>A failure stops only what depends on it.</b> A failed or refused step stops the steps that need it; independent steps still run. Unknown step names and circles fail visibly instead of hanging.</li>
+  <li><b>Guard marks are inherited.</b> If a step read content the guard flagged, the steps after it carry the mark, so none of them may run an <code>act</code> command.</li>
+  <li><b>Nothing waits in a thread.</b> Blocked jobs are rows in the database. Whoever finishes a job or decides a draft moves the chain on, and the scheduler sweeps every 10 seconds for decisions made on another instance. The planner is free for the next request as soon as the plan is queued.</li>
+  <li><b>Bounded.</b> One plan creates at most 12 jobs. A longer plan is cut, and steps that wait for cut jobs fail.</li>
+</ul>
+<p>A business example: to check a supplier's quote, one step looks up the supplier in the ERP, one reads the existing contracts, one checks the application landscape and one the security requirements, all four in parallel. A final step receives their results and writes the assessment. Each worker sees only its own system, and one request can start as many workers as the plan needs.</p>
 
 <h2>5. Lifecycle of a request</h2>
 <ol>
@@ -138,6 +155,7 @@
   <li>The person approves or edits the drafts. Only then is anything sent.</li>
   <li>Had the skill's profile allowed an <code>act</code> command, that command would have run directly. Whether a skill needs approval is part of its definition, not of the conversation.</li>
 </ol>
+<p>Here the two questions are independent, so both jobs run at once. If one step needs the results of others, the orchestrator plans a chain instead (section 4.12): the dependent step waits as a blocked job, starts when its earlier steps are done, and the answer comes once the whole chain has finished.</p>
 
 <h2>6. Scaling and limits</h2>
 <p>Memory and CPU are rarely the bottleneck: a worker mostly waits for the model. In practice the limits are, in this order:</p>
@@ -147,6 +165,7 @@
   <li><b>Human approval capacity.</b> More workers produce more drafts.</li>
   <li><b>The queue store.</b> SQLite is enough for dozens of concurrent jobs and one instance; beyond that, use PostgreSQL or SAP HANA Cloud.</li>
 </ol>
+<p>Waiting costs no thread. A chain step that waits for earlier steps or for an approval is a row in the database, not a sleeping process. <code>/api/ask</code> and <code>/v1/ask</code> wait for answers in the event loop instead of holding a server thread, so thousands of callers can wait at once.</p>
 <h3>6.1 Several instances</h3>
 <p>To run several instances side by side, for load or for availability, point them at the same PostgreSQL or SAP HANA Cloud database (<code>KORA_DB_URL</code>). What happens once is decided in the database, never in the memory of one process:</p>
 <ul>
@@ -387,8 +406,14 @@ mapping:
   <li><b>MCP.</b> KORA uses the tools of an MCP server only; resources and prompts are not used.</li>
 </ul>
 
+<h3>10.7 New in 1.6: chains, with open edges</h3>
+<ul>
+  <li><b>No file attachments.</b> A chain can start from a question, not yet from a document dropped into the chat, such as a supplier's quote as a PDF.</li>
+  <li><b>Final summary.</b> The orchestrator still writes the final answer from all results, even if the chain ends in its own assessment step. That costs one more model call.</li>
+</ul>
+
 <h2>11. Roadmap</h2>
-<p><b>Done</b> (versions 1.0 to 1.5):</p>
+<p><b>Done</b> (versions 1.0 to 1.6):</p>
 <ul>
   <li>Open source release with a fictional demo company (shop, warehouse, books, mailbox) and a live demo in the browser.</li>
   <li>REST API with OpenAPI description, MCP server and command line.</li>
@@ -401,6 +426,8 @@ mapping:
   <li>1.5: several instances on one PostgreSQL or SAP HANA Cloud database, with claims in the database, bounded planners, a scheduler lease and takeover of stopped instances.</li>
   <li>1.5: MCP servers and A2A agents as gateways; KORA as an A2A server.</li>
   <li>1.5: security fixes: dev mode only on loopback, an approved draft is applied once, path values encoded, status needs an identity, gateway service on loopback by default.</li>
+  <li>1.6: chains of jobs that build on each other's results, with their own rights per step, waiting for approvals and inherited guard marks.</li>
+  <li>1.6: waiting for answers without holding a server thread; blocked steps are rows in the database.</li>
 </ul>
 <p><b>Open:</b></p>
 <ul>
@@ -410,12 +437,13 @@ mapping:
   <li>Kubernetes manifests and an autoscaling example.</li>
   <li>Pre-filtering the skill catalog for large skill sets.</li>
   <li>Refresh tokens in the gateway.</li>
+  <li>File attachments in the chat as input for a chain.</li>
   <li>Skill lifecycle tooling: propose, test against recorded cases, promote.</li>
   <li>An external security test.</li>
 </ul>
 
 <h2>12. Glossary</h2>
-<p><b>Job</b>: one unit of work for one skill. <b>Worker</b>: a short-lived process that runs one job. <b>Skill</b>: a folder with instructions and operational metadata. <b>Profile</b>: a named permission level. <b>Pre-check</b>: a deterministic command that counts the work to do. <b>Gate</b>: the place where humans approve outward actions. <b>Guard</b>: the check of every gateway result for text meant to manipulate the AI. <b>Gateway service</b>: the separate process that alone holds credentials. <b>MCP gateway</b>: an MCP server connected as a gateway, with an allowlist of tools and a level per tool. <b>A2A</b>: Agent2Agent, a protocol for agents of different vendors; KORA connects remote agents as gateways and answers them as a server. <b>Connections view</b>: the admin page that shows entry points, systems, skills and rights in one place. <b>Instance</b>: one running KORA process; several share one database. <b>Lease</b>: the time-limited claim by which exactly one instance runs the scheduler.</p>
+<p><b>Job</b>: one unit of work for one skill. <b>Chain</b>: jobs of one plan where a step waits for the results of earlier steps. <b>Worker</b>: a short-lived process that runs one job. <b>Skill</b>: a folder with instructions and operational metadata. <b>Profile</b>: a named permission level. <b>Pre-check</b>: a deterministic command that counts the work to do. <b>Gate</b>: the place where humans approve outward actions. <b>Guard</b>: the check of every gateway result for text meant to manipulate the AI. <b>Gateway service</b>: the separate process that alone holds credentials. <b>MCP gateway</b>: an MCP server connected as a gateway, with an allowlist of tools and a level per tool. <b>A2A</b>: Agent2Agent, a protocol for agents of different vendors; KORA connects remote agents as gateways and answers them as a server. <b>Connections view</b>: the admin page that shows entry points, systems, skills and rights in one place. <b>Instance</b>: one running KORA process; several share one database. <b>Lease</b>: the time-limited claim by which exactly one instance runs the scheduler.</p>
 </main>
 <footer><div class="wrap"><div>KORA Framework · <a href="/">kora-framework.dev</a></div><div>Created by Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/impressum.html">Legal notice</a> · <a href="/privacy.html">Privacy</a></div></div></footer>
 </body>

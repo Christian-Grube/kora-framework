@@ -132,8 +132,8 @@
   </div>
   <ol class="steps" style="margin-top:36px">
     <li><b>Sie fragen einmal.</b> „Wie war der Umsatz im November, und gibt es neue Kundenmails?“</li>
-    <li><b>Der Orchestrator zerlegt die Anfrage.</b> Aus zwei unabhängigen Fragen werden zwei Jobs, jeder dem passenden Skill zugeordnet. Der Orchestrator selbst hat keinen Datenzugriff.</li>
-    <li><b>Der Pool arbeitet parallel.</b> Jeder Worker startet mit genau einem Skill, einem Modell und einem Rechteprofil und verschwindet danach wieder.</li>
+    <li><b>Der Orchestrator zerlegt die Anfrage.</b> Aus zwei unabhängigen Fragen werden zwei Jobs, jeder dem passenden Skill zugeordnet. Braucht ein Schritt die Ergebnisse anderer, plant der Orchestrator eine Kette: Bestand und Umsatz lesen, dann die Marge der knappen Artikel prüfen. Der Orchestrator selbst hat keinen Datenzugriff.</li>
+    <li><b>Der Pool arbeitet parallel.</b> Jeder Worker startet mit genau einem Skill, einem Modell und einem Rechteprofil und verschwindet danach wieder. Ein Schritt in einer Kette startet, sobald die Schritte fertig sind, die er braucht, und erhält deren Ergebnisse als Daten.</li>
     <li><b>Der Orchestrator fasst zusammen.</b> Sind alle Jobs erledigt, erhalten Sie eine einzige Antwort. Was Sie entscheiden müssen, steht gesammelt im letzten Absatz.</li>
     <li><b>Das Gate hält Entwürfe zurück.</b> E-Mails sind Entwürfe, Buchungen sind Vorschläge. Sie gehen erst hinaus, wenn ein Mensch freigibt. Direkt handeln darf ein Skill nur, wo sein Profil es erlaubt.</li>
   </ol>
@@ -264,7 +264,7 @@ Du bist der Worker für Kundenmails. …</pre>
     <tr><td>Freigabe</td><td>Webseite und Handy</td><td>Build Process Automation, Teams</td><td>Teams, Slack, E-Mail</td></tr>
     <tr><td>Frontend</td><td>beliebiger MCP-Client</td><td>Joule, interner Chat, Teams</td><td>beliebiger MCP-Client</td></tr>
   </table>
-  <p class="note">Stand: Die Variante für Kleinunternehmen ist täglich im Produktivbetrieb. Die Open-Source-Fassung 1.5 nutzt Claude über die Anthropic API, Amazon Bedrock, Google Cloud Vertex AI oder Microsoft Foundry und läuft mit mehreren Instanzen auf PostgreSQL oder SAP HANA Cloud. Engines für andere Modellfamilien stehen auf der Roadmap. Mit dem <a href="feasibility-check.html">Machbarkeitscheck</a> sehen Sie, was Ihre Plattform bereits mitbringt.</p>
+  <p class="note">Stand: Die Variante für Kleinunternehmen ist täglich im Produktivbetrieb. Die Open-Source-Fassung 1.6 plant Ketten aus Schritten, die aufeinander aufbauen, nutzt Claude über die Anthropic API, Amazon Bedrock, Google Cloud Vertex AI oder Microsoft Foundry und läuft mit mehreren Instanzen auf PostgreSQL oder SAP HANA Cloud. Engines für andere Modellfamilien stehen auf der Roadmap. Mit dem <a href="feasibility-check.html">Machbarkeitscheck</a> sehen Sie, was Ihre Plattform bereits mitbringt.</p>
 </div></section>
 
 <section id="field"><div class="wrap">
@@ -277,7 +277,7 @@ Du bist der Worker für Kundenmails. …</pre>
 <section id="start"><div class="wrap">
   <div class="eyebrow">Mitmachen</div>
   <h2>Open Source, in einer frühen Phase und offen für Praktiker.</h2>
-  <p class="lead">Konzept, Code und Demo-Unternehmen liegen auf GitHub unter der Apache-2.0-Lizenz. Aktuell ist Version 1.5 vom 21. Dezember 2026. Die Demo läuft in fünf Minuten, mit der Offline-Engine sogar ohne API-Schlüssel. Wenn Sie Agenten in einer echten Organisation betreiben, ist Ihre Erfahrung der wertvollste Beitrag.</p>
+  <p class="lead">Konzept, Code und Demo-Unternehmen liegen auf GitHub unter der Apache-2.0-Lizenz. Aktuell ist Version 1.6 vom 21. Dezember 2026. Die Demo läuft in fünf Minuten, mit der Offline-Engine sogar ohne API-Schlüssel. Wenn Sie Agenten in einer echten Organisation betreiben, ist Ihre Erfahrung der wertvollste Beitrag.</p>
   <pre class="code" style="margin-top:20px">git clone https://github.com/Christian-Grube/kora-framework
 cd kora-framework &amp;&amp; cp .env.example .env
 docker compose up --build     # http://localhost:8080</pre><p style="display:none"></p>

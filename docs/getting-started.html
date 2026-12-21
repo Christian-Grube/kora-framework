@@ -117,6 +117,7 @@ precheck: null              # e.g. mailbox.inbox.count: 0 means no AI call at al
 ---
 Report revenue and orders for the requested month. Name the top three products.</pre>
 <p>Start with read-only skills. Add <code>draft</code> skills once people trust the answers. Whether a skill needs approval is decided here, per skill: <code>draft</code> commands wait at the approval gate, <code>act</code> commands run directly only where the skill's <code>permission</code> allows it. The gateway enforces this.</p>
+<p>Keep each skill small, with one system and one job. You do not wire skills together yourself: if a request needs the results of one skill in the next, the orchestrator plans a chain, and every step runs with its own skill, model and rights (see <a href="concept.html">concept, section 4.12</a>).</p>
 
 <h2>5. Map your groups to roles</h2>
 <pre class="code">roles:
