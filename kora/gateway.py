@@ -14,7 +14,7 @@ Two ways to run gateways:
           checks it and enforces the skill's commands and levels a second time. See gateway_server.py.
 """
 from __future__ import annotations
-import hashlib, hmac, importlib.util, inspect, json, os, sys, threading, time
+import contextvars, hashlib, hmac, importlib.util, inspect, json, os, sys, threading, time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
@@ -172,17 +172,35 @@ def local_gateways() -> dict[str, dict]:
     return out
 
 
-def run_local(claims: dict, full: str, args: dict, store=None) -> Any:
+# The sign-in token of the person a command runs for, for gateways that sign in as that person (principal
+# propagation). Set only around one command, never stored in the context, a payload, the audit or a ticket.
+ASSERTION: contextvars.ContextVar[str | None] = contextvars.ContextVar("kora_assertion", default=None)
+
+
+def current_assertion() -> str | None:
+    return ASSERTION.get()
+
+
+def run_local(claims: dict, full: str, args: dict, store=None, assertion: str | None = None) -> Any:
     """Execute one command in this process. Used by the local backend and by the gateway service."""
     gw, cmd = find(full)
     ctx = Context(job=claims["job"], user=claims["user"], roles=claims.get("roles", []), scope=claims.get("scope", {}),
                   skill=claims["skill"], store=store)
-    return cmd.fn(ctx, **args)
+    token = ASSERTION.set(assertion)
+    try:
+        return cmd.fn(ctx, **args)
+    finally:
+        ASSERTION.reset(token)
 
 
-def apply_local(full: str, payload: dict) -> Any:
+def apply_local(full: str, payload: dict, assertion: str | None = None) -> Any:
+    """Carry out an approved draft. The assertion is the approver's sign-in: an approved draft runs as the approver."""
     gw, cmd = find(full)
-    return cmd.apply(payload) if cmd.apply else {"note": "approved, nothing to apply"}
+    token = ASSERTION.set(assertion)
+    try:
+        return cmd.apply(payload) if cmd.apply else {"note": "approved, nothing to apply"}
+    finally:
+        ASSERTION.reset(token)
 
 
 class LocalBackend:
@@ -194,11 +212,11 @@ class LocalBackend:
     def gateways(self) -> dict:
         return local_gateways()
 
-    def call(self, claims: dict, full: str, args: dict, store=None) -> Any:
-        return run_local(claims, full, args, store)
+    def call(self, claims: dict, full: str, args: dict, store=None, assertion: str | None = None) -> Any:
+        return run_local(claims, full, args, store, assertion)
 
-    def apply(self, full: str, payload: dict, approval: int, by: str) -> Any:
-        return apply_local(full, payload)
+    def apply(self, full: str, payload: dict, approval: int, by: str, assertion: str | None = None) -> Any:
+        return apply_local(full, payload, assertion)
 
 
 class RemoteBackend:
@@ -243,15 +261,25 @@ class RemoteBackend:
         r.raise_for_status()
         return r.json()
 
-    def call(self, claims: dict, full: str, args: dict, store=None) -> Any:
+    # The person's sign-in token travels next to the ticket, not inside it: the ticket carries only its hash,
+    # so the gateway service can tell it belongs to this ticket, and the token never sits in a signed blob.
+    def call(self, claims: dict, full: str, args: dict, store=None, assertion: str | None = None) -> Any:
         from .ticket import sign
-        t = sign({**claims, "kind": "job"}, self.secret, self.ttl)
-        return self._post("/v1/call", {"ticket": t, "command": full, "args": args})["result"]
+        extra = {"assertion_sha256": assertion_hash(assertion)} if assertion else {}
+        t = sign({**claims, **extra, "kind": "job"}, self.secret, self.ttl)
+        body = {"ticket": t, "command": full, "args": args, **({"assertion": assertion} if assertion else {})}
+        return self._post("/v1/call", body)["result"]
 
-    def apply(self, full: str, payload: dict, approval: int, by: str) -> Any:
+    def apply(self, full: str, payload: dict, approval: int, by: str, assertion: str | None = None) -> Any:
         from .ticket import sign
-        t = sign({"kind": "apply", "command": full, "payload": payload, "approval": approval, "by": by}, self.secret, 60)
-        return self._post("/v1/apply", {"ticket": t})["result"]
+        extra = {"assertion_sha256": assertion_hash(assertion)} if assertion else {}
+        t = sign({"kind": "apply", "command": full, "payload": payload, "approval": approval, "by": by, **extra},
+                 self.secret, 60)
+        return self._post("/v1/apply", {"ticket": t, **({"assertion": assertion} if assertion else {})})["result"]
+
+
+def assertion_hash(assertion: str) -> str:
+    return hashlib.sha256(assertion.encode()).hexdigest()
 
 
 BACKEND: LocalBackend | RemoteBackend = LocalBackend()
@@ -304,8 +332,9 @@ def invoke(store, skills: dict, job_id: int, full: str, args: dict | None = None
     claims = {"job": job_id, "user": job["user"], "roles": job["roles"], "scope": job["scope"], "skill": skill.name,
               "commands": skill.gateway_commands + ([skill.precheck] if skill.precheck else []),
               "levels": [lv for lv in LEVELS if skill.allows(lv)]}
+    assertion = store.assertion(job["turn"]) if job.get("turn") and hasattr(store, "assertion") else None
     try:
-        result = BACKEND.call(claims, full, clean, store)
+        result = BACKEND.call(claims, full, clean, store, **({"assertion": assertion} if assertion else {}))
     except Exception as e:
         store.audit(user=job["user"], job=job_id, skill=skill.name, kind="gateway.error", command=full,
                     level=spec["level"], error=_short_error(e), backend=BACKEND.kind)
@@ -375,7 +404,7 @@ def approval_view(a: dict) -> dict:
 
 
 def decide(store, aid: int, decided_by: str, decision: str, note: str | None = None, *,
-           self_approval: bool = False, via: str | None = None) -> dict:
+           self_approval: bool = False, via: str | None = None, assertion: str | None = None) -> dict:
     """The one place where a human decision on a draft is carried out. approve runs the gateway's
     apply function, reject only records the reason. Both are audited and announced by webhook."""
     if decision not in ("approve", "reject"):
@@ -398,7 +427,8 @@ def decide(store, aid: int, decided_by: str, decision: str, note: str | None = N
                              (decided_by, time.time(), aid)):
             raise GatewayError(f"approval {aid} is not pending")
         try:
-            result = BACKEND.apply(f"{a['gateway']}.{a['command']}", {**a["payload"], "approved_by": decided_by}, aid, decided_by)
+            result = BACKEND.apply(f"{a['gateway']}.{a['command']}", {**a["payload"], "approved_by": decided_by}, aid, decided_by,
+                                   **({"assertion": assertion} if assertion else {}))
         except Exception:
             store.x("UPDATE approvals SET status='pending', decided_by=NULL, decided=NULL WHERE id=? AND status='applying'", (aid,))
             raise

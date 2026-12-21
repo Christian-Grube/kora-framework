@@ -49,6 +49,7 @@ TABLES: dict[str, list[tuple[str, str]]] = {
     "kora_leases": [("name", "key"), ("holder", "short"), ("expires", "real")],   # scheduler leader, live instances
     "kora_locks": [("name", "key")],                                             # rows locked to serialise claims
     "gateway_applied": [("approval", "ikey"), ("at", "real")],                   # approvals a gateway has carried out
+    "turn_assertions": [("turn", "ikey"), ("sealed", "long"), ("expires", "real")],  # 1.7: sign-in for principal propagation
 }
 INDEXES = [("jobs_status", "jobs", "status"), ("jobs_turn", "jobs", "turn"), ("turns_status", "turns", "status"),
            ("messages_conversation", "messages", "conversation"), ("approvals_status", "approvals", "status")]
@@ -722,6 +723,49 @@ class Store:
 
     def unmark_applied(self, approval: int):
         self.changed("DELETE FROM gateway_applied WHERE approval=?", (approval,))
+
+    # ------------------------------------------------------------------ sign-in tokens for principal propagation
+    # Gateways that sign in as the person need the person's token when a job runs, possibly on another
+    # instance and minutes later. It is kept per turn, encrypted with KORA_ASSERTION_KEY (AES-GCM), and
+    # deleted when the turn is answered or the token expires. Without the key nothing is kept, and such
+    # gateways refuse with a clear message.
+    @staticmethod
+    def _assertion_key() -> bytes | None:
+        k = os.environ.get("KORA_ASSERTION_KEY", "")
+        if len(k) < 32:
+            return None
+        import hashlib
+        return hashlib.sha256(k.encode()).digest()
+
+    def save_assertion(self, turn: int, token: str, expires: float) -> bool:
+        key = self._assertion_key()
+        if not key or not token or expires <= time.time():
+            return False
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        nonce = os.urandom(12)
+        sealed = nonce + AESGCM(key).encrypt(nonce, token.encode(), str(turn).encode())
+        import base64
+        self.upsert("turn_assertions", "turn", turn, sealed=base64.b64encode(sealed).decode(), expires=expires)
+        return True
+
+    def assertion(self, turn: int) -> str | None:
+        key = self._assertion_key()
+        row = self.one("SELECT sealed, expires FROM turn_assertions WHERE turn=?", (turn,)) if key else None
+        if not row or (row["expires"] or 0) <= time.time():
+            return None
+        import base64
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        raw = base64.b64decode(row["sealed"])
+        try:
+            return AESGCM(key).decrypt(raw[:12], raw[12:], str(turn).encode()).decode()
+        except Exception:                               # key changed or row tampered with: treat as missing
+            return None
+
+    def drop_assertion(self, turn: int):
+        self.changed("DELETE FROM turn_assertions WHERE turn=?", (turn,))
+
+    def drop_expired_assertions(self) -> int:
+        return self.changed("DELETE FROM turn_assertions WHERE expires<?", (time.time(),))
 
     # ------------------------------------------------------------------ approvals
     def add_approval(self, *, job, user, gateway, command, summary, payload, warning=None) -> int:

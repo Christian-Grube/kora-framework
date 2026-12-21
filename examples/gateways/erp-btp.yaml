@@ -1,0 +1,21 @@
+# An on-premise ERP reached through SAP BTP: destination service, connectivity service and Cloud Connector.
+# The destination ERP_ONPREM (ProxyType OnPremise, Authentication PrincipalPropagation) is maintained in the
+# BTP cockpit; the Cloud Connector maps the person to their ERP user. The ERP checks the person's own rights.
+# The gateway service runs on Cloud Foundry, bound to a destination and a connectivity service instance.
+gateway: erp_btp
+description: Quotes in the on-premise ERP, as the person who asks
+auth:
+  type: btp_destination
+  destination: ERP_ONPREM
+  service: vcap                    # credentials of the bound destination service
+  connectivity: vcap               # credentials of the bound connectivity service
+  principal_propagation: true      # the ERP sees the person, not a technical user
+commands:
+  quotes.list:
+    level: read
+    description: Open sales quotations of one customer
+    params: { customer: { type: string, required: true } }
+    method: GET
+    path: /sap/opu/odata/sap/API_SALES_QUOTATION_SRV/A_SalesQuotation
+    query: { "$filter": "SoldToParty eq '{customer}'", "$format": json }
+    pick: d.results

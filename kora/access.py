@@ -23,6 +23,8 @@ class Identity:
     approver: bool = False
     admin: bool = False                             # may see and steer the scheduler, queue and audit
     via: str | None = None                          # API key name, if the request came with one
+    assertion: str | None = field(default=None, repr=False, compare=False)   # the person's sign-in token (OIDC),
+    # kept only for gateways that sign in as the person (principal propagation); never logged or stored in clear
 
 
 class Access:
@@ -86,7 +88,9 @@ class Access:
             groups = claims.get(a.get("groups_claim", "groups")) or []
             if isinstance(groups, str):
                 groups = [groups]
-            return self.identity(str(user), list(groups), claims)
+            ident = self.identity(str(user), list(groups), claims)
+            ident.assertion = authorization[7:]
+            return ident
         raise AccessDenied(f"unknown auth mode {self.mode!r}")
 
     # --- API keys for systems that can only call a REST API ------------------------

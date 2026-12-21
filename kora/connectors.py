@@ -32,15 +32,46 @@
 
 Placeholders: {param}, {user}, {scope.key}. A value that is only one placeholder keeps its type.
 A query parameter whose scope value is missing is left out (no scope means no restriction).
+
+Signing in as the person (principal propagation). With a technical user the system sees KORA; with these
+two types it sees the person who asked, and checks that person's rights itself. KORA needs the person's
+sign-in token for this (OIDC mode) and keeps it encrypted per request with KORA_ASSERTION_KEY.
+
+    auth:                                 # exchange the person's token for one the system accepts
+      type: on_behalf_of
+      grant: jwt-bearer                   # jwt-bearer: Microsoft Entra on-behalf-of, SAP XSUAA / Identity
+                                          # Authentication; token-exchange: RFC 8693 (Keycloak, Okta ...)
+      token_url: https://login.microsoftonline.com/<tenant>/oauth2/v2.0/token
+      client_id_env: ERP_CLIENT_ID
+      client_secret_env: ERP_CLIENT_SECRET
+      scope: api://erp/.default
+      params: { requested_token_use: on_behalf_of }   # extra form fields the identity provider expects
+
+    auth:                                 # SAP BTP: destination service, connectivity service, Cloud Connector
+      type: btp_destination
+      destination: ERP_ONPREM             # name of the destination; its URL is the base URL of the commands
+      service: vcap                       # destination service credentials from VCAP_SERVICES,
+                                          # or service_env: DEST_CREDENTIALS (the credentials as JSON)
+      connectivity: vcap                  # for destinations with ProxyType OnPremise (Cloud Connector),
+                                          # or connectivity_env: CONN_CREDENTIALS
+      principal_propagation: true         # pass the person's token (default); false: the destination's own
+                                          # authentication only, e.g. a technical user or a CPI client
+      user_token: { ... }                 # optional: exchange the person's token first (same fields as
+                                          # on_behalf_of), e.g. when people sign in with another identity provider
+
+The destination decides how the system is reached: Basic or OAuth (the destination service returns the
+headers), PrincipalPropagation through the Cloud Connector, or an integration flow in SAP Integration
+Suite behind its own destination. KORA's gateway still decides which commands a skill may run and at which
+level; the BTP services only carry the call and the identity.
 """
 from __future__ import annotations
-import os, re, threading, time
+import base64, hashlib, json, os, re, threading, time
 from urllib.parse import quote
 from pathlib import Path
 from typing import Any
 import httpx, yaml
 
-from .gateway import Gateway
+from .gateway import Gateway, current_assertion
 
 _PH = re.compile(r"\{([a-zA-Z0-9_.]+)\}")
 _MISSING = object()
@@ -126,6 +157,44 @@ def pick(data: Any, path: str | None) -> Any:
     return data
 
 
+class NoSignIn(PermissionError):
+    pass
+
+
+def _service_credentials(spec_value: str | None, env_name: str | None, label: str) -> dict:
+    """Credentials of a bound SAP BTP service: from VCAP_SERVICES (spec value 'vcap') or a JSON environment variable."""
+    if env_name:
+        return json.loads(_env(env_name))
+    if spec_value == "vcap":
+        services = json.loads(os.environ.get("VCAP_SERVICES") or "{}")
+        for entry in services.get(label, []):
+            return entry.get("credentials") or {}
+        raise KeyError(f"no {label} service bound (VCAP_SERVICES)")
+    raise KeyError(f"{label} service credentials not configured")
+
+
+class _TokenCache:
+    """Tokens per key until shortly before they expire. Keys for person tokens are hashes, never the token."""
+    def __init__(self, size: int = 500):
+        self.size, self.items, self.lock = size, {}, threading.Lock()
+
+    def get(self, key):
+        with self.lock:
+            v = self.items.get(key)
+            return v[0] if v and v[1] > time.time() + 30 else None
+
+    def put(self, key, value: str, expires_in: float):
+        with self.lock:
+            if len(self.items) >= self.size:
+                for k in sorted(self.items, key=lambda k: self.items[k][1])[: self.size // 5]:
+                    del self.items[k]
+            self.items[key] = (value, time.time() + float(expires_in or 300))
+
+
+def _h(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
 class RestConnector:
     def __init__(self, spec: dict, client: httpx.Client | None = None):
         self.spec = spec
@@ -133,13 +202,124 @@ class RestConnector:
         self.client = client
         self._token: tuple[str, float] | None = None
         self._lock = threading.Lock()
+        self._tokens = _TokenCache()
 
     @property
     def base_url(self) -> str:
         return (self.spec.get("base_url") or _env(self.spec.get("base_url_env"))).rstrip("/")
 
-    def _http(self) -> httpx.Client:
-        return self.client or httpx.Client(timeout=float(self.spec.get("timeout", 30)))
+    def _http(self, proxy: str | None = None) -> httpx.Client:
+        if self.client:
+            return self.client
+        return httpx.Client(timeout=float(self.spec.get("timeout", 30)), proxy=proxy)
+
+    # ---------------------------------------------------------------- signing in as the person
+    def _person(self) -> str:
+        token = current_assertion()
+        if not token:
+            raise NoSignIn(f"{self.spec['gateway']} signs in as the person, but this job has no sign-in of a person "
+                           "(scheduled job, API key, dev mode, sign-in expired or KORA_ASSERTION_KEY not set)")
+        return token
+
+    def _exchange(self, a: dict, token: str) -> str:
+        """Exchange the person's token at the identity provider (jwt-bearer or RFC 8693 token exchange)."""
+        key = ("x", a.get("token_url"), a.get("scope"), a.get("audience"), _h(token))
+        hit = self._tokens.get(key)
+        if hit:
+            return hit
+        grant = a.get("grant", "jwt-bearer")
+        data = {"client_id": _env(a.get("client_id_env")), "client_secret": _env(a.get("client_secret_env"))}
+        if grant == "jwt-bearer":
+            data.update(grant_type="urn:ietf:params:oauth:grant-type:jwt-bearer", assertion=token)
+        elif grant == "token-exchange":
+            data.update(grant_type="urn:ietf:params:oauth:grant-type:token-exchange", subject_token=token,
+                        subject_token_type=a.get("subject_token_type", "urn:ietf:params:oauth:token-type:access_token"))
+        else:
+            raise ValueError(f"unknown grant {grant}")
+        for k in ("scope", "audience", "resource"):
+            if a.get(k):
+                data[k] = a[k]
+        data.update({k: str(v) for k, v in (a.get("params") or {}).items()})
+        r = self._http().post(a["token_url"], data=data)
+        if r.status_code >= 400:
+            raise RuntimeError(f"{self.spec['gateway']}: token exchange refused ({r.status_code})")
+        d = r.json()
+        self._tokens.put(key, d["access_token"], d.get("expires_in", 300))
+        return d["access_token"]
+
+    def _client_token(self, creds: dict, url_key: str = "url") -> str:
+        """Client-credentials token of a bound BTP service (destination, connectivity)."""
+        base = (creds.get("token_service_url") or creds.get(url_key) or "").rstrip("/")
+        key = ("c", base, creds.get("clientid"))
+        hit = self._tokens.get(key)
+        if hit:
+            return hit
+        r = self._http().post(base + "/oauth/token", data={"grant_type": "client_credentials",
+                                                           "client_id": creds["clientid"], "client_secret": creds["clientsecret"]})
+        if r.status_code >= 400:
+            raise RuntimeError(f"{self.spec['gateway']}: BTP service token refused ({r.status_code})")
+        d = r.json()
+        self._tokens.put(key, d["access_token"], d.get("expires_in", 300))
+        return d["access_token"]
+
+    def _destination(self, h: dict) -> tuple[str, str | None, dict]:
+        """Look up the destination for this call. Returns base URL, proxy and query additions; fills headers."""
+        a = self.auth
+        propagate = a.get("principal_propagation", True)
+        person = self._person() if propagate else None
+        if person and a.get("user_token"):
+            person = self._exchange(a["user_token"], person)
+        creds = _service_credentials(a.get("service"), a.get("service_env"), "destination")
+        dh = {"Authorization": "Bearer " + self._client_token(creds)}
+        if person:
+            dh["X-user-token"] = person
+        uri = creds.get("uri", "").rstrip("/")
+        r = self._http().get(f"{uri}/destination-configuration/v1/destinations/{quote(a['destination'], safe='')}", headers=dh)
+        if r.status_code >= 400:
+            raise RuntimeError(f"{self.spec['gateway']}: destination {a['destination']} not found or refused ({r.status_code})")
+        d = r.json()
+        cfg = d.get("destinationConfiguration") or {}
+        for t in d.get("authTokens") or []:
+            if t.get("error"):
+                raise RuntimeError(f"{self.spec['gateway']}: destination {a['destination']}: {str(t['error'])[:200]}")
+            hh = t.get("http_header") or {}
+            if hh.get("key"):
+                h[hh["key"]] = hh["value"]
+        proxy, query = None, {}
+        if cfg.get("sap-client"):
+            query["sap-client"] = cfg["sap-client"]
+        if cfg.get("ProxyType") == "OnPremise":                 # through the Cloud Connector
+            conn = _service_credentials(a.get("connectivity"), a.get("connectivity_env"), "connectivity")
+            port = conn.get("onpremise_proxy_http_port") or conn.get("onpremise_proxy_port")
+            proxy = f"http://{conn['onpremise_proxy_host']}:{port}"
+            h["Proxy-Authorization"] = "Bearer " + self._client_token(conn)
+            if cfg.get("Authentication") == "PrincipalPropagation":
+                if not person:
+                    raise NoSignIn(f"destination {a['destination']} uses principal propagation, which needs the person's sign-in")
+                h["SAP-Connectivity-Authentication"] = "Bearer " + person
+            if cfg.get("CloudConnectorLocationId"):
+                h["SAP-Connectivity-SCC-Location_ID"] = cfg["CloudConnectorLocationId"]
+        if not cfg.get("URL"):
+            raise RuntimeError(f"{self.spec['gateway']}: destination {a['destination']} has no URL")
+        return cfg["URL"].rstrip("/"), proxy, query
+
+    def prepare(self, user: str | None, approver: str | None = None) -> dict:
+        """Everything one call needs: headers, basic auth, base URL, proxy and extra query parameters."""
+        h, auth, a = {"Accept": "application/json"}, None, self.auth
+        base, proxy, query = None, None, {}
+        t = a.get("type", "none")
+        if t == "on_behalf_of":
+            h["Authorization"] = "Bearer " + self._exchange(a, self._person())
+        elif t == "btp_destination":
+            base, proxy, query = self._destination(h)
+        if user and self.spec.get("forward_user"):
+            h[self.spec["forward_user"]] = user
+        if approver and self.spec.get("forward_approver"):
+            h[self.spec["forward_approver"]] = approver
+        if t in ("on_behalf_of", "btp_destination"):
+            return {"headers": h, "auth": None, "base": base or self.base_url, "proxy": proxy, "query": query}
+        h2, auth = self._headers(user, approver)
+        return {"headers": h2, "auth": auth, "base": self.base_url, "proxy": None, "query": {}}
 
     def _headers(self, user: str | None, approver: str | None = None) -> tuple[dict, Any]:
         h, auth, a = {"Accept": "application/json"}, None, self.auth
@@ -176,9 +356,15 @@ class RestConnector:
             return self._token[0]
 
     def request(self, req: dict, user: str | None, approver: str | None = None) -> Any:
-        h, auth = self._headers(user, approver)
-        r = self._http().request(req.get("method", "GET"), self.base_url + req["path"], params=req.get("query") or None,
-                                 json=req.get("body"), headers=h, auth=auth)
+        p = self.prepare(user, approver)
+        params = {**(req.get("query") or {}), **p["query"]} or None
+        http = self._http(p["proxy"])
+        try:
+            r = http.request(req.get("method", "GET"), p["base"] + req["path"], params=params,
+                             json=req.get("body"), headers=p["headers"], auth=p["auth"])
+        finally:
+            if http is not self.client:
+                http.close()
         if r.status_code >= 400:
             raise RuntimeError(f"{self.spec['gateway']}: {req.get('method', 'GET')} {req['path']} answered {r.status_code}: {r.text[:200]}")
         if not r.content:

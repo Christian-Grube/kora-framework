@@ -211,7 +211,8 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
             raise HTTPException(403, "only roles with approver: true may decide")
         try:
             d = gateway.decide(kora.store, approval_id, me.user, decision, (body.note if body else None),
-                               self_approval=bool(kora.cfg.approvals.get("self_approval")), via=me.via)
+                               self_approval=bool(kora.cfg.approvals.get("self_approval")), via=me.via,
+                               assertion=me.assertion)
         except gateway.GatewayError as e:
             raise HTTPException(409, str(e))
         kora.after_decision(approval_id)
@@ -355,7 +356,8 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
             raise HTTPException(403, "only roles with approver: true may decide")
         try:
             d = gateway.decide(kora.store, aid, me.user, decision,
-                               self_approval=bool(kora.cfg.approvals.get("self_approval")), via=me.via)
+                               self_approval=bool(kora.cfg.approvals.get("self_approval")), via=me.via,
+                               assertion=me.assertion)
         except gateway.GatewayError as e:
             raise HTTPException(400 if "decision must" in str(e) else 409, str(e))
         kora.after_decision(aid)

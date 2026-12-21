@@ -20,7 +20,7 @@ memory. With several instances set KORA_GATEWAY_DB (same forms as KORA_DB_URL): 
 that list in the database, and a ticket replayed against another instance is refused as well.
 """
 from __future__ import annotations
-import json, logging, os, sys, threading, time
+import hmac, json, logging, os, sys, threading, time
 from pathlib import Path
 from typing import Any
 from fastapi import FastAPI, Header, HTTPException
@@ -37,10 +37,12 @@ class CallIn(BaseModel):
     ticket: str
     command: str
     args: dict = {}
+    assertion: str | None = None        # the person's sign-in, for gateways with principal propagation
 
 
 class ApplyIn(BaseModel):
     ticket: str
+    assertion: str | None = None        # the approver's sign-in
 
 
 def _audit(out, **rec):
@@ -96,6 +98,17 @@ def create_gateway_app(home: Path | None = None, secret: bytes | None = None, au
         check(x_kora_ticket, "catalog")
         return gateway.local_gateways()      # kind, host, whether credentials are set; never their values
 
+    def matching_assertion(c: dict, assertion: str | None, rec: dict) -> str | None:
+        """A sign-in token is accepted only together with a ticket that names its hash, so nobody can attach
+        another person's token to a valid ticket."""
+        want = c.get("assertion_sha256")
+        if assertion is None:
+            return None
+        if not want or not hmac.compare_digest(want, gateway.assertion_hash(assertion)):
+            _audit(audit_to, kind="gateway.denied", reason="sign-in does not belong to the ticket", **rec)
+            raise HTTPException(403, "the sign-in token does not belong to this ticket")
+        return assertion
+
     @app.post("/v1/call")
     def call(body: CallIn):
         c = check(body.ticket, "job")
@@ -111,8 +124,9 @@ def create_gateway_app(home: Path | None = None, secret: bytes | None = None, au
             _audit(audit_to, kind="gateway.denied", reason=f"level {spec['level']}", **rec)
             raise HTTPException(403, f"skill {c.get('skill')} may not use {spec['level']} command {body.command}")
         args = {k: v for k, v in body.args.items() if k in set(spec["accepts"])}
+        assertion = matching_assertion(c, body.assertion, rec)
         try:
-            result = gateway.run_local(c, body.command, args)
+            result = gateway.run_local(c, body.command, args, assertion=assertion)
         except KeyError as e:          # e.g. secret not configured
             _audit(audit_to, kind="gateway.error", error=str(e), **rec)
             raise HTTPException(500, str(e))
@@ -143,7 +157,8 @@ def create_gateway_app(home: Path | None = None, secret: bytes | None = None, au
             _audit(audit_to, kind="gateway.denied", reason="not a draft command", **rec)
             raise HTTPException(403, "only draft commands can be applied")
         try:
-            result = gateway.apply_local(c["command"], c.get("payload") or {})
+            assertion = matching_assertion(c, body.assertion, rec)
+            result = gateway.apply_local(c["command"], c.get("payload") or {}, assertion=assertion)
         except Exception as e:
             applied_store.unmark_applied(c.get("approval"))   # nothing happened: a later approval may try again
             _audit(audit_to, kind="gateway.error", error=str(e), **rec)
