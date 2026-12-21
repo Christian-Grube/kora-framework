@@ -43,7 +43,12 @@ def verify(token: str, secret: bytes, kind: str) -> dict:
     want = _b64(hmac.new(secret, body.encode(), hashlib.sha256).digest())
     if not hmac.compare_digest(sig, want):
         raise TicketError("bad ticket signature")
-    claims = json.loads(_unb64(body))
+    try:
+        claims = json.loads(_unb64(body))
+    except (ValueError, UnicodeDecodeError):
+        raise TicketError("malformed ticket")
+    if not isinstance(claims, dict) or not isinstance(claims.get("exp", 0), (int, float)):
+        raise TicketError("malformed ticket")
     if claims.get("exp", 0) < time.time():
         raise TicketError("ticket expired")
     if claims.get("kind") != kind:

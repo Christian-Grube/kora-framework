@@ -217,8 +217,9 @@ class RestConnector:
     def _person(self) -> str:
         token = current_assertion()
         if not token:
-            raise NoSignIn(f"{self.spec['gateway']} signs in as the person, but this job has no sign-in of a person "
-                           "(scheduled job, API key, dev mode, sign-in expired or KORA_ASSERTION_KEY not set)")
+            raise NoSignIn(f"{self.spec['gateway']} signs in as the person, but there is no sign-in of a person for this "
+                           "call (scheduled job, API key, dev mode, sign-in expired, KORA_ASSERTION_KEY not set, or the "
+                           "approver did not sign in through the identity provider)")
         return token
 
     def _exchange(self, a: dict, token: str) -> str:

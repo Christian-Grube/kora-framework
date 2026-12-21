@@ -33,8 +33,11 @@
 <h2>1. Run the demo</h2>
 <pre class="code">git clone https://github.com/Christian-Grube/kora-framework
 cd kora-framework
-cp .env.example .env        # add ANTHROPIC_API_KEY, or set KORA_ENGINE=offline
-docker compose up --build   # monitor: http://localhost:8080</pre>
+cp .env.example .env                  # add ANTHROPIC_API_KEY, or set KORA_ENGINE=offline
+cp .env.gateway.example .env.gateway  # system credentials; only the gateway container reads this file
+# put the same random value (at least 32 characters) into KORA_GATEWAY_SECRET in .env and .env.gateway:
+#   python -c "import secrets; print(secrets.token_urlsafe(48))"
+docker compose up --build             # two containers, kora and gateway. Monitor: http://localhost:8080</pre>
 <p>Or without Docker:</p>
 <pre class="code">python -m venv .venv &amp;&amp; . .venv/bin/activate
 pip install -e .

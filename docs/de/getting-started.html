@@ -33,8 +33,11 @@
 <h2>1. Die Demo starten</h2>
 <pre class="code">git clone https://github.com/Christian-Grube/kora-framework
 cd kora-framework
-cp .env.example .env        # ANTHROPIC_API_KEY eintragen oder KORA_ENGINE=offline setzen
-docker compose up --build   # Monitor: http://localhost:8080</pre>
+cp .env.example .env                  # ANTHROPIC_API_KEY eintragen oder KORA_ENGINE=offline setzen
+cp .env.gateway.example .env.gateway  # Zugangsdaten der Systeme; nur der Gateway-Container liest diese Datei
+# denselben Zufallswert (mindestens 32 Zeichen) als KORA_GATEWAY_SECRET in .env und .env.gateway eintragen:
+#   python -c "import secrets; print(secrets.token_urlsafe(48))"
+docker compose up --build             # zwei Container, kora und gateway. Monitor: http://localhost:8080</pre>
 <p>Oder ohne Docker:</p>
 <pre class="code">python -m venv .venv &amp;&amp; . .venv/bin/activate
 pip install -e .

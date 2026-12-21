@@ -148,7 +148,8 @@ def test_purge_removes_old_metadata(app, monkeypatch):
     monkeypatch.setenv("KORA_KEEP_DAYS", "1")
     k.store.audit(user="robin", job=None, skill=None, kind="ask")
     k.store.x("UPDATE audit SET ts=?", (time.time() - 3 * 86400,))
-    assert k.store.purge()["audit"] == 1
+    k.store.purge()                                   # the scheduler's sweep may have been quicker
+    assert not k.store.q("SELECT id FROM audit WHERE ts<?", (time.time() - 2 * 86400,))
 
 
 def test_chain_waiting_too_long_continues_after_approval_as_follow_up(app, monkeypatch):

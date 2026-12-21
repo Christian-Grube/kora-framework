@@ -51,7 +51,7 @@ def test_failed_apply_leaves_the_draft_pending(app):
     real = gateway.BACKEND.apply
     gateway.BACKEND.apply = lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("ERP down"))
     try:
-        with pytest.raises(RuntimeError):
+        with pytest.raises(gateway.ApplyFailed, match="ERP down.*still pending"):
             gateway.decide(k.store, aid, "robin", "approve")
     finally:
         gateway.BACKEND.apply = real

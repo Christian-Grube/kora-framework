@@ -884,6 +884,27 @@ class Store:
                       (job, user, gateway, command, summary, json.dumps(payload), "pending", now, warning,
                        now + vault_mod.seconds("KORA_APPROVAL_TTL", 7 * 86400)))
 
+    def waited_on(self, jid: int, turn: int | None) -> bool:
+        """True if a later step of the same chain waits for this job (and so for its own draft's decision)."""
+        if not turn:
+            return False
+        return any(jid in json.loads(r["waits_for"] or "[]")
+                   for r in self.q("SELECT waits_for FROM jobs WHERE turn=? AND waits_for IS NOT NULL", (turn,)))
+
+    def open_draft_like(self, gateway: str, command: str, payload) -> int | None:
+        """An approval for the same command with the same payload that is still pending or being applied.
+        A second, identical draft (a scheduled run that finds the same work again, a repeated request) would
+        let one approver carry out the same action twice."""
+        want = json.dumps(payload, sort_keys=True, default=str)
+        for r in self.q("SELECT id, payload FROM approvals WHERE gateway=? AND command=? AND status IN ('pending','applying') "
+                        "ORDER BY id", (gateway, command)):
+            try:
+                if json.dumps(json.loads(r["payload"] or "{}"), sort_keys=True, default=str) == want:
+                    return r["id"]
+            except ValueError:
+                continue
+        return None
+
     def approval(self, aid: int) -> dict | None:
         a = self.one("SELECT * FROM approvals WHERE id=?", (aid,))
         if a:

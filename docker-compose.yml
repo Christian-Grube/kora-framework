@@ -15,6 +15,7 @@ services:
     volumes:
       - kora-data:/app/demo/data
     depends_on: [gateway]
+    networks: [default, internal]
 
   gateway:                    # the only container that holds system credentials. Not published to the host.
     build: .
@@ -25,7 +26,12 @@ services:
       KORA_GATEWAY_HOST: 0.0.0.0    # reachable inside the compose network only; the port is not published
     expose: ["8710"]
     volumes:
-      - gateway-data:/app/demo/data
+      - gateway-data:/app/demo/data     # also keeps the list of applied approvals across restarts
+    networks: [internal]                # only kora can reach it; no route to the outside world needed for the demo
+
+networks:
+  internal:
+    internal: true                      # no outbound access; connect real systems by adding the gateway to a network that has it
 
 volumes:
   kora-data:
