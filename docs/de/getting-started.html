@@ -56,7 +56,8 @@ KORA_USER=robin kora ask "Show me the stock and the sales figures for August 199
   roles.yaml         Verzeichnisgruppe -> KORA-Rolle -> Skills
   knowledge/*.md     Firma, Regeln, Glossar
   skills/*/SKILL.md  ein Ordner je Skill
-  gateways/*.py      ein Modul je angebundenem System</pre>
+  gateways/*.py      ein Modul je angebundenem System
+  gateways/*.yaml    REST/OData, MCP-Server oder A2A-Agent, beschrieben in YAML</pre>
 <p>Mit <code>KORA_HOME=meine-firma kora check</code> prüfen Sie Skills, Rollen und Gateways.</p>
 
 <h2>3. Systeme über Gateways anbinden</h2>
@@ -80,6 +81,26 @@ def quote_draft(ctx, customer, amount):
 def quote_send(payload):                     # läuft erst nach Freigabe durch einen Menschen
     ...</pre>
 <p>Systeme mit SSO werden im Namen der Person aufgerufen (bei SAP über eine BTP-Destination mit Principal Propagation). Systeme mit Basic Auth oder API-Schlüssel nutzen ein technisches Konto aus Ihrem Tresor, und das Gateway filtert nach dem Datenumfang der Person. Siehe <a href="concept.html#sap">Konzept 9.7</a>.</p>
+<p><b>MCP-Server und A2A-Agenten</b> binden Sie ohne Code an, mit einer YAML-Datei. Bei einem MCP-Server existieren nur die Tools, die Sie freigeben, jedes mit einer Stufe. Argumente unter <code>fixed:</code> setzt KORA, nicht das Modell.</p>
+<pre class="code"># gateways/wiki.yaml
+gateway: wiki
+type: mcp
+transport: http                 # oder stdio mit command, args und env
+url_env: WIKI_MCP_URL
+auth: { type: bearer, token_env: WIKI_MCP_TOKEN }
+forward_user: true              # anfragende Person in _meta
+tools:
+  search:      { level: read, fixed: { space: "{scope.space}" } }
+  page.create: { level: draft, tool: create_page, summary: "Neue Wikiseite {title}" }   # erst nach Freigabe</pre>
+<p>Ein Agent eines anderen Herstellers, der A2A spricht, wird ebenso ein Gateway. Seine Antworten laufen durch den Guard; eine Nachricht mit Stufe <code>draft</code> wird erst nach einer Freigabe gesendet.</p>
+<pre class="code"># gateways/travel.yaml
+gateway: travel
+type: a2a
+agent_card_url: https://agents.example.com/travel/.well-known/agent-card.json
+auth: { type: api_key, header: X-API-Key, key_env: TRAVEL_KEY }
+commands:
+  ask:  { level: read, description: Fragen zu Zügen, Flügen und Hotels }
+  book: { level: draft, summary: "Buchungsanfrage: {text}" }</pre>
 
 <h2>4. Den ersten Skill schreiben</h2>
 <pre class="code">---
@@ -93,7 +114,7 @@ knowledge: [rules.md]
 precheck: null              # z. B. mailbox.inbox.count: 0 heißt gar kein KI-Aufruf
 ---
 Berichte Umsatz und Aufträge für den angefragten Monat. Nenne die drei stärksten Produkte.</pre>
-<p>Beginnen Sie mit Skills, die nur lesen. <code>draft</code>-Skills kommen dazu, sobald Sie den Antworten vertrauen. Alles mit Wirkung nach außen geht über das Approval Gate.</p>
+<p>Beginnen Sie mit Skills, die nur lesen. <code>draft</code>-Skills kommen dazu, sobald Sie den Antworten vertrauen. <code>draft</code>-Befehle warten am Approval Gate auf einen Menschen. <code>act</code>-Befehle laufen nur, wo das Profil des Skills es erlaubt; das Gateway setzt das durch.</p>
 
 <h2>5. Gruppen auf Rollen abbilden</h2>
 <pre class="code">roles:
@@ -126,11 +147,22 @@ mapping:
   <li><b>MCP:</b> KORA in Claude Code, Claude Desktop oder einem anderen MCP-Client eintragen: <code>{"command": "kora", "args": ["mcp"], "env": {"KORA_URL": "...", "KORA_TOKEN": "..."}}</code></li>
   <li><b>Chat oder Portal:</b> <code>POST /api/ask</code> mit dem Token des Users aufrufen.</li>
   <li><b>Jedes System, das REST aufrufen kann:</b> <code>/openapi.json</code> als Tool oder Aktion importieren und <code>POST /v1/ask</code> mit einem API-Schlüssel aufrufen (Header <code>X-API-Key</code>). Ein vertrauenswürdiges System darf die Person in <code>X-KORA-On-Behalf-Of</code> nennen; KORA wendet dann deren Rollen an. Schlüssel stehen unter <code>api_keys</code> in <code>kora.yaml</code>, die Geheimnisse selbst in Umgebungsvariablen.</li>
+  <li><b>Agenten anderer Hersteller (A2A):</b> Die Agent Card liegt unter <code>/.well-known/agent-card.json</code>, der Endpunkt unter <code>/a2a</code>. Agenten melden sich an wie jedes Frontend, mit Token oder API-Schlüssel, und arbeiten mit den Rollen dieser Identität. Sie dürfen fragen, aber nie freigeben. Das Ratenlimit setzen Sie mit <code>KORA_A2A_PER_MINUTE</code> (Standard 30).</li>
   <li><b>Kommandozeile:</b> <code>kora ask</code>, <code>kora approvals</code>, <code>kora approve 12</code>.</li>
   <li><b>Monitor:</b> <code>http://&lt;host&gt;:8080</code> zeigt Queue, Worker, Freigaben und Protokoll.</li>
 </ul>
+<p>Was angebunden ist, prüfen Sie als Admin unter <code>/connections</code>: Eingänge und Systeme mit Zustand, Fehler, fehlende Zugangsdaten (nur die Namen), die Skill-Bibliothek und die Rechte-Matrix Skill × System. Dieselben Daten liefert <code>GET /v1/admin/connections</code>.</p>
 
-<h2>8. Pilot fahren und messen</h2>
+<h2>8. Mehrere Instanzen betreiben</h2>
+<p>Für eine Instanz reicht SQLite. Für mehr Last oder Ausfallsicherheit zeigen alle Instanzen auf dieselbe PostgreSQL- oder SAP-HANA-Cloud-Datenbank:</p>
+<pre class="code">pip install "kora-framework[postgres]"      # oder [hana]
+export KORA_DB_URL=postgresql://user:pw@host:5432/kora
+#      KORA_DB_URL=vcap:postgresql           # auf Cloud Foundry (SAP BTP): gebundener Service, auch vcap:hana
+kora db init                                 # Tabellen anlegen; kora db copy übernimmt eine SQLite-Datei
+kora serve                                   # auf jeder Instanz</pre>
+<p>Welche Instanz einen Job übernimmt, entscheidet die Datenbank. Die Obergrenzen je Modell gelten über alle Instanzen, <code>pool.max_planners</code> begrenzt die Planung je Instanz (Standard 4). Laufen mehrere Gateway-Dienste, setzen Sie <code>KORA_GATEWAY_DB</code>. Für einen HDI-Container gibt <code>kora db ddl --dialect hana</code> die Tabellen aus. SAP HANA Cloud ist bisher nur mit einem simulierten Treiber getestet.</p>
+
+<h2>9. Pilot fahren und messen</h2>
 <p>Wählen Sie einen Bereich für vier bis sechs Wochen. Messen Sie die Antwortzeit, den Anteil der Entwürfe, die ohne Änderung freigegeben werden, die Tokens je Job (im Monitor und unter <code>/api/status</code>), den Anteil zeitgesteuerter Läufe ohne Tokenverbrauch und die abgelehnten Anfragen. In großen Unternehmen lohnt sich vorher der <a href="feasibility-check.html">Machbarkeitscheck</a>.</p>
 
 <h2>Checkliste zum Anpassen</h2>
@@ -142,6 +174,8 @@ mapping:
   <tr><td>Welche Daten sieht eine Person?</td><td>das System selbst bei weitergereichtem User, sonst <code>scope</code> in der Rolle und der Filter im Gateway</td></tr>
   <tr><td>Was braucht einen Menschen?</td><td>jeder <code>draft</code>-Befehl; die Änderung läuft in <code>on_approve</code></td></tr>
   <tr><td>Wie viel läuft parallel?</td><td><code>pool.max_workers</code> und <code>pool.max_per_model</code></td></tr>
+  <tr><td>Wie viele Instanzen?</td><td>alle mit derselben <code>KORA_DB_URL</code> (PostgreSQL oder SAP HANA Cloud)</td></tr>
+  <tr><td>Was ist angebunden, und was darf jeder Skill?</td><td>die Connections-Ansicht: <code>/connections</code></td></tr>
   <tr><td>Wer hat was getan?</td><td>das Audit-Protokoll: <code>/api/audit</code></td></tr>
 </table>
 </main>

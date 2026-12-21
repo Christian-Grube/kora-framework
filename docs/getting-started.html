@@ -80,6 +80,29 @@ def quote_draft(ctx, customer, amount):
 def quote_send(payload):                     # runs only after a human approves
     ...</pre>
 <p>Systems with single sign-on are called on behalf of the person (for SAP: a BTP destination with principal propagation). Systems with basic auth or API keys use a technical account from your vault, and the gateway filters by the person's scope. See <a href="concept.html#sap">concept section 9.7</a>.</p>
+<p>REST and OData systems can also be described in YAML, without Python. MCP servers and agents of other vendors connect the same way. An MCP server's tools become gateway commands; only tools on the allowlist exist:</p>
+<pre class="code"># gateways/wiki.yaml
+gateway: wiki
+type: mcp
+description: Company wiki
+transport: http                     # or stdio with command, args and env (names only)
+url_env: WIKI_MCP_URL
+auth: { type: bearer, token_env: WIKI_MCP_TOKEN }
+forward_user: true                  # requester (and on approval the approver) in _meta
+tools:
+  search:      { level: read, fixed: { space: "{scope.space}" } }   # set by KORA, not by the model
+  page.get:    { level: read, tool: get_page }
+  page.create: { level: draft, tool: create_page, summary: "New wiki page {title}" }   # runs only after approval</pre>
+<p>A remote agent that speaks A2A becomes a gateway from its agent card. Its answers go through the guard; a <code>draft</code> command is sent only after a person approves it:</p>
+<pre class="code"># gateways/travel.yaml
+gateway: travel
+type: a2a
+agent_card_url: https://agents.example.com/travel/.well-known/agent-card.json
+auth: { type: api_key, header: X-API-Key, key_env: TRAVEL_KEY }
+forward_user: true
+commands:
+  ask:  { level: read, description: Ask about trains, flights and hotels }
+  book: { level: draft, summary: "Booking request: {text}" }</pre>
 
 <h2>4. Write your first skill</h2>
 <pre class="code">---
@@ -93,7 +116,7 @@ knowledge: [rules.md]
 precheck: null              # e.g. mailbox.inbox.count: 0 means no AI call at all
 ---
 Report revenue and orders for the requested month. Name the top three products.</pre>
-<p>Start with read-only skills. Add <code>draft</code> skills once people trust the answers. Anything with an external effect goes through the approval gate.</p>
+<p>Start with read-only skills. Add <code>draft</code> skills once people trust the answers. Whether a skill needs approval is decided here, per skill: <code>draft</code> commands wait at the approval gate, <code>act</code> commands run directly only where the skill's <code>permission</code> allows it. The gateway enforces this.</p>
 
 <h2>5. Map your groups to roles</h2>
 <pre class="code">roles:
@@ -127,10 +150,20 @@ mapping:
   <li><b>Chat or portal:</b> call <code>POST /api/ask</code> with the user's token.</li>
   <li><b>Any system that can call REST:</b> import <code>/openapi.json</code> as a tool or action and call <code>POST /v1/ask</code> with an API key (header <code>X-API-Key</code>). A trusted system may name the person in <code>X-KORA-On-Behalf-Of</code>; KORA then applies that person's roles. Keys are declared under <code>api_keys</code> in <code>kora.yaml</code>, the secrets stay in environment variables.</li>
   <li><b>CLI:</b> <code>kora ask</code>, <code>kora approvals</code>, <code>kora approve 12</code>.</li>
+  <li><b>Agents of other vendors (A2A):</b> KORA is an A2A server. The agent card is at <code>/.well-known/agent-card.json</code>, the JSON-RPC endpoint at <code>/a2a</code> (<code>message/send</code>, <code>tasks/get</code>, <code>tasks/cancel</code>). Remote agents sign in like any other front end, with an OIDC token or an API key, and run under that identity's roles. They can ask, never approve. <code>KORA_A2A_PER_MINUTE</code> limits messages per caller (default 30).</li>
   <li><b>Monitor:</b> <code>http://&lt;host&gt;:8080</code> shows queue, workers, approvals and log.</li>
 </ul>
+<p>To check what is connected, open <code>/connections</code> (link "connections" in the monitor, for roles with <code>admin: true</code>). It shows a map from entry points through KORA to every system with its health, a card per system with calls, drafts, approvals, errors and whether its credentials are set, the skill library with what each skill may do per system and who may use it, and a rights matrix. The same data is at <code>GET /v1/admin/connections</code>.</p>
 
-<h2>8. Run a pilot and measure</h2>
+<h2>8. Run several instances</h2>
+<p>SQLite is the default and right for one instance. For load or availability, point several instances at the same PostgreSQL or SAP HANA Cloud database:</p>
+<pre class="code">pip install "kora-framework[postgres]"      # or [hana]
+KORA_DB_URL=postgresql://user:pw@host:5432/kora kora db init
+KORA_DB_URL=postgresql://user:pw@host:5432/kora kora db copy   # optional: move data/kora.db over
+# on Cloud Foundry (SAP BTP): KORA_DB_URL=vcap:postgresql or vcap:hana</pre>
+<p>Jobs are claimed in the database, so each runs once, and the per-model ceilings hold across all instances. One instance holds the scheduler; another takes over after 15 seconds if it stops. With several gateway services, set <code>KORA_GATEWAY_DB</code> so an approved draft is applied once. HANA has so far only been tested with a simulated driver.</p>
+
+<h2>9. Run a pilot and measure</h2>
 <p>Pick one area for four to six weeks. Measure answer time, the share of drafts approved without changes, tokens per job (in the monitor and <code>/api/status</code>), the share of scheduled runs that ended at zero tokens, and refused requests. In a large organisation, use the <a href="feasibility-check.html">feasibility check</a> first.</p>
 
 <h2>Adaptation checklist</h2>
@@ -140,8 +173,9 @@ mapping:
   <tr><td>Who may use a skill?</td><td>KORA roles in <code>roles.yaml</code>, mapped to directory groups</td></tr>
   <tr><td>What may a skill change?</td><td><code>permission</code> in the skill and the level of each gateway command</td></tr>
   <tr><td>Which data does a person see?</td><td>the system itself via user propagation, or <code>scope</code> in the role and the gateway filter</td></tr>
-  <tr><td>What needs a human?</td><td>every <code>draft</code> command; the change runs in <code>on_approve</code></td></tr>
-  <tr><td>How much runs in parallel?</td><td><code>pool.max_workers</code> and <code>pool.max_per_model</code></td></tr>
+  <tr><td>What needs a human?</td><td>every <code>draft</code> command, per skill; the change runs in <code>on_approve</code>. <code>act</code> commands run directly where the profile allows it</td></tr>
+  <tr><td>How much runs in parallel?</td><td><code>pool.max_workers</code>, <code>pool.max_per_model</code> and <code>pool.max_planners</code>; several instances with <code>KORA_DB_URL</code></td></tr>
+  <tr><td>What is connected, and who may use it?</td><td>the connections view: <code>/connections</code></td></tr>
   <tr><td>Who did what?</td><td>the audit log: <code>/api/audit</code></td></tr>
 </table>
 </main>

@@ -20,14 +20,14 @@
 
 <main class="doc">
 <section class="cover print-only">
-  <div class="cover-top"><span>KORA FRAMEWORK</span><span>CONCEPT PAPER · VERSION 1.3</span></div>
+  <div class="cover-top"><span>KORA FRAMEWORK</span><span>CONCEPT PAPER · VERSION 1.5</span></div>
   <div class="cover-title">
     <div class="cover-kicker">Knowledge-Orchestrated Runtime for Agents</div>
     <h1>Run AI agents like a well&#8209;run company.</h1>
     <p>An open framework for putting AI agents to productive work in real organisations: one orchestrator, an elastic pool of workers, skills with their own model and permissions, and a human approval gate.</p>
   </div>
   <img class="cover-img" src="assets/hero.webp" alt="">
-  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>December 2026</b><br>Version 1.4</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
+  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>21 December 2026</b><br>Version 1.5</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
 </section>
 
 <section class="toc print-only">
@@ -47,15 +47,15 @@
   </div>
 </section>
 <header class="screen-only">
-<div class="eyebrow">Concept · version 1.4 · December 2026</div>
+<div class="eyebrow">Concept · version 1.5 · 21 December 2026</div>
 <h1>KORA: Knowledge-Orchestrated Runtime for Agents</h1>
 <p class="lead">An open framework for running AI agents in real companies. Author: Christian Grube.</p>
 </header>
 
 <h2>1. Summary</h2>
-<p>KORA is an architecture for putting AI agents to productive work in an organisation. It separates the conversation from the work: one orchestrator talks to people and splits requests into jobs; an elastic pool of short-lived workers executes them in parallel. Every worker is started for exactly one skill, and that skill declares the model it runs on and the permission profile it runs with. Permissions are enforced by a separate gateway service and the platform, not by instructions in a prompt. A shared, versioned knowledge base gives every worker the rules it needs, and nothing that affects the outside world happens without human approval.</p>
+<p>KORA is an architecture for putting AI agents to productive work in an organisation. It separates the conversation from the work: one orchestrator talks to people and splits requests into jobs; an elastic pool of short-lived workers executes them in parallel. Every worker is started for exactly one skill, and that skill declares the model it runs on and the permission profile it runs with. Permissions are enforced by a separate gateway service and the platform, not by instructions in a prompt. A shared, versioned knowledge base gives every worker the rules it needs, and nothing that affects the outside world happens unless the skill's profile allows it; drafts wait for a person to approve them.</p>
 <p>KORA is a pattern first and an implementation second. The building blocks are well known: queues, worker pools, scheduling, least privilege, gateways and approvals. What is new is that they work together in one open, vendor-neutral framework that a company can run itself. The pattern runs in the daily operations of a small online retailer.</p>
-<p>The open source version 1.4 is licensed under Apache 2.0. It contains the orchestrator, worker pool, scheduler, roles from the company directory, a separate gateway service, an approval API, admin tools, detection of manipulated text and a fictional demo company. The containers run in your own data centre or on any cloud that runs containers, such as SAP BTP, Azure, AWS or Google Cloud. As its model it uses Claude, through the Anthropic API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry, so through the cloud contract a company already has. Engines for other model families such as Azure OpenAI and the SAP Generative AI Hub, and ready-made Kubernetes manifests, are still open (section 11). Section 10 openly names its limits.</p>
+<p>The open source version 1.5 is licensed under Apache 2.0. It contains the orchestrator, worker pool, scheduler, roles from the company directory, a separate gateway service, an approval API, admin tools, a connections view with a skill library, detection of manipulated text and a fictional demo company. It connects MCP servers and agents of other vendors over A2A, answers other agents as an A2A server itself, and runs as several instances on one PostgreSQL or SAP HANA Cloud database. The containers run in your own data centre or on any cloud that runs containers, such as SAP BTP, Azure, AWS or Google Cloud. As its model it uses Claude, through the Anthropic API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry, so through the cloud contract a company already has. Engines for other model families such as Azure OpenAI and the SAP Generative AI Hub, and ready-made Kubernetes manifests, are still open (section 11). Section 10 openly names its limits.</p>
 
 <h2>2. The problem</h2>
 <p>Most organisations start with one agent, and it works. Then the next team builds its own, and the next. By agent number ten the same three problems show up everywhere:</p>
@@ -77,7 +77,7 @@
   <li><b>Least privilege per skill.</b> A worker gets exactly the model, tool and permission its skill declares, nothing more.</li>
   <li><b>Enforced, not requested.</b> Permissions are enforced below the model: a separate gateway service, service accounts or OS users.</li>
   <li><b>No AI when there is nothing to do.</b> Scheduled jobs run a deterministic pre-check first.</li>
-  <li><b>Humans own the outside world.</b> Anything with external effect is a draft or a proposal until approved.</li>
+  <li><b>Humans own the outside world.</b> Anything with external effect is a draft or a proposal until approved, unless a skill's profile explicitly allows the command as <code>act</code>. That is decided per skill and enforced by the gateway.</li>
   <li><b>Knowledge is code.</b> Rules and skills are plain text under version control.</li>
 </ol>
 
@@ -110,7 +110,7 @@
   <tr><th>Profile</th><th>Allowed</th><th>Never</th></tr>
   <tr><td><code>read</code></td><td>look up</td><td>change</td></tr>
   <tr><td><code>draft</code></td><td>prepare drafts, notes, tasks</td><td>send, book</td></tr>
-  <tr><td><code>act</code></td><td>reversible internal changes</td><td>external effects, money</td></tr>
+  <tr><td><code>act</code></td><td>commands its gateways offer as <code>act</code>, directly and without approval; decided per skill</td><td>commands outside the skill; recommended: money and irreversible effects stay drafts</td></tr>
   <tr><td><code>finance</code></td><td>read books, propose bookings</td><td>pay</td></tr>
   <tr><td><code>private</code></td><td>a separated private area</td><td>company data</td></tr>
   <tr><td><code>admin</code></td><td>build and change skills</td><td>run unattended</td></tr>
@@ -119,9 +119,14 @@
 <h3>4.7 Knowledge base</h3>
 <p>Markdown files in Git: rules, decisions, notes, and the skills themselves. The orchestrator reads an index; workers load only what their skill names. The developer session that builds KORA uses the same knowledge, so what is learned while building is known while running.</p>
 <h3>4.8 Approval gate</h3>
-<p>All drafts and decisions collect in one place, approvable from a phone. Workers can create drafts and decision requests but cannot release them.</p>
+<p>All drafts and decisions collect in one place, approvable from a phone. Workers can create drafts and decision requests but cannot release them. Whether a command needs approval is decided per skill: gateway commands have a level (<code>read</code>, <code>draft</code>, <code>act</code>); <code>draft</code> commands wait for a person, <code>act</code> commands run directly where the skill's profile allows it. The gateway enforces this and refuses <code>act</code> for a job the guard has flagged. An approved draft is applied exactly once, even with several instances.</p>
 <h3>4.9 Front ends</h3>
-<p>KORA exposes itself as an MCP server with three tools: <code>ask</code> (hand over a request, optionally with context, wait or return a conversation number), <code>answer</code> (fetch a result later) and <code>status</code> (what is running). Any MCP-capable client becomes a front end: a developer terminal, a desktop assistant, an enterprise chat. A live monitor shows queue, pool, orchestrator, scheduler and gate, read-only.</p>
+<p>KORA exposes itself as an MCP server with three tools: <code>ask</code> (hand over a request, optionally with context, wait or return a conversation number), <code>answer</code> (fetch a result later) and <code>status</code> (what is running). Any MCP-capable client becomes a front end: a developer terminal, a desktop assistant, an enterprise chat. A REST API serves systems that can only call an API. Agents of other vendors reach KORA over A2A: an agent card at <code>/.well-known/agent-card.json</code> and a JSON-RPC endpoint at <code>/a2a</code> (<code>message/send</code>, <code>tasks/get</code>, <code>tasks/cancel</code>). All front ends go through the same sign-in, admission and roles. A live monitor shows queue, pool, orchestrator, scheduler and gate, read-only.</p>
+<h3>4.10 Gateways to other AI: MCP servers and A2A agents</h3>
+<p>An MCP server is one more business system. KORA is the MCP client, over streamable HTTP or stdio. Only tools named in an allowlist exist for KORA, each with a level (<code>read</code>, <code>draft</code>, <code>act</code>). Arguments under <code>fixed:</code>, such as the data scope, are set by KORA and cannot be overridden by the model. With <code>forward_user</code> the requester, and on approval the approver, travel in <code>_meta</code>. Results go through the guard like any other gateway result, and drafts need approval.</p>
+<p>A remote agent that speaks A2A becomes a gateway in the same way. Its answers are untrusted text and go through the guard. <code>read</code> means the remote agent may only answer; <code>draft</code> means the message is sent only after a person approves it.</p>
+<h3>4.11 Connections view and skill library</h3>
+<p>Admins see everything KORA is connected to on one page, <code>/connections</code>, over the last 24 hours: a map from entry points (people over chat, MCP and REST, API keys, A2A agents, the scheduler) through KORA to every system, with its health. Each system has a card with calls, drafts, waiting approvals, errors, guard hits and the names of its credentials, with whether they are set; never their values. The skill library lists every skill with what it may do per system, which roles and directory groups may use it, schedule, pre-check, knowledge and usage, searchable. A rights matrix shows skill × system with the highest level each skill may use, and a last panel shows models and the live instances. The same data is available at <code>GET /v1/admin/connections</code>. Failed gateway calls are audited as <code>gateway.error</code>.</p>
 
 <h2>5. Lifecycle of a request</h2>
 <ol>
@@ -131,6 +136,7 @@
   <li>The pool starts two workers in parallel: one <code>read</code> worker on a mid-size model, one <code>draft</code> worker.</li>
   <li>Both finish; the orchestrator writes one combined answer. Drafts wait at the gate.</li>
   <li>The person approves or edits the drafts. Only then is anything sent.</li>
+  <li>Had the skill's profile allowed an <code>act</code> command, that command would have run directly. Whether a skill needs approval is part of its definition, not of the conversation.</li>
 </ol>
 
 <h2>6. Scaling and limits</h2>
@@ -139,8 +145,17 @@
   <li><b>Model quota or budget.</b> Parallel workers do not use more tokens; they use them faster. The pool ceiling and the per-model ceiling are budget controls.</li>
   <li><b>Rate limits of connected systems</b> such as shop, ERP and mailbox.</li>
   <li><b>Human approval capacity.</b> More workers produce more drafts.</li>
-  <li><b>The queue store.</b> SQLite is enough for dozens of concurrent jobs; beyond that, use a server database.</li>
+  <li><b>The queue store.</b> SQLite is enough for dozens of concurrent jobs and one instance; beyond that, use PostgreSQL or SAP HANA Cloud.</li>
 </ol>
+<h3>6.1 Several instances</h3>
+<p>To run several instances side by side, for load or for availability, point them at the same PostgreSQL or SAP HANA Cloud database (<code>KORA_DB_URL</code>). What happens once is decided in the database, never in the memory of one process:</p>
+<ul>
+  <li><b>Bounded planning.</b> Every instance plans at most <code>pool.max_planners</code> turns at once (default 4). Further questions wait as turns in the database, and any instance with a free planner takes the oldest one. A busy instance hands work to an idle one.</li>
+  <li><b>Claims.</b> Claiming a job is a short transaction behind a lock row. The per-model ceilings count running jobs in the database and therefore hold across all instances; <code>max_workers</code> stays per instance.</li>
+  <li><b>Gathering.</b> One compare-and-set update moves a finished turn to gathering, so exactly one instance writes the answer.</li>
+  <li><b>Scheduler lease.</b> One instance holds the scheduler. If it stops, another takes the lease over after 15 seconds, and jobs of instances without a heartbeat for 30 seconds are failed and their turns gathered.</li>
+  <li><b>Approvals.</b> Several gateway services share applied approvals through <code>KORA_GATEWAY_DB</code>, so a replayed ticket is refused by every instance.</li>
+</ul>
 <p>Measured in the reference deployment: the orchestrator costs roughly 6,000 tokens per request; most scheduled runs end in the pre-check with zero tokens; parallel workers answered two independent questions in about the time of the slower one.</p>
 
 <h2>7. How KORA relates to other approaches</h2>
@@ -163,18 +178,21 @@
 <ul>
   <li><b>Model access:</b> Generative AI Hub in SAP AI Core, with a model that supports tool calling.</li>
   <li><b>Runtime:</b> Kyma; orchestrator as a deployment, workers as jobs or pods scaled by an autoscaler, scheduler as Kubernetes CronJobs.</li>
-  <li><b>Queue:</b> SAP HANA Cloud or PostgreSQL.</li>
+  <li><b>Queue:</b> SAP HANA Cloud or PostgreSQL. On Cloud Foundry, <code>KORA_DB_URL=vcap:hana</code> or <code>vcap:postgresql</code> uses the service bound to the app, and several app instances share it (section 6.1). <code>kora db ddl --dialect hana</code> prints the tables, for example for an HDI container whose runtime user may not create tables.</li>
   <li><b>Permissions:</b> one service account per skill; system access through the Destination service; tools as MCP servers in the cluster.</li>
   <li><b>Approval:</b> SAP Build Process Automation or Microsoft Teams.</li>
   <li><b>Front end:</b> Joule, an internal chat assistant, or Teams, connected through MCP or a small API.</li>
 </ul>
 <p>The only new component compared with the reference implementation is the worker engine: a short agent loop that calls the model API, executes requested tools and returns the result.</p>
+<h3>8.3 Several instances</h3>
+<p>For load or availability, run two or more KORA instances against one PostgreSQL or SAP HANA Cloud database, for example as several Cloud Foundry app instances on SAP BTP with a bound database service. <code>kora db init</code> creates the tables, <code>kora db copy</code> moves an existing SQLite file into the shared database. Keep the gateway service on a private network; it listens on <code>127.0.0.1</code> by default.</p>
 
 <h2 id="access">9. Identity, access and integration</h2>
 <p>An agent system in a company must answer two questions before it answers any business question: <b>who is asking</b>, and <b>what may this person see and do</b>. KORA answers both outside the model, in the same way it enforces skill permissions.</p>
 
 <h3>9.1 Every request carries an identity</h3>
 <p>Front ends authenticate the person, not the agent. The MCP front end uses the authorization flow of the MCP specification (OAuth 2.1) against the company identity provider, for example Microsoft Entra ID, SAP Cloud Identity Services, Okta or Keycloak. A chat in Teams or a web portal uses the existing single sign-on. The result is a verified identity with its groups or roles, which travels with the conversation and is written onto every job the orchestrator creates. The orchestrator cannot change it, and a worker cannot see or forge it.</p>
+<p>Agents of other vendors that call KORA over A2A sign in like every other front end, with an OIDC bearer token or an API key, and run under that identity's roles. They can ask, never approve: drafts wait for a person in KORA, and the task says so. Tasks of other users are not found. Dev mode, with demo users instead of tokens, only works on loopback, and <code>/api/status</code> needs an identity.</p>
 
 <h3>9.2 Roles: from directory group to skill</h3>
 <p>Skills are not assigned to people one by one, and directory groups are not written into skills. KORA uses three layers, so that a new skill or a new employee changes exactly one place:</p>
@@ -252,7 +270,8 @@ mapping:
   <tr><td>Basic auth or legacy login</td><td>technical account, password in a vault, only the gateway reads it</td><td>KORA: admission plus gateway filter; prefer read replicas</td></tr>
   <tr><td>Database</td><td>read-only user on a replica or reporting view</td><td>views define the scope</td></tr>
   <tr><td>Events (webhooks, message bus, mailbox)</td><td>inbound adapter creates scheduler jobs</td><td>the skill's permission profile</td></tr>
-  <tr><td>Vendor MCP server</td><td>registered as a gateway with an allow list of tools</td><td>the vendor's auth plus KORA admission</td></tr>
+  <tr><td>Vendor MCP server</td><td>registered as a gateway with an allow list of tools, each with a level; scope arguments fixed by KORA</td><td>the vendor's auth plus KORA admission</td></tr>
+  <tr><td>Agent of another vendor (A2A)</td><td>registered as a gateway from its agent card; answers go through the guard</td><td>the remote agent's auth plus KORA admission; drafts need approval</td></tr>
 </table>
 <p>Secrets live in the platform's vault (for example HashiCorp Vault, Azure Key Vault or the SAP BTP Credential Store) and are injected into the gateway process only. Rotating a password means changing one entry, not ten agent configurations.</p>
 
@@ -316,7 +335,7 @@ mapping:
 </ol>
 
 <h3>9.8 Audit</h3>
-<p>Each job records the person, the skill, the model, the permission profile, the gateway commands it called and the result. For any figure that reached a person, the log answers who asked, which skill fetched it, from which system, and under which rights.</p>
+<p>Each job records the person, the skill, the model, the permission profile, the gateway commands it called and the result. Failed gateway calls are audited as <code>gateway.error</code>. For any figure that reached a person, the log answers who asked, which skill fetched it, from which system, and under which rights. The connections view (section 4.11) puts the same picture on one page.</p>
 
 <h2 id="limits">10. Known limits and what KORA does about them</h2>
 <p>KORA invents no new building blocks. Queues, worker pools, scheduling, least privilege, gateways and approvals are well-known patterns. What is new is that they work together in one open, vendor-neutral framework that a company can run itself. Such a framework has limits too. This section names them, each with what KORA does today and what is still open.</p>
@@ -355,12 +374,21 @@ mapping:
 <p><b>The limit.</b> Someone still has to maintain the commands. The check only helps with systems that publish a current OpenAPI description, and it checks the shape of a call, not its meaning.</p>
 
 <h3>10.5 Evidence</h3>
-<p><b>What exists.</b> 72 automated tests that run on GitHub for every change, on Python 3.11 to 3.13, plus a full run with both containers. The measurement commands <code>kora eval guard</code>, <code>kora eval routing</code>, <code>kora contracts</code> and <code>kora bench</code>. The figures from production in section 6.</p>
+<p><b>What exists.</b> More than 100 automated tests that run on GitHub for every change, on Python 3.11 to 3.13, plus a full run with both containers. The measurement commands <code>kora eval guard</code>, <code>kora eval routing</code>, <code>kora contracts</code> and <code>kora bench</code>. The figures from production in section 6. SQLite and PostgreSQL run the full test suite.</p>
 <p><b>Load measurement.</b> <code>kora bench</code> starts KORA with the demo company in its own process, replaces the model with a simulated thinking time and lets many people ask at once over the real API. It measures only what KORA itself adds. On a laptop (AMD Ryzen 5 7430U), KORA answered 300 people with two questions each without a single error. A job cost KORA 3 milliseconds at the median and at most 7 for 95 percent of jobs, and no job waited longer than a millisecond in the queue. With three seconds of simulated model time and 100 questions at once, the pool ceiling decides the waiting time: with 20 workers the last jobs waited about 8 seconds, with 100 workers none did. The measurement found two bottlenecks that version 1.4 removes: all database reads waited for a single lock, and the pool looked for new work only every 0.3 seconds.</p>
 <p><b>What is missing.</b> The model is deliberately not part of this measurement. With a real model, its response time and the rate limits of the model contract come on top. Measurements across different models and an external security review are also missing.</p>
 
+<h3>10.6 New in 1.5, with open edges</h3>
+<ul>
+  <li><b>SAP HANA Cloud.</b> SQLite and PostgreSQL run the full test suite. HANA is covered by dialect tests with a simulated driver only and still needs a run against a real HANA Cloud instance.</li>
+  <li><b>A2A.</b> KORA speaks the JSON-RPC binding with <code>message/send</code>, <code>tasks/get</code> and <code>tasks/cancel</code>. Not yet: streaming, push notifications, the authenticated extended card, and the gRPC and REST bindings. KORA tasks cannot be cancelled.</li>
+  <li><b>A2A rate limit.</b> <code>KORA_A2A_PER_MINUTE</code> (default 30 per caller) is counted in the memory of each instance, so with several instances a caller can reach a multiple of it.</li>
+  <li><b>Agent card.</b> The card at <code>/.well-known/agent-card.json</code> is public by design. It names skills, their descriptions and the sign-in schemes; no roles, profiles, gateways or models.</li>
+  <li><b>MCP.</b> KORA uses the tools of an MCP server only; resources and prompts are not used.</li>
+</ul>
+
 <h2>11. Roadmap</h2>
-<p><b>Done</b> (versions 1.0 to 1.4):</p>
+<p><b>Done</b> (versions 1.0 to 1.5):</p>
 <ul>
   <li>Open source release with a fictional demo company (shop, warehouse, books, mailbox) and a live demo in the browser.</li>
   <li>REST API with OpenAPI description, MCP server and command line.</li>
@@ -369,9 +397,15 @@ mapping:
   <li>Approval API for your own applications, with webhook and four-eyes principle; admin tools for schedule, status and audit.</li>
   <li>Guard against manipulated text, check for similar skills and routing tests.</li>
   <li>Contract tests of YAML gateways against OpenAPI, and a load measurement without model costs.</li>
+  <li>1.5: connections view with skill library and rights matrix.</li>
+  <li>1.5: several instances on one PostgreSQL or SAP HANA Cloud database, with claims in the database, bounded planners, a scheduler lease and takeover of stopped instances.</li>
+  <li>1.5: MCP servers and A2A agents as gateways; KORA as an A2A server.</li>
+  <li>1.5: security fixes: dev mode only on loopback, an approved draft is applied once, path values encoded, status needs an identity, gateway service on loopback by default.</li>
 </ul>
 <p><b>Open:</b></p>
 <ul>
+  <li>A run against a real SAP HANA Cloud instance.</li>
+  <li>A2A streaming and push notifications.</li>
   <li>Engines for other model families (Azure OpenAI, SAP Generative AI Hub).</li>
   <li>Kubernetes manifests and an autoscaling example.</li>
   <li>Pre-filtering the skill catalog for large skill sets.</li>
@@ -381,7 +415,7 @@ mapping:
 </ul>
 
 <h2>12. Glossary</h2>
-<p><b>Job</b>: one unit of work for one skill. <b>Worker</b>: a short-lived process that runs one job. <b>Skill</b>: a folder with instructions and operational metadata. <b>Profile</b>: a named permission level. <b>Pre-check</b>: a deterministic command that counts the work to do. <b>Gate</b>: the place where humans approve outward actions. <b>Guard</b>: the check of every gateway result for text meant to manipulate the AI. <b>Gateway service</b>: the separate process that alone holds credentials.</p>
+<p><b>Job</b>: one unit of work for one skill. <b>Worker</b>: a short-lived process that runs one job. <b>Skill</b>: a folder with instructions and operational metadata. <b>Profile</b>: a named permission level. <b>Pre-check</b>: a deterministic command that counts the work to do. <b>Gate</b>: the place where humans approve outward actions. <b>Guard</b>: the check of every gateway result for text meant to manipulate the AI. <b>Gateway service</b>: the separate process that alone holds credentials. <b>MCP gateway</b>: an MCP server connected as a gateway, with an allowlist of tools and a level per tool. <b>A2A</b>: Agent2Agent, a protocol for agents of different vendors; KORA connects remote agents as gateways and answers them as a server. <b>Connections view</b>: the admin page that shows entry points, systems, skills and rights in one place. <b>Instance</b>: one running KORA process; several share one database. <b>Lease</b>: the time-limited claim by which exactly one instance runs the scheduler.</p>
 </main>
 <footer><div class="wrap"><div>KORA Framework · <a href="/">kora-framework.dev</a></div><div>Created by Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/impressum.html">Legal notice</a> · <a href="/privacy.html">Privacy</a></div></div></footer>
 </body>

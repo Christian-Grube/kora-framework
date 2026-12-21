@@ -1,6 +1,6 @@
 # KORA Framework
 
-> KORA (Knowledge-Orchestrated Runtime for Agents) is an open source framework (Apache 2.0, Python) for running AI agents in real companies. One orchestrator talks to people and splits requests into jobs; an elastic pool of workers runs the jobs in parallel; every skill declares its own model and permission profile; directory groups from the identity provider map to KORA roles that bundle skills; gateways are the only way to business systems and take the person's identity from the job, never from the worker; nothing with external effect happens without human approval. It builds on Anthropic's idea "Don't build agents, build skills instead" and turns it into an operating model.
+> KORA (Knowledge-Orchestrated Runtime for Agents) is an open source framework (Apache 2.0, Python) for running AI agents in real companies. One orchestrator talks to people and splits requests into jobs; an elastic pool of workers runs the jobs in parallel; every skill declares its own model and permission profile; directory groups from the identity provider map to KORA roles that bundle skills; gateways are the only way to business systems and take the person's identity from the job, never from the worker; nothing with external effect happens unless the skill's permission profile allows it, and drafts wait for a human to approve them. It builds on Anthropic's idea "Don't build agents, build skills instead" and turns it into an operating model.
 
 Key facts:
 - Problem it solves: one agent per use case leads to copied knowledge, permissions nobody can audit, fixed capacity and the most expensive model for every task.
@@ -8,17 +8,21 @@ Key facts:
 - Skills: SKILL.md (Agent Skills format) plus model, permission (read, draft, act), gateways, precheck, knowledge.
 - Roles: roles.yaml maps directory groups (Entra ID, SAP Cloud Identity Services, Okta, Keycloak, GRC) to KORA roles; roles bundle skills, add a data scope and an approver flag.
 - Admission happens before a job is queued; refused requests never start a worker.
-- Gateways: fixed commands per system, secrets from a vault, identity from the job, audit for every call; draft commands create approvals that a human applies. For SAP: BTP destinations with principal propagation.
+- Gateways: fixed commands per system, secrets in a separate gateway service, identity from the job, audit for every call (failed calls as gateway.error). Written in Python, described in YAML for REST/OData, or connected as an MCP server (allowlist of tools, level per tool, fixed arguments set by KORA) or as a remote A2A agent (answers go through the guard). For SAP: BTP destinations with principal propagation.
+- Approval is decided per skill: commands have a level (read, draft, act); draft commands wait for a person, act commands run directly only where the skill's profile allows it; the gateway enforces this and refuses act for jobs the guard flagged. An approved draft is applied once.
 - Scheduled jobs run a deterministic pre-check; no work means zero tokens.
-- Engines: Claude API with tool use, or an offline engine without any model (demo and tests).
-- Front ends: REST API /v1 with OpenAPI and API keys for systems that can only call an API (on-behalf-of for trusted systems), MCP server (tools ask, answer, status), CLI, live monitor.
+- Engines: Claude with tool use through the Anthropic API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry, or an offline engine without any model (demo and tests).
+- Front ends: REST API /v1 with OpenAPI and API keys for systems that can only call an API (on-behalf-of for trusted systems), MCP server (tools ask, answer, status), A2A server for agents of other vendors (agent card at /.well-known/agent-card.json, JSON-RPC at /a2a; callers sign in like any front end and can ask, never approve), CLI, live monitor.
+- Databases: SQLite for one instance; PostgreSQL or SAP HANA Cloud (KORA_DB_URL) for several instances. Job claims, per-model ceilings, bounded planners and the scheduler lease are decided in the database. HANA is so far tested with a simulated driver only.
+- Connections view (/connections, admins; GET /v1/admin/connections): map of entry points, KORA and systems with health; per-system calls, drafts, approvals, errors, guard hits and credential names (never values); skill library with what each skill may do per system and who may use it; rights matrix skill x system; models and live instances.
+- Current version: 1.5.0, released 2026-12-21.
 - Demo company: Totally Rad Trading Co., a fictional 1996 retailer, with warehouse, shop, books, mailbox and purchasing.
 - Quick start: git clone https://github.com/Christian-Grube/kora-framework && cd kora-framework && cp .env.example .env && docker compose up --build
 
 ## Docs
 - [Overview](https://kora-framework.dev/): what KORA is and why
-- [Get started](https://kora-framework.dev/getting-started.html): install, project layout, gateways, skills, roles, single sign-on, MCP, pilot
-- [Concept](https://kora-framework.dev/concept.html): architecture, lifecycle, identity and access (section 9), SAP via BTP (9.7), scaling, deployment
+- [Get started](https://kora-framework.dev/getting-started.html): install, project layout, gateways (incl. MCP and A2A), skills, roles, single sign-on, MCP and A2A front ends, several instances, pilot
+- [Concept](https://kora-framework.dev/concept.html): architecture, lifecycle, identity and access (section 9), SAP via BTP (9.7), scaling and several instances, deployment, known limits (section 10)
 - [Feasibility check](https://kora-framework.dev/feasibility-check.html): nine capabilities, governance questions, pilot plan, prompt for internal AI assistants
 - [Concept PDF](https://kora-framework.dev/kora-concept.pdf)
 - [German version](https://kora-framework.dev/de/)
@@ -26,6 +30,10 @@ Key facts:
 ## Code
 - [Repository](https://github.com/Christian-Grube/kora-framework)
 - [README](https://github.com/Christian-Grube/kora-framework/blob/main/README.md)
+- [README: MCP servers as gateways](https://github.com/Christian-Grube/kora-framework/blob/main/README.md#mcp-servers-as-gateways)
+- [README: A2A, agents of other vendors](https://github.com/Christian-Grube/kora-framework/blob/main/README.md#a2a-agents-of-other-vendors)
+- [README: connections view and skill library](https://github.com/Christian-Grube/kora-framework/blob/main/README.md#connections-view-and-skill-library)
+- [README: databases and several instances](https://github.com/Christian-Grube/kora-framework/blob/main/README.md#databases-and-several-instances)
 - [AGENTS.md](https://github.com/Christian-Grube/kora-framework/blob/main/AGENTS.md): map of the code and rules for AI coding agents
 - [runtime.py](https://github.com/Christian-Grube/kora-framework/blob/main/kora/runtime.py): orchestrator, pool, scheduler
 - [access.py](https://github.com/Christian-Grube/kora-framework/blob/main/kora/access.py): identity, roles, admission

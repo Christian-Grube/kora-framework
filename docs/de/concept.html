@@ -20,14 +20,14 @@
 
 <main class="doc">
 <section class="cover print-only">
-  <div class="cover-top"><span>KORA FRAMEWORK</span><span>KONZEPTPAPIER · VERSION 1.3</span></div>
+  <div class="cover-top"><span>KORA FRAMEWORK</span><span>KONZEPTPAPIER · VERSION 1.5</span></div>
   <div class="cover-title">
     <div class="cover-kicker">Knowledge-Orchestrated Runtime for Agents</div>
     <h1>KI&#8209;Agenten führen wie ein gut geführtes Unternehmen.</h1>
     <p>Ein offenes Framework, mit dem KI-Agenten in echten Organisationen produktiv arbeiten: ein Orchestrator, ein elastischer Pool von Workern, Skills mit eigenem Modell und eigenen Rechten und eine menschliche Freigabe.</p>
   </div>
   <img class="cover-img" src="../assets/hero.webp" alt="">
-  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>Dezember 2026</b><br>Version 1.4</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
+  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>21. Dezember 2026</b><br>Version 1.5</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
 </section>
 
 <section class="toc print-only">
@@ -47,15 +47,15 @@
   </div>
 </section>
 <header class="screen-only">
-<div class="eyebrow">Konzept · Version 1.4 · Dezember 2026</div>
+<div class="eyebrow">Konzept · Version 1.5 · 21. Dezember 2026</div>
 <h1>KORA: Knowledge-Orchestrated Runtime for Agents</h1>
 <p class="lead">Ein offenes Framework für den Betrieb von KI-Agenten in echten Unternehmen. Autor: Christian Grube.</p>
 </header>
 
 <h2>1. Zusammenfassung</h2>
-<p>KORA ist eine Architektur, mit der KI-Agenten in einer Organisation produktiv arbeiten. Sie trennt das Gespräch von der Arbeit. Ein Orchestrator spricht mit den Menschen und zerlegt Anfragen in Jobs, ein elastischer Pool kurzlebiger Worker führt sie parallel aus. Jeder Worker wird für genau einen Skill gestartet, und dieser Skill legt fest, auf welchem Modell und mit welchem Rechteprofil er läuft. Die Rechte setzen ein eigener Gateway-Dienst und die Plattform durch, nicht eine Anweisung im Prompt. Eine gemeinsame, versionierte Knowledge Base gibt jedem Worker die Regeln, die er braucht, und nichts, was nach außen wirkt, geschieht ohne menschliche Freigabe.</p>
+<p>KORA ist eine Architektur, mit der KI-Agenten in einer Organisation produktiv arbeiten. Sie trennt das Gespräch von der Arbeit. Ein Orchestrator spricht mit den Menschen und zerlegt Anfragen in Jobs, ein elastischer Pool kurzlebiger Worker führt sie parallel aus. Jeder Worker wird für genau einen Skill gestartet, und dieser Skill legt fest, auf welchem Modell und mit welchem Rechteprofil er läuft. Die Rechte setzen ein eigener Gateway-Dienst und die Plattform durch, nicht eine Anweisung im Prompt. Eine gemeinsame, versionierte Knowledge Base gibt jedem Worker die Regeln, die er braucht. Nichts mit Wirkung nach außen passiert, wenn das Profil des Skills es nicht erlaubt, und Entwürfe warten auf eine menschliche Freigabe.</p>
 <p>KORA ist zuerst ein Muster und erst dann eine Implementierung. Die Bausteine sind bekannt: Queue, Worker-Pool, Zeitplanung, minimale Rechte, Gateways und Freigaben. Neu ist, dass sie in einem offenen, herstellerunabhängigen Rahmen zusammenarbeiten, den ein Unternehmen selbst betreiben kann. Das Muster läuft im täglichen Betrieb eines kleinen Onlinehändlers.</p>
-<p>Die Open-Source-Fassung 1.4 steht unter der Apache-Lizenz 2.0. Sie enthält Orchestrator, Worker-Pool, Scheduler, Rollen aus dem Firmenverzeichnis, einen eigenen Gateway-Dienst, eine Freigabe-API, Admin-Werkzeuge, eine Erkennung manipulierter Texte und eine erfundene Demo-Firma. Die Container laufen im eigenen Rechenzentrum oder in jeder Cloud, die Container betreibt, etwa SAP BTP, Azure, AWS oder Google Cloud. Als Modell nutzt sie Claude, wahlweise über die Anthropic API, Amazon Bedrock, Google Cloud Vertex AI oder Microsoft Foundry, also über den Cloud-Vertrag, den eine Firma ohnehin hat. Engines für andere Modellfamilien wie Azure OpenAI und den SAP Generative AI Hub sowie fertige Kubernetes-Manifeste sind noch offen (Abschnitt 11). Abschnitt 10 nennt offen, wo die Grenzen liegen.</p>
+<p>Die Open-Source-Fassung 1.5 steht unter der Apache-Lizenz 2.0. Sie enthält Orchestrator, Worker-Pool, Scheduler, Rollen aus dem Firmenverzeichnis, einen eigenen Gateway-Dienst, eine Freigabe-API, Admin-Werkzeuge, eine Erkennung manipulierter Texte und eine erfundene Demo-Firma. Neu in 1.5: Mehrere Instanzen laufen auf einer gemeinsamen PostgreSQL- oder SAP-HANA-Cloud-Datenbank. MCP-Server und A2A-Agenten anderer Hersteller werden als Gateways angebunden, und KORA ist selbst ein A2A-Server. Eine Connections-Ansicht zeigt alles, was angebunden ist, mit einer Skill-Bibliothek und einer Rechte-Matrix. Die Container laufen im eigenen Rechenzentrum oder in jeder Cloud, die Container betreibt, etwa SAP BTP, Azure, AWS oder Google Cloud. Als Modell nutzt sie Claude, wahlweise über die Anthropic API, Amazon Bedrock, Google Cloud Vertex AI oder Microsoft Foundry, also über den Cloud-Vertrag, den eine Firma ohnehin hat. Engines für andere Modellfamilien wie Azure OpenAI und den SAP Generative AI Hub sowie fertige Kubernetes-Manifeste sind noch offen (Abschnitt 11). Abschnitt 10 nennt offen, wo die Grenzen liegen.</p>
 
 <h2>2. Das Problem</h2>
 <p>Die meisten Unternehmen beginnen mit einem Agenten, und er funktioniert. Dann baut das nächste Team einen eigenen, und das übernächste auch. Spätestens beim zehnten Agenten zeigen sich überall dieselben drei Probleme:</p>
@@ -77,7 +77,7 @@
   <li><b>Minimale Rechte je Skill.</b> Ein Worker erhält genau das Modell, das Tool und die Rechte, die sein Skill festlegt, und nicht mehr.</li>
   <li><b>Durchgesetzt, nicht erbeten.</b> Rechte werden unterhalb des Modells durchgesetzt: über einen eigenen Gateway-Dienst, Service-Accounts oder Betriebssystembenutzer.</li>
   <li><b>Keine KI, wenn es nichts zu tun gibt.</b> Geplante Jobs führen zuerst einen deterministischen Pre-Check aus.</li>
-  <li><b>Die Außenwelt gehört den Menschen.</b> Alles mit Wirkung nach außen bleibt Entwurf oder Vorschlag, bis es freigegeben ist.</li>
+  <li><b>Die Außenwelt gehört den Menschen.</b> Nichts mit Wirkung nach außen passiert, wenn das Profil des Skills es nicht erlaubt. Entwürfe und Vorschläge warten auf einen Menschen.</li>
   <li><b>Wissen ist Code.</b> Regeln und Skills sind reiner Text unter Versionskontrolle.</li>
 </ol>
 
@@ -110,18 +110,38 @@
   <tr><th>Profil</th><th>Erlaubt</th><th>Niemals</th></tr>
   <tr><td><code>read</code></td><td>nachschlagen</td><td>ändern</td></tr>
   <tr><td><code>draft</code></td><td>Entwürfe, Notizen und Aufgaben vorbereiten</td><td>versenden, buchen</td></tr>
-  <tr><td><code>act</code></td><td>umkehrbare interne Änderungen</td><td>Wirkung nach außen, Geld</td></tr>
+  <tr><td><code>act</code></td><td>Befehle, die seine Gateways als <code>act</code> anbieten, direkt und ohne Freigabe; je Skill festgelegt</td><td>Befehle außerhalb des Skills; empfohlen: Geld und Unumkehrbares bleiben Entwürfe</td></tr>
   <tr><td><code>finance</code></td><td>Bücher lesen, Buchungen vorschlagen</td><td>bezahlen</td></tr>
   <tr><td><code>private</code></td><td>ein abgetrennter privater Bereich</td><td>Unternehmensdaten</td></tr>
   <tr><td><code>admin</code></td><td>Skills bauen und ändern</td><td>unbeaufsichtigt laufen</td></tr>
 </table>
 <p>Durchsetzung in der Open-Source-Fassung: Die Gateways laufen in einem eigenen Dienst, dem einzigen Prozess mit Zugangsdaten. Der Kern schickt bei jedem Aufruf ein kurzlebiges, signiertes Ticket mit Person, Rollen, Datenumfang, Skill, erlaubten Befehlen und Stufen. Der Dienst prüft das Ticket und setzt Befehle und Stufen ein zweites Mal durch. Auf Kubernetes kommt ein Service-Account je Dienst dazu. Auf einem einzelnen Server erfüllt dieselbe Aufgabe ein unprivilegierter Betriebssystembenutzer, der nur freigegebene Tools aufrufen darf.</p>
+<p>Ob ein Befehl einen Menschen braucht, wird je Skill festgelegt. Jeder Gateway-Befehl hat eine Stufe: <code>read</code>, <code>draft</code> oder <code>act</code>. <code>draft</code>-Befehle legen einen Entwurf an, der auf eine Freigabe wartet. <code>act</code>-Befehle laufen direkt, aber nur, wo das Profil des Skills es erlaubt. Das Gateway erzwingt das und verweigert <code>act</code>, wenn der Guard den Job markiert hat (Abschnitt 10.1).</p>
 <h3>4.7 Knowledge Base</h3>
 <p>Markdown-Dateien in Git: Regeln, Entscheidungen, Notizen und die Skills selbst. Der Orchestrator liest einen Index; Worker laden nur, was ihr Skill benennt. Die Entwicklersitzung, in der KORA gebaut wird, nutzt dasselbe Wissen. Was beim Bauen gelernt wird, ist damit auch im Betrieb bekannt.</p>
 <h3>4.8 Approval Gate</h3>
-<p>Alle Entwürfe und Entscheidungen laufen an einer Stelle zusammen und lassen sich vom Smartphone aus freigeben. Worker können Entwürfe und Entscheidungsanfragen anlegen, aber nicht freigeben.</p>
+<p>Alle Entwürfe und Entscheidungen laufen an einer Stelle zusammen und lassen sich vom Smartphone aus freigeben. Worker können Entwürfe und Entscheidungsanfragen anlegen, aber nicht freigeben. Ein freigegebener Entwurf wird genau einmal angewendet. Laufen mehrere Gateway-Instanzen, teilen sie sich dafür eine Datenbank (<code>KORA_GATEWAY_DB</code>), sodass jede Instanz ein wiederholtes Ticket abweist.</p>
 <h3>4.9 Frontends</h3>
-<p>KORA stellt sich als MCP-Server mit drei Tools bereit: <code>ask</code> (eine Anfrage übergeben, optional mit Kontext, und entweder warten oder eine Gesprächsnummer erhalten), <code>answer</code> (ein Ergebnis später abholen) und <code>status</code> (was gerade läuft). Jeder MCP-fähige Client wird so zum Frontend, ob Entwicklerterminal, Desktop-Assistent oder Unternehmenschat. Ein Live-Monitor zeigt Queue, Pool, Orchestrator, Scheduler und Gate, nur lesend.</p>
+<p>KORA stellt sich als MCP-Server mit drei Tools bereit: <code>ask</code> (eine Anfrage übergeben, optional mit Kontext, und entweder warten oder eine Gesprächsnummer erhalten), <code>answer</code> (ein Ergebnis später abholen) und <code>status</code> (was gerade läuft). Jeder MCP-fähige Client wird so zum Frontend, ob Entwicklerterminal, Desktop-Assistent oder Unternehmenschat. Systeme, die nur eine API aufrufen können, nutzen die REST-API. Agenten anderer Hersteller sprechen KORA über A2A (Agent2Agent) an: Die Agent Card liegt unter <code>/.well-known/agent-card.json</code>, der JSON-RPC-Endpunkt unter <code>/a2a</code> mit <code>message/send</code>, <code>tasks/get</code> und <code>tasks/cancel</code>. Die Karte nennt Namen und Beschreibungen der Skills und die Anmeldeverfahren, aber keine Rollen, Profile, Gateways oder Modelle. Alle Frontends gehen durch dieselbe Zulassung (Abschnitt 9). Ein Live-Monitor zeigt Queue, Pool, Orchestrator, Scheduler und Gate, nur lesend.</p>
+<h3>4.10 Gateways: Python, YAML, MCP und A2A</h3>
+<p>Gateways sind der einzige Weg zu einem System. Es gibt sie in vier Formen:</p>
+<ul>
+  <li><b>Python-Modul</b> mit einer festen Liste von Befehlen.</li>
+  <li><b>YAML-Beschreibung</b> eines REST- oder OData-Systems.</li>
+  <li><b>MCP-Server</b> (<code>type: mcp</code>, über HTTP oder stdio). KORA ist der MCP-Client. Nur Tools aus der Freigabeliste existieren für KORA, jedes mit Stufe <code>read</code>, <code>draft</code> oder <code>act</code>. Argumente unter <code>fixed:</code> setzt KORA, das Modell kann sie nicht überschreiben. Mit <code>forward_user</code> gehen die anfragende und bei Freigabe die freigebende Person in <code>_meta</code> mit.</li>
+  <li><b>A2A-Agent</b> eines anderen Herstellers (<code>type: a2a</code>). Seine Antworten sind fremder Text und laufen durch den Guard. <code>read</code> heißt, der Agent darf nur antworten. Eine Nachricht mit Stufe <code>draft</code> wird erst gesendet, wenn ein Mensch sie freigibt.</li>
+</ul>
+<p>Für alle vier gilt dasselbe: Profil des Skills, Datenumfang, Audit, Guard auf Ergebnisse, signierte Tickets beim eigenen Gateway-Dienst und Freigabe für Entwürfe.</p>
+<h3>4.11 Connections-Ansicht und Skill-Bibliothek</h3>
+<p>Unter <code>/connections</code> sehen Admins an einem Ort, womit KORA verbunden ist, über die letzten 24 Stunden:</p>
+<ul>
+  <li><b>Landkarte:</b> Eingänge (Menschen über Chat, MCP und REST, API-Schlüssel, A2A-Agenten, Scheduler) → KORA → jedes angebundene System, mit Zustand.</li>
+  <li><b>Karte je System:</b> Aufrufe, Entwürfe, offene und erteilte Freigaben, Fehler, Guard-Treffer und die Namen der Zugangsdaten, ob gesetzt oder fehlend. Werte von Zugangsdaten erscheinen nie.</li>
+  <li><b>Skill-Bibliothek:</b> was jeder Skill je System darf, welche Rollen und Verzeichnisgruppen ihn nutzen dürfen, Zeitplan, Pre-Check, Wissen und Nutzung. Durchsuchbar.</li>
+  <li><b>Rechte-Matrix:</b> Skill × System mit der höchsten Stufe, die der Skill nutzen darf.</li>
+  <li><b>Modelle und Instanzen:</b> Jobs und Tokens je Modell, laufende Instanzen und welche den Scheduler hält.</li>
+</ul>
+<p>Dieselben Daten liefert <code>GET /v1/admin/connections</code>.</p>
 
 <h2>5. Ablauf einer Anfrage</h2>
 <ol>
@@ -139,8 +159,16 @@
   <li><b>Modellkontingent oder Budget.</b> Parallele Worker verbrauchen nicht mehr Tokens, sie verbrauchen sie nur schneller. Die Obergrenze des Pools und die Obergrenze je Modell sind deshalb Budgetsteuerungen.</li>
   <li><b>Ratenlimits angebundener Systeme</b> wie Shop, ERP und Postfach.</li>
   <li><b>Kapazität für menschliche Freigaben.</b> Mehr Worker erzeugen mehr Entwürfe.</li>
-  <li><b>Der Speicher der Queue.</b> SQLite reicht für Dutzende gleichzeitiger Jobs; darüber hinaus empfiehlt sich eine Serverdatenbank.</li>
+  <li><b>Der Speicher der Queue.</b> SQLite reicht für Dutzende gleichzeitiger Jobs und eine Instanz; darüber hinaus empfiehlt sich PostgreSQL oder SAP HANA Cloud.</li>
 </ol>
+<h3>6.1 Mehrere Instanzen</h3>
+<p>Für Last oder Ausfallsicherheit laufen mehrere KORA-Instanzen nebeneinander auf derselben PostgreSQL- oder SAP-HANA-Cloud-Datenbank (<code>KORA_DB_URL</code>). Was nur einmal geschehen darf, entscheidet die Datenbank, nie der Speicher eines Prozesses:</p>
+<ul>
+  <li><b>Planen.</b> Jede Instanz plant höchstens <code>pool.max_planners</code> Anfragen zugleich (Standard 4). Weitere Fragen warten in der Datenbank. Jede Instanz mit freiem Planer übernimmt die älteste, so gibt eine volle Instanz Arbeit an eine freie ab.</li>
+  <li><b>Jobs.</b> Einen Job zu übernehmen ist eine kurze Transaktion hinter einer Sperrzeile (Claim). Die Obergrenzen je Modell zählen laufende Jobs in der Datenbank und gelten deshalb über alle Instanzen. <code>max_workers</code> gilt je Instanz.</li>
+  <li><b>Zusammenführen.</b> Ein Compare-and-Set sorgt dafür, dass genau eine Instanz die Antwort schreibt.</li>
+  <li><b>Scheduler.</b> Eine Instanz hält den Scheduler über ein Lease. Bleibt es aus, übernimmt nach 15 Sekunden eine andere. Jobs einer Instanz, die 30 Sekunden kein Lebenszeichen sendet, werden als fehlgeschlagen markiert.</li>
+</ul>
 <p>Gemessen in der Referenzinstallation: Der Orchestrator kostet rund 6.000 Tokens je Anfrage. Die meisten geplanten Läufe enden im Pre-Check ohne Tokenverbrauch. Parallele Worker beantworteten zwei unabhängige Fragen in etwa der Zeit, die die langsamere allein brauchte.</p>
 
 <h2>7. Abgrenzung zu anderen Ansätzen</h2>
@@ -153,7 +181,7 @@
   <tr><td>Menschliche Freigabe bei Wirkung nach außen</td><td class="part">unterschiedlich</td><td class="part">PR-Review</td><td class="yes">eingebaut</td></tr>
   <tr><td>Zielgruppe</td><td>Einzelpersonen</td><td>Software-Repositories</td><td>Geschäftsbetrieb</td></tr>
 </table>
-<p>KORA konkurriert nicht mit den Agentenfunktionen der Modellanbieter, sondern nutzt sie. Subagenten, Skills und MCP sind Bausteine. KORA ergänzt die Betriebsschicht, die ein Unternehmen darum herum braucht: Queue, Pool, Zeitplanung, Rechte, Freigabe und Nachvollziehbarkeit.</p>
+<p>KORA konkurriert nicht mit den Agentenfunktionen der Modellanbieter, sondern nutzt sie. Subagenten, Skills, MCP und A2A sind Bausteine. KORA ergänzt die Betriebsschicht, die ein Unternehmen darum herum braucht: Queue, Pool, Zeitplanung, Rechte, Freigabe und Nachvollziehbarkeit.</p>
 <p>Die einzelnen Bausteine gibt es auch anderswo. Große Plattformen bauen Ähnliches in ihre eigenen Produkte ein und binden damit an einen Anbieter. KORA setzt die Bausteine offen und herstellerunabhängig zusammen, klein genug, dass ein Team den ganzen Rahmen lesen und selbst betreiben kann.</p>
 
 <h2>8. Einsatzszenarien</h2>
@@ -163,18 +191,27 @@
 <ul>
   <li><b>Modellzugang:</b> Generative AI Hub in SAP AI Core, mit einem Modell, das Tool Calling unterstützt.</li>
   <li><b>Laufzeit:</b> Kyma; der Orchestrator als Deployment, Worker als Jobs oder Pods mit Autoscaler, der Scheduler als Kubernetes-CronJobs.</li>
-  <li><b>Queue:</b> SAP HANA Cloud oder PostgreSQL.</li>
+  <li><b>Queue:</b> SAP HANA Cloud oder PostgreSQL, auf Wunsch mit mehreren Instanzen (Abschnitt 8.3).</li>
   <li><b>Rechte:</b> ein Service-Account je Skill; Systemzugriff über den Destination Service; Tools als MCP-Server im Cluster.</li>
   <li><b>Freigabe:</b> SAP Build Process Automation oder Microsoft Teams.</li>
   <li><b>Frontend:</b> Joule, ein interner Chat-Assistent oder Teams, angebunden über MCP oder eine schlanke API.</li>
 </ul>
 <p>Gegenüber der Referenzimplementierung kommt nur eine Komponente hinzu, die Worker-Engine: eine kurze Agentenschleife, die die Modell-API aufruft, angeforderte Tools ausführt und das Ergebnis zurückgibt.</p>
+<h3>8.3 Mehrere Instanzen, zum Beispiel auf SAP BTP Cloud Foundry</h3>
+<ul>
+  <li><b>Datenbank:</b> eine gemeinsame PostgreSQL- oder SAP-HANA-Cloud-Datenbank. Auf Cloud Foundry nimmt <code>KORA_DB_URL=vcap:postgresql</code> oder <code>vcap:hana</code> den an die App gebundenen Service.</li>
+  <li><b>Tabellen:</b> legt KORA beim Start an (<code>kora db init</code>). Darf der Laufzeitbenutzer keine Tabellen anlegen, etwa in einem HDI-Container, gibt <code>kora db ddl --dialect hana</code> die Tabellen aus. <code>kora db copy</code> übernimmt eine bestehende SQLite-Datei.</li>
+  <li><b>Instanzen:</b> beliebig viele Kern-Instanzen. Claims, Obergrenzen je Modell und Scheduler-Lease liegen in der Datenbank (Abschnitt 6.1).</li>
+  <li><b>Gateway-Dienst:</b> bei mehreren Instanzen <code>KORA_GATEWAY_DB</code> setzen, damit angewendete Freigaben geteilt werden.</li>
+</ul>
+<p>Stand: SQLite und PostgreSQL laufen mit der ganzen Testsuite. SAP HANA Cloud ist nur mit einem simulierten Treiber getestet (Abschnitt 10.6).</p>
 
 <h2 id="access">9. Identität, Zugriff und Anbindung</h2>
 <p>Ein Agentensystem im Unternehmen muss zwei Fragen beantworten, bevor es irgendeine fachliche Frage beantwortet: <b>Wer fragt</b>, und <b>was darf diese Person sehen und tun</b>. KORA beantwortet beide außerhalb des Modells, auf dieselbe Weise, wie es die Rechte der Skills durchsetzt.</p>
 
 <h3>9.1 Jede Anfrage trägt eine Identität</h3>
 <p>Die Zugänge authentifizieren die Person, nicht den Agenten. Der MCP-Zugang nutzt den Autorisierungsablauf der MCP-Spezifikation (OAuth 2.1) gegen den Identity Provider des Unternehmens, zum Beispiel Microsoft Entra ID, SAP Cloud Identity Services, Okta oder Keycloak. Ein Chat in Teams oder einem Webportal nutzt das vorhandene Single Sign-on (SSO). Das Ergebnis ist eine geprüfte Identität mit ihren Gruppen oder Rollen. Sie begleitet das Gespräch und wird in jeden Job geschrieben, den der Orchestrator anlegt. Der Orchestrator kann sie nicht ändern, und ein Worker kann sie weder sehen noch fälschen.</p>
+<p><b>Andere Agenten.</b> Ein Agent eines anderen Herstellers, der KORA über A2A aufruft, meldet sich an wie jedes andere Frontend: mit OIDC-Token oder API-Schlüssel, bei vertrauenswürdigen Schlüsseln mit <code>X-KORA-On-Behalf-Of</code>. Er läuft unter den Rollen dieser Identität. Er darf fragen, aber nie freigeben: Entwürfe warten in KORA auf einen Menschen. Aufgaben anderer Personen findet er nicht. Je Aufrufer gilt ein Ratenlimit (<code>KORA_A2A_PER_MINUTE</code>, Standard 30 Nachrichten pro Minute).</p>
 
 <h3>9.2 Rollen: von der Verzeichnisgruppe zum Skill</h3>
 <p>Skills werden nicht einzeln an Personen vergeben, und Verzeichnisgruppen stehen nicht in den Skills. KORA nutzt drei Ebenen, damit ein neuer Skill oder ein neuer Mitarbeiter genau eine Stelle ändert:</p>
@@ -252,7 +289,8 @@ mapping:
   <tr><td>Basic Auth oder Altanmeldung</td><td>technisches Konto, Passwort im Tresor, nur das Gateway liest es</td><td>KORA: Zulassung plus Gateway-Filter; Lesereplikate bevorzugen</td></tr>
   <tr><td>Datenbank</td><td>Nur-Lese-Benutzer auf einem Replikat oder einer Reporting-Sicht</td><td>die Sichten legen den Umfang fest</td></tr>
   <tr><td>Ereignisse (Webhooks, Message Bus, Postfach)</td><td>ein Eingangsadapter legt Jobs im Scheduler an</td><td>das Berechtigungsprofil des Skills</td></tr>
-  <tr><td>MCP-Server eines Herstellers</td><td>als Gateway registriert, mit einer Freigabeliste der Tools</td><td>die Authentifizierung des Herstellers plus Zulassung durch KORA</td></tr>
+  <tr><td>MCP-Server eines Herstellers</td><td>als Gateway (<code>type: mcp</code>), mit einer Freigabeliste der Tools und einer Stufe je Tool</td><td>die Authentifizierung des Herstellers plus Zulassung durch KORA</td></tr>
+  <tr><td>Agent eines anderen Herstellers (A2A)</td><td>als Gateway (<code>type: a2a</code>); Antworten durch den Guard, <code>draft</code>-Nachrichten erst nach Freigabe</td><td>die Anmeldung beim fremden Agenten plus Zulassung durch KORA</td></tr>
 </table>
 <p>Geheimnisse liegen im Tresor der Plattform (zum Beispiel HashiCorp Vault, Azure Key Vault oder SAP BTP Credential Store) und werden nur in den Prozess des Gateways eingespielt. Ein Passwort zu wechseln heißt, einen Eintrag zu ändern, nicht zehn Agentenkonfigurationen.</p>
 
@@ -316,7 +354,7 @@ mapping:
 </ol>
 
 <h3>9.8 Audit</h3>
-<p>Jeder Job hält fest: die Person, den Skill, das Modell, das Berechtigungsprofil, die aufgerufenen Gateway-Befehle und das Ergebnis. Für jede Zahl, die eine Person erreicht hat, beantwortet das Protokoll, wer gefragt hat, welcher Skill sie geholt hat, aus welchem System und mit welchen Rechten.</p>
+<p>Jeder Job hält fest: die Person, den Skill, das Modell, das Berechtigungsprofil, die aufgerufenen Gateway-Befehle und das Ergebnis. Für jede Zahl, die eine Person erreicht hat, beantwortet das Protokoll, wer gefragt hat, welcher Skill sie geholt hat, aus welchem System und mit welchen Rechten. Fehlgeschlagene Gateway-Aufrufe stehen als <code>gateway.error</code> im Audit. Die Connections-Ansicht (Abschnitt 4.11) fasst Aufrufe, Freigaben, Fehler und Guard-Treffer je System zusammen.</p>
 
 <h2 id="grenzen">10. Bekannte Grenzen und was KORA dagegen tut</h2>
 <p>KORA erfindet keine neuen Bausteine. Queue, Worker-Pool, Zeitplanung, minimale Rechte, Gateways und Freigaben sind bekannte Muster. Neu ist, dass sie in einem offenen, herstellerunabhängigen Rahmen zusammenarbeiten, den ein Unternehmen selbst betreiben kann. Auch ein solcher Rahmen hat Grenzen. Dieser Abschnitt nennt sie, jeweils mit dem, was KORA heute dagegen tut, und dem, was noch offen ist.</p>
@@ -355,12 +393,26 @@ mapping:
 <p><b>Die Grenze.</b> Jemand muss die Befehle weiter pflegen. Die Prüfung hilft nur bei Systemen, die eine aktuelle OpenAPI-Beschreibung veröffentlichen; sie prüft die Form eines Aufrufs, nicht seine Bedeutung.</p>
 
 <h3>10.5 Belege</h3>
-<p><b>Was es gibt.</b> 72 automatische Tests, die bei jeder Änderung auf GitHub laufen, auf Python 3.11 bis 3.13, dazu ein vollständiger Ablauf mit beiden Containern. Die Messbefehle <code>kora eval guard</code>, <code>kora eval routing</code>, <code>kora contracts</code> und <code>kora bench</code>. Die Messwerte aus dem Betrieb in Abschnitt 6.</p>
+<p><b>Was es gibt.</b> Mehr als 100 automatische Tests, die bei jeder Änderung auf GitHub laufen, auf Python 3.11 bis 3.13, dazu ein vollständiger Ablauf mit beiden Containern. Dieselbe Testsuite läuft auch auf PostgreSQL. Die Messbefehle <code>kora eval guard</code>, <code>kora eval routing</code>, <code>kora contracts</code> und <code>kora bench</code>. Die Messwerte aus dem Betrieb in Abschnitt 6.</p>
 <p><b>Lastmessung.</b> <code>kora bench</code> startet KORA mit der Demo-Firma in einem eigenen Prozess, ersetzt das Modell durch eine simulierte Bedenkzeit und lässt viele Menschen gleichzeitig über die echte API fragen. Gemessen wird also nur, was KORA selbst hinzufügt. Auf einem Laptop (AMD Ryzen 5 7430U) beantwortete KORA 300 Menschen mit je zwei Fragen ohne einen Fehler. Ein Job kostete KORA im Mittel 3 Millisekunden, bei 95 Prozent der Jobs höchstens 7, und kein Job wartete länger als eine Millisekunde in der Warteschlange. Mit drei Sekunden simulierter Modellzeit und 100 Fragen zugleich bestimmt die Obergrenze des Pools die Wartezeit: Bei 20 Workern warteten die letzten Jobs rund 8 Sekunden, bei 100 Workern keine. Die Messung hat zwei Engstellen gefunden, die Version 1.4 behebt: Alle Lesezugriffe auf die Datenbank warteten auf eine einzige Sperre, und der Pool schaute nur alle 0,3 Sekunden nach neuer Arbeit.</p>
 <p><b>Was fehlt.</b> Das Modell ist in dieser Messung bewusst nicht enthalten. Mit einem echten Modell kommen dessen Antwortzeit und die Ratenlimits des Modellvertrags hinzu. Ebenso fehlen Messungen mit verschiedenen Modellen und ein externes Sicherheitsgutachten.</p>
 
+<h3>10.6 Mehrere Instanzen und SAP HANA Cloud</h3>
+<p><b>Was KORA tut.</b> Claims, Obergrenzen je Modell, Zusammenführen und Scheduler liegen in der Datenbank (Abschnitt 6.1). SQLite und PostgreSQL laufen mit der ganzen Testsuite.</p>
+<p><b>Die Grenze.</b> SAP HANA Cloud ist nur mit Dialekttests und einem simulierten Treiber geprüft. Ein Lauf gegen eine echte HANA-Cloud-Instanz steht noch aus.</p>
+
+<h3>10.7 MCP und A2A</h3>
+<p><b>Was KORA tut.</b> MCP-Server und A2A-Agenten sind Gateways wie alle anderen, mit Freigabeliste, Stufen, Guard und Audit. KORA ist selbst ein A2A-Server mit derselben Zulassung wie jedes Frontend.</p>
+<p><b>Die Grenze.</b></p>
+<ul>
+  <li>Von MCP nutzt KORA nur Tools, keine Ressourcen oder Prompts.</li>
+  <li>A2A ohne Streaming (<code>message/stream</code>), ohne Push-Benachrichtigungen, ohne erweiterte Agent Card für angemeldete Aufrufer und ohne die gRPC- und REST-Bindings. KORA-Aufgaben lassen sich nicht abbrechen.</li>
+  <li>Das Ratenlimit für A2A zählt je Instanz im Speicher. Bei mehreren Instanzen gilt es also je Instanz, nicht gemeinsam.</li>
+  <li>Die Agent Card ist bewusst öffentlich. Sie nennt Namen und Beschreibungen der Skills, aber keine Rollen, Profile, Gateways oder Modelle.</li>
+</ul>
+
 <h2>11. Roadmap</h2>
-<p><b>Erledigt</b> (Versionen 1.0 bis 1.4):</p>
+<p><b>Erledigt</b> (Versionen 1.0 bis 1.5):</p>
 <ul>
   <li>Open-Source-Veröffentlichung mit einer erfundenen Demo-Firma (Shop, Lager, Buchhaltung, Postfach) und Live-Demo im Browser.</li>
   <li>REST-API mit OpenAPI-Beschreibung, MCP-Server und Kommandozeile.</li>
@@ -369,9 +421,15 @@ mapping:
   <li>Freigabe-API für eigene Anwendungen, mit Webhook und Vier-Augen-Prinzip; Admin-Werkzeuge für Zeitplan, Status und Audit.</li>
   <li>Guard gegen manipulierte Texte, Prüfung auf ähnliche Skills und Routing-Tests.</li>
   <li>Vertragstests der YAML-Gateways gegen OpenAPI und eine Lastmessung ohne Modellkosten.</li>
+  <li>1.5: mehrere Instanzen auf einer PostgreSQL- oder SAP-HANA-Cloud-Datenbank (Claims, begrenzte Planer, Scheduler-Lease, Übernahme gestoppter Instanzen).</li>
+  <li>1.5: MCP-Server und A2A-Agenten als Gateways, KORA als A2A-Server.</li>
+  <li>1.5: Connections-Ansicht mit Skill-Bibliothek und Rechte-Matrix.</li>
+  <li>1.5: Sicherheitsfixes: Dev-Modus nur auf Loopback, ein freigegebener Entwurf wird genau einmal angewendet, Pfadwerte werden kodiert, <code>/api/status</code> braucht eine Identität, der Gateway-Dienst lauscht standardmäßig auf 127.0.0.1.</li>
 </ul>
 <p><b>Offen:</b></p>
 <ul>
+  <li>Ein Lauf gegen eine echte SAP-HANA-Cloud-Instanz.</li>
+  <li>A2A-Streaming und Push-Benachrichtigungen.</li>
   <li>Engines für andere Modellfamilien (Azure OpenAI, SAP Generative AI Hub).</li>
   <li>Kubernetes-Manifeste und ein Beispiel für Autoscaling.</li>
   <li>Vorfilter des Skill-Katalogs für große Skill-Mengen.</li>
@@ -381,7 +439,7 @@ mapping:
 </ul>
 
 <h2>12. Glossar</h2>
-<p><b>Job</b>: eine Arbeitseinheit für einen Skill. <b>Worker</b>: ein kurzlebiger Prozess, der einen Job ausführt. <b>Skill</b>: ein Ordner mit Anweisungen und betrieblichen Metadaten. <b>Profil</b>: eine benannte Rechtestufe. <b>Pre-Check</b>: ein deterministischer Befehl, der die anstehende Arbeit zählt. <b>Gate</b>: die Stelle, an der Menschen Handlungen mit Wirkung nach außen freigeben. <b>Guard</b>: die Prüfung jedes Gateway-Ergebnisses auf Text, der die KI manipulieren soll. <b>Gateway-Dienst</b>: der eigene Prozess, der als einziger Zugangsdaten hält.</p>
+<p><b>Job</b>: eine Arbeitseinheit für einen Skill. <b>Worker</b>: ein kurzlebiger Prozess, der einen Job ausführt. <b>Skill</b>: ein Ordner mit Anweisungen und betrieblichen Metadaten. <b>Profil</b>: eine benannte Rechtestufe. <b>Pre-Check</b>: ein deterministischer Befehl, der die anstehende Arbeit zählt. <b>Gate</b>: die Stelle, an der Menschen Handlungen mit Wirkung nach außen freigeben. <b>Guard</b>: die Prüfung jedes Gateway-Ergebnisses auf Text, der die KI manipulieren soll. <b>Gateway-Dienst</b>: der eigene Prozess, der als einziger Zugangsdaten hält. <b>MCP-Gateway</b>: ein MCP-Server, angebunden als Gateway, von dem nur freigegebene Tools mit festgelegter Stufe nutzbar sind. <b>A2A</b>: Agent2Agent, ein offenes Protokoll, über das Agenten verschiedener Hersteller miteinander sprechen; KORA nutzt es als Gateway und als Server. <b>Connections-Ansicht</b>: die Admin-Seite mit Landkarte, Systemen, Skill-Bibliothek und Rechte-Matrix. <b>Instanz</b>: ein laufender KORA-Kern; mehrere Instanzen teilen sich eine Datenbank. <b>Lease</b>: das befristete Recht einer Instanz, den Scheduler zu führen; ohne Erneuerung übernimmt eine andere.</p>
 </main>
 <footer><div class="wrap"><div>KORA Framework · <a href="/de/">kora-framework.dev</a></div><div>Erstellt von Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/de/impressum.html">Impressum</a> · <a href="/de/datenschutz.html">Datenschutz</a></div></div></footer>
 </body>

@@ -8,7 +8,7 @@
 <meta name="keywords" content="AI agents, agent orchestration, multi-agent, agent framework, agent skills, SKILL.md, worker pool, job queue, permissions, human in the loop, Claude Code, MCP, SAP BTP, enterprise AI">
 <link rel="canonical" href="https://kora-framework.dev/">
 <meta property="og:title" content="KORA Framework">
-<meta property="og:description" content="One orchestrator. An elastic crew of workers. Skills with their own permissions. Nothing leaves without a human.">
+<meta property="og:description" content="One orchestrator. An elastic crew of workers. Skills with their own permissions. Nothing leaves without a human, unless you allow it per skill.">
 <meta property="og:image" content="https://kora-framework.dev/assets/hero.webp">
 <meta property="og:url" content="https://kora-framework.dev/">
 <meta name="twitter:card" content="summary_large_image">
@@ -28,7 +28,7 @@
   <a class="logo" href="/">KORA<span>.</span></a>
   <button class="burger" type="button" aria-label="Menu" aria-expanded="false" onclick="var n=this.closest('nav');this.setAttribute('aria-expanded',n.classList.toggle('open'))"><span></span></button>
   <div class="links" onclick="if(event.target.closest('a'))this.closest('nav').classList.remove('open')">
-    <a href="#demo">Live demo</a><a href="#how">How it works</a><a href="#access">Access</a><a href="#skills">Skills</a><a href="#scale">Scaling</a><a href="#gate">Approval</a><a href="#anywhere">Runs anywhere</a><a href="concept.html">Concept</a><a href="feasibility-check.html">Feasibility check</a><a href="getting-started.html">Get started</a>
+    <a href="#demo">Live demo</a><a href="#how">How it works</a><a href="#access">Access</a><a href="#skills">Skills</a><a href="#scale">Scaling</a><a href="#gate">Approval</a><a href="#connect">Connect</a><a href="#anywhere">Runs anywhere</a><a href="concept.html">Concept</a><a href="feasibility-check.html">Feasibility check</a><a href="getting-started.html">Get started</a>
   <a href="https://github.com/Christian-Grube/kora-framework" class="lang gh" rel="noopener" title="Code on GitHub" aria-label="GitHub"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" style="vertical-align:-2px;margin-right:6px"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
   <a href="de/" class="lang">DE</a></div>
 </div></nav>
@@ -37,7 +37,7 @@
   <div>
     <div class="eyebrow">Knowledge-Orchestrated Runtime for Agents</div>
     <h1>Run AI agents like a <span class="grad">well-run company.</span></h1>
-    <p class="lead" style="margin-top:20px">KORA is an open framework for putting AI agents to work in real businesses. One orchestrator talks to you. An elastic crew of workers does the jobs in parallel. Every skill carries its own model and its own permissions. And nothing leaves the building without a human.</p>
+    <p class="lead" style="margin-top:20px">KORA is an open framework for putting AI agents to work in real businesses. One orchestrator talks to you. An elastic crew of workers does the jobs in parallel. Every skill carries its own model and its own permissions. And nothing leaves the building unless the skill's profile allows it; drafts wait for a human.</p>
     <div class="cta">
       <a class="btn primary" href="concept.html">Read the concept</a>
       <a class="btn" href="feasibility-check.html">Can we run this? Feasibility check</a>
@@ -135,7 +135,7 @@
     <li><b>The orchestrator splits it.</b> Two independent questions become two jobs, each assigned to the right skill. The orchestrator itself has no data access.</li>
     <li><b>The pool runs them in parallel.</b> Each worker starts with exactly one skill, one model and one permission profile, then disappears.</li>
     <li><b>The orchestrator gathers.</b> When all jobs are done, you get one answer, with anything you need to decide in its own last paragraph.</li>
-    <li><b>The gate holds what goes outside.</b> Emails are drafts, bookings are proposals. A human approves; only then does anything leave.</li>
+    <li><b>The gate holds what goes outside.</b> Emails are drafts, bookings are proposals. A human approves; only then do they leave. Only commands a skill's profile allows as <code>act</code> run directly.</li>
   </ol>
 </div></section>
 
@@ -169,7 +169,7 @@ You are the customer mail worker. …</pre>
     <tr><th>Profile</th><th>May</th><th>May not</th><th>Typical skills</th></tr>
     <tr><td><code>read</code></td><td>look up data</td><td>change anything</td><td>revenue report, calendar, weekly summary</td></tr>
     <tr><td><code>draft</code></td><td>prepare emails, notes, tasks</td><td>send or book</td><td>customer mail, status updates</td></tr>
-    <tr><td><code>act</code></td><td>reversible internal changes</td><td>external effects, money</td><td>spam triage, filing</td></tr>
+    <tr><td><code>act</code></td><td>run the commands you allow as <code>act</code> directly, without approval</td><td>anything beyond those commands; keep money and the irreversible as drafts</td><td>spam triage, filing, routine updates</td></tr>
     <tr><td><code>finance</code></td><td>read books, propose bookings</td><td>pay, transfer</td><td>bookkeeping review</td></tr>
     <tr><td><code>private</code></td><td>access a private, separated area</td><td>touch company data</td><td>personal finances</td></tr>
     <tr><td><code>admin</code></td><td>build and change skills</td><td>run without a human</td><td>the workshop (a developer session)</td></tr>
@@ -186,6 +186,7 @@ You are the customer mail worker. …</pre>
       <li><b>Ceiling per model</b> keeps the expensive model rare, for example at most one large-model worker at a time.</li>
       <li><b>Pre-checks without AI</b> end a scheduled job in milliseconds when there is nothing to do. Most scheduled runs cost zero tokens.</li>
       <li><b>Same pattern, any size.</b> On one small server it is a thread pool. On Kubernetes it is pods with an autoscaler.</li>
+      <li><b>Several instances, one database.</b> Point them at the same PostgreSQL or SAP HANA Cloud database. Claims, model ceilings and the scheduler are decided in the database, so every job runs once and an idle instance takes work from a busy one.</li>
     </ul>
   </div>
   <img src="assets/pool.webp" alt="An elastic cluster of worker modules scaling up and down below a glowing ceiling" width="1024" height="1024" loading="lazy">
@@ -194,12 +195,13 @@ You are the customer mail worker. …</pre>
 <section id="gate"><div class="wrap split">
   <div>
     <div class="eyebrow">Approval gate</div>
-    <h2>Nothing leaves without a human.</h2>
-    <p class="lead">Agents prepare, people decide. Every outward action (an email, a payment, an order) lands on a desk as a draft or a proposal. The approval is one tap, on a phone if you like.</p>
+    <h2>Nothing leaves without a human. Unless you decide otherwise, per skill.</h2>
+    <p class="lead">Agents prepare, people decide. Whether a skill needs approval is set in its profile: <code>read</code> only looks, <code>draft</code> commands land on a desk as a draft or a proposal, <code>act</code> commands run directly where the profile allows it. The gateway enforces this, not the prompt. The approval is one tap, on a phone if you like.</p>
     <ul class="check">
       <li><b>Drafts, not sends.</b> Workers in <code>draft</code> can only ever create drafts.</li>
       <li><b>Decisions in one place.</b> Open questions from all workers collect in one list.</li>
       <li><b>Everything is traceable.</b> Every job has a number, an input, a result, a model and a token count.</li>
+      <li><b>Applied once.</b> An approved draft is applied exactly once, even with several instances.</li>
     </ul>
   </div>
   <img src="assets/gate.webp" alt="A luminous gate where outgoing documents wait for approval" width="1024" height="1024" loading="lazy">
@@ -219,7 +221,7 @@ You are the customer mail worker. …</pre>
     <div class="schritt"><span class="wer">Service agent</span><span class="was">"Show me the figures for August."</span><span class="erg nein">✕ not in <code>finance</code>: refused, no data read</span></div>
     <div class="schritt"><span class="wer">Controller</span><span class="was">"Show me the figures for August."</span><span class="erg ja">✓ admitted, gateway returns only the controller's entities</span></div>
   </div>
-  <p class="muted" style="margin-top:14px;font-size:14px">Basic auth, API keys, databases, webhooks and vendor MCP servers connect the same way: one reviewed gateway per system, secrets in a vault, never in a worker. <a href="concept.html#access">Details in the concept</a>.</p>
+  <p class="muted" style="margin-top:14px;font-size:14px">Basic auth, API keys, databases, webhooks and vendor MCP servers connect the same way: one reviewed gateway per system, secrets in a vault, never in a worker. Admins see all of it on one page: the connections view maps entry points, KORA and every system, and its skill library shows what each skill may do, per system, and who may use it. <a href="concept.html#access">Details in the concept</a>.</p>
 </div></section>
 
 <section id="knowledge"><div class="wrap split rev">
@@ -236,6 +238,18 @@ You are the customer mail worker. …</pre>
   <img src="assets/knowledge.webp" alt="A shared knowledge library connected by light threads to workers and a central core" width="1024" height="1024" loading="lazy">
 </div></section>
 
+<section id="connect"><div class="wrap">
+  <div class="eyebrow">Other AI landscapes</div>
+  <h2>Connects to the AI you already have.</h2>
+  <p class="lead">Your company may already run MCP servers or agents from other vendors. KORA does not replace them. It connects them, under the same roles, rights and audit as every other system.</p>
+  <div class="cards">
+    <div class="card c1"><div class="ico">01</div><h3>MCP servers as gateways</h3><p>KORA is the MCP client. Only tools on an allowlist exist, each with a level: <code>read</code>, <code>draft</code> or <code>act</code>. Arguments like the data scope are fixed by KORA, not by the model.</p></div>
+    <div class="card c2"><div class="ico">02</div><h3>Agents of other vendors</h3><p>A remote agent that speaks A2A becomes a gateway. Its answers go through the guard; a message marked <code>draft</code> is sent only after a person approves it.</p></div>
+    <div class="card c3"><div class="ico">03</div><h3>KORA as an A2A agent</h3><p>Other agents can ask KORA through its agent card and A2A endpoint. They sign in like any front end and run under that identity's roles.</p></div>
+    <div class="card c4"><div class="ico">04</div><h3>Ask, never approve</h3><p>A remote agent can start work, but drafts wait for a person in KORA. The answer tells it so.</p></div>
+  </div>
+</div></section>
+
 <section id="anywhere"><div class="wrap">
   <div class="eyebrow">Runs anywhere</div>
   <h2>A pattern, not a product lock-in.</h2>
@@ -244,12 +258,12 @@ You are the customer mail worker. …</pre>
     <tr><th>Building block</th><th>Small business today</th><th>Enterprise on SAP BTP</th><th>Other clouds</th></tr>
     <tr><td>Worker engine</td><td>Claude Code CLI, headless</td><td>own agent loop via the Generative AI Hub</td><td>own agent loop via Azure OpenAI, Bedrock, Vertex</td></tr>
     <tr><td>Containers &amp; scaling</td><td>Docker on one server</td><td>Kyma (Kubernetes)</td><td>AKS, EKS, GKE</td></tr>
-    <tr><td>Queue</td><td>SQLite</td><td>SAP HANA Cloud or PostgreSQL</td><td>PostgreSQL, Redis</td></tr>
+    <tr><td>Queue</td><td>SQLite</td><td>SAP HANA Cloud or PostgreSQL</td><td>PostgreSQL</td></tr>
     <tr><td>Permissions</td><td>gateway service + OS users</td><td>service accounts, Destination service</td><td>workload identities</td></tr>
     <tr><td>Approval</td><td>web page and phone</td><td>Build Process Automation, Teams</td><td>Teams, Slack, email</td></tr>
-    <tr><td>Front end</td><td>any MCP client</td><td>Joule, internal chat, Teams</td><td>any MCP client</td></tr>
+    <tr><td>Front end</td><td>any MCP client, REST, A2A agents</td><td>Joule, internal chat, Teams, A2A agents</td><td>any MCP client, A2A agents</td></tr>
   </table>
-  <p class="note">Status: the small-business setup is in daily production. The engine adapter for plain model APIs is designed and next on the roadmap. Use the <a href="feasibility-check.html">feasibility check</a> to see what your platform already offers.</p>
+  <p class="note">Status: the small-business setup is in daily production. The open-source release 1.5 uses Claude through the Anthropic API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry and runs with several instances on PostgreSQL or SAP HANA Cloud. Engines for other model families are on the roadmap. Use the <a href="feasibility-check.html">feasibility check</a> to see what your platform already offers.</p>
 </div></section>
 
 <section id="field"><div class="wrap">
