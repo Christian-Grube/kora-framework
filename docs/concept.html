@@ -20,14 +20,14 @@
 
 <main class="doc">
 <section class="cover print-only">
-  <div class="cover-top"><span>KORA FRAMEWORK</span><span>CONCEPT PAPER · VERSION 1.6</span></div>
+  <div class="cover-top"><span>KORA FRAMEWORK</span><span>CONCEPT PAPER · VERSION 1.8</span></div>
   <div class="cover-title">
     <div class="cover-kicker">Knowledge-Orchestrated Runtime for Agents</div>
     <h1>Run AI agents like a well&#8209;run company.</h1>
     <p>An open framework for putting AI agents to productive work in real organisations: one orchestrator, an elastic pool of workers, skills with their own model and permissions, and a human approval gate.</p>
   </div>
   <img class="cover-img" src="assets/hero.webp" alt="">
-  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>21 December 2026</b><br>Version 1.6</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
+  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>21 December 2026</b><br>Version 1.8</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
 </section>
 
 <section class="toc print-only">
@@ -47,7 +47,7 @@
   </div>
 </section>
 <header class="screen-only">
-<div class="eyebrow">Concept · version 1.6 · 21 December 2026</div>
+<div class="eyebrow">Concept · version 1.8 · 21 December 2026</div>
 <h1>KORA: Knowledge-Orchestrated Runtime for Agents</h1>
 <p class="lead">An open framework for running AI agents in real companies. Author: Christian Grube.</p>
 </header>
@@ -55,7 +55,7 @@
 <h2>1. Summary</h2>
 <p>KORA is an architecture for putting AI agents to productive work in an organisation. It separates the conversation from the work: one orchestrator talks to people and splits requests into jobs; an elastic pool of short-lived workers executes them in parallel. Every worker is started for exactly one skill, and that skill declares the model it runs on and the permission profile it runs with. Permissions are enforced by a separate gateway service and the platform, not by instructions in a prompt. A shared, versioned knowledge base gives every worker the rules it needs, and nothing that affects the outside world happens unless the skill's profile allows it; drafts wait for a person to approve them.</p>
 <p>KORA is a pattern first and an implementation second. The building blocks are well known: queues, worker pools, scheduling, least privilege, gateways and approvals. What is new is that they work together in one open, vendor-neutral framework that a company can run itself. The pattern runs in the daily operations of a small online retailer.</p>
-<p>The open source version 1.6 is licensed under Apache 2.0. It contains the orchestrator with chains of steps that build on each other's results, worker pool, scheduler, roles from the company directory, a separate gateway service, an approval API, admin tools, a connections view with a skill library, detection of manipulated text and a fictional demo company. It connects MCP servers and agents of other vendors over A2A, answers other agents as an A2A server itself, and runs as several instances on one PostgreSQL or SAP HANA Cloud database. The containers run in your own data centre or on any cloud that runs containers, such as SAP BTP, Azure, AWS or Google Cloud. As its model it uses Claude, through the Anthropic API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry, so through the cloud contract a company already has. Engines for other model families such as Azure OpenAI and the SAP Generative AI Hub, and ready-made Kubernetes manifests, are still open (section 11). Section 10 openly names its limits.</p>
+<p>The open source version 1.8 is licensed under Apache 2.0. It contains the orchestrator with chains of steps that build on each other's results, worker pool, scheduler, roles from the company directory, a separate gateway service, an approval API, admin tools, a connections view with a skill library, detection of manipulated text and a fictional demo company. It connects MCP servers and agents of other vendors over A2A, answers other agents as an A2A server itself, and runs as several instances on one PostgreSQL or SAP HANA Cloud database. By default it keeps no questions, answers or results in its database or logs (section 9.9), and where a system supports it, the gateway signs in as the person who asks (section 9.6). The containers run in your own data centre or on any cloud that runs containers, such as SAP BTP, Azure, AWS or Google Cloud. As its model it uses Claude, through the Anthropic API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry, so through the cloud contract a company already has. Engines for other model families such as Azure OpenAI and the SAP Generative AI Hub, and ready-made Kubernetes manifests, are still open (section 11). Section 10 openly names its limits.</p>
 
 <h2>2. The problem</h2>
 <p>Most organisations start with one agent, and it works. Then the next team builds its own, and the next. By agent number ten the same three problems show up everywhere:</p>
@@ -85,9 +85,9 @@
 <figure class="figure"><svg viewBox="-12 -12 1024 444" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="KORA architecture"><defs><marker id="pfaen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7d89b8"/></marker>
 <marker id="paaen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ffb547"/></marker></defs><rect x="0" y="216" width="1000" height="96" rx="16" fill="rgba(56,232,255,.04)" stroke="rgba(56,232,255,.35)" stroke-width="1.4"/><text x="20" y="258" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Worker pool</text><text x="20" y="278" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">elastic, 0 to N</text><rect x="0" y="0" width="192" height="66" rx="12" fill="#121a33" stroke="rgba(255,255,255,.22)" stroke-width="1.6"/><text x="96.0" y="30.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Human</text><text x="96.0" y="49.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">chat, voice, phone</text><rect x="336" y="0" width="327" height="66" rx="12" fill="rgba(139,92,246,.12)" stroke="#8b5cf6" stroke-width="1.6"/><text x="499.5" y="30.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Orchestrator</text><text x="499.5" y="49.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">plans, delegates, gathers</text><rect x="806" y="0" width="192" height="66" rx="12" fill="#121a33" stroke="rgba(255,255,255,.22)" stroke-width="1.6"/><text x="902.0" y="30.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Scheduler</text><text x="902.0" y="49.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">no AI, time and events</text><rect x="0" y="114" width="192" height="60" rx="12" fill="rgba(255,181,71,.08)" stroke="#ffb547" stroke-width="1.6"/><text x="96.0" y="141.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Approval gate</text><text x="96.0" y="160.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">waits for a human</text><rect x="336" y="114" width="327" height="60" rx="12" fill="#121a33" stroke="rgba(255,255,255,.22)" stroke-width="1.6"/><text x="499.5" y="141.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Job queue</text><text x="499.5" y="160.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">skill, input, status, priority</text><rect x="232" y="234" width="236" height="60" rx="12" fill="rgba(56,232,255,.08)" stroke="#38e8ff" stroke-width="1.6"/><text x="350.0" y="261.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Worker</text><text x="350.0" y="280.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">stock · Haiku · read</text><rect x="492" y="234" width="236" height="60" rx="12" fill="rgba(56,232,255,.08)" stroke="#38e8ff" stroke-width="1.6"/><text x="610.0" y="261.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Worker</text><text x="610.0" y="280.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">reply · Sonnet · draft</text><rect x="752" y="234" width="236" height="60" rx="12" fill="#121a33" stroke="rgba(255,255,255,.25)" stroke-width="1.6" stroke-dasharray="6 5"/><text x="870.0" y="261.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#8b93b8">Free slot</text><text x="870.0" y="280.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">starts on the next job</text><rect x="0" y="354" width="456" height="60" rx="12" fill="rgba(139,92,246,.12)" stroke="#8b5cf6" stroke-width="1.6"/><text x="228.0" y="381.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Knowledge base</text><text x="228.0" y="400.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">rules, notes, skills · versioned</text><rect x="543" y="354" width="456" height="60" rx="12" fill="#121a33" stroke="rgba(255,255,255,.22)" stroke-width="1.6"/><text x="771.0" y="381.0" text-anchor="middle" style="font-family:'Space Grotesk',Inter,Arial,sans-serif;font-size:16px;font-weight:600" fill="#ffffff">Systems</text><text x="771.0" y="400.0" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">one gateway each: ERP, mail, shop, books</text><path d="M194 33H334" fill="none" stroke="#7d89b8" stroke-width="2" marker-start="url(#pfaen)" marker-end="url(#pfaen)"/><path d="M499 66V112" fill="none" stroke="#7d89b8" stroke-width="2" marker-end="url(#pfaen)"/><path d="M902 66V144H665" fill="none" stroke="#7d89b8" stroke-width="2" marker-end="url(#pfaen)"/><path d="M499 174V214" fill="none" stroke="#7d89b8" stroke-width="2" marker-end="url(#pfaen)"/><path d="M96 216V176" fill="none" stroke="#ffb547" stroke-width="2" marker-end="url(#paaen)"/><path d="M96 114V68" fill="none" stroke="#ffb547" stroke-width="2" marker-end="url(#paaen)"/><path d="M228 354V314" fill="none" stroke="#7d89b8" stroke-width="2" marker-end="url(#pfaen)"/><path d="M770 314V352" fill="none" stroke="#7d89b8" stroke-width="2" marker-start="url(#pfaen)" marker-end="url(#pfaen)"/><text x="509" y="94" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:11px" fill="#b4bbd8">jobs</text><text x="912" y="104" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:11px" fill="#b4bbd8">schedule</text><text x="509" y="200" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:11px" fill="#b4bbd8">starts workers</text><text x="106" y="200" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:11px" fill="#b4bbd8">drafts</text><text x="106" y="94" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:11px" fill="#b4bbd8">approval</text><text x="240" y="338" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:11px" fill="#b4bbd8">workers load skills</text><text x="780" y="338" text-anchor="start" style="font-family:'JetBrains Mono',monospace;font-size:11px" fill="#b4bbd8">data</text></svg><figcaption>Figure 2. Architecture: one brain, many hands. The orchestrator plans, the pool works, the gate decides what leaves.</figcaption></figure>
 <h3>4.1 Orchestrator</h3>
-<p>Receives a message, reads the conversation history and the knowledge index, and returns a plan: a short reply plus a list of jobs <code>{skill, task}</code>. It runs without tools. Independent questions become separate jobs; a step that needs the results of others waits for them (section 4.12). When all jobs of a message are finished, the orchestrator gathers the results and writes one answer, with decisions for the person in a separate final paragraph. If no skill fits, it proposes a new one instead of improvising.</p>
+<p>Receives a message, reads the conversation context the caller sends along and the knowledge index, and returns a plan: a short reply plus a list of jobs <code>{skill, task}</code>. It runs without tools. Independent questions become separate jobs; a step that needs the results of others waits for them (section 4.12). When all jobs of a message are finished, the orchestrator gathers the results and writes one answer, with decisions for the person in a separate final paragraph. If no skill fits, it proposes a new one instead of improvising.</p>
 <h3>4.2 Job queue</h3>
-<p>Every job is a row with a number, skill, task, source (prompt, schedule, orchestrator), status (blocked, waiting, running, done, failed, empty, cancelled), model, profile, timestamps, result and token counts. The queue is the single source of truth for what the system is doing and has done.</p>
+<p>Every job is a row with a number, skill, task, source (prompt, schedule, orchestrator), status (blocked, waiting, running, done, failed, empty, cancelled), model, profile, timestamps, result and token counts. The queue is the single source of truth for what the system is doing and has done. In privacy mode, the default since 1.8, the row holds only the metadata; task and result stay in the memory of the instance that runs the request (section 9.9).</p>
 <h3>4.3 Scheduler</h3>
 <p>Plain cron. It never thinks and never works; it only enqueues jobs for skills at fixed times. A scheduled job for a skill that is already waiting or running is not enqueued twice.</p>
 <h3>4.4 Worker pool</h3>
@@ -155,6 +155,7 @@
   <li>The person approves or edits the drafts. Only then is anything sent.</li>
   <li>Had the skill's profile allowed an <code>act</code> command, that command would have run directly. Whether a skill needs approval is part of its definition, not of the conversation.</li>
 </ol>
+<p>KORA forgets the question, the tasks and the results as soon as the answer is written; the answer goes once fetched or after 15 minutes. The conversation stays with the caller, which sends the relevant messages along with the next question (section 9.9).</p>
 <p>Here the two questions are independent, so both jobs run at once. If one step needs the results of others, the orchestrator plans a chain instead (section 4.12): the dependent step waits as a blocked job, starts when its earlier steps are done, and the answer comes once the whole chain has finished.</p>
 
 <h2>6. Scaling and limits</h2>
@@ -169,11 +170,12 @@
 <h3>6.1 Several instances</h3>
 <p>To run several instances side by side, for load or for availability, point them at the same PostgreSQL or SAP HANA Cloud database (<code>KORA_DB_URL</code>). What happens once is decided in the database, never in the memory of one process:</p>
 <ul>
-  <li><b>Bounded planning.</b> Every instance plans at most <code>pool.max_planners</code> turns at once (default 4). Further questions wait as turns in the database, and any instance with a free planner takes the oldest one. A busy instance hands work to an idle one.</li>
+  <li><b>Bounded planning.</b> Every instance plans at most <code>pool.max_planners</code> turns at once (default 4). Further questions wait as turns in the database. With <code>KORA_KEEP_CONTENT=1</code> any instance with a free planner takes the oldest one, so a busy instance hands work to an idle one; in privacy mode see the last point.</li>
   <li><b>Claims.</b> Claiming a job is a short transaction behind a lock row. The per-model ceilings count running jobs in the database and therefore hold across all instances; <code>max_workers</code> stays per instance.</li>
   <li><b>Gathering.</b> One compare-and-set update moves a finished turn to gathering, so exactly one instance writes the answer.</li>
   <li><b>Scheduler lease.</b> One instance holds the scheduler. If it stops, another takes the lease over after 15 seconds, and jobs of instances without a heartbeat for 30 seconds are failed and their turns gathered.</li>
   <li><b>Approvals.</b> Several gateway services share applied approvals through <code>KORA_GATEWAY_DB</code>, so a replayed ticket is refused by every instance.</li>
+  <li><b>Privacy mode.</b> The text of a request lives only in the memory of the instance that took it. That instance plans, works on and gathers the whole request, so load spreads by requests, not by steps of one request. Callers that fetch answers later need to reach the same instance, or wait for the answer in the asking request. If an instance stops, its running requests fail and the callers ask again.</li>
 </ul>
 <p>Measured in the reference deployment: the orchestrator costs roughly 6,000 tokens per request; most scheduled runs end in the pre-check with zero tokens; parallel workers answered two independent questions in about the time of the slower one.</p>
 
@@ -267,7 +269,7 @@ mapping:
 <ol>
   <li><b>Admission, before a job is queued.</b> The person's KORA roles (section 9.2) list the skills they may use. The queue refuses jobs for any other skill. The orchestrator is told "not permitted" and says so; no worker starts and no data is touched.</li>
   <li><b>Data scope, at the gateway.</b> A permitted skill can still be narrower per person: a sales manager sees the figures of their region, a controller sees all regions. The gateway that connects the system applies this filter based on the identity on the job, not on anything the model writes.</li>
-  <li><b>Delegated access, where the system supports it.</b> If a system understands single sign-on, the gateway calls it on behalf of the person (OAuth token exchange, RFC 8693, or the On-Behalf-Of flow). The system's own authorisation then decides, exactly as if the person had logged in.</li>
+  <li><b>Delegated access, where the system supports it.</b> If a system understands single sign-on, the gateway calls it on behalf of the person (OAuth token exchange, RFC 8693, or the On-Behalf-Of flow, or SAP BTP principal propagation). The system's own authorisation then decides, exactly as if the person had logged in. YAML gateways do this since version 1.7 (section 9.6).</li>
 </ol>
 
 <h3>9.5 Example: "Show me the figures for August"</h3>
@@ -280,11 +282,12 @@ mapping:
 </ol>
 <p>The orchestrator itself never had access to the figures in either case. It only plans; it holds no data rights. That is why a clever prompt cannot talk it into revealing anything.</p>
 
-<h3>9.6 Connecting systems from outside</h3>
+<h3 id="systems">9.6 Connecting systems from outside</h3>
 <p>Every system is connected through exactly one gateway: a small, reviewed program with a fixed list of commands, or an MCP server. Workers never get a password, a token or a network route of their own.</p>
 <table>
   <tr><th>System offers</th><th>How the gateway connects</th><th>Who decides access</th></tr>
-  <tr><td>Single sign-on (OIDC, SAML, OAuth)</td><td>token exchange on behalf of the person</td><td>the system itself, per person</td></tr>
+  <tr><td>Single sign-on (OIDC, SAML, OAuth)</td><td>token exchange on behalf of the person (<code>auth: on_behalf_of</code>)</td><td>the system itself, per person</td></tr>
+  <tr><td>SAP system behind SAP BTP</td><td>destination service, connectivity service and Cloud Connector, with principal propagation (<code>auth: btp_destination</code>)</td><td>the system itself, per person</td></tr>
   <tr><td>API key or OAuth client</td><td>technical account, secret in a vault</td><td>KORA: admission plus gateway filter</td></tr>
   <tr><td>Basic auth or legacy login</td><td>technical account, password in a vault, only the gateway reads it</td><td>KORA: admission plus gateway filter; prefer read replicas</td></tr>
   <tr><td>Database</td><td>read-only user on a replica or reporting view</td><td>views define the scope</td></tr>
@@ -293,6 +296,15 @@ mapping:
   <tr><td>Agent of another vendor (A2A)</td><td>registered as a gateway from its agent card; answers go through the guard</td><td>the remote agent's auth plus KORA admission; drafts need approval</td></tr>
 </table>
 <p>Secrets live in the platform's vault (for example HashiCorp Vault, Azure Key Vault or the SAP BTP Credential Store) and are injected into the gateway process only. Rotating a password means changing one entry, not ten agent configurations.</p>
+<p><b>Signing in as the person (principal propagation).</b> With a technical user, a system sees KORA and trusts KORA's checks. With principal propagation it sees the person who asked and checks that person's own rights as well. Since version 1.7 a YAML gateway chooses this in its <code>auth</code> block; skills and roles stay the same.</p>
+<ul>
+  <li><code>on_behalf_of</code> exchanges the person's token at the identity provider: <code>grant: jwt-bearer</code> for Microsoft Entra on-behalf-of and SAP XSUAA or SAP Cloud Identity Services, <code>grant: token-exchange</code> for RFC 8693 (Keycloak, Okta and others). Exchanged tokens are cached per person until shortly before they expire.</li>
+  <li><code>btp_destination</code> goes through SAP BTP: the destination service returns URL and authentication, the connectivity service and the Cloud Connector carry calls to on-premise systems, and destinations with <code>PrincipalPropagation</code> receive the person's token. Internet destinations, such as cloud APIs or an integration flow in SAP Integration Suite, get the headers the destination service returns.</li>
+  <li>There is no fallback to a technical user. Requests without the person's token (API keys, dev mode, scheduled jobs) are refused by such a gateway with a clear message.</li>
+  <li>The token is the one the person signed in to KORA with. It is kept with the request and deleted when the answer is written or the token expires; in privacy mode it stays in memory, with <code>KORA_KEEP_CONTENT=1</code> it is stored encrypted (AES-GCM, <code>KORA_ASSERTION_KEY</code>). It never appears in the audit, in tickets, payloads or approvals. To the gateway service it travels next to the job ticket, which names only its hash, so a token cannot be attached to another person's ticket.</li>
+  <li>An approved draft runs with the approver's sign-in: the system sees who approved it.</li>
+</ul>
+<p>KORA's gateway still decides which commands a skill may run and at which level; the identity provider or the BTP services only carry the identity.</p>
 
 <h3 id="sap">9.7 Reference: connecting SAP through SAP BTP</h3>
 <p>This is the complete path for an enterprise on SAP BTP with Microsoft Entra ID, from the person's group membership to the authorisation check inside SAP. The worker appears in it only once, and it never holds a token, a password or a destination.</p>
@@ -311,14 +323,14 @@ mapping:
   <li>The front end calls the KORA MCP or API endpoint on BTP with the user's token for the KORA application (XSUAA or Identity Authentication, depending on the setup).</li>
   <li>The KORA <b>admission service</b> validates the token (signature, issuer, audience, expiry) and reads user id and role collections.</li>
   <li>The orchestrator plans jobs. For each job the admission service checks whether the skill is in one of the person's KORA roles. Not permitted: the job is rejected and logged, no worker starts.</li>
-  <li>Permitted: the job is queued with the user id, the roles, and a reference to the user token, which is stored encrypted, server side, for the lifetime of the job only.</li>
+  <li>Permitted: the job is queued with the user id and the roles. The user token stays with the request, server side, and is deleted when the answer is written (section 9.6).</li>
 </ol>
 
 <h4>Step C: fetching data</h4>
 <ol>
   <li>The worker calls a gateway command, for example <code>sap.sales_by_month --job 413</code>. It passes nothing but the job number.</li>
   <li>The <b>gateway</b> loads the job from the queue, checks that the command is allowed for this skill, and takes the user token from the job.</li>
-  <li>The gateway calls the <b>BTP Destination service</b> for the destination of the target system, for example <code>S4_SALES</code>, and passes the user token as <code>X-user-token</code>.</li>
+  <li>The gateway calls the <b>BTP Destination service</b> for the destination of the target system, for example <code>S4_SALES</code>, and passes the user token as <code>X-user-token</code>. In KORA this is a YAML gateway with <code>auth: btp_destination</code>.</li>
   <li>The Destination service returns the ready-made authentication for this destination's type (table below).</li>
   <li>The gateway calls the SAP service (OData, SOAP or RFC) through the <b>Connectivity service</b> and the <b>SAP Cloud Connector</b> for on-premises systems, and returns only the fields the command defines.</li>
   <li><b>SAP checks the authorisation</b> with its own roles (PFCG) when the destination propagates the user. KORA never replaces SAP's authorisation check; it only adds the admission check in front of it.</li>
@@ -341,7 +353,7 @@ mapping:
 <p>A job started by the scheduler at night has no person behind it. It runs under a named technical identity, for example <code>kora-scheduler-stock</code>, with its own role collection that only covers what that skill needs. Its results are drafts or internal notes; anything that reaches a person goes through the approval gate, where the person's own rights apply again.</p>
 
 <h4>Token lifetime</h4>
-<p>User tokens expire, typically after an hour. Jobs started by a person should finish well inside that window; KORA's worker timeout is set below the token lifetime. Long tasks are split into jobs, or they run as scheduled jobs under a technical identity and report back as a draft.</p>
+<p>User tokens expire, typically after an hour. Jobs started by a person should finish well inside that window; KORA's worker timeout is set below the token lifetime. Long tasks are split into jobs, or they run as scheduled jobs under a technical identity and report back as a draft. A chain that waits in memory longer than the token lives fails at the next step that needs it, and the person asks again. A chain that continues as a follow-up after an approval (section 9.9) runs its remaining steps with the approver's sign-in.</p>
 
 <h4>Checklist for connecting a new system</h4>
 <ol>
@@ -354,7 +366,20 @@ mapping:
 </ol>
 
 <h3>9.8 Audit</h3>
-<p>Each job records the person, the skill, the model, the permission profile, the gateway commands it called and the result. Failed gateway calls are audited as <code>gateway.error</code>. For any figure that reached a person, the log answers who asked, which skill fetched it, from which system, and under which rights. The connections view (section 4.11) puts the same picture on one page.</p>
+<p>Each job records the person, the skill, the model, the permission profile, the gateway commands it called and how it went; in privacy mode not what was asked, found or answered (section 9.9). Failed gateway calls are audited as <code>gateway.error</code>. For any figure that reached a person, the log answers who asked, which skill fetched it, from which system, and under which rights. The connections view (section 4.11) puts the same picture on one page.</p>
+
+<h3 id="privacy">9.9 Privacy: KORA keeps no content</h3>
+<p>What people ask and what KORA answers is not stored. This is the default since version 1.8. <code>KORA_KEEP_CONTENT=1</code> restores the earlier behaviour, for demos and debugging.</p>
+<ul>
+  <li><b>The memory lives with the caller.</b> The chat front end, agent or AI system that asks KORA keeps the conversation and sends the messages that matter with each request, in <code>context</code>, oldest first, at most 20 messages of up to 20,000 characters each. KORA uses them to plan and forgets them with the answer. The monitor's own chat keeps its history in the browser tab only.</li>
+  <li><b>The database holds metadata only:</b> ids, status, skill, model, times, token counts and who asked. The question, the context, the tasks for the workers, their results and errors and the answer live in the memory of the instance that took the request. Question, tasks and results go as soon as the answer is written; the answer goes once fetched or after <code>KORA_ANSWER_TTL</code> seconds (default 900). Nothing is written to disk.</li>
+  <li><b>Audit and logs</b> say who did what, when and how it went, never what was asked, found or answered: gateway arguments keep their names only, errors keep their kind, guard marks keep the rules that matched, not the text.</li>
+  <li><b>Drafts are the one thing kept with content,</b> because a person decides on them later: the command, its arguments, a short summary and the guard warning, never the question, the chain or the answer. A pending draft is valid for <code>KORA_APPROVAL_TTL</code> seconds (default 7 days) and then expires. Once decided or expired, its arguments, summary, result, note and warning are deleted; who asked, who decided, the command, the outcome and the times stay.</li>
+  <li><b>Chains that wait for a draft.</b> If the draft is decided within <code>KORA_APPROVAL_WAIT</code> seconds (default 900), the chain goes on in memory. Otherwise the person gets an answer saying that the draft waits, and the remaining steps travel with the draft as a follow-up: only their tasks and the earlier results they build on, not the whole chain. Once approved, the action is carried out and the follow-up runs as a new request for the person who asked, with the result of the action; the answer goes to the calling system by webhook (<code>follow_up.answered</code>). Rejected or expired: the follow-up is deleted with the draft.</li>
+  <li><b>A new chat cannot reach old drafts.</b> No skill and no gateway command reads drafts; they are seen only through the approval API and the monitor, by approvers and by the person who asked.</li>
+  <li><b>Retention.</b> Metadata older than <code>KORA_KEEP_DAYS</code> (default 90) is deleted: decided drafts, audit entries, answered requests and their jobs.</li>
+</ul>
+<p><b>What it costs.</b> A request that was running when its instance stopped is lost; the caller asks again. With several instances, a request stays on the instance that took it (section 6.1). Questions are limited to 20,000 characters and request bodies to 1 MB (<code>KORA_MAX_BODY</code>); larger requests get 413.</p>
 
 <h2 id="limits">10. Known limits and what KORA does about them</h2>
 <p>KORA invents no new building blocks. Queues, worker pools, scheduling, least privilege, gateways and approvals are well-known patterns. What is new is that they work together in one open, vendor-neutral framework that a company can run itself. Such a framework has limits too. This section names them, each with what KORA does today and what is still open.</p>
@@ -384,8 +409,8 @@ mapping:
 
 <h3>10.3 Token lifetime and waiting for approval</h3>
 <p><b>The problem.</b> Tokens on behalf of a person are short-lived; an approval can take hours.</p>
-<p><b>What KORA does.</b> The draft is created under the requester's identity. After approval it is carried out with the gateway's technical identity. The gateway passes both names to the target system, requester and approver; the audit records both, and the four-eyes principle prevents anyone from approving their own draft. Responsibility therefore rests visibly with the person who approved.</p>
-<p><b>The limit.</b> Systems that insist on the person's own token need a refresh-token flow in the gateway. That is still open.</p>
+<p><b>What KORA does.</b> The draft is created under the requester's identity. After approval it is carried out by the gateway. For a system connected with a technical identity, the gateway passes both names to the target system, requester and approver. For a system that signs in as the person (section 9.6), the approved draft runs with the approver's own sign-in, so the system sees and checks the approver. The audit records both, and the four-eyes principle prevents anyone from approving their own draft. Responsibility therefore rests visibly with the person who approved. A pending draft is valid for 7 days (section 9.9).</p>
+<p><b>The limit.</b> Approving such a draft needs the approver's sign-in token: in dev mode or with an API key the decision returns 409 and the draft stays pending. A chain step that waits in memory longer than the person's token lives fails. A refresh-token flow in the gateway is still open.</p>
 
 <h3>10.4 Maintaining gateways</h3>
 <p><b>What KORA does.</b> Gateways run in their own service, the only place with credentials. REST and OData systems are described in YAML; one command is a few lines. The fixed list of commands is deliberate: every new command is a conscious decision.</p>
@@ -412,8 +437,18 @@ mapping:
   <li><b>Final summary.</b> The orchestrator still writes the final answer from all results, even if the chain ends in its own assessment step. That costs one more model call.</li>
 </ul>
 
+<h3>10.8 New in 1.7 and 1.8: principal propagation and privacy mode, with open edges</h3>
+<ul>
+  <li><b>A restart loses running requests.</b> In privacy mode nothing of a request is written to disk. A request that was running when its instance stopped fails, and the caller asks again.</li>
+  <li><b>Requests stay on one instance.</b> With several instances, load spreads by requests, not by steps of one request. Fetching an answer later needs the same instance.</li>
+  <li><b>The caller carries the memory.</b> A front end that sends no <code>context</code> gets answers without the earlier conversation. Context is limited to 20 messages.</li>
+  <li><b>Follow-ups need a webhook.</b> Nobody waits in a chat for the answer of a chain that continues after a late approval. It goes to the calling system by webhook (<code>follow_up.answered</code>), and the person can fetch it until it expires; without <code>KORA_WEBHOOK_URL</code> nobody is told that it is there.</li>
+  <li><b>Principal propagation.</b> Covered by tests against a simulated identity provider and a simulated destination service; a run against a real SAP BTP subaccount with Cloud Connector is still open. Scheduled jobs and API keys carry no person's token, so gateways that sign in as the person refuse them.</li>
+  <li><b>Container test.</b> An independent test of the 1.7 containers led to fixes in 1.8: no duplicate drafts from the scheduler, applied drafts survive a gateway restart, size limits, clean 4xx errors instead of 500, the gateway on an internal network, and on-behalf-of keys only for people listed under <code>users:</code> in OIDC mode.</li>
+</ul>
+
 <h2>11. Roadmap</h2>
-<p><b>Done</b> (versions 1.0 to 1.6):</p>
+<p><b>Done</b> (versions 1.0 to 1.8):</p>
 <ul>
   <li>Open source release with a fictional demo company (shop, warehouse, books, mailbox) and a live demo in the browser.</li>
   <li>REST API with OpenAPI description, MCP server and command line.</li>
@@ -428,6 +463,9 @@ mapping:
   <li>1.5: security fixes: dev mode only on loopback, an approved draft is applied once, path values encoded, status needs an identity, gateway service on loopback by default.</li>
   <li>1.6: chains of jobs that build on each other's results, with their own rights per step, waiting for approvals and inherited guard marks.</li>
   <li>1.6: waiting for answers without holding a server thread; blocked steps are rows in the database.</li>
+  <li>1.7: principal propagation in YAML gateways: token exchange on behalf of the person, and the SAP BTP destination service, connectivity service and Cloud Connector; approved drafts run with the approver's sign-in.</li>
+  <li>1.8: privacy mode as the default: no questions, answers or results in the database or the logs; the caller keeps the conversation and sends context; drafts with a validity period and a follow-up after approval; retention of metadata.</li>
+  <li>1.8: fixes from an independent container test: no duplicate drafts, applied drafts survive a gateway restart, size limits, clean 4xx errors, gateway on an internal network, on-behalf-of keys only for listed users in OIDC mode.</li>
 </ul>
 <p><b>Open:</b></p>
 <ul>
@@ -437,13 +475,14 @@ mapping:
   <li>Kubernetes manifests and an autoscaling example.</li>
   <li>Pre-filtering the skill catalog for large skill sets.</li>
   <li>Refresh tokens in the gateway.</li>
+  <li>A run of principal propagation against a real SAP BTP subaccount with Cloud Connector.</li>
   <li>File attachments in the chat as input for a chain.</li>
   <li>Skill lifecycle tooling: propose, test against recorded cases, promote.</li>
   <li>An external security test.</li>
 </ul>
 
 <h2>12. Glossary</h2>
-<p><b>Job</b>: one unit of work for one skill. <b>Chain</b>: jobs of one plan where a step waits for the results of earlier steps. <b>Worker</b>: a short-lived process that runs one job. <b>Skill</b>: a folder with instructions and operational metadata. <b>Profile</b>: a named permission level. <b>Pre-check</b>: a deterministic command that counts the work to do. <b>Gate</b>: the place where humans approve outward actions. <b>Guard</b>: the check of every gateway result for text meant to manipulate the AI. <b>Gateway service</b>: the separate process that alone holds credentials. <b>MCP gateway</b>: an MCP server connected as a gateway, with an allowlist of tools and a level per tool. <b>A2A</b>: Agent2Agent, a protocol for agents of different vendors; KORA connects remote agents as gateways and answers them as a server. <b>Connections view</b>: the admin page that shows entry points, systems, skills and rights in one place. <b>Instance</b>: one running KORA process; several share one database. <b>Lease</b>: the time-limited claim by which exactly one instance runs the scheduler.</p>
+<p><b>Job</b>: one unit of work for one skill. <b>Context</b>: the earlier messages of a conversation that the caller sends with each request; KORA forgets them with the answer. <b>Privacy mode</b>: the default since 1.8; questions, answers and results stay in memory, the database holds metadata only. <b>Follow-up</b>: the remaining steps of a chain that travel with a draft and run as a new request after approval. <b>Principal propagation</b>: a gateway signs in to a system as the person who asks, not as a technical user. <b>Chain</b>: jobs of one plan where a step waits for the results of earlier steps. <b>Worker</b>: a short-lived process that runs one job. <b>Skill</b>: a folder with instructions and operational metadata. <b>Profile</b>: a named permission level. <b>Pre-check</b>: a deterministic command that counts the work to do. <b>Gate</b>: the place where humans approve outward actions. <b>Guard</b>: the check of every gateway result for text meant to manipulate the AI. <b>Gateway service</b>: the separate process that alone holds credentials. <b>MCP gateway</b>: an MCP server connected as a gateway, with an allowlist of tools and a level per tool. <b>A2A</b>: Agent2Agent, a protocol for agents of different vendors; KORA connects remote agents as gateways and answers them as a server. <b>Connections view</b>: the admin page that shows entry points, systems, skills and rights in one place. <b>Instance</b>: one running KORA process; several share one database. <b>Lease</b>: the time-limited claim by which exactly one instance runs the scheduler.</p>
 </main>
 <footer><div class="wrap"><div>KORA Framework · <a href="/">kora-framework.dev</a></div><div>Created by Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/impressum.html">Legal notice</a> · <a href="/privacy.html">Privacy</a></div></div></footer>
 </body>

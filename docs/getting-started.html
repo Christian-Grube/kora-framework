@@ -83,6 +83,18 @@ def quote_draft(ctx, customer, amount):
 def quote_send(payload):                     # runs only after a human approves
     ...</pre>
 <p>Systems with single sign-on are called on behalf of the person (for SAP: a BTP destination with principal propagation). Systems with basic auth or API keys use a technical account from your vault, and the gateway filters by the person's scope. See <a href="concept.html#sap">concept section 9.7</a>.</p>
+<p>In a YAML gateway, signing in as the person is one <code>auth</code> block. <code>on_behalf_of</code> exchanges the person's token at the identity provider (<code>grant: jwt-bearer</code> for Microsoft Entra on-behalf-of and SAP XSUAA or SAP Cloud Identity Services, <code>grant: token-exchange</code> for RFC 8693). <code>btp_destination</code> goes through the SAP BTP destination service, the connectivity service and the Cloud Connector:</p>
+<pre class="code"># gateways/erp-btp.yaml
+gateway: erp_btp
+auth:
+  type: btp_destination
+  destination: ERP_ONPREM          # ProxyType OnPremise, Authentication PrincipalPropagation
+  service: vcap                    # bound destination service
+  connectivity: vcap               # bound connectivity service
+  principal_propagation: true      # the ERP sees the person, not a technical user
+commands:
+  quotes.list: { level: read, method: GET, path: /sap/opu/odata/sap/API_SALES_QUOTATION_SRV/A_SalesQuotation }</pre>
+<p>The system then checks the person's own rights; there is no fallback to a technical user. Requests without the person's token (API keys, dev mode, scheduled jobs) are refused with a clear message, and an approved draft runs with the approver's sign-in. KORA still decides which commands a skill may run. See <a href="concept.html#systems">concept section 9.6</a>.</p>
 <p>REST and OData systems can also be described in YAML, without Python. MCP servers and agents of other vendors connect the same way. An MCP server's tools become gateway commands; only tools on the allowlist exist:</p>
 <pre class="code"># gateways/wiki.yaml
 gateway: wiki
@@ -157,6 +169,14 @@ mapping:
   <li><b>Agents of other vendors (A2A):</b> KORA is an A2A server. The agent card is at <code>/.well-known/agent-card.json</code>, the JSON-RPC endpoint at <code>/a2a</code> (<code>message/send</code>, <code>tasks/get</code>, <code>tasks/cancel</code>). Remote agents sign in like any other front end, with an OIDC token or an API key, and run under that identity's roles. They can ask, never approve. <code>KORA_A2A_PER_MINUTE</code> limits messages per caller (default 30).</li>
   <li><b>Monitor:</b> <code>http://&lt;host&gt;:8080</code> shows queue, workers, approvals and log.</li>
 </ul>
+<p><b>KORA keeps no content.</b> By default, questions, answers, the tasks of the workers and their results are never written to the database or the logs. The caller keeps the conversation and sends the messages that matter with each request in <code>context</code>, oldest first, at most 20 messages:</p>
+<pre class="code">curl -s http://localhost:8080/v1/ask \
+  -H "X-API-Key: $KORA_KEY_CHAT" -H "X-KORA-On-Behalf-Of: robin" \
+  -H "Content-Type: application/json" \
+  -d '{"question": "And the margins of those items?",
+       "context": [{"role": "user", "text": "Which items run low?"},
+                   {"role": "kora", "text": "Lava lamps and see-through pagers."}]}'</pre>
+<p>An answer can be fetched for 15 minutes (<code>KORA_ANSWER_TTL</code>). Drafts are the only content KORA keeps, valid for 7 days (<code>KORA_APPROVAL_TTL</code>); their content is deleted once decided or expired. A chain that waits longer than 15 minutes for a draft continues after approval as a follow-up, and its answer arrives by webhook (<code>follow_up.answered</code>). Metadata is kept for 90 days (<code>KORA_KEEP_DAYS</code>). <code>KORA_KEEP_CONTENT=1</code> stores content as before 1.8, for demos and debugging. Questions are limited to 20,000 characters, request bodies to 1 MB. See <a href="concept.html#privacy">concept section 9.9</a>.</p>
 <p>To check what is connected, open <code>/connections</code> (link "connections" in the monitor, for roles with <code>admin: true</code>). It shows a map from entry points through KORA to every system with its health, a card per system with calls, drafts, approvals, errors and whether its credentials are set, the skill library with what each skill may do per system and who may use it, and a rights matrix. The same data is at <code>GET /v1/admin/connections</code>.</p>
 
 <h2>8. Run several instances</h2>
@@ -166,6 +186,7 @@ KORA_DB_URL=postgresql://user:pw@host:5432/kora kora db init
 KORA_DB_URL=postgresql://user:pw@host:5432/kora kora db copy   # optional: move data/kora.db over
 # on Cloud Foundry (SAP BTP): KORA_DB_URL=vcap:postgresql or vcap:hana</pre>
 <p>Jobs are claimed in the database, so each runs once, and the per-model ceilings hold across all instances. One instance holds the scheduler; another takes over after 15 seconds if it stops. With several gateway services, set <code>KORA_GATEWAY_DB</code> so an approved draft is applied once. HANA has so far only been tested with a simulated driver.</p>
+<p>Because the text of a request lives only in the memory of the instance that took it, that instance plans, works on and gathers the whole request. Load spreads by requests, not by steps. Callers that fetch answers later with <code>/v1/answers/{id}</code> need to reach the same instance, or wait for the answer in the asking request. A restart loses the requests that were running; the caller asks again.</p>
 
 <h2>9. Run a pilot and measure</h2>
 <p>Pick one area for four to six weeks. Measure answer time, the share of drafts approved without changes, tokens per job (in the monitor and <code>/api/status</code>), the share of scheduled runs that ended at zero tokens, and refused requests. In a large organisation, use the <a href="feasibility-check.html">feasibility check</a> first.</p>

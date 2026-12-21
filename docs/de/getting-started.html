@@ -84,6 +84,18 @@ def quote_draft(ctx, customer, amount):
 def quote_send(payload):                     # läuft erst nach Freigabe durch einen Menschen
     ...</pre>
 <p>Systeme mit SSO werden im Namen der Person aufgerufen (bei SAP über eine BTP-Destination mit Principal Propagation). Systeme mit Basic Auth oder API-Schlüssel nutzen ein technisches Konto aus Ihrem Tresor, und das Gateway filtert nach dem Datenumfang der Person. Siehe <a href="concept.html#sap">Konzept 9.7</a>.</p>
+<p>In einem YAML-Gateway ist die Anmeldung als Person ein <code>auth</code>-Block. <code>on_behalf_of</code> tauscht den Token der Person beim Identity Provider (<code>grant: jwt-bearer</code> für Microsoft Entra On-Behalf-Of sowie SAP XSUAA oder SAP Cloud Identity Services, <code>grant: token-exchange</code> für RFC 8693). <code>btp_destination</code> geht über den Destination Service, den Connectivity Service und den Cloud Connector von SAP BTP:</p>
+<pre class="code"># gateways/erp-btp.yaml
+gateway: erp_btp
+auth:
+  type: btp_destination
+  destination: ERP_ONPREM          # ProxyType OnPremise, Authentication PrincipalPropagation
+  service: vcap                    # gebundener Destination Service
+  connectivity: vcap               # gebundener Connectivity Service
+  principal_propagation: true      # das ERP sieht die Person, keinen technischen User
+commands:
+  quotes.list: { level: read, method: GET, path: /sap/opu/odata/sap/API_SALES_QUOTATION_SRV/A_SalesQuotation }</pre>
+<p>Das System prüft dann die eigenen Rechte der Person; einen Rückfall auf einen technischen User gibt es nicht. Anfragen ohne Token der Person (API-Schlüssel, Dev-Modus, geplante Jobs) werden mit einer klaren Meldung abgelehnt, und ein freigegebener Entwurf läuft mit der Anmeldung der freigebenden Person. Welche Befehle ein Skill ausführen darf, entscheidet weiterhin KORA. Siehe <a href="concept.html#systems">Konzept 9.6</a>.</p>
 <p><b>MCP-Server und A2A-Agenten</b> binden Sie ohne Code an, mit einer YAML-Datei. Bei einem MCP-Server existieren nur die Tools, die Sie freigeben, jedes mit einer Stufe. Argumente unter <code>fixed:</code> setzt KORA, nicht das Modell.</p>
 <pre class="code"># gateways/wiki.yaml
 gateway: wiki
@@ -155,6 +167,14 @@ mapping:
   <li><b>Kommandozeile:</b> <code>kora ask</code>, <code>kora approvals</code>, <code>kora approve 12</code>.</li>
   <li><b>Monitor:</b> <code>http://&lt;host&gt;:8080</code> zeigt Queue, Worker, Freigaben und Protokoll.</li>
 </ul>
+<p><b>KORA speichert keine Inhalte.</b> Standardmäßig landen Fragen, Antworten, die Aufgaben der Worker und ihre Ergebnisse weder in der Datenbank noch in den Logs. Den Gesprächsverlauf hält der Aufrufer und schickt die wichtigen Nachrichten mit jeder Anfrage in <code>context</code> mit, die älteste zuerst, höchstens 20:</p>
+<pre class="code">curl -s http://localhost:8080/v1/ask \
+  -H "X-API-Key: $KORA_KEY_CHAT" -H "X-KORA-On-Behalf-Of: robin" \
+  -H "Content-Type: application/json" \
+  -d '{"question": "Und die Margen dieser Artikel?",
+       "context": [{"role": "user", "text": "Welche Artikel werden knapp?"},
+                   {"role": "kora", "text": "Lavalampen und durchsichtige Pager."}]}'</pre>
+<p>Eine Antwort lässt sich 15 Minuten lang abholen (<code>KORA_ANSWER_TTL</code>). Entwürfe sind der einzige Inhalt, den KORA aufbewahrt, gültig für 7 Tage (<code>KORA_APPROVAL_TTL</code>); nach der Entscheidung oder dem Ablauf wird ihr Inhalt gelöscht. Eine Kette, die länger als 15 Minuten auf einen Entwurf wartet, läuft nach der Freigabe als Folgeauftrag weiter, und ihre Antwort kommt per Webhook (<code>follow_up.answered</code>). Metadaten bleiben 90 Tage (<code>KORA_KEEP_DAYS</code>). <code>KORA_KEEP_CONTENT=1</code> speichert Inhalte wie vor 1.8, für Demos und Fehlersuche. Fragen sind auf 20.000 Zeichen begrenzt, Request-Bodys auf 1 MB. Siehe <a href="concept.html#privacy">Konzept 9.9</a>.</p>
 <p>Was angebunden ist, prüfen Sie als Admin unter <code>/connections</code>: Eingänge und Systeme mit Zustand, Fehler, fehlende Zugangsdaten (nur die Namen), die Skill-Bibliothek und die Rechte-Matrix Skill × System. Dieselben Daten liefert <code>GET /v1/admin/connections</code>.</p>
 
 <h2>8. Mehrere Instanzen betreiben</h2>
@@ -165,6 +185,7 @@ export KORA_DB_URL=postgresql://user:pw@host:5432/kora
 kora db init                                 # Tabellen anlegen; kora db copy übernimmt eine SQLite-Datei
 kora serve                                   # auf jeder Instanz</pre>
 <p>Welche Instanz einen Job übernimmt, entscheidet die Datenbank. Die Obergrenzen je Modell gelten über alle Instanzen, <code>pool.max_planners</code> begrenzt die Planung je Instanz (Standard 4). Laufen mehrere Gateway-Dienste, setzen Sie <code>KORA_GATEWAY_DB</code>. Für einen HDI-Container gibt <code>kora db ddl --dialect hana</code> die Tabellen aus. SAP HANA Cloud ist bisher nur mit einem simulierten Treiber getestet.</p>
+<p>Weil der Text einer Anfrage nur im Arbeitsspeicher der Instanz liegt, die sie angenommen hat, plant, bearbeitet und beantwortet diese Instanz die ganze Anfrage. Die Last verteilt sich nach Anfragen, nicht nach Schritten. Wer Antworten später über <code>/v1/answers/{id}</code> abholt, muss dieselbe Instanz erreichen oder in der fragenden Anfrage auf die Antwort warten. Ein Neustart verliert die laufenden Anfragen; der Aufrufer fragt dann neu.</p>
 
 <h2>9. Pilot fahren und messen</h2>
 <p>Wählen Sie einen Bereich für vier bis sechs Wochen. Messen Sie die Antwortzeit, den Anteil der Entwürfe, die ohne Änderung freigegeben werden, die Tokens je Job (im Monitor und unter <code>/api/status</code>), den Anteil zeitgesteuerter Läufe ohne Tokenverbrauch und die abgelehnten Anfragen. In großen Unternehmen lohnt sich vorher der <a href="feasibility-check.html">Machbarkeitscheck</a>.</p>
