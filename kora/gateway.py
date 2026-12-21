@@ -353,7 +353,7 @@ def invoke(store, skills: dict, job_id: int, full: str, args: dict | None = None
         warning = None
         if job.get("flags"):
             warning = ("Created by a job that read content which looks manipulated: "
-                       + " | ".join(f"{f['command']}: {f['evidence']}" for f in job["flags"][:3])
+                       + " | ".join(f"{f['command']}: {f.get('evidence') or ', '.join(f.get('rules') or [])}" for f in job["flags"][:3])
                        + ". Check the draft carefully before approving.")
         aid = store.add_approval(job=job_id, user=job["user"], gateway=gname, command=cname,
                                  summary=result["summary"], payload=result.get("payload", {}), warning=warning)

@@ -46,6 +46,10 @@ class ApplyIn(BaseModel):
 
 
 def _audit(out, **rec):
+    from .store import scrub
+    from .vault import private_mode
+    if private_mode():                      # who called what, when and how it went; never the arguments' values
+        rec = scrub(rec)
     out.write(json.dumps({"ts": round(time.time(), 3), **rec}, default=str) + "\n")
     out.flush()
 

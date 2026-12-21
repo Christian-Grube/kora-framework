@@ -15,6 +15,12 @@ Several KORA instances can share one PostgreSQL or HANA database. Everything tha
 decided in the database, never in process memory: claiming a job (a lock row serialises claims, so the
 per-model ceilings hold across instances), claiming a turn for planning, claiming the gathering of a
 turn, the scheduler lease and the gateway's set of applied approvals.
+
+Privacy mode (1.8, the default): what people ask and what KORA answers is never written here. The text
+fields of turns and jobs (question, context, task, result, error, answer) live in the memory of the
+instance that took the request (see vault.py); the rows hold only metadata. Such a turn is planned,
+worked on and gathered by that instance only (column `home`). KORA_KEEP_CONTENT=1 restores the behaviour
+before 1.8.
 """
 from __future__ import annotations
 import json, os, queue, re, sqlite3, threading, time
@@ -23,6 +29,8 @@ from decimal import Decimal
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
+from . import vault as vault_mod
+
 # column kinds: id (auto increment primary key), key (text primary key), ikey (integer primary key),
 # int, int0 (default 0), real, short (compared and indexed), long (free text, JSON)
 TABLES: dict[str, list[tuple[str, str]]] = {
@@ -30,18 +38,21 @@ TABLES: dict[str, list[tuple[str, str]]] = {
     "messages": [("id", "id"), ("conversation", "int"), ("role", "short"), ("text", "long"), ("created", "real")],
     "turns": [("id", "id"), ("conversation", "int"), ("question", "long"), ("status", "short"), ("answer", "long"),
               ("tokens", "int0"), ("created", "real"), ("finished", "real"),
-              ("planner", "short"), ("planned", "real")],                      # 1.5: which instance plans the turn
+              ("planner", "short"), ("planned", "real"),                       # 1.5: which instance plans the turn
+              ("home", "short"), ("context", "long")],                         # 1.8: instance holding its text; caller's context
     "jobs": [("id", "id"), ("conversation", "int"), ("turn", "int"), ("skill", "short"), ("task", "long"),
              ("source", "short"), ("user", "short"), ("roles", "long"), ("scope", "long"), ("status", "short"),
              ("model", "short"), ("profile", "short"), ("result", "long"), ("error", "long"),
              ("tokens_in", "int0"), ("tokens_out", "int0"), ("created", "real"), ("started", "real"),
              ("finished", "real"), ("flags", "long"),                         # 1.3: guard findings
              ("worker", "short"),                                             # 1.5: which instance runs the job
-             ("plan_step", "short"), ("waits_for", "long")],                           # 1.6: chains (step name, job ids it waits for)
+             ("plan_step", "short"), ("waits_for", "long"),
+             ("home", "short")],                                               # 1.8: instance holding its content                           # 1.6: chains (step name, job ids it waits for)
     "approvals": [("id", "id"), ("job", "int"), ("user", "short"), ("gateway", "short"), ("command", "short"),
                   ("summary", "long"), ("payload", "long"), ("status", "short"), ("decided_by", "short"),
                   ("result", "long"), ("created", "real"), ("decided", "real"),
-                  ("note", "long"), ("warning", "long")],                     # 1.2 and 1.3
+                  ("note", "long"), ("warning", "long"),                      # 1.2 and 1.3
+                  ("expires", "real"), ("follow_up", "long")],                # 1.8: validity; steps to run after approval
     "audit": [("id", "id"), ("ts", "real"), ("user", "short"), ("job", "int"), ("skill", "short"), ("kind", "short"),
               ("detail", "long")],
     "schedule_state": [("entry", "ikey"), ("paused", "int0"), ("paused_by", "short"), ("last_run", "real"),
@@ -411,7 +422,42 @@ class Store:
         self.b = backend or backend_for(target)
         self.d = self.b.dialect
         self._local = threading.local()
+        self.private = vault_mod.private_mode()
+        self.vault = vault_mod.Vault()             # privacy mode: text of the turns and jobs this instance holds
+        self.home: str | None = None               # the instance id, set by the runtime
         self._init_schema()
+
+    # ------------------------------------------------------------------ privacy mode: text in memory only
+    def _text(self, table: str, kw: dict) -> tuple[dict, dict]:
+        """Split column values into (for the database, for memory). Without privacy mode all go to the database."""
+        if not self.private:
+            return kw, {}
+        names = vault_mod.TEXT_FIELDS[table]
+        return ({k: v for k, v in kw.items() if k not in names}, {k: v for k, v in kw.items() if k in names})
+
+    def _with_text(self, table: str, row: dict | None) -> dict | None:
+        if row and self.private and row.get("id") is not None:
+            row.update(self.vault.get(table, row["id"]))
+        return row
+
+    def holds(self, tid: int) -> bool:
+        """Whether this instance may work on a turn: always without privacy mode, else only its own turns."""
+        if not self.private:
+            return True
+        t = self.one("SELECT home FROM turns WHERE id=?", (tid,))
+        return bool(t) and t["home"] == self.home
+
+    def drop_text(self, tid: int, keep_answer: bool = True):
+        """The turn is answered: forget its question, context, tasks and results; the answer expires later."""
+        if not self.private:
+            return
+        for r in self.q("SELECT id FROM jobs WHERE turn=?", (tid,)):
+            self.vault.drop("jobs", r["id"])
+        if keep_answer:
+            self.vault.drop("turns", tid, "question", "context", "assertion")
+            self.vault.expire("turns", tid, vault_mod.answer_ttl())
+        else:
+            self.vault.drop("turns", tid)
 
     @property
     def kind(self) -> str:
@@ -525,26 +571,44 @@ class Store:
         return {r["id"] for r in self.q("SELECT id FROM conversations WHERE user=?", (user,))}
 
     def add_message(self, cid: int, role: str, text: str):
+        if self.private:                          # the caller keeps the conversation, not KORA
+            return
         self.x("INSERT INTO messages(conversation,role,text,created) VALUES(?,?,?,?)", (cid, role, text, time.time()))
 
     def history(self, cid: int, n: int = 10) -> list[dict]:
+        if self.private:
+            return []
         return list(reversed(self.q("SELECT role,text FROM messages WHERE conversation=? ORDER BY id DESC LIMIT ?", (cid, n))))
 
     # ------------------------------------------------------------------ turns
-    def new_turn(self, cid: int, question: str) -> int:
-        return self.x("INSERT INTO turns(conversation,question,status,created) VALUES(?,?,?,?)", (cid, question, "planning", time.time()))
+    def new_turn(self, cid: int, question: str, context: list | None = None) -> int:
+        if not self.private:
+            return self.x("INSERT INTO turns(conversation,question,status,created) VALUES(?,?,?,?)",
+                          (cid, question, "planning", time.time()))
+        # only this instance has the question: it alone plans the turn (see claim_turn)
+        tid = self.x("INSERT INTO turns(conversation,status,created,home) VALUES(?,?,?,?)",
+                     (cid, "planning", time.time(), self.home))
+        self.vault.put("turns", tid, question=question, context=context or [])
+        return tid
 
     def turn(self, tid: int) -> dict | None:
-        return self.one("SELECT * FROM turns WHERE id=?", (tid,))
+        return self._with_text("turns", self.one("SELECT * FROM turns WHERE id=?", (tid,)))
 
     def set_turn(self, tid: int, **kw):
-        cols = ",".join(f"{k}=?" for k in kw)
-        self.x(f"UPDATE turns SET {cols} WHERE id=?", (*kw.values(), tid))
+        db, mem = self._text("turns", kw)
+        if mem:
+            self.vault.put("turns", tid, **mem)
+        if db:
+            cols = ",".join(f"{k}=?" for k in db)
+            self.x(f"UPDATE turns SET {cols} WHERE id=?", (*db.values(), tid))
 
     def claim_turn(self, planner: str, tid: int | None = None) -> int | None:
         """Take a turn that waits for planning: the given one, or the oldest. Only one instance gets it."""
+        mine, args = ("AND home=? ", (self.home,)) if self.private else ("", ())
         ids = [tid] if tid else [r["id"] for r in
-                                  self.q("SELECT id FROM turns WHERE status='planning' AND planner IS NULL ORDER BY id LIMIT 5")]
+                                  self.q(f"SELECT id FROM turns WHERE status='planning' AND planner IS NULL {mine}ORDER BY id LIMIT 5", args)]
+        if self.private:
+            ids = [i for i in ids if self.vault.has("turns", i)]
         for i in ids:
             if self.changed("UPDATE turns SET planner=?, planned=? WHERE id=? AND status='planning' AND planner IS NULL",
                             (planner, time.time(), i)):
@@ -560,14 +624,17 @@ class Store:
     # ------------------------------------------------------------------ jobs
     def add_job(self, *, conversation, turn, skill, task, source, ident, model, profile, status="waiting",
                 step=None, waits_for=None) -> int:
-        return self.x("""INSERT INTO jobs(conversation,turn,skill,task,source,user,roles,scope,status,model,profile,created,plan_step,waits_for)
-                         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-                      (conversation, turn, skill, task, source, ident.user, json.dumps(ident.roles),
-                       json.dumps(ident.scope), status, model, profile, time.time(), step,
-                       json.dumps(waits_for) if waits_for else None))
+        jid = self.x("""INSERT INTO jobs(conversation,turn,skill,task,source,user,roles,scope,status,model,profile,created,plan_step,waits_for,home)
+                        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                     (conversation, turn, skill, None if self.private else task, source, ident.user, json.dumps(ident.roles),
+                      json.dumps(ident.scope), status, model, profile, time.time(), step,
+                      json.dumps(waits_for) if waits_for else None, self.home if self.private else None))
+        if self.private:
+            self.vault.put("jobs", jid, task=task)
+        return jid
 
     def job(self, jid: int) -> dict | None:
-        j = self.one("SELECT * FROM jobs WHERE id=?", (jid,))
+        j = self._with_text("jobs", self.one("SELECT * FROM jobs WHERE id=?", (jid,)))
         if j:
             j["roles"] = json.loads(j["roles"] or "[]"); j["scope"] = json.loads(j["scope"] or "{}")
             j["flags"] = json.loads(j.get("flags") or "[]")
@@ -578,8 +645,9 @@ class Store:
     def _jobs_by_id(self, ids: list[int]) -> list[dict]:
         if not ids:
             return []
-        return self.q(f"SELECT id, plan_step, skill, status, result, error, flags FROM jobs WHERE id IN ({','.join('?' * len(ids))}) ORDER BY id",
-                      tuple(ids))
+        return [self._with_text("jobs", r) for r in
+                self.q(f"SELECT id, plan_step, skill, status, result, error, flags FROM jobs WHERE id IN ({','.join('?' * len(ids))}) ORDER BY id",
+                       tuple(ids))]
 
     def earlier_results(self, job: dict) -> list[dict]:
         """Results of the jobs a chained job waits for, in plan order."""
@@ -609,8 +677,9 @@ class Store:
                 else:
                     reason = None
                 if reason:
-                    if self.changed("UPDATE jobs SET status='failed', error=?, finished=? WHERE id=? AND status='blocked'",
-                                    (f"not started: {reason}", time.time(), j["id"])):
+                    if self.changed("UPDATE jobs SET status='failed', finished=? WHERE id=? AND status='blocked'",
+                                    (time.time(), j["id"])):
+                        self.set_job(j["id"], error=f"not started: {reason}")
                         failed += 1; moved = True
                     continue
                 if any(d["status"] not in ("done", "empty") for d in deps):
@@ -627,19 +696,39 @@ class Store:
                 return released, failed
 
     def blocked_turns(self) -> list[int]:
-        return [r["turn"] for r in self.q("SELECT DISTINCT turn FROM jobs WHERE status='blocked' AND turn IS NOT NULL")]
+        mine, args = ("AND home=?", (self.home,)) if self.private else ("", ())
+        return [r["turn"] for r in self.q(f"SELECT DISTINCT turn FROM jobs WHERE status='blocked' AND turn IS NOT NULL {mine}", args)]
+
+    def stale_chains(self, older_than: float) -> list[dict]:
+        """Privacy mode: blocked jobs of this instance whose earlier step has a draft that has waited for a
+        decision longer than older_than seconds. The chain gives up; the draft itself stays open."""
+        if not self.private:
+            return []
+        out = []
+        for j in self.q("SELECT id, turn, waits_for FROM jobs WHERE status='blocked' AND home=?", (self.home,)):
+            ids = json.loads(j["waits_for"] or "[]")
+            if ids and self.one(f"SELECT id FROM approvals WHERE job IN ({','.join('?' * len(ids))}) "
+                                "AND status IN ('pending','applying') AND created<?", (*ids, time.time() - older_than)):
+                out.append(j)
+        return out
 
     def taint(self, jid: int, finding: dict):
         """Mark a job: it has read content the guard considers manipulated."""
         with self.tx():
             j = self.one("SELECT flags FROM jobs WHERE id=?", (jid,))
             flags = json.loads((j or {}).get("flags") or "[]")
+            if self.private:                        # the rules that matched, not the text they matched in
+                finding = {k: v for k, v in finding.items() if k != "evidence"}
             flags.append(finding)
             self.x("UPDATE jobs SET flags=? WHERE id=?", (json.dumps(flags[-10:]), jid))
 
     def set_job(self, jid: int, **kw):
-        cols = ",".join(f"{k}=?" for k in kw)
-        self.x(f"UPDATE jobs SET {cols} WHERE id=?", (*kw.values(), jid))
+        db, mem = self._text("jobs", kw)
+        if mem:
+            self.vault.put("jobs", jid, **mem)
+        if db:
+            cols = ",".join(f"{k}=?" for k in db)
+            self.x(f"UPDATE jobs SET {cols} WHERE id=?", (*db.values(), jid))
 
     def scheduled_pending(self, skill: str) -> bool:
         return self.one("SELECT id FROM jobs WHERE skill=? AND source='schedule' AND status IN ('waiting','running')",
@@ -656,7 +745,8 @@ class Store:
                 self.q(self.d.lock_sql, ("claim",))
             running = {r["model"]: r["n"] for r in
                        self.q("SELECT model, count(*) n FROM jobs WHERE status='running' GROUP BY model")}
-            for j in self.q(f"SELECT id, model FROM jobs WHERE status='waiting' ORDER BY {PRIO}, id LIMIT 200"):
+            mine, args = ("AND (home=? OR home IS NULL) ", (self.home,)) if self.private else ("", ())
+            for j in self.q(f"SELECT id, model FROM jobs WHERE status='waiting' {mine}ORDER BY {PRIO}, id LIMIT 200", args):
                 lim = max_per_model.get(j["model"])
                 if lim is not None and running.get(j["model"], 0) >= lim:
                     continue
@@ -666,7 +756,7 @@ class Store:
         return None
 
     def turn_jobs(self, tid: int) -> list[dict]:
-        return self.q("SELECT * FROM jobs WHERE turn=? ORDER BY id", (tid,))
+        return [self._with_text("jobs", r) for r in self.q("SELECT * FROM jobs WHERE turn=? ORDER BY id", (tid,))]
 
     # ------------------------------------------------------------------ leases: scheduler leader, live instances
     def lease(self, name: str, holder: str, ttl: float) -> bool:
@@ -702,6 +792,14 @@ class Store:
             if t["planner"] not in live:
                 self.changed("UPDATE turns SET status='failed', answer=?, finished=? WHERE id=? AND status='planning'",
                              ("Planning was interrupted because a KORA instance stopped. Please ask again.", time.time(), t["id"]))
+        if self.private:                            # the text of these requests went with the instance: nothing to resume
+            gone = "The KORA instance holding this request stopped; its content is not kept. Please ask again."
+            for t in self.q("SELECT id, home FROM turns WHERE status IN ('planning','running','gathering') AND home IS NOT NULL"):
+                if t["home"] not in live and t["home"] != self.home:
+                    self.changed("UPDATE jobs SET status='failed', finished=? WHERE turn=? AND status IN ('waiting','blocked','running')",
+                                 (time.time(), t["id"]))
+                    self.changed("UPDATE turns SET status='failed', answer=?, finished=? WHERE id=? AND status IN ('planning','running','gathering')",
+                                 (gone, time.time(), t["id"]))
         self.changed("DELETE FROM kora_leases WHERE name LIKE 'instance:%' AND expires<?", (time.time() - 3600,))
         return turns
 
@@ -738,6 +836,11 @@ class Store:
         return hashlib.sha256(k.encode()).digest()
 
     def save_assertion(self, turn: int, token: str, expires: float) -> bool:
+        if self.private:                           # privacy mode: in memory, like the rest of the request
+            if not token or expires <= time.time():
+                return False
+            self.vault.put("turns", turn, assertion=(token, expires))
+            return True
         key = self._assertion_key()
         if not key or not token or expires <= time.time():
             return False
@@ -749,6 +852,9 @@ class Store:
         return True
 
     def assertion(self, turn: int) -> str | None:
+        if self.private:
+            tok, exp = self.vault.get("turns", turn).get("assertion") or (None, 0)
+            return tok if tok and exp > time.time() else None
         key = self._assertion_key()
         row = self.one("SELECT sealed, expires FROM turn_assertions WHERE turn=?", (turn,)) if key else None
         if not row or (row["expires"] or 0) <= time.time():
@@ -762,6 +868,9 @@ class Store:
             return None
 
     def drop_assertion(self, turn: int):
+        if self.private:
+            self.vault.drop("turns", turn, "assertion")
+            return
         self.changed("DELETE FROM turn_assertions WHERE turn=?", (turn,))
 
     def drop_expired_assertions(self) -> int:
@@ -769,20 +878,88 @@ class Store:
 
     # ------------------------------------------------------------------ approvals
     def add_approval(self, *, job, user, gateway, command, summary, payload, warning=None) -> int:
-        return self.x("""INSERT INTO approvals(job,user,gateway,command,summary,payload,status,created,warning)
-                         VALUES(?,?,?,?,?,?,?,?,?)""",
-                      (job, user, gateway, command, summary, json.dumps(payload), "pending", time.time(), warning))
+        now = time.time()
+        return self.x("""INSERT INTO approvals(job,user,gateway,command,summary,payload,status,created,warning,expires)
+                         VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                      (job, user, gateway, command, summary, json.dumps(payload), "pending", now, warning,
+                       now + vault_mod.seconds("KORA_APPROVAL_TTL", 7 * 86400)))
 
     def approval(self, aid: int) -> dict | None:
         a = self.one("SELECT * FROM approvals WHERE id=?", (aid,))
         if a:
             a["payload"] = json.loads(a["payload"] or "{}")
+            a["follow_up"] = json.loads(a["follow_up"]) if a.get("follow_up") else None
         return a
+
+    def set_follow_up(self, aid: int, follow_up: dict) -> bool:
+        """Privacy mode, way B: the steps after a draft, for a new run once the draft is approved."""
+        return bool(self.changed("UPDATE approvals SET follow_up=? WHERE id=? AND status='pending'",
+                                 (json.dumps(follow_up, default=str), aid)))
+
+    def clear_approval(self, aid: int):
+        """Privacy mode: once decided or expired, an approval keeps who, what command, when and the outcome;
+        its arguments, summary, result, note, warning and follow-up go."""
+        if self.private:
+            self.x("UPDATE approvals SET payload='{}', summary='(content removed)', result=NULL, note=NULL, warning=NULL, follow_up=NULL "
+                   "WHERE id=? AND status NOT IN ('pending','applying')", (aid,))
+
+    def expire_approvals(self) -> list[int]:
+        """Pending drafts past their validity (KORA_APPROVAL_TTL, default 7 days) expire and lose their content."""
+        out = []
+        for r in self.q("SELECT id FROM approvals WHERE status='pending' AND expires IS NOT NULL AND expires<?", (time.time(),)):
+            if self.changed("UPDATE approvals SET status='expired', decided=? WHERE id=? AND status='pending'", (time.time(), r["id"])):
+                self.x("UPDATE approvals SET payload='{}', summary='(content removed)', result=NULL, note=NULL, warning=NULL, follow_up=NULL "
+                       "WHERE id=?", (r["id"],))
+                out.append(r["id"])
+        return out
+
+    def purge(self) -> dict[str, int]:
+        """Delete metadata older than KORA_KEEP_DAYS (privacy mode default 90; without privacy mode only when set):
+        decided approvals, audit entries, answered turns, their jobs, and conversations without turns."""
+        raw = os.environ.get("KORA_KEEP_DAYS", "90" if self.private else "")
+        try:
+            days = float(raw)
+        except ValueError:
+            return {}
+        if days <= 0:
+            return {}
+        cut = time.time() - days * 86400
+        return {
+            "approvals": self.changed("DELETE FROM approvals WHERE status NOT IN ('pending','applying') AND coalesce(decided,created)<?", (cut,)),
+            "audit": self.changed("DELETE FROM audit WHERE ts<?", (cut,)),
+            "jobs": self.changed("DELETE FROM jobs WHERE status NOT IN ('waiting','running','blocked') AND created<? "
+                                 "AND id NOT IN (SELECT job FROM approvals)", (cut,)),
+            "turns": self.changed("DELETE FROM turns WHERE status IN ('answered','failed') AND created<?", (cut,)),
+            "messages": self.changed("DELETE FROM messages WHERE created<?", (cut,)),
+            "conversations": self.changed("DELETE FROM conversations WHERE created<? AND id NOT IN "
+                                          "(SELECT conversation FROM turns WHERE conversation IS NOT NULL)", (cut,)),
+        }
 
     # ------------------------------------------------------------------ audit
     def audit(self, *, user, job, skill, kind, **detail):
+        if self.private:
+            detail = scrub(detail)
         self.x("INSERT INTO audit(ts,user,job,skill,kind,detail) VALUES(?,?,?,?,?,?)",
                (time.time(), user, job, skill, kind, json.dumps(detail, default=str)))
+
+
+CONTENT_KEYS = ("text", "question", "answer", "task", "result", "evidence", "error", "context")
+
+
+def scrub(detail: dict) -> dict:
+    """Privacy mode: the audit says who did what when, never what was asked, found or answered.
+    Arguments of gateway commands keep their names only; errors keep their kind."""
+    out = {}
+    for k, v in detail.items():
+        if k in CONTENT_KEYS:
+            if k == "error" and v:
+                out["error"] = str(v).split(":", 1)[0][:60] if ":" in str(v) else "error"
+            continue
+        if k == "args" and isinstance(v, dict):
+            out["arg_names"] = sorted(v)
+            continue
+        out[k] = v
+    return out
 
 
 def copy(src: Store, dst: Store, batch: int = 500) -> dict[str, int]:

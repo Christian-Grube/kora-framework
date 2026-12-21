@@ -332,6 +332,7 @@ class FakeHana:
         return Cur()
 
 
+@pytest.mark.keep_content
 def test_hana_backend_with_fake_driver():
     fake = FakeHana()
     s = Store("hana://ignored", backend=HanaBackend({"address": "h"}, connect=fake))

@@ -17,6 +17,7 @@ from croniter import croniter
 from . import access as access_mod, engine as engine_mod, gateway, guard as guard_mod, lint, skills as skills_mod
 from .config import Config
 from .store import PRIO, Store
+from .vault import answer_ttl as vault_answer_ttl
 
 log = logging.getLogger("kora")
 INSTANCE_TTL = 30          # seconds without heartbeat before the jobs of an instance count as abandoned
@@ -93,7 +94,17 @@ def _plan_order(jobs: list[dict]) -> tuple[list[tuple[str, dict]], set[str]]:
             break
         for k in ready:
             order.append((k, rest.pop(k))); done.add(k)
-    return order + list(rest.items()), set(rest)
+
+    def circles(k: str) -> bool:                 # k can reach itself: it is part of the circle, not just behind it
+        seen, todo = set(), list(rest[k]["after"])
+        while todo:
+            a = todo.pop()
+            if a == k:
+                return True
+            if a in rest and a not in seen:
+                seen.add(a); todo.extend(rest[a]["after"])
+        return False
+    return order + list(rest.items()), {k for k in rest if circles(k)} | {f"behind:{k}" for k in rest if not circles(k)}
 
 
 class Kora:
@@ -119,11 +130,14 @@ class Kora:
         guard_mod.use(guard_mod.Guard(cfg.guard, classify))
         self.overlaps = lint.overlaps(self.skills)  # skills the orchestrator could confuse; shown by kora check
         self.instance = os.environ.get("KORA_INSTANCE") or f"{os.uname().nodename}-{os.getpid()}-{uuid.uuid4().hex[:6]}"
+        self.store.home = self.instance             # privacy mode: the turns whose text this instance holds
         self._busy: dict[str, int] = {}
         self._busy_lock = threading.Lock()
         self._stop = threading.Event()
         self._wake = threading.Event()             # set when a job arrives or a worker frees up; the pool does not poll
         self._next: dict[int, float] = {}
+        self._last_sweep = 0.0
+        self._last_purge = 0.0
         self.pool = ThreadPoolExecutor(max_workers=max(1, cfg.max_workers), thread_name_prefix="worker")
         # Planning is bounded too: at most max_planners turns are planned at once, the rest wait as turns in the
         # database (status planning, no planner yet). Any instance with a free planner may take them.
@@ -149,7 +163,11 @@ class Kora:
         return "\n\n".join(out) or "(none)"
 
     # ------------------------------------------------------------------ orchestrator
-    def ask(self, ident: access_mod.Identity, text: str, conversation: int | None = None, background: bool = True) -> dict:
+    def ask(self, ident: access_mod.Identity, text: str, conversation: int | None = None, background: bool = True,
+            context: list[dict] | None = None) -> dict:
+        """Take a request. context: earlier messages the caller wants considered ([{role: user|kora, text}],
+        oldest first). In privacy mode the caller keeps the conversation and sends this along; KORA forgets it
+        with the answer."""
         if conversation:
             c = self.store.conversation(conversation)
             if not c or c["user"] != ident.user:
@@ -157,7 +175,9 @@ class Kora:
         else:
             conversation = self.store.new_conversation(ident)
         self.store.add_message(conversation, "user", text)
-        tid = self.store.new_turn(conversation, text)
+        tid = self.store.new_turn(conversation, text, context) if self.store.private else self.store.new_turn(conversation, text)
+        if context and not self.store.private:
+            self.store.set_turn(tid, context=json.dumps(context))
         if ident.assertion:                         # for gateways that sign in as the person; encrypted, per turn
             self.store.save_assertion(tid, ident.assertion, _token_expiry(ident.assertion))
         self.store.audit(user=ident.user, job=None, skill=None, kind="ask", conversation=conversation, turn=tid, text=text, via=ident.via)
@@ -208,7 +228,10 @@ class Kora:
         try:
             self._plan(tid)
         except Exception as e:
-            log.exception("planning failed")
+            if self.store.private:                  # a traceback can carry content
+                log.error("planning of turn %s failed: %s", tid, type(e).__name__)
+            else:
+                log.exception("planning failed")
             self.store.set_turn(tid, status="failed", answer=f"Planning failed: {e}", finished=time.time())
             self.store.drop_assertion(tid)
 
@@ -231,30 +254,45 @@ class Kora:
             plan, tokens = self.engine.plan(turn["question"], catalog), 0
         else:
             system = ROUTER.format(company=self.cfg.company, catalog=self.catalog_text(catalog), knowledge=self.knowledge_index())
-            msgs = [{"role": "user" if m["role"] == "user" else "assistant", "content": m["text"]}
-                    for m in self.store.history(conv["id"], 10)]
+            ctx = turn.get("context")
+            ctx = json.loads(ctx) if isinstance(ctx, str) else ctx
+            if ctx:                                 # what the caller sent along, then the question
+                hist = [*ctx[-10:], {"role": "user", "text": turn["question"]}]
+            else:
+                hist = self.store.history(conv["id"], 10) or [{"role": "user", "text": turn["question"]}]
+            msgs = [{"role": "user" if m["role"] == "user" else "assistant", "content": m["text"]} for m in hist]
             msgs = _alternate(msgs)
             r = self.engine.complete(system, msgs, self.cfg.orchestrator_model)
             plan, tokens = _json(r.text), r.tokens_in + r.tokens_out
-        jobs = plan.get("jobs") or []
+        jobs = plan.get("jobs") if isinstance(plan, dict) else None
+        jobs = [j for j in jobs if isinstance(j, dict)] if isinstance(jobs, list) else []   # a malformed plan is not a crash
+        cut = max(len(jobs) - MAX_PLAN_JOBS, 0)
         self.store.set_turn(tid, tokens=tokens)
         if not jobs:
-            self._finish(tid, plan.get("answer") or "I could not find a skill for this.")
+            self._finish(tid, (plan.get("answer") if isinstance(plan, dict) and isinstance(plan.get("answer"), str) else "")
+                         or "I could not find a skill for this.")
             return
-        self.store.set_turn(tid, status="running", answer=plan.get("answer") or "")
+        self.store.set_turn(tid, status="running", answer=plan.get("answer") if isinstance(plan.get("answer"), str) else "")
         for a, b in lint.ambiguous_plan(jobs, self.overlaps):
             self.store.audit(user=ident.user, job=None, skill=None, kind="routing.ambiguous", turn=tid, skills=[a, b])
         order, cycle = _plan_order(jobs[:MAX_PLAN_JOBS])
         ids: dict[str, int] = {}
         for key, j in order:
             name = j.get("skill")
-            skill = self.skills.get(name)
-            if not skill:
-                continue                        # steps that wait for it fail as "missing from the plan"
+            skill = self.skills.get(name) if isinstance(name, str) else None
             after = [ids.get(a, 0) for a in j["after"]]   # 0 never exists: an unknown step fails the chain
             status, err = ("blocked" if after else "waiting"), None
+            if not skill:                       # visible as a failed step; steps after it stop
+                shown = (name if isinstance(name, str) else str(name))[:60]
+                jid = self.store.add_job(conversation=conv["id"], turn=tid, skill=shown or "?", task="", source="prompt",
+                                         ident=ident, model=None, profile=None, status="failed", step=key)
+                self.store.set_job(jid, error=f"not started: there is no skill named '{shown}'", finished=time.time())
+                ids[key] = jid
+                continue
             if key in cycle:
-                status, err = "failed", "not started: the plan makes this step wait for itself"
+                status, err = "failed", "not started: the plan makes this step wait for itself in a circle"
+            elif f"behind:{key}" in cycle:
+                status, err = "failed", "not started: an earlier step it waits for is caught in a circle"
             else:
                 try:
                     self.access.admit(ident, name)
@@ -267,6 +305,11 @@ class Kora:
             ids[key] = jid
             if err:
                 self.store.set_job(jid, error=err, finished=time.time())
+        if cut:                                 # the person learns that the plan was cut, and where
+            jid = self.store.add_job(conversation=conv["id"], turn=tid, skill="plan", task="", source="prompt", ident=ident,
+                                     model=None, profile=None, status="failed", step="limit")
+            self.store.set_job(jid, error=f"not started: {cut} further step(s); one request runs at most {MAX_PLAN_JOBS}. "
+                                          "Ask for the rest separately.", finished=time.time())
         if any(j["after"] for _, j in order):
             self.store.audit(user=ident.user, job=None, skill=None, kind="plan.chain", turn=tid,
                              steps={k: j["after"] for k, j in order})
@@ -285,13 +328,112 @@ class Kora:
             self._wake.set()
         self.gather(tid)
 
-    def after_decision(self, approval: int):
-        """A draft was approved or rejected: a chain waiting for it may move on. Runs in the background so the
-        approver's request returns at once."""
+    def after_decision(self, approval: int, assertion: str | None = None):
+        """A draft was approved or rejected: a chain waiting for it may move on, or (privacy mode, after the chain
+        gave up waiting) its follow-up starts as a new run. Runs in the background so the approver's request
+        returns at once."""
+        self.pool.submit(self._after_decision, approval, assertion)
+
+    def _after_decision(self, approval: int, assertion: str | None):
         a = self.store.approval(approval)
         j = self.store.job(a["job"]) if a else None
-        if j and j.get("turn"):
-            self.pool.submit(self.advance, j["turn"])
+        try:
+            if a and a["status"] == "applied" and a.get("follow_up"):
+                self.start_follow_up(a, j, assertion)
+            elif j and j.get("turn"):
+                self.advance(j["turn"])
+        finally:
+            if a:
+                self.store.clear_approval(approval)
+
+    def _give_up_waiting(self, j: dict, wait: float):
+        """Privacy mode: a chain waited too long for a draft. The steps after it go into the approval as a
+        follow-up (only what they need: their tasks and the results they build on) and the turn is answered."""
+        tid = j["turn"]
+        try:
+            self._park_chain(tid, wait)
+        finally:
+            self.advance(tid)                       # the turn is answered now; the steps run after approval
+
+    def _park_chain(self, tid: int, wait: float):
+        jobs = self.store.turn_jobs(tid)
+        by_id = {x["id"]: x for x in jobs}
+        rest = [x for x in jobs if x["status"] == "blocked"]
+        app = None
+        for x in rest:
+            for d in json.loads(x.get("waits_for") or "[]") if isinstance(x.get("waits_for"), str) else (x.get("waits_for") or []):
+                a = self.store.one("SELECT id FROM approvals WHERE job=? AND status='pending' ORDER BY id DESC", (d,))
+                if a:
+                    app = app or a["id"]
+        if not app:
+            return
+        draft_jobs = {r["job"] for r in self.store.q("SELECT job FROM approvals WHERE id=?", (app,))}
+        step = lambda jid: (by_id[jid]["plan_step"] or str(jid)) if jid in by_id else str(jid)
+        steps = []
+        for x in rest:
+            after = json.loads(x["waits_for"] or "[]") if isinstance(x["waits_for"], str) else (x["waits_for"] or [])
+            earlier = {step(d): (by_id[d].get("result") or "") for d in after
+                       if d in by_id and d not in draft_jobs and by_id[d]["status"] in ("done", "empty")}
+            steps.append({"step": x["plan_step"] or str(x["id"]), "skill": x["skill"], "task": x.get("task") or "",
+                          "after": [step(d) for d in after], "earlier": earlier})
+        self.store.set_follow_up(app, {"draft_step": step(next(iter(draft_jobs))), "steps": steps})
+        for x in rest:
+            if self.store.changed("UPDATE jobs SET status='failed', finished=? WHERE id=? AND status='blocked'", (time.time(), x["id"])):
+                self.store.set_job(x["id"], error=f"waits for approval #{app}: no decision within {int(wait // 60)} minutes. "
+                                                  "The remaining steps run on their own once it is approved; the answer is "
+                                                  "sent to the calling system.")
+
+    def start_follow_up(self, a: dict, draft_job: dict | None, assertion: str | None = None) -> int | None:
+        """Way B: an approved draft carries the steps after it. They run as a new turn for the person who asked,
+        with the earlier results they need and the result of the approved action; the answer goes out by webhook
+        (event follow_up.answered) and can be fetched by that person until it expires."""
+        fu = a.get("follow_up") or {}
+        if not draft_job or not fu.get("steps"):
+            return None
+        ident = access_mod.Identity(user=draft_job["user"], roles=draft_job["roles"], scope=draft_job["scope"])
+        conv = draft_job.get("conversation") or self.store.new_conversation(ident)
+        tid = self.store.new_turn(conv, f"Follow-up of approval #{a['id']}") if not self.store.private else \
+            self.store.new_turn(conv, f"Follow-up of approval #{a['id']}", [])
+        self.store.set_turn(tid, status="running", answer="")
+        if self.store.private:
+            self.store.vault.put("turns", tid, follow_up_of=a["id"])
+        if assertion:                               # steps that sign in as a person run as the approver
+            self.store.save_assertion(tid, assertion, _token_expiry(assertion))
+        self.store.audit(user=ident.user, job=None, skill=None, kind="follow_up.started", turn=tid, approval=a["id"])
+        ids: dict[str, int] = {}
+
+        def done(key: str, text: str) -> int:
+            jid = self.store.add_job(conversation=conv, turn=tid, skill="earlier", task="", source="prompt", ident=ident,
+                                     model=None, profile=None, status="done", step=key)
+            self.store.set_job(jid, result=text, finished=time.time())
+            return jid
+        res = a.get("result")
+        ids[fu["draft_step"]] = done(fu["draft_step"], f"Approved by {a.get('decided_by')} and carried out: {res}")
+        for s in fu["steps"]:
+            for k, text in (s.get("earlier") or {}).items():
+                if k not in ids:
+                    ids[k] = done(k, text)
+        for s in fu["steps"]:
+            skill = self.skills.get(s["skill"])
+            after = [ids.get(k, 0) for k in s.get("after") or []]
+            status, err = ("blocked" if after else "waiting"), None
+            if not skill:
+                status, err = "failed", f"not started: there is no skill named '{s['skill']}'"
+            else:
+                try:
+                    self.access.admit(ident, s["skill"])
+                except access_mod.AccessDenied as e:
+                    status, err = "rejected", str(e)
+            jid = self.store.add_job(conversation=conv, turn=tid, skill=s["skill"], task=s["task"], source="prompt",
+                                     ident=ident, model=skill.model if skill else None,
+                                     profile=skill.permission if skill else None, status=status, step=s["step"],
+                                     waits_for=after or None)
+            ids[s["step"]] = jid
+            if err:
+                self.store.set_job(jid, error=err, finished=time.time())
+        self._wake.set()
+        self.advance(tid)
+        return tid
 
     def gather(self, tid: int | None):
         if not tid:
@@ -320,6 +462,14 @@ class Kora:
                                          self.cfg.orchestrator_model)
                 answer = r.text
                 self.store.set_turn(tid, tokens=(turn["tokens"] or 0) + r.tokens_in + r.tokens_out)
+        if jobs:                                  # what became of the drafts: stated by KORA, not left to the model
+            apps = self.store.q(f"SELECT id, job, command, status, note FROM approvals WHERE job IN ({','.join('?' * len(jobs))}) ORDER BY id",
+                                tuple(j["id"] for j in jobs))
+            said = {"pending": "waits for approval", "applying": "is being carried out", "applied": "was approved and carried out",
+                    "rejected": "was rejected"}
+            for a in apps:
+                answer += f"\n\nDraft #{a['id']} ({a['command']}) {said.get(a['status'], a['status'])}"
+                answer += f": {a['note']}" if a["status"] == "rejected" and a.get("note") else "."
         flagged = [(j["skill"], json.loads(j.get("flags") or "[]")) for j in jobs if j.get("flags") and j["flags"] != "[]"]
         for skill_name, flags in flagged:         # deterministic, so it does not depend on the model repeating it
             rules = sorted({r for f in flags for r in f.get("rules", [])})
@@ -333,6 +483,10 @@ class Kora:
         turn = self.store.turn(tid)
         self.store.add_message(turn["conversation"], "kora", answer)
         self.store.set_turn(tid, status="answered", answer=answer, finished=time.time())
+        if turn.get("follow_up_of"):                # nobody waits in a chat: tell the calling system
+            owner = (self.store.conversation(turn["conversation"]) or {}).get("user")
+            gateway.notify("follow_up.answered", {"turn": tid, "approval": turn["follow_up_of"], "user": owner, "answer": answer})
+        self.store.drop_text(tid)                   # privacy mode: question, tasks and results go; the answer expires
 
     # ------------------------------------------------------------------ pool
     def run_pool(self):
@@ -353,6 +507,8 @@ class Kora:
     def _run_job(self, job: dict):
         try:
             self.execute(job)
+            if self.store.private and not job.get("turn"):   # scheduled: nobody fetches it, it expires
+                self.store.vault.expire("jobs", job["id"], vault_answer_ttl())
         finally:
             with self._busy_lock:
                 self._busy[job["model"]] -= 1
@@ -377,7 +533,10 @@ class Kora:
             self.store.audit(user=job["user"], job=jid, skill=skill.name, kind="job.done", model=skill.model,
                              tokens=r.tokens_in + r.tokens_out)
         except Exception as e:
-            log.exception("job %s failed", jid)
+            if self.store.private:
+                log.error("job %s failed: %s", jid, type(e).__name__)
+            else:
+                log.exception("job %s failed", jid)
             self.store.set_job(jid, status="failed", error=str(e), finished=time.time())
 
     def _task_with_earlier(self, job: dict) -> str:
@@ -466,15 +625,31 @@ class Kora:
                 if now - last_reap >= REAP_EVERY:
                     last_reap = now
                     self.store.drop_expired_assertions()
+                    self.store.expire_approvals()
+                    if now - self._last_purge >= 3600:
+                        self._last_purge = now
+                        self.store.purge()
                     for tid in self.store.reap():
                         self.advance(tid)
-                    for tid in self.store.blocked_turns():   # chains waiting for a human decision made elsewhere
-                        self.advance(tid)
+            if now - self._last_sweep >= REAP_EVERY:     # every instance: its own chains and its own memory
+                self._last_sweep = now
+                self.sweep_own()
             # Every instance advances its clock, leader or not: a new leader does not repeat what the old one ran.
             for n, it in its.items():
                 while now >= self._next[n]:
                     self._next[n] = it.get_next(float)
             self._stop.wait(1)
+
+    def sweep_own(self):
+        """Chains this instance holds: move on after decisions made elsewhere; in privacy mode give up waiting
+        for a draft after KORA_APPROVAL_WAIT seconds (default 900; the draft stays open) and drop expired text."""
+        if self.store.private:
+            self.store.vault.sweep()
+            wait = float(os.environ.get("KORA_APPROVAL_WAIT", "900") or 900)
+            for j in self.store.stale_chains(wait):
+                self._give_up_waiting(j, wait)
+        for tid in self.store.blocked_turns():
+            self.advance(tid)
 
     def heartbeat(self):
         """Tell the other instances this one is alive; jobs of an instance without heartbeat are failed."""
@@ -498,6 +673,20 @@ class Kora:
 
     # ------------------------------------------------------------------ status for the monitor
     def status(self) -> dict:
+        st = self._status_rows()
+        st["private"] = self.store.private
+        return self._without_text(st) if self.store.private else st
+
+    @staticmethod
+    def _without_text(st: dict) -> dict:
+        """Privacy mode: the monitor shows load, status and times, never what was asked or answered."""
+        for key, fields in (("queue", ("task",)), ("running", ("task",)), ("recent", ("text",)), ("turns", ("question", "answer"))):
+            for r in st.get(key) or []:
+                for f in fields:
+                    r[f] = ""
+        return st
+
+    def _status_rows(self) -> dict:
         day = time.time() - 86400
         q = self.store.q
         return {

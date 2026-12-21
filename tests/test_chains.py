@@ -77,6 +77,7 @@ def test_plan_order_names_jobs_without_id_and_finds_circles():
 
 
 # ------------------------------------------------------------------ end to end
+@pytest.mark.keep_content
 def test_chain_runs_c_after_a_and_b_with_their_results(app, monkeypatch):
     c, k = app
     seen = plan_with(k, monkeypatch, A_B_C)
@@ -94,6 +95,7 @@ def test_chain_runs_c_after_a_and_b_with_their_results(app, monkeypatch):
     assert k.store.one("SELECT count(*) n FROM audit WHERE kind='plan.chain'")["n"] == 1
 
 
+@pytest.mark.keep_content
 def test_refused_step_stops_the_steps_after_it(app, monkeypatch):
     c, k = app
     plan_with(k, monkeypatch, A_B_C)
@@ -104,6 +106,7 @@ def test_refused_step_stops_the_steps_after_it(app, monkeypatch):
     assert d["status"] == "answered"
 
 
+@pytest.mark.keep_content
 def test_unknown_step_and_circle_fail_visibly(app, monkeypatch):
     c, k = app
     plan_with(k, monkeypatch, [{"id": "a", "skill": "stock-keeper", "task": "A", "after": ["ghost"]},
@@ -143,6 +146,7 @@ def test_chain_waits_for_approval_without_blocking_the_next_request(app, monkeyp
     assert k.store.one("SELECT status FROM jobs WHERE id=?", (s_job["id"],))["status"] == "done"
 
 
+@pytest.mark.keep_content
 def test_rejected_draft_stops_the_chain(app, monkeypatch):
     c, k = app
     plan_with(k, monkeypatch, [{"id": "q", "skill": "quote-writer", "task": "Q: quote"},

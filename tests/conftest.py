@@ -9,6 +9,19 @@ import pytest
 PG = os.environ.get("KORA_TEST_DB_URL")
 
 
+def pytest_configure(config):
+    config.addinivalue_line("markers", "keep_content: run with KORA_KEEP_CONTENT=1 (the test reads stored text)")
+
+
+@pytest.fixture(autouse=True)
+def _content_mode(request, monkeypatch):
+    """Privacy mode is the default (1.8). Tests that inspect stored text afterwards opt into keeping it."""
+    if request.node.get_closest_marker("keep_content"):
+        monkeypatch.setenv("KORA_KEEP_CONTENT", "1")
+    else:
+        monkeypatch.delenv("KORA_KEEP_CONTENT", raising=False)
+
+
 @pytest.fixture(autouse=True)
 def _database(monkeypatch):
     if not PG:

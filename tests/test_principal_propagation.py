@@ -1,3 +1,4 @@
+import pytest
 """Principal propagation (1.7): gateways that sign in as the person who asked, not as a technical user.
 
 Two ways: exchange the person's token at the identity provider (jwt-bearer for Entra on-behalf-of and SAP
@@ -164,6 +165,7 @@ def test_secret_names_of_btp_gateways_show_in_connections(tmp_path):
 
 
 # ------------------------------------------------------------------ keeping the token: encrypted, per turn, short
+@pytest.mark.keep_content
 def test_store_keeps_the_token_encrypted_and_only_with_a_key(tmp_path, monkeypatch):
     from kora.store import Store
     s = Store(tmp_path / "k.db")

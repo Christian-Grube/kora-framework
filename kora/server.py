@@ -30,6 +30,29 @@ class AskIn(BaseModel):
                           examples=["Show me the stock and the sales figures for August 1996."])
     conversation_id: int | None = Field(None, description="Continue an earlier conversation for follow-up questions.")
     timeout_seconds: int = Field(120, ge=0, le=300, description="How long to wait for the answer. 0 returns at once.")
+    context: list[dict] | None = Field(None, description="Earlier messages to consider, oldest first: "
+                                       "[{\"role\": \"user\"|\"kora\", \"text\": \"...\"}], at most 20. KORA does not "
+                                       "keep conversations (privacy mode): the caller keeps them and sends what matters.")
+
+
+MAX_CONTEXT = 20
+MAX_TEXT = 20_000
+
+
+def clean_context(raw) -> list[dict] | None:
+    """The caller's context, checked: a list of at most 20 messages with role user or kora and text."""
+    if raw in (None, []):
+        return None
+    if not isinstance(raw, list) or len(raw) > MAX_CONTEXT:
+        raise HTTPException(422, f"context must be a list of at most {MAX_CONTEXT} messages")
+    out = []
+    for m in raw:
+        if not isinstance(m, dict) or not isinstance(m.get("text"), str) or m.get("role") not in ("user", "kora", "assistant"):
+            raise HTTPException(422, "each context message needs role (user or kora) and text")
+        if len(m["text"]) > MAX_TEXT:
+            raise HTTPException(413, f"a context message is longer than {MAX_TEXT} characters")
+        out.append({"role": "user" if m["role"] == "user" else "kora", "text": m["text"]})
+    return out
 
 
 class JobOut(BaseModel):
@@ -148,7 +171,8 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
                           "returns one answer. Refused parts are named in the answer.")
     async def v1_ask(body: AskIn, me: Identity = Depends(ident)):
         try:
-            ref = await run_in_threadpool(kora.ask, me, body.question.strip(), body.conversation_id)
+            ref = await run_in_threadpool(kora.ask, me, body.question.strip(), body.conversation_id, True,
+                                          clean_context(body.context))
         except AccessDenied as e:
             raise HTTPException(403, str(e))
         await wait_for_turn(ref["turn"], body.timeout_seconds)
@@ -215,7 +239,7 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
                                assertion=me.assertion)
         except gateway.GatewayError as e:
             raise HTTPException(409, str(e))
-        kora.after_decision(approval_id)
+        kora.after_decision(approval_id, me.assertion)
         return approval_out(kora.store.approval(approval_id), d["result"])
 
     @app.post("/v1/approvals/{approval_id}/approve", response_model=ApprovalOut, operation_id="approveDraft",
@@ -314,7 +338,8 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
         if not text:
             raise HTTPException(400, "text is required")
         try:
-            ref = await run_in_threadpool(kora.ask, me, text, body.get("conversation"))
+            ref = await run_in_threadpool(kora.ask, me, text, body.get("conversation"), True,
+                                          clean_context(body.get("context")))
         except AccessDenied as e:
             raise HTTPException(403, str(e))
         await wait_for_turn(ref["turn"], float(body.get("wait", 0) or 0))
@@ -360,7 +385,7 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
                                assertion=me.assertion)
         except gateway.GatewayError as e:
             raise HTTPException(400 if "decision must" in str(e) else 409, str(e))
-        kora.after_decision(aid)
+        kora.after_decision(aid, me.assertion)
         return {"applied": d["result"]} if decision == "approve" else {"rejected": aid}
 
     @app.get("/api/audit", tags=["internal"])

@@ -195,6 +195,7 @@ def test_v1_approve_applies_once_and_records_note(app):
     assert k.store.one("SELECT count(*) n FROM audit WHERE kind='approval.applied'")["n"] == 1
 
 
+@pytest.mark.keep_content
 def test_v1_reject_changes_nothing_and_keeps_reason(app):
     c, k = app
     a = quote(c)
