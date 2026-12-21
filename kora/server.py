@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import APIKeyHeader, HTTPBearer
 from pydantic import BaseModel, Field
 from fastapi.responses import FileResponse
+from starlette.concurrency import run_in_threadpool
 
 from . import config, gateway
 from .access import AccessDenied, Identity
@@ -124,6 +125,16 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
 
 
 
+    async def wait_for_turn(tid: int, seconds: float):
+        """Wait for an answer without holding a server thread: the request sleeps in the event loop and only
+        the short status reads use a thread. Thousands of callers can wait at once."""
+        end = time.time() + min(max(seconds, 0), 300)
+        while seconds and time.time() < end:
+            t = await run_in_threadpool(kora.store.turn, tid)
+            if t["status"] in ("answered", "failed"):
+                return
+            await asyncio.sleep(0.4)
+
     def v1_view(tid: int, me: Identity) -> AskOut:
         t = turn_view(tid, me)
         pend = kora.store.q("SELECT a.summary FROM approvals a JOIN jobs j ON j.id=a.job WHERE j.turn=? AND a.status='pending'", (tid,))
@@ -135,17 +146,13 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
               summary="Ask KORA a question or give it a task",
               description="KORA checks the caller's roles, splits the request into jobs, runs them in parallel and "
                           "returns one answer. Refused parts are named in the answer.")
-    def v1_ask(body: AskIn, me: Identity = Depends(ident)):
+    async def v1_ask(body: AskIn, me: Identity = Depends(ident)):
         try:
-            ref = kora.ask(me, body.question.strip(), body.conversation_id)
+            ref = await run_in_threadpool(kora.ask, me, body.question.strip(), body.conversation_id)
         except AccessDenied as e:
             raise HTTPException(403, str(e))
-        end = time.time() + body.timeout_seconds
-        while body.timeout_seconds and time.time() < end:
-            if kora.store.turn(ref["turn"])["status"] in ("answered", "failed"):
-                break
-            time.sleep(0.4)
-        return v1_view(ref["turn"], me)
+        await wait_for_turn(ref["turn"], body.timeout_seconds)
+        return await run_in_threadpool(v1_view, ref["turn"], me)
 
     @app.get("/v1/answers/{turn_id}", response_model=AskOut, operation_id="getAnswer", tags=["v1"],
              summary="Fetch the answer of an earlier request")
@@ -207,6 +214,7 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
                                self_approval=bool(kora.cfg.approvals.get("self_approval")), via=me.via)
         except gateway.GatewayError as e:
             raise HTTPException(409, str(e))
+        kora.after_decision(approval_id)
         return approval_out(kora.store.approval(approval_id), d["result"])
 
     @app.post("/v1/approvals/{approval_id}/approve", response_model=ApprovalOut, operation_id="approveDraft",
@@ -300,22 +308,16 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
                 "admin": me.admin, "via": me.via, "skills": sorted(kora.access.skills_for_roles(me.roles))}
 
     @app.post("/api/ask", tags=["internal"])
-    def ask(body: dict = Body(...), me: Identity = Depends(ident)):
+    async def ask(body: dict = Body(...), me: Identity = Depends(ident)):
         text = (body.get("text") or "").strip()
         if not text:
             raise HTTPException(400, "text is required")
         try:
-            ref = kora.ask(me, text, body.get("conversation"))
+            ref = await run_in_threadpool(kora.ask, me, text, body.get("conversation"))
         except AccessDenied as e:
             raise HTTPException(403, str(e))
-        wait = float(body.get("wait", 0) or 0)
-        end = time.time() + min(wait, 300)
-        while wait and time.time() < end:
-            t = kora.store.turn(ref["turn"])
-            if t["status"] in ("answered", "failed"):
-                break
-            time.sleep(0.5)
-        return turn_view(ref["turn"], me)
+        await wait_for_turn(ref["turn"], float(body.get("wait", 0) or 0))
+        return await run_in_threadpool(turn_view, ref["turn"], me)
 
     def turn_view(tid: int, me: Identity) -> dict:
         t = kora.store.turn(tid)
@@ -356,6 +358,7 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
                                self_approval=bool(kora.cfg.approvals.get("self_approval")), via=me.via)
         except gateway.GatewayError as e:
             raise HTTPException(400 if "decision must" in str(e) else 409, str(e))
+        kora.after_decision(aid)
         return {"applied": d["result"]} if decision == "approve" else {"rejected": aid}
 
     @app.get("/api/audit", tags=["internal"])

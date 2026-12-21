@@ -36,7 +36,8 @@ TABLES: dict[str, list[tuple[str, str]]] = {
              ("model", "short"), ("profile", "short"), ("result", "long"), ("error", "long"),
              ("tokens_in", "int0"), ("tokens_out", "int0"), ("created", "real"), ("started", "real"),
              ("finished", "real"), ("flags", "long"),                         # 1.3: guard findings
-             ("worker", "short")],                                            # 1.5: which instance runs the job
+             ("worker", "short"),                                             # 1.5: which instance runs the job
+             ("plan_step", "short"), ("waits_for", "long")],                           # 1.6: chains (step name, job ids it waits for)
     "approvals": [("id", "id"), ("job", "int"), ("user", "short"), ("gateway", "short"), ("command", "short"),
                   ("summary", "long"), ("payload", "long"), ("status", "short"), ("decided_by", "short"),
                   ("result", "long"), ("created", "real"), ("decided", "real"),
@@ -553,21 +554,79 @@ class Store:
         """Move a running turn to gathering once none of its jobs waits or runs. True for exactly one caller."""
         return bool(self.changed(
             "UPDATE turns SET status='gathering' WHERE id=? AND status='running' AND NOT EXISTS "
-            "(SELECT 1 FROM jobs WHERE turn=? AND status IN ('waiting','running'))", (tid, tid)))
+            "(SELECT 1 FROM jobs WHERE turn=? AND status IN ('waiting','running','blocked'))", (tid, tid)))
 
     # ------------------------------------------------------------------ jobs
-    def add_job(self, *, conversation, turn, skill, task, source, ident, model, profile, status="waiting") -> int:
-        return self.x("""INSERT INTO jobs(conversation,turn,skill,task,source,user,roles,scope,status,model,profile,created)
-                         VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+    def add_job(self, *, conversation, turn, skill, task, source, ident, model, profile, status="waiting",
+                step=None, waits_for=None) -> int:
+        return self.x("""INSERT INTO jobs(conversation,turn,skill,task,source,user,roles,scope,status,model,profile,created,plan_step,waits_for)
+                         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                       (conversation, turn, skill, task, source, ident.user, json.dumps(ident.roles),
-                       json.dumps(ident.scope), status, model, profile, time.time()))
+                       json.dumps(ident.scope), status, model, profile, time.time(), step,
+                       json.dumps(waits_for) if waits_for else None))
 
     def job(self, jid: int) -> dict | None:
         j = self.one("SELECT * FROM jobs WHERE id=?", (jid,))
         if j:
             j["roles"] = json.loads(j["roles"] or "[]"); j["scope"] = json.loads(j["scope"] or "{}")
             j["flags"] = json.loads(j.get("flags") or "[]")
+            j["waits_for"] = json.loads(j.get("waits_for") or "[]")
         return j
+
+    # ------------------------------------------------------------------ chains
+    def _jobs_by_id(self, ids: list[int]) -> list[dict]:
+        if not ids:
+            return []
+        return self.q(f"SELECT id, plan_step, skill, status, result, error, flags FROM jobs WHERE id IN ({','.join('?' * len(ids))}) ORDER BY id",
+                      tuple(ids))
+
+    def earlier_results(self, job: dict) -> list[dict]:
+        """Results of the jobs a chained job waits for, in plan order."""
+        return self._jobs_by_id(job.get("waits_for") or [])
+
+    def release_blocked(self, tid: int) -> tuple[int, int]:
+        """Move blocked jobs of a turn on: to waiting once every job they wait for is done and no draft of those
+        jobs waits for a human; to failed once one of them failed, was refused or had its draft rejected.
+        Every move is a conditional update, so exactly one instance makes it. Repeats until nothing moves,
+        because a failed step also stops the steps after it. Returns (released, failed)."""
+        released = failed = 0
+        while True:
+            moved = False
+            for j in self.q("SELECT id, waits_for FROM jobs WHERE turn=? AND status='blocked' ORDER BY id", (tid,)):
+                ids = json.loads(j["waits_for"] or "[]")
+                deps = self._jobs_by_id(ids)
+                apps = self.q(f"SELECT a.status, a.job FROM approvals a WHERE a.job IN ({','.join('?' * len(ids))})",
+                              tuple(ids)) if ids else []
+                bad = [d for d in deps if d["status"] in ("failed", "rejected")]
+                if len(deps) < len(ids):
+                    reason = "an earlier step is missing from the plan"
+                elif bad:
+                    d = bad[0]
+                    reason = f"earlier step {d['plan_step'] or d['id']} ({d['skill']}) {'was refused' if d['status'] == 'rejected' else 'failed'}"
+                elif any(a["status"] == "rejected" for a in apps):
+                    reason = "a draft of an earlier step was rejected"
+                else:
+                    reason = None
+                if reason:
+                    if self.changed("UPDATE jobs SET status='failed', error=?, finished=? WHERE id=? AND status='blocked'",
+                                    (f"not started: {reason}", time.time(), j["id"])):
+                        failed += 1; moved = True
+                    continue
+                if any(d["status"] not in ("done", "empty") for d in deps):
+                    continue
+                if any(a["status"] in ("pending", "applying") for a in apps):
+                    continue                    # the chain waits for the human; nothing holds a thread meanwhile
+                inherited = [f for d in deps for f in json.loads(d["flags"] or "[]")]
+                if inherited:                   # manipulated content upstream: no act command downstream either
+                    self.x("UPDATE jobs SET flags=? WHERE id=? AND status='blocked'",
+                           (json.dumps([{**f, "inherited": True} for f in inherited][-10:]), j["id"]))
+                if self.changed("UPDATE jobs SET status='waiting' WHERE id=? AND status='blocked'", (j["id"],)):
+                    released += 1; moved = True
+            if not moved:
+                return released, failed
+
+    def blocked_turns(self) -> list[int]:
+        return [r["turn"] for r in self.q("SELECT DISTINCT turn FROM jobs WHERE status='blocked' AND turn IS NOT NULL")]
 
     def taint(self, jid: int, finding: dict):
         """Mark a job: it has read content the guard considers manipulated."""

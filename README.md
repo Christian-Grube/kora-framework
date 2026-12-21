@@ -69,7 +69,7 @@ scheduler (cron, no AI) ──────────────────�
                                        draft commands ──► approval gate ──► human approves ──► applied
 ```
 
-- **Orchestrator** ([`kora/runtime.py`](kora/runtime.py)): reads the message, the conversation and the skill catalogue and returns a plan of jobs. It never touches data. When all jobs of a turn are done it writes one answer.
+- **Orchestrator** ([`kora/runtime.py`](kora/runtime.py)): reads the message, the conversation and the skill catalogue and returns a plan of jobs. It never touches data. Planning ends once the jobs are queued, so the next request is planned at once. When all jobs of a turn are done it writes one answer. Jobs can form [chains](#chains-one-step-builds-on-another).
 - **Job queue** ([`kora/store.py`](kora/store.py)): a table in SQLite, PostgreSQL or SAP HANA Cloud (see [Databases and several instances](#databases-and-several-instances)); every job has a number, skill, task, identity, model, status, result and token count.
 - **Worker pool**: starts one worker per job below `max_workers` and `max_per_model`; prompt jobs before scheduled ones. Planning runs in at most `max_planners` threads per instance, so many questions at once queue instead of piling up.
 - **Skills** ([`demo/skills`](demo/skills)): `SKILL.md` files with front matter (`model`, `permission`, `gateways`, `precheck`, `knowledge`) and an instruction.
@@ -104,6 +104,26 @@ Details, including identity propagation and connecting SAP through BTP, are in t
 ```
 
 In production, use `KORA_TOKEN` with a token for KORA's application registration instead of `KORA_USER`.
+
+## Chains: one step builds on another
+
+Read A and B, compare them, ask C with the outcome and give the person one answer: the orchestrator plans this as a chain. Each job gets a short `id`; a job that needs the results of others lists them in `after`.
+
+```json
+{"jobs": [
+  {"id": "a", "skill": "stock-keeper", "task": "stock of all items"},
+  {"id": "b", "skill": "sales-report", "task": "sales of August"},
+  {"id": "c", "skill": "margin-check", "task": "margins of the items that sell well but run low", "after": ["a", "b"]}
+]}
+```
+
+- `a` and `b` run in parallel. `c` is stored as `blocked` and starts once both are done. Its worker receives their results after the task, marked as data, never as instructions; the guard scans them like any gateway result.
+- Every step keeps its own skill, model and rights. No worker needs access to all systems of the chain.
+- A step that creates a draft holds the steps after it until a human decides. Approved: the chain goes on. Rejected: the steps after it are not started and the answer says why.
+- A failed or refused step stops the steps that need it; independent steps still run. Unknown step names and circles fail visibly instead of hanging.
+- If a step read content the guard flagged, the steps after it inherit the mark, so none of them may run an `act` command.
+- Nothing waits in a thread. Blocked jobs are rows in the database; whoever finishes a job or decides a draft moves the chain on, and the scheduler sweeps every 10 seconds for decisions made by another instance. The planner is free for the next request as soon as a plan is queued, and `/api/ask` and `/v1/ask` wait for answers in the event loop, so thousands of callers can wait without holding a server thread.
+- One plan creates at most 12 jobs.
 
 ## REST API for systems that can only call an API
 
@@ -342,7 +362,7 @@ GitHub Actions runs the tests on Python 3.11 to 3.13 and starts both containers 
 
 ## Status and roadmap
 
-Version 1.5: connections view with skill library and rights matrix; several instances on one PostgreSQL or SAP HANA Cloud database (claims, bounded planners, scheduler lease, takeover of stopped instances); MCP servers and A2A agents as gateways, KORA as an A2A server; security fixes (dev mode only on loopback, a draft is applied once, path values encoded, status needs an identity, gateway service on loopback by default). Version 1.4: Claude on Amazon Bedrock, Google Cloud Vertex AI and Microsoft Foundry; contract tests for YAML gateways against OpenAPI; load measurement with `kora bench` and two bottlenecks removed. Version 1.3: guard against manipulated text, check for similar skills, routing tests, approver passed to target systems. Version 1.2: separate gateway service with signed job tickets, YAML connectors for REST/OData, the approval gate and admin tools in the REST API. Known limits are listed openly in section 10 of the [concept paper](https://kora-framework.dev/concept.html#limits). The pattern runs in daily production at a small online retailer; this repository is a clean reimplementation with a fictional company. Open for 1.5: a run against a real SAP HANA Cloud instance; A2A streaming and push notifications. Next: engine adapters for other model families (SAP Generative AI Hub, Azure OpenAI); vault adapters (Azure Key Vault, SAP Credential Store, HashiCorp Vault); token exchange on behalf of the person in YAML connectors; Kubernetes manifests; skill lifecycle tooling. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Version 1.6: chains of jobs that build on each other's results, with their own rights per step, waiting for approvals and inherited guard marks; waiting for answers without holding a server thread. Version 1.5: connections view with skill library and rights matrix; several instances on one PostgreSQL or SAP HANA Cloud database (claims, bounded planners, scheduler lease, takeover of stopped instances); MCP servers and A2A agents as gateways, KORA as an A2A server; security fixes (dev mode only on loopback, a draft is applied once, path values encoded, status needs an identity, gateway service on loopback by default). Version 1.4: Claude on Amazon Bedrock, Google Cloud Vertex AI and Microsoft Foundry; contract tests for YAML gateways against OpenAPI; load measurement with `kora bench` and two bottlenecks removed. Version 1.3: guard against manipulated text, check for similar skills, routing tests, approver passed to target systems. Version 1.2: separate gateway service with signed job tickets, YAML connectors for REST/OData, the approval gate and admin tools in the REST API. Known limits are listed openly in section 10 of the [concept paper](https://kora-framework.dev/concept.html#limits). The pattern runs in daily production at a small online retailer; this repository is a clean reimplementation with a fictional company. Open for 1.5: a run against a real SAP HANA Cloud instance; A2A streaming and push notifications. Next: engine adapters for other model families (SAP Generative AI Hub, Azure OpenAI); vault adapters (Azure Key Vault, SAP Credential Store, HashiCorp Vault); token exchange on behalf of the person in YAML connectors; Kubernetes manifests; skill lifecycle tooling. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Contact
 
