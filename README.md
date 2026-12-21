@@ -55,7 +55,7 @@ Ask as `alex` for the sales figures and KORA refuses before any worker starts. A
 ## How it works
 
 ```
-person ── chat / MCP / API (identity from SSO) ──► admission: group → KORA role → allowed skills
+person / agent ── chat / MCP / API / A2A (identity from SSO) ──► admission: group → KORA role → allowed skills
                                                         │
                                    orchestrator (plans jobs, no data access, no tools)
                                                         │
@@ -64,21 +64,21 @@ scheduler (cron, no AI) ──────────────────�
                                                                      ▼
                     gateway service (own container: signed job ticket, fixed commands, secrets, scope, audit)
                                                                      │
-                                                       business systems (SAP, shop, mail, books …)
+                                                       business systems (SAP, shop, mail, books …), MCP servers, A2A agents
                                                                      │
                                        draft commands ──► approval gate ──► human approves ──► applied
 ```
 
 - **Orchestrator** ([`kora/runtime.py`](kora/runtime.py)): reads the message, the conversation and the skill catalogue and returns a plan of jobs. It never touches data. When all jobs of a turn are done it writes one answer.
-- **Job queue** ([`kora/store.py`](kora/store.py)): SQLite table; every job has a number, skill, task, identity, model, status, result and token count.
-- **Worker pool**: starts one worker per job below `max_workers` and `max_per_model`; prompt jobs before scheduled ones.
+- **Job queue** ([`kora/store.py`](kora/store.py)): a table in SQLite, PostgreSQL or SAP HANA Cloud (see [Databases and several instances](#databases-and-several-instances)); every job has a number, skill, task, identity, model, status, result and token count.
+- **Worker pool**: starts one worker per job below `max_workers` and `max_per_model`; prompt jobs before scheduled ones. Planning runs in at most `max_planners` threads per instance, so many questions at once queue instead of piling up.
 - **Skills** ([`demo/skills`](demo/skills)): `SKILL.md` files with front matter (`model`, `permission`, `gateways`, `precheck`, `knowledge`) and an instruction.
 - **Roles** ([`demo/roles.yaml`](demo/roles.yaml)): directory group → KORA role → skills, plus data scope and approver flag.
 - **Access** ([`kora/access.py`](kora/access.py)): dev users or OIDC tokens (Entra ID, SAP Cloud Identity Services, Okta, Keycloak); admission before a job is queued.
-- **Gateways** ([`kora/gateway.py`](kora/gateway.py), [`demo/gateways`](demo/gateways)): the only way to a system. Commands have a level (`read`, `draft`, `act`); the identity comes from the job, never from the worker; every call is audited; `draft` commands create approvals. Write them in Python, or describe a REST/OData system in YAML ([`kora/connectors.py`](kora/connectors.py), [`examples/gateways/erp.yaml`](examples/gateways/erp.yaml)).
+- **Gateways** ([`kora/gateway.py`](kora/gateway.py), [`demo/gateways`](demo/gateways)): the only way to a system. Commands have a level (`read`, `draft`, `act`); the identity comes from the job, never from the worker; every call is audited; `draft` commands create approvals, `act` commands run directly where the skill's permission profile allows it. Whether a skill needs approval is decided per skill, and the gateway enforces it. Write gateways in Python, describe a REST/OData system in YAML ([`kora/connectors.py`](kora/connectors.py), [`examples/gateways/erp.yaml`](examples/gateways/erp.yaml)), or connect an MCP server or an A2A agent (see below).
 - **Gateway service** ([`kora/gateway_server.py`](kora/gateway_server.py), [`kora/ticket.py`](kora/ticket.py)): runs the gateways in their own container, the only place with system credentials. See below.
 - **Engines** ([`kora/engine.py`](kora/engine.py)): Claude with tool use on the Claude API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry, or an offline engine without any model for demos and tests.
-- **API, monitor, MCP, CLI** ([`kora/server.py`](kora/server.py), [`kora/monitor`](kora/monitor), [`kora/mcp_server.py`](kora/mcp_server.py), [`kora/cli.py`](kora/cli.py)).
+- **API, monitor, MCP, A2A, CLI** ([`kora/server.py`](kora/server.py), [`kora/monitor`](kora/monitor), [`kora/mcp_server.py`](kora/mcp_server.py), [`kora/cli.py`](kora/cli.py)): people and other agents use the same admission and roles.
 
 ## Use KORA in your company
 
@@ -88,7 +88,8 @@ scheduler (cron, no AI) ──────────────────�
 4. Write skills in `skills/<name>/SKILL.md`; start read-only.
 5. Map your directory groups to KORA roles in `roles.yaml`.
 6. Switch `auth.mode` to `oidc` with your issuer, JWKS URL and audience.
-7. Connect people: MCP (`kora mcp`), your chat, or the API. Run a pilot and measure.
+7. Connect people: MCP (`kora mcp`), your chat, or the API; connect agents of other vendors over A2A. Run a pilot and measure.
+8. For more than one instance, use PostgreSQL or SAP HANA Cloud (`KORA_DB_URL`).
 
 Details, including identity propagation and connecting SAP through BTP, are in the [concept](https://kora-framework.dev/concept.html#access) and the [getting-started guide](https://kora-framework.dev/getting-started.html).
 
@@ -328,7 +329,7 @@ GitHub Actions runs the tests on Python 3.11 to 3.13 and starts both containers 
 
 ## Status and roadmap
 
-Next release (branch a2a-mcp): MCP servers and A2A agents as gateways, KORA as an A2A server. Version 1.4: Claude on Amazon Bedrock, Google Cloud Vertex AI and Microsoft Foundry; contract tests for YAML gateways against OpenAPI; load measurement with `kora bench` and two bottlenecks removed. Version 1.3: guard against manipulated text, check for similar skills, routing tests, approver passed to target systems. Version 1.2: separate gateway service with signed job tickets, YAML connectors for REST/OData, the approval gate and admin tools in the REST API. Known limits are listed openly in section 10 of the [concept paper](https://kora-framework.dev/concept.html#limits). The pattern runs in daily production at a small online retailer; this repository is a clean reimplementation with a fictional company. Next: engine adapters for other model families (SAP Generative AI Hub, Azure OpenAI); vault adapters (Azure Key Vault, SAP Credential Store, HashiCorp Vault); token exchange on behalf of the person in YAML connectors; Kubernetes manifests; skill lifecycle tooling. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Version 1.5: several instances on one PostgreSQL or SAP HANA Cloud database (claims, bounded planners, scheduler lease, takeover of stopped instances); MCP servers and A2A agents as gateways, KORA as an A2A server; security fixes (dev mode only on loopback, a draft is applied once, path values encoded, status needs an identity, gateway service on loopback by default). Version 1.4: Claude on Amazon Bedrock, Google Cloud Vertex AI and Microsoft Foundry; contract tests for YAML gateways against OpenAPI; load measurement with `kora bench` and two bottlenecks removed. Version 1.3: guard against manipulated text, check for similar skills, routing tests, approver passed to target systems. Version 1.2: separate gateway service with signed job tickets, YAML connectors for REST/OData, the approval gate and admin tools in the REST API. Known limits are listed openly in section 10 of the [concept paper](https://kora-framework.dev/concept.html#limits). The pattern runs in daily production at a small online retailer; this repository is a clean reimplementation with a fictional company. Open for 1.5: a run against a real SAP HANA Cloud instance; A2A streaming and push notifications. Next: engine adapters for other model families (SAP Generative AI Hub, Azure OpenAI); vault adapters (Azure Key Vault, SAP Credential Store, HashiCorp Vault); token exchange on behalf of the person in YAML connectors; Kubernetes manifests; skill lifecycle tooling. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Contact
 

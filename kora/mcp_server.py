@@ -8,6 +8,7 @@ The MCP server forwards to the KORA API with the caller's identity:
 from __future__ import annotations
 import json, os, sys
 import httpx
+from . import __version__
 
 TOOLS = [
     {"name": "ask", "description": "Hand a business question or task to KORA. The orchestrator splits it into jobs that run in parallel and returns one answer.",
@@ -87,7 +88,7 @@ def main():
         mid, method = msg.get("id"), msg.get("method")
         if method == "initialize":
             res = {"protocolVersion": msg["params"].get("protocolVersion", "2025-06-18"),
-                   "capabilities": {"tools": {}}, "serverInfo": {"name": "kora", "version": "1.4.0"}}
+                   "capabilities": {"tools": {}}, "serverInfo": {"name": "kora", "version": __version__}}
         elif method == "tools/list":
             res = {"tools": TOOLS}
         elif method == "tools/call":
