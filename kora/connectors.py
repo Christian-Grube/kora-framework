@@ -195,6 +195,15 @@ def load_connector(path: Path, client: httpx.Client | None = None) -> Gateway | 
         return None                                   # a system's OpenAPI description lying next to its connector
     if "gateway" not in spec:
         raise ValueError(f"{path.name}: 'gateway' name missing")
+    kind = spec.get("type", "rest")
+    if kind == "mcp":                                 # an MCP server as gateway (mcp_client.py)
+        from .mcp_client import load_mcp
+        return load_mcp(spec, path, client)
+    if kind == "a2a":                                 # a remote agent as gateway (a2a.py)
+        from .a2a import load_a2a
+        return load_a2a(spec, path, client)
+    if kind != "rest":
+        raise ValueError(f"{path.name}: unknown type {kind}")
     conn = RestConnector(spec, client)
     conn.file = path
     gw = Gateway(spec["gateway"], spec.get("description", ""))

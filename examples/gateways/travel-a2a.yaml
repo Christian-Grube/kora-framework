@@ -1,0 +1,16 @@
+# A remote agent (A2A) as gateway. Its answers go through the guard like any tool result.
+gateway: travel
+type: a2a
+description: The travel agency's booking agent
+agent_card_url_env: TRAVEL_AGENT_CARD_URL
+auth: { type: api_key, header: X-API-Key, key_env: TRAVEL_KEY }
+forward_user: true
+timeout: 120
+commands:
+  ask:
+    level: read                           # the remote agent may only answer
+    description: Ask about trains, flights and hotels
+  book:
+    level: draft                          # the message is sent only after a human approves it
+    description: Ask the agent to book a trip
+    summary: "Booking request: {text}"

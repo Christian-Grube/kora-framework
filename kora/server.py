@@ -6,9 +6,9 @@ Two layers:
   /api/...  internal API used by the monitor, the CLI and the MCP server.
 """
 from __future__ import annotations
-import json, logging, os, time
+import asyncio, json, logging, os, time
 from pathlib import Path
-from fastapi import Body, Depends, FastAPI, Header, HTTPException, Security
+from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request, Security
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import APIKeyHeader, HTTPBearer
 from pydantic import BaseModel, Field
@@ -355,6 +355,79 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
     @app.get("/api/dev-users", tags=["internal"])
     def dev_users():
         return list(kora.cfg.dev_users) if kora.access.mode == "dev" else []
+
+    # ------------------------------------------------------------------ A2A: KORA for other agents
+    from . import a2a
+    a2a_rate: dict[str, list[float]] = {}
+    A2A_PER_MINUTE = int(os.environ.get("KORA_A2A_PER_MINUTE", "30"))
+    A2A_MAX_BODY = 64 * 1024
+
+    @app.get("/.well-known/agent-card.json", tags=["a2a"], summary="A2A agent card, no authentication")
+    def agent_card(request: Request):
+        return a2a.agent_card(kora, public or str(request.base_url), VERSION)
+
+    def rpc_error(mid, code: int, message: str):
+        return {"jsonrpc": "2.0", "id": mid, "error": {"code": code, "message": message}}
+
+    def a2a_task(tid: int, me: Identity) -> dict:
+        t = kora.store.turn(tid)
+        c = kora.store.conversation(t["conversation"]) if t else None
+        if not c or c["user"] != me.user:
+            raise LookupError(tid)                     # someone else's task looks like no task at all
+        pend = [p["summary"] for p in kora.store.q(
+            "SELECT a.summary FROM approvals a JOIN jobs j ON j.id=a.job WHERE j.turn=? AND a.status='pending'", (tid,))]
+        return a2a.task_view(t, pend)
+
+    @app.post("/a2a", tags=["a2a"], summary="A2A JSON-RPC: message/send, tasks/get, tasks/cancel")
+    async def a2a_rpc(request: Request, me: Identity = Depends(ident)):
+        raw = await request.body()
+        if len(raw) > A2A_MAX_BODY:
+            raise HTTPException(413, "request too large")
+        try:
+            msg = json.loads(raw)
+        except ValueError:
+            return rpc_error(None, -32700, "parse error")
+        if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0" or not isinstance(msg.get("method"), str):
+            return rpc_error(msg.get("id") if isinstance(msg, dict) else None, -32600, "invalid request")
+        mid, method, params = msg.get("id"), msg["method"], msg.get("params") or {}
+        from starlette.concurrency import run_in_threadpool
+        if method in ("message/send", "SendMessage"):
+            now = time.time()
+            recent = [t for t in a2a_rate.get(me.user, []) if t > now - 60]
+            if len(recent) >= A2A_PER_MINUTE:
+                raise HTTPException(429, "too many requests, try again in a minute")
+            a2a_rate[me.user] = recent + [now]
+            m = params.get("message") or {}
+            text = a2a.text_of(m.get("parts")).strip()
+            if not text:
+                return rpc_error(mid, -32602, "message needs a text part")
+            if len(text) > a2a.MAX_TEXT:
+                return rpc_error(mid, -32602, f"message longer than {a2a.MAX_TEXT} characters")
+            ctx = m.get("contextId")
+            conv = int(ctx) if isinstance(ctx, str) and ctx.isdigit() else (ctx if isinstance(ctx, int) else None)
+            try:
+                ref = await run_in_threadpool(kora.ask, me, text, conv)
+            except AccessDenied as e:
+                return rpc_error(mid, -32602, str(e))
+            kora.store.audit(user=me.user, job=None, skill=None, kind="a2a.message", turn=ref["turn"], via=me.via)
+            wait = min(float(os.environ.get("KORA_A2A_WAIT", "60")), 300)
+            if (params.get("configuration") or {}).get("blocking", True):
+                end = time.time() + wait
+                while time.time() < end and kora.store.turn(ref["turn"])["status"] not in ("answered", "failed"):
+                    await asyncio.sleep(0.3)
+            return {"jsonrpc": "2.0", "id": mid, "result": a2a_task(ref["turn"], me)}
+        if method in ("tasks/get", "GetTask", "tasks/cancel", "CancelTask"):
+            tid = str(params.get("id", ""))
+            try:
+                task = a2a_task(int(tid), me) if tid.isdigit() else None
+            except LookupError:
+                task = None
+            if task is None:
+                return rpc_error(mid, -32001, "task not found")
+            if method in ("tasks/cancel", "CancelTask"):
+                return rpc_error(mid, -32002, "KORA tasks cannot be canceled; pending drafts can be rejected in KORA")
+            return {"jsonrpc": "2.0", "id": mid, "result": task}
+        return rpc_error(mid, -32601, f"method {method} not supported")
 
     return app
 

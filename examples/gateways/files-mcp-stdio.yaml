@@ -1,0 +1,11 @@
+# A local MCP server started by KORA (stdio). It gets only the environment variables named under env.
+gateway: files
+type: mcp
+description: Read-only access to the shared drive
+transport: stdio
+command: npx
+args: ["-y", "@modelcontextprotocol/server-filesystem", "/srv/shared"]
+env: []
+tools:
+  read_text_file: { level: read }
+  list_directory: { level: read }

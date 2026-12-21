@@ -1,0 +1,20 @@
+# An MCP server as gateway. Only the tools listed under tools exist for KORA.
+gateway: wiki
+type: mcp
+description: Company wiki
+transport: http
+url_env: WIKI_MCP_URL
+auth: { type: bearer, token_env: WIKI_MCP_TOKEN }
+forward_user: true
+timeout: 30
+tools:
+  search:
+    level: read
+    fixed: { space: "{scope.space}" }     # set by KORA from the person's data scope
+  page.get:
+    level: read
+    tool: get_page
+  page.create:
+    level: draft                          # the tool runs only after a human approves
+    tool: create_page
+    summary: "New wiki page {title}"
