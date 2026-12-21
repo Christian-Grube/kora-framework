@@ -27,6 +27,39 @@ MAX_BODY = int(os.environ.get("KORA_MAX_BODY", str(1024 * 1024)))  # bytes per r
 CONNECTIONS = Path(__file__).parent / "monitor" / "connections.html"
 
 
+class ChunkedLimit:
+    """ASGI middleware: a request body sent without Content-Length (chunked) is cut off with 413 once it grows
+    beyond MAX_BODY, before the application has read it all."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or any(k == b"content-length" for k, _ in scope.get("headers", [])):
+            return await self.app(scope, receive, send)
+        chunks, size, more = [], 0, True
+        while more:
+            msg = await receive()
+            if msg["type"] != "http.request":
+                return
+            chunks.append(msg.get("body", b"")); size += len(chunks[-1]); more = msg.get("more_body", False)
+            if size > MAX_BODY:
+                body = json.dumps({"detail": f"request body larger than {MAX_BODY} bytes"}).encode()
+                await send({"type": "http.response.start", "status": 413,
+                            "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]})
+                await send({"type": "http.response.body", "body": body})
+                return
+        data, sent = b"".join(chunks), False
+
+        async def replay():
+            nonlocal sent
+            if sent:
+                return await receive()
+            sent = True
+            return {"type": "http.request", "body": data, "more_body": False}
+        await self.app(scope, replay, send)
+
+
 # Models of the /v1 REST API (module level, so the OpenAPI schema can resolve them)
 class AskIn(BaseModel):
     question: str = Field(..., description=f"The request in plain language. Several questions in one text are fine. "
@@ -146,6 +179,7 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
         if request.method in ("POST", "PUT", "PATCH") and n and (not n.isdigit() or int(n) > MAX_BODY):
             return JSONResponse({"detail": f"request body larger than {MAX_BODY} bytes"}, status_code=413)
         return await call_next(request)
+    app.add_middleware(ChunkedLimit)               # bodies without a length are counted while they are read
 
     @app.exception_handler(OverflowError)
     async def too_big_number(request: Request, exc: OverflowError):
@@ -256,10 +290,12 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
     @app.get("/v1/approvals", response_model=list[ApprovalOut], operation_id="listApprovals", tags=["approvals"],
              summary="Drafts that wait for a human decision",
              description="Approvers see every draft, everyone else only drafts from their own requests. "
-                         "status=all also returns decided drafts (newest first, up to limit).")
+                         "status=applied, rejected or expired lists decided or expired drafts; status=all returns "
+                         "every draft (newest first, up to limit). In privacy mode decided and expired drafts keep "
+                         "their metadata only.")
     def v1_approvals(status: str = "pending", limit: int = 100, me: Identity = Depends(ident)):
-        if status not in ("pending", "applied", "rejected", "all"):
-            raise HTTPException(400, "status must be pending, applied, rejected or all")
+        if status not in ("pending", "applied", "rejected", "expired", "all"):
+            raise HTTPException(400, "status must be pending, applied, rejected, expired or all")
         where, args = ("", ()) if status == "all" else ("WHERE status=?", (status,))
         rows = kora.store.q(f"SELECT id FROM approvals {where} ORDER BY id {'ASC' if status == 'pending' else 'DESC'} LIMIT ?",
                             (*args, min(max(limit, 1), 1000)))
@@ -351,6 +387,9 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
         j = kora.store.job(job_id)
         if not j:
             raise HTTPException(404, "no such job")
+        if kora.store.private and j.get("turn"):     # an admin sees how a request went, not what it said
+            for f in ("task", "result", "error"):
+                j[f] = None
         return j
 
     @app.get("/v1/admin/audit", operation_id="getAudit", tags=["admin"],
@@ -423,6 +462,8 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
     @app.get("/api/approvals", tags=["internal"])
     def approvals(me: Identity = Depends(ident)):
         rows = kora.store.q("SELECT * FROM approvals WHERE status='pending' ORDER BY id")
+        for r in rows:                              # the follow-up is for KORA, not for the approver to read
+            r.pop("follow_up", None)
         return [r for r in rows if me.approver or r["user"] == me.user]
 
     @app.post("/api/approvals/{aid}/{decision}", tags=["internal"])

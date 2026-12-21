@@ -180,6 +180,7 @@ class SQLiteBackend:
         self._db.row_factory = sqlite3.Row
         self._db.execute("PRAGMA journal_mode=WAL")
         self._db.execute("PRAGMA busy_timeout=5000")
+        self._db.execute("PRAGMA secure_delete=ON")      # deleted content is overwritten, not left in free pages
 
     @contextmanager
     def connection(self, write: bool):
@@ -447,6 +448,14 @@ class Store:
         t = self.one("SELECT home FROM turns WHERE id=?", (tid,))
         return bool(t) and t["home"] == self.home
 
+    def checkpoint(self):
+        """SQLite: write the WAL file back and truncate it, so deleted draft content does not linger in it."""
+        if self.private and self.kind == "sqlite":
+            try:
+                self.q("PRAGMA wal_checkpoint(TRUNCATE)")
+            except Exception:                      # busy readers: try again at the next sweep
+                pass
+
     def drop_text(self, tid: int, keep_answer: bool = True):
         """The turn is answered: forget its question, context, tasks and results; the answer expires later."""
         if not self.private:
@@ -592,7 +601,12 @@ class Store:
         return tid
 
     def turn(self, tid: int) -> dict | None:
-        return self._with_text("turns", self.one("SELECT * FROM turns WHERE id=?", (tid,)))
+        t = self._with_text("turns", self.one("SELECT * FROM turns WHERE id=?", (tid,)))
+        if t and self.private and t["status"] in ("answered", "failed") and t.get("answer") is None:
+            t["answer"] = ("The answer is no longer kept: KORA holds answers only for a short time "
+                           "(privacy mode, KORA_ANSWER_TTL) or on the instance that worked on the request.")
+            t["expired"] = True
+        return t
 
     def set_turn(self, tid: int, **kw):
         db, mem = self._text("turns", kw)
@@ -628,7 +642,7 @@ class Store:
                         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                      (conversation, turn, skill, None if self.private else task, source, ident.user, json.dumps(ident.roles),
                       json.dumps(ident.scope), status, model, profile, time.time(), step,
-                      json.dumps(waits_for) if waits_for else None, self.home if self.private else None))
+                      json.dumps(waits_for) if waits_for else None, self.home if self.private and turn else None))
         if self.private:
             self.vault.put("jobs", jid, task=task)
         return jid
@@ -674,6 +688,8 @@ class Store:
                     reason = f"earlier step {d['plan_step'] or d['id']} ({d['skill']}) {'was refused' if d['status'] == 'rejected' else 'failed'}"
                 elif any(a["status"] == "rejected" for a in apps):
                     reason = "a draft of an earlier step was rejected"
+                elif any(a["status"] == "expired" for a in apps):
+                    reason = "a draft of an earlier step expired without a decision"
                 else:
                     reason = None
                 if reason:
@@ -798,8 +814,17 @@ class Store:
                 if t["home"] not in live and t["home"] != self.home:
                     self.changed("UPDATE jobs SET status='failed', finished=? WHERE turn=? AND status IN ('waiting','blocked','running')",
                                  (time.time(), t["id"]))
+                    # a draft of this request stays valid, but the steps after it went with the instance: say so
+                    self.x("UPDATE approvals SET warning=coalesce(warning || ' ', '') || ? WHERE status='pending' "
+                           "AND job IN (SELECT id FROM jobs WHERE turn=?) AND (warning IS NULL OR warning NOT LIKE '%was interrupted%')",
+                           ("The request this draft belongs to was interrupted by a restart: approving carries out this "
+                            "action only; the steps after it will not run.", t["id"]))
                     self.changed("UPDATE turns SET status='failed', answer=?, finished=? WHERE id=? AND status IN ('planning','running','gathering')",
                                  (gone, time.time(), t["id"]))
+        # scheduled jobs carry no request text: any instance may take them once their instance is gone
+        for j in self.q("SELECT id, home FROM jobs WHERE status='waiting' AND turn IS NULL AND home IS NOT NULL"):
+            if j["home"] not in live:
+                self.changed("UPDATE jobs SET home=NULL WHERE id=? AND status='waiting'", (j["id"],))
         self.changed("DELETE FROM kora_leases WHERE name LIKE 'instance:%' AND expires<?", (time.time() - 3600,))
         return turns
 
@@ -891,13 +916,15 @@ class Store:
         return any(jid in json.loads(r["waits_for"] or "[]")
                    for r in self.q("SELECT waits_for FROM jobs WHERE turn=? AND waits_for IS NOT NULL", (turn,)))
 
-    def open_draft_like(self, gateway: str, command: str, payload) -> int | None:
+    def open_draft_like(self, gateway: str, command: str, payload, user: str | None = None) -> int | None:
         """An approval for the same command with the same payload that is still pending or being applied.
         A second, identical draft (a scheduled run that finds the same work again, a repeated request) would
         let one approver carry out the same action twice."""
         want = json.dumps(payload, sort_keys=True, default=str)
-        for r in self.q("SELECT id, payload FROM approvals WHERE gateway=? AND command=? AND status IN ('pending','applying') "
+        for r in self.q("SELECT id, payload, user FROM approvals WHERE gateway=? AND command=? AND status IN ('pending','applying') "
                         "ORDER BY id", (gateway, command)):
+            if user is not None and r["user"] != user:
+                continue                            # another person's draft: they must see their own outcome
             try:
                 if json.dumps(json.loads(r["payload"] or "{}"), sort_keys=True, default=str) == want:
                     return r["id"]
@@ -931,6 +958,7 @@ class Store:
             if self.changed("UPDATE approvals SET status='expired', decided=? WHERE id=? AND status='pending'", (time.time(), r["id"])):
                 self.x("UPDATE approvals SET payload='{}', summary='(content removed)', result=NULL, note=NULL, warning=NULL, follow_up=NULL "
                        "WHERE id=?", (r["id"],))
+                self.audit(user=None, job=None, skill=None, kind="approval.expired", approval=r["id"])
                 out.append(r["id"])
         return out
 
@@ -946,7 +974,9 @@ class Store:
             return {}
         cut = time.time() - days * 86400
         return {
-            "approvals": self.changed("DELETE FROM approvals WHERE status NOT IN ('pending','applying') AND coalesce(decided,created)<?", (cut,)),
+            # the newest approval stays: SQLite would hand out its id again, and the gateway refuses ids it applied
+            "approvals": self.changed("DELETE FROM approvals WHERE status NOT IN ('pending','applying') AND coalesce(decided,created)<? "
+                                      "AND id < (SELECT max(id) FROM approvals)", (cut,)),
             "audit": self.changed("DELETE FROM audit WHERE ts<?", (cut,)),
             "jobs": self.changed("DELETE FROM jobs WHERE status NOT IN ('waiting','running','blocked') AND created<? "
                                  "AND id NOT IN (SELECT job FROM approvals)", (cut,)),
@@ -964,7 +994,8 @@ class Store:
                (time.time(), user, job, skill, kind, json.dumps(detail, default=str)))
 
 
-CONTENT_KEYS = ("text", "question", "answer", "task", "result", "evidence", "error", "context")
+CONTENT_KEYS = ("text", "question", "answer", "task", "result", "evidence", "error", "context", "note", "reason_text")
+_ERROR_KIND = re.compile(r"^[A-Za-z_][A-Za-z0-9_.]*(Error|Exception|Denied|Refused|Timeout|SignIn\w*|Unavailable|Failed)$")
 
 
 def scrub(detail: dict) -> dict:
@@ -973,8 +1004,11 @@ def scrub(detail: dict) -> dict:
     out = {}
     for k, v in detail.items():
         if k in CONTENT_KEYS:
-            if k == "error" and v:
-                out["error"] = str(v).split(":", 1)[0][:60] if ":" in str(v) else "error"
+            if k == "error" and v:             # the kind of error (an exception class name) or just "error"
+                kind = str(v).split(":", 1)[0].strip()
+                out["error"] = kind if _ERROR_KIND.match(kind) else "error"
+            elif k == "note" and v:
+                out["note"] = True                  # that there was a note, not what it said
             continue
         if k == "args" and isinstance(v, dict):
             out["arg_names"] = sorted(v)

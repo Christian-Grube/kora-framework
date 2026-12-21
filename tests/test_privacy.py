@@ -71,7 +71,7 @@ def test_answer_is_held_in_memory_and_expires(app, monkeypatch):
     assert not k.store.vault.get("turns", tid).get("question")          # question gone with the answer
     assert all(not k.store.vault.has("jobs", j["id"]) for j in k.store.q("SELECT id FROM jobs WHERE turn=?", (tid,)))
     k.store.vault.expire("turns", tid, 0)
-    assert not c.get(f"/api/turns/{tid}", headers={"X-KORA-User": "robin"}).json()["answer"]
+    assert "no longer kept" in c.get(f"/api/turns/{tid}", headers={"X-KORA-User": "robin"}).json()["answer"]
 
 
 def test_caller_sends_the_context_and_kora_forgets_it(app, monkeypatch):
@@ -192,3 +192,104 @@ def test_keep_content_restores_the_old_behaviour(tmp_path, monkeypatch):
     from kora.store import Store
     s = Store(tmp_path / "k.db")
     assert not s.private
+
+
+# ------------------------------------------------------------------ 1.8.1: findings of the second container test
+def test_audit_keeps_error_kind_and_that_there_was_a_note_only():
+    from kora.store import scrub
+    assert scrub({"error": "no product matching 'ZZGW2'"})["error"] == "error"
+    assert scrub({"error": "GatewayError: 500 for ZZ"})["error"] == "GatewayError"
+    assert scrub({"note": "customer Quirinus is a fraud"}) == {"note": True}
+
+
+def test_expired_draft_stops_the_chain_instead_of_letting_it_go_on(app):
+    _, k, _ = app
+    from kora.access import Identity
+    ident = Identity(user="sam", roles=["sales"], scope={})
+    cid = k.store.new_conversation(ident)
+    tid = k.store.new_turn(cid, "q")
+    k.store.set_turn(tid, status="running")
+    a = k.store.add_job(conversation=cid, turn=tid, skill="quote-writer", task="a", source="prompt", ident=ident,
+                        model="sonnet", profile="draft", status="done", step="a")
+    b = k.store.add_job(conversation=cid, turn=tid, skill="stock-keeper", task="b", source="prompt", ident=ident,
+                        model="haiku", profile="read", status="blocked", step="b", waits_for=[a])
+    aid = k.store.add_approval(job=a, user="sam", gateway="erp", command="quote.draft", summary="s", payload={})
+    k.store.x("UPDATE approvals SET status='expired' WHERE id=?", (aid,))
+    k.store.release_blocked(tid)
+    j = k.store.job(b)
+    assert j["status"] == "failed" and "expired" in j["error"]
+
+
+def test_step_names_from_the_model_are_not_stored_as_free_text():
+    from kora.runtime import _plan_order
+    order, _ = _plan_order([{"id": "fetch orders of Quirinus", "skill": "x"}, {"id": "b", "after": ["fetch orders of Quirinus"]}])
+    keys = [k for k, _ in order]
+    assert keys == ["1", "b"] and dict(order)["b"]["after"] == ["1"]
+    order, _ = _plan_order([{"id": "b", "after": ["nonexistent step about Quirinus"]}])
+    assert dict(order)["b"]["after"] == ["?"]
+
+
+def test_same_draft_of_another_person_is_not_folded_into_theirs(app):
+    _, k, _ = app
+    aid = k.store.add_approval(job=1, user="sam", gateway="erp", command="quote.draft", summary="s", payload={"x": 1})
+    assert k.store.open_draft_like("erp", "quote.draft", {"x": 1}, "sam") == aid
+    assert k.store.open_draft_like("erp", "quote.draft", {"x": 1}, "alex") is None
+
+
+def test_follow_up_is_not_shown_to_approvers(app, monkeypatch):
+    c, k, _ = app
+    aid = k.store.add_approval(job=1, user="sam", gateway="erp", command="quote.draft", summary="s", payload={})
+    k.store.set_follow_up(aid, {"draft_step": "q", "steps": [{"task": "secret task of Quirinus"}]})
+    r = c.get("/api/approvals", headers={"X-KORA-User": "robin"}).json()
+    assert r and "Quirinus" not in str(r)
+
+
+def test_chunked_body_over_the_limit_is_refused(app, monkeypatch):
+    c, _, _ = app
+    from kora import server
+    big = b'{"text": "' + b"x" * (server.MAX_BODY + 10) + b'"}'
+
+    def gen():
+        for i in range(0, len(big), 65536):
+            yield big[i:i + 65536]
+    r = c.post("/api/ask", content=gen(), headers={"X-KORA-User": "robin", "Content-Type": "application/json"})
+    assert r.status_code == 413
+    ok = c.post("/api/ask", content=iter([b'{"text": "stock", "wait": 10}']),
+                headers={"X-KORA-User": "robin", "Content-Type": "application/json"})
+    assert ok.status_code == 200, ok.text
+
+
+def test_scheduled_job_of_a_stopped_instance_is_taken_by_another(app):
+    _, k, _ = app
+    from kora.access import Identity
+    ident = Identity(user="scheduler", roles=[], scope={})
+    jid = k.store.add_job(conversation=None, turn=None, skill="reorder-check", task="t", source="schedule", ident=ident,
+                          model="haiku", profile="read")
+    assert k.store.one("SELECT home FROM jobs WHERE id=?", (jid,))["home"] is None
+    k.store.x("UPDATE jobs SET home='gone-2', status='waiting' WHERE id=?", (jid,))
+    k.store.reap()
+    assert k.store.one("SELECT home FROM jobs WHERE id=?", (jid,))["home"] is None
+
+
+def test_purge_keeps_the_newest_approval_so_ids_are_not_reused(app, monkeypatch):
+    _, k, _ = app
+    monkeypatch.setenv("KORA_KEEP_DAYS", "1")
+    ids = [k.store.add_approval(job=1, user="sam", gateway="erp", command="c", summary="s", payload={}) for _ in range(2)]
+    k.store.x("UPDATE approvals SET status='applied', decided=?", (time.time() - 3 * 86400,))
+    k.store.purge()
+    left = [r["id"] for r in k.store.q("SELECT id FROM approvals")]
+    assert left == [ids[-1]]
+    assert k.store.add_approval(job=1, user="sam", gateway="erp", command="c", summary="s", payload={}) > ids[-1]
+
+
+def test_admin_job_view_shows_no_request_text(app):
+    c, k, _ = app
+    tid = c.post("/api/ask", json={"text": SECRET_Q, "wait": 20}, headers={"X-KORA-User": "robin"}).json()["turn"]
+    jid = k.store.q("SELECT id FROM jobs WHERE turn=?", (tid,))[0]["id"]
+    r = c.get(f"/v1/admin/jobs/{jid}", headers={"X-KORA-User": "robin"})
+    assert r.status_code in (200, 403) and "Quirinus" not in r.text
+
+
+def test_expired_drafts_can_be_listed(app):
+    c, _, _ = app
+    assert c.get("/v1/approvals", params={"status": "expired"}, headers={"X-KORA-User": "robin"}).status_code == 200

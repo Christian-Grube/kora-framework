@@ -76,14 +76,19 @@ def _plan_order(jobs: list[dict]) -> tuple[list[tuple[str, dict]], set[str]]:
     after the jobs it waits for. Returns the order and the names of jobs caught in a circle; those are still
     returned (last), so the person sees them as failed instead of silently missing."""
     named: dict[str, dict] = {}
-    for i, j in enumerate(jobs, 1):
+    key_of: dict[str, str] = {}
+    for i, j in enumerate(jobs, 1):              # first the names: short ones from the plan, else the position
         if not isinstance(j, dict):
             continue
-        key = str(j.get("id") or i)[:40]
+        raw = str(j.get("id") or "")
+        key = raw if re.fullmatch(r"[A-Za-z0-9_-]{1,12}", raw) else str(i)   # never free text from the model
         while key in named:
             key += "'"
+        named[key] = j
+        key_of.setdefault(raw or str(i), key)
+    for key, j in list(named.items()):           # then what each waits for, by those names
         after = j.get("after") or []
-        after = [str(a)[:40] for a in (after if isinstance(after, list) else [after])]
+        after = [key_of.get(str(a), "?") for a in (after if isinstance(after, list) else [after])]   # "?": unknown step
         named[key] = {**j, "after": [a for a in dict.fromkeys(after) if a != key] if after else []}
         if key in after:
             named[key]["after"].append(key)   # waits for itself: a circle of one
@@ -232,8 +237,9 @@ class Kora:
                 log.error("planning of turn %s failed: %s", tid, type(e).__name__)
             else:
                 log.exception("planning failed")
-            self.store.set_turn(tid, status="failed", answer=f"Planning failed: {e}", finished=time.time())
+            self.store.set_turn(tid, status="failed", answer=f"Planning failed: {type(e).__name__}", finished=time.time())
             self.store.drop_assertion(tid)
+            self.store.drop_text(tid)               # question and context go; the short answer expires like any other
 
     def _catalog(self, ident) -> list[dict]:
         allowed = self.access.skills_for_roles(ident.roles)
@@ -284,7 +290,7 @@ class Kora:
             status, err = ("blocked" if after else "waiting"), None
             if not skill:                       # visible as a failed step; steps after it stop
                 shown = (name if isinstance(name, str) else str(name))[:60]
-                jid = self.store.add_job(conversation=conv["id"], turn=tid, skill=shown or "?", task="", source="prompt",
+                jid = self.store.add_job(conversation=conv["id"], turn=tid, skill="(unknown)", task="", source="prompt",
                                          ident=ident, model=None, profile=None, status="failed", step=key)
                 self.store.set_job(jid, error=f"not started: there is no skill named '{shown}'", finished=time.time())
                 ids[key] = jid
@@ -379,7 +385,8 @@ class Kora:
         self.store.set_follow_up(app, {"draft_step": step(next(iter(draft_jobs))), "steps": steps})
         for x in rest:
             if self.store.changed("UPDATE jobs SET status='failed', finished=? WHERE id=? AND status='blocked'", (time.time(), x["id"])):
-                self.store.set_job(x["id"], error=f"waits for approval #{app}: no decision within {int(wait // 60)} minutes. "
+                self.store.set_job(x["id"], error=f"waits for approval #{app}: no decision within "
+                                                  f"{f'{int(wait // 60)} minutes' if wait >= 60 else f'{int(wait)} seconds'}. "
                                                   "The remaining steps run on their own once it is approved; the answer is "
                                                   "sent to the calling system.")
 
@@ -645,6 +652,7 @@ class Kora:
         for a draft after KORA_APPROVAL_WAIT seconds (default 900; the draft stays open) and drop expired text."""
         if self.store.private:
             self.store.vault.sweep()
+            self.store.checkpoint()
             wait = float(os.environ.get("KORA_APPROVAL_WAIT", "900") or 900)
             for j in self.store.stale_chains(wait):
                 self._give_up_waiting(j, wait)

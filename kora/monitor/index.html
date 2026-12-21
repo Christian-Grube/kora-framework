@@ -83,7 +83,7 @@ $('#send').onclick=async()=>{const text=$('#q').value.trim()||$('#q').placeholde
   if(r.detail){$('#state').textContent=typeof r.detail==='string'?r.detail:'request refused'; return}
   for(let i=0;i<600&&!['answered','failed'].includes(r.status);i++){await new Promise(s=>setTimeout(s,700));
     r=await (await fetch('/api/turns/'+r.turn,{headers:H()})).json(); $('#state').textContent=r.jobs.map(j=>`#${j.id} ${j.skill}: ${j.status}`).join(' · ')||r.status;}
-  $('#answer').textContent=r.answer||''; HIST.push({role:'user',text},{role:'kora',text:r.answer||''}); HIST=HIST.slice(-20); };
+  $('#answer').textContent=r.answer||''; HIST.push({role:'user',text:text.slice(0,20000)},{role:'kora',text:(r.answer||'').slice(0,20000)}); HIST=HIST.slice(-20); };
 async function decide(id,d){let note=null; if(d==='reject'){note=prompt('Reason for the rejection (optional)'); if(note===null)return}
   const r=await fetch(`/v1/approvals/${id}/${d}`,{method:'POST',headers:H(),body:JSON.stringify({note})}); if(!r.ok)alert((await r.json()).detail);}
 async function tick(){

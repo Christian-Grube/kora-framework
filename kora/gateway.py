@@ -371,7 +371,7 @@ def invoke(store, skills: dict, job_id: int, full: str, args: dict | None = None
             warning = ("Created by a job that read content which looks manipulated: "
                        + " | ".join(f"{f['command']}: {f.get('evidence') or ', '.join(f.get('rules') or [])}" for f in job["flags"][:3])
                        + ". Check the draft carefully before approving.")
-        same = (store.open_draft_like(gname, cname, result.get("payload", {}))
+        same = (store.open_draft_like(gname, cname, result.get("payload", {}), job["user"])
                 if hasattr(store, "open_draft_like") and not store.waited_on(job_id, job.get("turn")) else None)
         if same:                                # the same action already waits for a human: no second draft
             store.audit(user=job["user"], job=job_id, skill=skill.name, kind="gateway.draft_exists", command=full,

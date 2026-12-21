@@ -60,8 +60,9 @@ def _detail(r) -> str:
 def call(name: str, args: dict) -> str:
     with _client() as c:
         if name == "ask":
-            text = args["text"] + (f"\n\nContext: {args['context']}" if args.get("context") else "")
-            r = c.post("/api/ask", json={"text": text, "conversation": args.get("conversation"),
+            text = args["text"]
+            ctx = [{"role": "user", "text": str(args["context"])[:20000]}] if args.get("context") else None
+            r = c.post("/api/ask", json={"text": text, "conversation": args.get("conversation"), "context": ctx,
                                          "wait": 240 if args.get("wait", True) else 0})
         elif name == "answer":
             r = c.get(f"/api/turns/{int(args['turn'])}")
