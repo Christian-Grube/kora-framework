@@ -229,11 +229,11 @@ def test_step_names_from_the_model_are_not_stored_as_free_text():
     assert dict(order)["b"]["after"] == ["?"]
 
 
-def test_same_draft_of_another_person_is_not_folded_into_theirs(app):
+def test_same_draft_is_found_across_people_so_nothing_is_done_twice(app):
     _, k, _ = app
     aid = k.store.add_approval(job=1, user="sam", gateway="erp", command="quote.draft", summary="s", payload={"x": 1})
+    assert k.store.open_draft_like("erp", "quote.draft", {"x": 1}) == aid
     assert k.store.open_draft_like("erp", "quote.draft", {"x": 1}, "sam") == aid
-    assert k.store.open_draft_like("erp", "quote.draft", {"x": 1}, "alex") is None
 
 
 def test_follow_up_is_not_shown_to_approvers(app, monkeypatch):

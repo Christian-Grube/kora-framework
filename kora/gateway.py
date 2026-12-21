@@ -371,12 +371,15 @@ def invoke(store, skills: dict, job_id: int, full: str, args: dict | None = None
             warning = ("Created by a job that read content which looks manipulated: "
                        + " | ".join(f"{f['command']}: {f.get('evidence') or ', '.join(f.get('rules') or [])}" for f in job["flags"][:3])
                        + ". Check the draft carefully before approving.")
-        same = (store.open_draft_like(gname, cname, result.get("payload", {}), job["user"])
+        same = (store.open_draft_like(gname, cname, result.get("payload", {}))
                 if hasattr(store, "open_draft_like") and not store.waited_on(job_id, job.get("turn")) else None)
         if same:                                # the same action already waits for a human: no second draft
             store.audit(user=job["user"], job=job_id, skill=skill.name, kind="gateway.draft_exists", command=full,
                         approval=same)
-            return {"approval": same, "status": "already waiting for human approval (same draft as before, not created again)",
+            other = (store.approval(same) or {}).get("user") != job["user"]
+            return {"approval": same, "status": "already waiting for human approval (same draft as before, not created again)"
+                    + ("; it was requested by someone else, so its outcome is not shown to you. Ask an approver if you "
+                       "need to know whether it was carried out." if other else ""),
                     "summary": result["summary"]}
         aid = store.add_approval(job=job_id, user=job["user"], gateway=gname, command=cname,
                                  summary=result["summary"], payload=result.get("payload", {}), warning=warning)
