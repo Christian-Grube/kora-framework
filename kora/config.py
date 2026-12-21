@@ -17,6 +17,7 @@ class Config:
     orchestrator_model: str = "sonnet"
     max_workers: int = 3
     max_per_model: dict = field(default_factory=lambda: {"opus": 1})
+    max_planners: int = 4                          # turns planned at once by this instance; more wait in the queue
     worker_timeout: int = 600
     auth: dict = field(default_factory=lambda: {"mode": "dev"})
     dev_users: dict = field(default_factory=dict)
@@ -28,7 +29,7 @@ class Config:
     gateway_url: str | None = None                 # set: gateways run in their own service (kora gateway)
     approvals: dict = field(default_factory=lambda: {"self_approval": False})
     guard: dict = field(default_factory=lambda: {"mode": "warn"})
-    database: Path | None = None
+    database: Path | str | None = None             # SQLite file, or postgresql://..., hana://..., vcap:postgresql, vcap:hana
 
     @property
     def skills_dir(self) -> Path: return self.home / "skills"
@@ -55,6 +56,7 @@ def load(home: str | os.PathLike | None = None) -> Config:
         orchestrator_model=raw.get("orchestrator_model", "sonnet"),
         max_workers=int(os.environ.get("KORA_MAX_WORKERS") or pool.get("max_workers", 3)),
         max_per_model=pool.get("max_per_model", {"opus": 1}),
+        max_planners=int(os.environ.get("KORA_MAX_PLANNERS") or pool.get("max_planners", 4)),
         worker_timeout=int(pool.get("worker_timeout", 600)),
         auth=raw.get("auth", {"mode": "dev"}),
         dev_users=raw.get("dev_users", raw.get("users", {})),
@@ -67,7 +69,10 @@ def load(home: str | os.PathLike | None = None) -> Config:
         approvals={"self_approval": False, **(raw.get("approvals") or {})},
         guard={"mode": "warn", **(raw.get("guard") or {})},
     )
-    db = os.environ.get("KORA_DB") or raw.get("database") or "data/kora.db"
-    cfg.database = (home / db) if not Path(db).is_absolute() else Path(db)
-    cfg.database.parent.mkdir(parents=True, exist_ok=True)
+    db = str(os.environ.get("KORA_DB_URL") or os.environ.get("KORA_DB") or raw.get("database") or "data/kora.db")
+    if "://" in db or db.startswith("vcap:"):
+        cfg.database = db                          # a database server: several instances can share it
+    else:
+        cfg.database = (home / db) if not Path(db).is_absolute() else Path(db)
+        cfg.database.parent.mkdir(parents=True, exist_ok=True)
     return cfg

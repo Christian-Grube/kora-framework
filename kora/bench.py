@@ -32,7 +32,8 @@ def _pct(values: list[float], p: float) -> float:
 
 def run(users: int = 20, questions: int = 5, model_seconds: float = 0.0, workers: int = 20, poll: float = 0.5) -> dict:
     """KORA runs in its own process (as in production); this process only plays the people."""
-    import httpx, sqlite3, subprocess, sys
+    import httpx, subprocess, sys
+    from .store import Store
     root = Path(__file__).resolve().parent.parent / "demo"
     tmp = Path(tempfile.mkdtemp(prefix="kora-bench-"))
     home = tmp / "demo"
@@ -41,6 +42,7 @@ def run(users: int = 20, questions: int = 5, model_seconds: float = 0.0, workers
     env = {k: v for k, v in os.environ.items() if k not in ("KORA_GATEWAY_URL", "ANTHROPIC_API_KEY")}
     env.update(KORA_HOME=str(home), KORA_ENGINE="offline", KORA_OFFLINE_DELAY=str(model_seconds),
                KORA_MAX_WORKERS=str(workers), KORA_DB=str(tmp / "kora.db"), KORA_HOST="127.0.0.1", KORA_PORT=str(port))
+    db_target = env.get("KORA_DB_URL") or str(tmp / "kora.db")     # with KORA_DB_URL set, bench a database server
     proc = subprocess.Popen([sys.executable, "-c", "from kora.server import main; main()"], env=env,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
@@ -86,8 +88,9 @@ def run(users: int = 20, questions: int = 5, model_seconds: float = 0.0, workers
     finally:
         proc.terminate()
         proc.wait(10)
-    db = sqlite3.connect(tmp / "kora.db")
-    jobs = db.execute("SELECT started-created, finished-started FROM jobs WHERE started IS NOT NULL AND finished IS NOT NULL").fetchall()
+    db = Store(db_target)
+    jobs = [(r["w"], r["r"]) for r in db.q("SELECT started-created w, finished-started r FROM jobs "
+                                             "WHERE started IS NOT NULL AND finished IS NOT NULL")]
     db.close()
     shutil.rmtree(tmp, ignore_errors=True)
     waits = [w for w, _ in jobs]

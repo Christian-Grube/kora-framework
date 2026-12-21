@@ -4,17 +4,24 @@ Flow for one message:
   ask()  -> turn (planning) -> orchestrator plans jobs -> admission per job -> jobs wait in the queue
   pool   -> claims jobs below the ceilings -> pre-check (zero tokens if nothing to do) -> worker runs the skill
   gather -> when all jobs of a turn are finished, the orchestrator writes one answer
+
+Several instances can share one PostgreSQL or HANA database. Each instance plans turns, runs jobs and gathers
+answers for any conversation; who does what is decided in the database (see store.py). One instance at a
+time holds the scheduler lease; it also fails the jobs of instances that stopped without finishing them.
 """
 from __future__ import annotations
-import json, logging, os, re, threading, time
+import json, logging, os, re, threading, time, uuid
 from concurrent.futures import ThreadPoolExecutor
 from croniter import croniter
 
 from . import access as access_mod, engine as engine_mod, gateway, guard as guard_mod, lint, skills as skills_mod
 from .config import Config
-from .store import Store
+from .store import PRIO, Store
 
 log = logging.getLogger("kora")
+INSTANCE_TTL = 30          # seconds without heartbeat before the jobs of an instance count as abandoned
+LEADER_TTL = 15            # seconds a scheduler leader keeps its lease without renewing it
+REAP_EVERY = 10
 
 ROUTER = """You are the orchestrator of KORA for {company}. You never touch data yourself and you have no tools.
 Your job: read the person's message and plan jobs for skills. Reply with JSON only:
@@ -72,13 +79,19 @@ class Kora:
                     if clf and not isinstance(self.engine, engine_mod.OfflineEngine) else None)
         guard_mod.use(guard_mod.Guard(cfg.guard, classify))
         self.overlaps = lint.overlaps(self.skills)  # skills the orchestrator could confuse; shown by kora check
-        self._gather_lock = threading.Lock()
+        self.instance = os.environ.get("KORA_INSTANCE") or f"{os.uname().nodename}-{os.getpid()}-{uuid.uuid4().hex[:6]}"
         self._busy: dict[str, int] = {}
         self._busy_lock = threading.Lock()
         self._stop = threading.Event()
         self._wake = threading.Event()             # set when a job arrives or a worker frees up; the pool does not poll
         self._next: dict[int, float] = {}
         self.pool = ThreadPoolExecutor(max_workers=max(1, cfg.max_workers), thread_name_prefix="worker")
+        # Planning is bounded too: at most max_planners turns are planned at once, the rest wait as turns in the
+        # database (status planning, no planner yet). Any instance with a free planner may take them.
+        self.planners = ThreadPoolExecutor(max_workers=max(1, cfg.max_planners), thread_name_prefix="planner")
+        self._planning = 0
+        self._plan_wake = threading.Event()
+        self.store.lease(f"instance:{self.instance}", self.instance, ttl=INSTANCE_TTL)
 
     # ------------------------------------------------------------------ knowledge
     def knowledge_index(self) -> str:
@@ -108,10 +121,47 @@ class Kora:
         tid = self.store.new_turn(conversation, text)
         self.store.audit(user=ident.user, job=None, skill=None, kind="ask", conversation=conversation, turn=tid, text=text, via=ident.via)
         if background:
-            threading.Thread(target=self._plan_safe, args=(tid,), daemon=True).start()
+            self._submit_plan(tid)
         else:
-            self._plan_safe(tid)
+            if self.store.claim_turn(self.instance, tid):
+                self._plan_safe(tid)
         return {"conversation": conversation, "turn": tid}
+
+    def _submit_plan(self, tid: int | None):
+        with self._busy_lock:
+            self._planning += 1
+        self.planners.submit(self._plan_queued, tid)
+
+    def _plan_queued(self, tid: int | None):
+        try:
+            tid = self.store.claim_turn(self.instance, tid)   # None: another instance took it while it waited here
+            if tid:
+                self._plan_safe(tid)
+        finally:
+            with self._busy_lock:
+                self._planning -= 1
+            self._plan_wake.set()
+
+    def run_planners(self):
+        """Take turns that wait for planning, including those another instance accepted but has no room for."""
+        while not self._stop.is_set():
+            with self._busy_lock:
+                free = self._planning < self.cfg.max_planners
+            tid = self.store.claim_turn(self.instance) if free else None
+            if tid:
+                with self._busy_lock:
+                    self._planning += 1
+                self.planners.submit(self._plan_claimed, tid)
+                continue
+            self._plan_wake.wait(1.0); self._plan_wake.clear()
+
+    def _plan_claimed(self, tid: int):
+        try:
+            self._plan_safe(tid)
+        finally:
+            with self._busy_lock:
+                self._planning -= 1
+            self._plan_wake.set()
 
     def _plan_safe(self, tid: int):
         try:
@@ -173,14 +223,10 @@ class Kora:
     def gather(self, tid: int | None):
         if not tid:
             return
-        with self._gather_lock:
-            turn = self.store.turn(tid)
-            if not turn or turn["status"] != "running":
-                return
-            jobs = self.store.turn_jobs(tid)
-            if any(j["status"] in ("waiting", "running") for j in jobs):
-                return
-            self.store.set_turn(tid, status="gathering")
+        if not self.store.claim_gather(tid):      # decided in the database: exactly one instance gathers a turn
+            return
+        turn = self.store.turn(tid)
+        jobs = self.store.turn_jobs(tid)
         done = [j for j in jobs if j["status"] in ("done", "empty")]
         refused = [j for j in jobs if j["status"] == "rejected"]
         failed = [j for j in jobs if j["status"] == "failed"]
@@ -223,7 +269,7 @@ class Kora:
             if busy_total >= self.cfg.max_workers:
                 self._wake.wait(0.5); self._wake.clear(); continue
             with self._busy_lock:
-                job = self.store.claim_next(dict(self._busy), self.cfg.max_per_model)
+                job = self.store.claim_next(None, self.cfg.max_per_model, self.instance)
                 if job:
                     self._busy[job["model"]] = self._busy.get(job["model"], 0) + 1
             if not job:
@@ -263,7 +309,7 @@ class Kora:
     # ------------------------------------------------------------------ scheduler
     def enqueue_scheduled(self, skill_name: str, task: str | None = None) -> int | None:
         skill = self.skills[skill_name]
-        if self.store.one("SELECT id FROM jobs WHERE skill=? AND source='schedule' AND status IN ('waiting','running')", (skill_name,)):
+        if self.store.scheduled_pending(skill_name):
             return None
         ident = self.access.scheduler_identity()
         try:
@@ -282,7 +328,7 @@ class Kora:
         return self.cfg.schedule[n - 1]
 
     def schedule_view(self) -> list[dict]:
-        state = {r["entry"]: r for r in self.store.q("SELECT * FROM schedule_state")}
+        state = self.store.schedule_state()
         out = []
         for n, e in enumerate(self.cfg.schedule, 1):
             st = state.get(n, {})
@@ -296,9 +342,7 @@ class Kora:
 
     def set_paused(self, n: int, paused: bool, by: str) -> dict:
         e = self._entry(n)
-        self.store.x("INSERT INTO schedule_state(entry,paused,paused_by) VALUES(?,?,?) "
-                     "ON CONFLICT(entry) DO UPDATE SET paused=excluded.paused, paused_by=excluded.paused_by",
-                     (n, int(paused), by if paused else None))
+        self.store.set_schedule(n, paused=int(paused), paused_by=by if paused else None)
         self.store.audit(user=by, job=None, skill=e["skill"], kind="schedule.paused" if paused else "schedule.resumed", entry=n)
         return next(x for x in self.schedule_view() if x["entry"] == n)
 
@@ -306,9 +350,7 @@ class Kora:
         """Enqueue one schedule entry now. Returns the job id, or None if the same skill is still queued or running."""
         e = self._entry(n)
         jid = self.enqueue_scheduled(e["skill"], e.get("task"))
-        self.store.x("INSERT INTO schedule_state(entry,last_run,last_job) VALUES(?,?,?) "
-                     "ON CONFLICT(entry) DO UPDATE SET last_run=excluded.last_run, last_job=coalesce(excluded.last_job, last_job)",
-                     (n, time.time(), jid))
+        self.store.set_schedule(n, last_run=time.time(), **({"last_job": jid} if jid else {}))
         if by:
             self.store.audit(user=by, job=jid, skill=e["skill"], kind="schedule.run_now", entry=n)
         return jid
@@ -316,24 +358,46 @@ class Kora:
     def run_scheduler(self):
         its = {n: croniter(e["cron"], time.time()) for n, e in enumerate(self.cfg.schedule, 1)}
         self._next.update({n: it.get_next(float) for n, it in its.items()})
-        log.info("scheduler started with %d entries", len(its))
+        log.info("scheduler started with %d entries (instance %s)", len(its), self.instance)
+        last_reap = 0.0
         while not self._stop.is_set():
             now = time.time()
-            paused = {r["entry"] for r in self.store.q("SELECT entry FROM schedule_state WHERE paused=1")}
+            leader = self.store.lease("scheduler", self.instance, ttl=LEADER_TTL)   # only one instance runs the schedule
+            if leader:
+                state = self.store.schedule_state()
+                for n, it in its.items():
+                    if now >= self._next[n]:
+                        if not state.get(n, {}).get("paused"):
+                            self.run_entry(n)
+                if now - last_reap >= REAP_EVERY:
+                    last_reap = now
+                    for tid in self.store.reap():
+                        self.gather(tid)
+            # Every instance advances its clock, leader or not: a new leader does not repeat what the old one ran.
             for n, it in its.items():
-                if now >= self._next[n]:
-                    if n not in paused:
-                        self.run_entry(n)
+                while now >= self._next[n]:
                     self._next[n] = it.get_next(float)
-            time.sleep(1)
+            self._stop.wait(1)
+
+    def heartbeat(self):
+        """Tell the other instances this one is alive; jobs of an instance without heartbeat are failed."""
+        while not self._stop.wait(INSTANCE_TTL / 3):
+            try:
+                self.store.lease(f"instance:{self.instance}", self.instance, ttl=INSTANCE_TTL)
+            except Exception:
+                log.exception("heartbeat failed")
 
     def start(self):
+        threading.Thread(target=self.heartbeat, daemon=True, name="heartbeat").start()
+        threading.Thread(target=self.run_planners, daemon=True, name="planners").start()
         threading.Thread(target=self.run_pool, daemon=True, name="pool").start()
         threading.Thread(target=self.run_scheduler, daemon=True, name="scheduler").start()
 
     def stop(self):
         self._stop.set()
         self._wake.set()
+        self._plan_wake.set()
+        self.store.release("scheduler", self.instance)
 
     # ------------------------------------------------------------------ status for the monitor
     def status(self) -> dict:
@@ -341,14 +405,18 @@ class Kora:
         q = self.store.q
         return {
             "company": self.cfg.company, "engine": self.cfg.engine,
-            "pool": {"max_workers": self.cfg.max_workers, "max_per_model": self.cfg.max_per_model},
-            "queue": q("SELECT id,skill,model,profile,source,user,task FROM jobs WHERE status='waiting' ORDER BY (source!='prompt'), id"),
+            "pool": {"max_workers": self.cfg.max_workers, "max_per_model": self.cfg.max_per_model,
+                     "max_planners": self.cfg.max_planners},
+            "store": {"kind": self.store.kind, "instance": self.instance,
+                      "instances": sorted(self.store.live_instances()),
+                      "planning": q("SELECT count(*) n FROM turns WHERE status='planning'")[0]["n"]},
+            "queue": q(f"SELECT id,skill,model,profile,source,user,task FROM jobs WHERE status='waiting' ORDER BY {PRIO}, id"),
             "running": q("SELECT id,skill,model,profile,source,user,task,started FROM jobs WHERE status='running' ORDER BY id"),
             "recent": q("SELECT id,skill,model,status,source,user,substr(coalesce(result,error,''),1,240) AS text,tokens_in+tokens_out AS tokens,finished FROM jobs WHERE status NOT IN ('waiting','running') ORDER BY id DESC LIMIT 30"),
             "turns": q("SELECT id,conversation,status,question,substr(coalesce(answer,''),1,400) AS answer FROM turns ORDER BY id DESC LIMIT 8"),
             "approvals": q("SELECT id,job,user,gateway,command,summary,created,warning FROM approvals WHERE status='pending' ORDER BY id"),
             "guard": {"mode": guard_mod.GUARD.mode,
-                      "flagged_today": q("SELECT count(*) n FROM jobs WHERE created>? AND flags IS NOT NULL AND flags!='[]'", (day,))[0]["n"]},
+                      "flagged_today": q("SELECT count(*) n FROM jobs WHERE created>? AND flags IS NOT NULL", (day,))[0]["n"]},
             "overlaps": [o.text() for o in self.overlaps],
             "today": {
                 "jobs": q("SELECT count(*) n FROM jobs WHERE created>? AND status NOT IN ('waiting','running')", (day,))[0]["n"],

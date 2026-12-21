@@ -13,9 +13,13 @@ The service trusts nothing but the ticket. It checks signature and expiry and en
 the core, that the command belongs to the job's skill and that the skill's permission profile allows its
 level. Every call is written as one JSON line to stdout (or KORA_GATEWAY_AUDIT). Keep the port inside the
 cluster network; it never needs to be reachable from outside.
+
+An approval is carried out once. With one gateway instance the service remembers applied approvals in
+memory. With several instances set KORA_GATEWAY_DB (same forms as KORA_DB_URL): the instances then share
+that list in the database, and a ticket replayed against another instance is refused as well.
 """
 from __future__ import annotations
-import json, logging, os, sys, time
+import json, logging, os, sys, threading, time
 from pathlib import Path
 from typing import Any
 from fastapi import FastAPI, Header, HTTPException
@@ -43,7 +47,23 @@ def _audit(out, **rec):
     out.flush()
 
 
-def create_gateway_app(home: Path | None = None, secret: bytes | None = None, audit_to=None) -> FastAPI:
+class _MemoryApplied:
+    def __init__(self):
+        self._ids, self._lock = set(), threading.Lock()
+
+    def mark_applied(self, aid) -> bool:
+        with self._lock:
+            if aid in self._ids:
+                return False
+            self._ids.add(aid)
+            return True
+
+    def unmark_applied(self, aid):
+        with self._lock:
+            self._ids.discard(aid)
+
+
+def create_gateway_app(home: Path | None = None, secret: bytes | None = None, audit_to=None, applied_store=None) -> FastAPI:
     home = Path(home or os.environ.get("KORA_HOME", ".")).resolve()
     secret = secret or secret_from_env()
     if audit_to is None:
@@ -96,16 +116,22 @@ def create_gateway_app(home: Path | None = None, secret: bytes | None = None, au
         _audit(audit_to, kind="gateway.call", level=spec["level"], args=args, scope=c.get("scope"), **rec)
         return {"result": result}
 
-    applied: set = set()          # approvals this service has carried out: a replayed or repeated ticket is refused
+    # approvals this service has carried out: a replayed or repeated ticket is refused
+    if applied_store is None:
+        db = os.environ.get("KORA_GATEWAY_DB")
+        if db:
+            from .store import Store
+            applied_store = Store(db)
+        else:
+            applied_store = _MemoryApplied()
 
     @app.post("/v1/apply")
     def apply(body: ApplyIn):
         c = check(body.ticket, "apply")
         rec = {"approval": c.get("approval"), "by": c.get("by"), "command": c.get("command")}
-        if c.get("approval") is None or c.get("approval") in applied:
+        if c.get("approval") is None or not applied_store.mark_applied(c.get("approval")):
             _audit(audit_to, kind="gateway.denied", reason="approval missing or already applied", **rec)
             raise HTTPException(409, "this approval was already applied")
-        applied.add(c.get("approval"))
         spec = catalog.get(c.get("command"))
         if spec is None or spec["level"] != "draft":
             _audit(audit_to, kind="gateway.denied", reason="not a draft command", **rec)
@@ -113,7 +139,7 @@ def create_gateway_app(home: Path | None = None, secret: bytes | None = None, au
         try:
             result = gateway.apply_local(c["command"], c.get("payload") or {})
         except Exception as e:
-            applied.discard(c.get("approval"))           # nothing happened: a later approval may try again
+            applied_store.unmark_applied(c.get("approval"))   # nothing happened: a later approval may try again
             _audit(audit_to, kind="gateway.error", error=str(e), **rec)
             raise HTTPException(502, f"apply failed: {e}")
         _audit(audit_to, kind="gateway.applied", **rec)

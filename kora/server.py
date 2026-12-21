@@ -324,7 +324,7 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
         s = kora.status()
         if me.admin or me.approver:
             return s
-        mine = {r["id"] for r in kora.store.q("SELECT id FROM conversations WHERE user=?", (me.user,))}
+        mine = kora.store.conversations_of(me.user)
         for k in ("queue", "running", "recent", "approvals"):
             s[k] = [r for r in s[k] if r.get("user") == me.user]
         s["turns"] = [t for t in s["turns"] if t["conversation"] in mine]
