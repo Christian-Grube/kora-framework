@@ -246,7 +246,7 @@ On the smaller GitHub runner (2 cores, shared with the load client) the same 100
 | POST | `/api/approvals/{id}/approve` · `/reject` | decide (roles with `approver: true`) |
 | GET | `/api/audit` | audit log (approvers) |
 | | `/v1/approvals`, `/v1/admin/...` | preferred for new integrations, see above |
-| GET | `/api/status` | queue, workers, approvals, today's counters (monitor) |
+| GET | `/api/status` | queue, workers, approvals, today's counters (monitor); needs an identity, staff see their own items only |
 
 OpenAPI docs at `/docs`.
 

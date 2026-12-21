@@ -35,6 +35,7 @@ A query parameter whose scope value is missing is left out (no scope means no re
 """
 from __future__ import annotations
 import os, re, threading, time
+from urllib.parse import quote
 from pathlib import Path
 from typing import Any
 import httpx, yaml
@@ -77,6 +78,28 @@ def render(tpl: Any, vals: dict) -> Any:
             missing = True
             return ""
         return str(v)
+    s = _PH.sub(sub, tpl)
+    return _MISSING if missing else s
+
+
+def render_path(tpl: str, vals: dict) -> Any:
+    """Like render, for the path of a URL: every inserted value is percent-encoded (also / ? # %), so a value
+    the model supplies stays inside its own path segment. '.' and '..' are refused: they would move up the path."""
+    if not isinstance(tpl, str):
+        raise ValueError("path must be a string")
+    missing = False
+    def sub(m):
+        nonlocal missing
+        v = _lookup(m.group(1), vals)
+        if v is _MISSING:
+            missing = True
+            return ""
+        if isinstance(v, (dict, list)):
+            raise ValueError(f"path value {m.group(1)} must be a single value")
+        s = str(v)
+        if s in (".", "..") or not s:
+            raise ValueError(f"path value {m.group(1)} is not allowed: {s!r}")
+        return quote(s, safe="")
     s = _PH.sub(sub, tpl)
     return _MISSING if missing else s
 
@@ -187,7 +210,7 @@ def _register(gw: Gateway, conn: RestConnector, name: str, c: dict):
 
     def build(ctx, kw) -> dict:
         vals = {**kw, "user": ctx.user, "scope": ctx.scope or {}}
-        return {"method": c.get("method", "GET").upper(), "path": render(c["path"], vals),
+        return {"method": c.get("method", "GET").upper(), "path": render_path(c["path"], vals),
                 "query": render(c.get("query") or {}, vals), "body": render(c["body"], vals) if "body" in c else None}
 
     def fn(ctx, **kw):

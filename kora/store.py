@@ -77,6 +77,11 @@ class Store:
         with self._write() as db:
             return db.execute(sql, args).lastrowid
 
+    def changed(self, sql: str, args=()) -> int:
+        """Run a write and return the number of changed rows (for compare-and-set updates)."""
+        with self._write() as db:
+            return db.execute(sql, args).rowcount
+
     # conversations and messages
     def new_conversation(self, ident) -> int:
         return self.x("INSERT INTO conversations(user,roles,scope,created) VALUES(?,?,?,?)",

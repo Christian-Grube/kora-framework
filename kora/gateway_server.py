@@ -96,10 +96,16 @@ def create_gateway_app(home: Path | None = None, secret: bytes | None = None, au
         _audit(audit_to, kind="gateway.call", level=spec["level"], args=args, scope=c.get("scope"), **rec)
         return {"result": result}
 
+    applied: set = set()          # approvals this service has carried out: a replayed or repeated ticket is refused
+
     @app.post("/v1/apply")
     def apply(body: ApplyIn):
         c = check(body.ticket, "apply")
         rec = {"approval": c.get("approval"), "by": c.get("by"), "command": c.get("command")}
+        if c.get("approval") is None or c.get("approval") in applied:
+            _audit(audit_to, kind="gateway.denied", reason="approval missing or already applied", **rec)
+            raise HTTPException(409, "this approval was already applied")
+        applied.add(c.get("approval"))
         spec = catalog.get(c.get("command"))
         if spec is None or spec["level"] != "draft":
             _audit(audit_to, kind="gateway.denied", reason="not a draft command", **rec)
@@ -107,6 +113,7 @@ def create_gateway_app(home: Path | None = None, secret: bytes | None = None, au
         try:
             result = gateway.apply_local(c["command"], c.get("payload") or {})
         except Exception as e:
+            applied.discard(c.get("approval"))           # nothing happened: a later approval may try again
             _audit(audit_to, kind="gateway.error", error=str(e), **rec)
             raise HTTPException(502, f"apply failed: {e}")
         _audit(audit_to, kind="gateway.applied", **rec)

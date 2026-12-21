@@ -313,12 +313,21 @@ def decide(store, aid: int, decided_by: str, decision: str, note: str | None = N
         raise GatewayError("four-eyes principle: a draft from your own request needs another approver"
                            + (" (always, when the guard flagged the job)" if self_approval else ""))
     if decision == "reject":
-        store.x("UPDATE approvals SET status='rejected', decided_by=?, decided=?, note=? WHERE id=? AND status='pending'",
-                (decided_by, time.time(), note, aid))
+        if not store.changed("UPDATE approvals SET status='rejected', decided_by=?, decided=?, note=? WHERE id=? AND status='pending'",
+                             (decided_by, time.time(), note, aid)):
+            raise GatewayError(f"approval {aid} is not pending")
         store.audit(user=decided_by, job=a["job"], skill=None, kind="approval.rejected", approval=aid, note=note, via=via)
         result = None
     else:
-        result = BACKEND.apply(f"{a['gateway']}.{a['command']}", {**a["payload"], "approved_by": decided_by}, aid, decided_by)
+        # claim the draft first: of two approvers clicking at once (or a retried request) only one gets here
+        if not store.changed("UPDATE approvals SET status='applying', decided_by=?, decided=? WHERE id=? AND status='pending'",
+                             (decided_by, time.time(), aid)):
+            raise GatewayError(f"approval {aid} is not pending")
+        try:
+            result = BACKEND.apply(f"{a['gateway']}.{a['command']}", {**a["payload"], "approved_by": decided_by}, aid, decided_by)
+        except Exception:
+            store.x("UPDATE approvals SET status='pending', decided_by=NULL, decided=NULL WHERE id=? AND status='applying'", (aid,))
+            raise
         store.x("UPDATE approvals SET status='applied', decided_by=?, decided=?, result=?, note=? WHERE id=?",
                 (decided_by, time.time(), json.dumps(result, default=str), note, aid))
         store.audit(user=decided_by, job=a["job"], skill=None, kind="approval.applied", approval=aid,

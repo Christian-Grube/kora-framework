@@ -320,8 +320,15 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
         return turn_view(tid, me)
 
     @app.get("/api/status", tags=["internal"])
-    def status():
-        return kora.status()
+    def status(me: Identity = Depends(ident)):
+        s = kora.status()
+        if me.admin or me.approver:
+            return s
+        mine = {r["id"] for r in kora.store.q("SELECT id FROM conversations WHERE user=?", (me.user,))}
+        for k in ("queue", "running", "recent", "approvals"):
+            s[k] = [r for r in s[k] if r.get("user") == me.user]
+        s["turns"] = [t for t in s["turns"] if t["conversation"] in mine]
+        return s
 
     @app.get("/api/approvals", tags=["internal"])
     def approvals(me: Identity = Depends(ident)):
@@ -352,7 +359,23 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
     return app
 
 
+def dev_mode_refused(mode: str, host: str, allow: str | None) -> str | None:
+    """Dev mode trusts a plain header (X-KORA-User), so anybody who reaches the port can be anybody.
+    It is allowed on a loopback address only, or when KORA_ALLOW_DEV_AUTH=1 says the port is not reachable
+    from outside (e.g. a container whose port is published on 127.0.0.1 only)."""
+    if mode != "dev" or allow == "1" or host in ("127.0.0.1", "localhost", "::1"):
+        return None
+    return (f"auth mode 'dev' on {host} would let anybody on the network act as any user. Use auth mode oidc, "
+            "bind KORA_HOST=127.0.0.1, or set KORA_ALLOW_DEV_AUTH=1 only if the port is not reachable from outside.")
+
+
 def main():
     import uvicorn
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
-    uvicorn.run(create_app(), host=os.environ.get("KORA_HOST", "0.0.0.0"), port=int(os.environ.get("KORA_PORT", "8080")))
+    host = os.environ.get("KORA_HOST", "127.0.0.1")
+    app = create_app(start=False)
+    refused = dev_mode_refused(app.state.kora.access.mode, host, os.environ.get("KORA_ALLOW_DEV_AUTH"))
+    if refused:
+        raise SystemExit(refused)
+    app.state.kora.start()
+    uvicorn.run(app, host=host, port=int(os.environ.get("KORA_PORT", "8080")))

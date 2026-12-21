@@ -83,7 +83,7 @@ $('#send').onclick=async()=>{const text=$('#q').value.trim()||$('#q').placeholde
 async function decide(id,d){let note=null; if(d==='reject'){note=prompt('Reason for the rejection (optional)'); if(note===null)return}
   const r=await fetch(`/v1/approvals/${id}/${d}`,{method:'POST',headers:H(),body:JSON.stringify({note})}); if(!r.ok)alert((await r.json()).detail);}
 async function tick(){
-  const s=await (await fetch('/api/status')).json();
+  const s=await (await fetch('/api/status',{headers:H()})).json();
   $('#co').textContent=s.company; $('#eng').textContent='engine: '+s.engine;
   $('#k-jobs').textContent=s.today.jobs; $('#k-empty').textContent=s.today.empty; $('#k-rej').textContent=s.today.rejected; $('#k-tok').textContent=s.today.tokens.toLocaleString('en');
   const n=s.pool.max_workers, run=s.running; let h='';
