@@ -125,5 +125,5 @@ def create_gateway_app(home: Path | None = None, secret: bytes | None = None, au
 def main():
     import uvicorn
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-    uvicorn.run(create_gateway_app(), host=os.environ.get("KORA_GATEWAY_HOST", "0.0.0.0"),
+    uvicorn.run(create_gateway_app(), host=os.environ.get("KORA_GATEWAY_HOST", "127.0.0.1"),
                 port=int(os.environ.get("KORA_GATEWAY_PORT", "8710")))

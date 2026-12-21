@@ -83,3 +83,24 @@ def test_status_needs_identity_and_filters_for_staff(app):
     assert {r["user"] for r in full["recent"]} >= {"sam", "robin"}
     own = c.get("/api/status", headers={"X-KORA-User": "alex"}).json()
     assert own["recent"] == [] and own["turns"] == [] and own["approvals"] == []
+
+
+def test_guard_source_has_no_raw_hidden_characters():
+    # the guard looks for invisible characters, but its own source spells them as escapes
+    from pathlib import Path
+    src = Path(__file__).resolve().parents[1].joinpath("kora", "guard.py").read_text(encoding="utf-8")
+    hidden = [*range(0x200b, 0x2010), *range(0x202a, 0x202f), *range(0x2060, 0x2070), 0xfeff]
+    assert not [c for c in src if ord(c) in hidden or ord(c) >= 0xe0000]
+    from kora import guard
+    assert guard._HIDDEN.search("a\u202eb") and guard._HIDDEN.search("x\U000e0041")
+
+
+def test_gateway_service_defaults_to_loopback(monkeypatch):
+    from kora import gateway_server
+    import uvicorn
+    seen = {}
+    monkeypatch.delenv("KORA_GATEWAY_HOST", raising=False)
+    monkeypatch.setattr(uvicorn, "run", lambda app, host, port: seen.update(host=host, port=port))
+    monkeypatch.setattr(gateway_server, "create_gateway_app", lambda *a, **k: None)
+    gateway_server.main()
+    assert seen["host"] == "127.0.0.1"

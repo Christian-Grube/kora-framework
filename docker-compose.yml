@@ -22,6 +22,7 @@ services:
     env_file: [.env.gateway]
     environment:
       KORA_HOME: /app/demo
+      KORA_GATEWAY_HOST: 0.0.0.0    # reachable inside the compose network only; the port is not published
     expose: ["8710"]
     volumes:
       - gateway-data:/app/demo/data

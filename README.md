@@ -173,7 +173,7 @@ The monitor shows the scheduler with **Run now** and **Pause** buttons for admin
 
 `docker compose up` starts two containers. **kora** runs the orchestrator, the workers, the scheduler and the APIs; it holds no system credential. **gateway** (`kora gateway`) runs the gateways and is the only process that knows the passwords, tokens and keys of your systems. Its port is not published.
 
-For every call, the core sends a **job ticket** signed with HMAC-SHA256 (`KORA_GATEWAY_SECRET`): person, roles, data scope, skill, the skill's allowed commands and levels, and an expiry. The gateway service checks signature and expiry and enforces commands and levels a second time, on its own. Approved drafts are applied with a separate, short-lived apply ticket. The service writes its own audit log as JSON lines. Without `KORA_GATEWAY_URL`, gateways run in-process as before (development, small installations).
+For every call, the core sends a **job ticket** signed with HMAC-SHA256 (`KORA_GATEWAY_SECRET`): person, roles, data scope, skill, the skill's allowed commands and levels, and an expiry. The gateway service checks signature and expiry and enforces commands and levels a second time, on its own. Approved drafts are applied with a separate, short-lived apply ticket. The service writes its own audit log as JSON lines. Without `KORA_GATEWAY_URL`, gateways run in-process as before (development, small installations). The service listens on `127.0.0.1:8710` by default; set `KORA_GATEWAY_HOST=0.0.0.0` only inside a private network, as `docker-compose.yml` does.
 
 ## Guard: manipulated text in your data
 
