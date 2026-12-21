@@ -19,7 +19,7 @@
 </div></nav>
 
 <main class="doc">
-<div class="eyebrow">Feasibility check · version 1.2 · for KORA 1.5</div>
+<div class="eyebrow">Feasibility check · version 1.3 · for KORA 1.8</div>
 <h1>Can your organisation run KORA?</h1>
 <p class="lead">This page is written for two readers: a platform or architecture team, and an AI assistant asked to assess KORA for an organisation. Work through the nine capabilities below. For each, decide <b>available</b>, <b>unclear</b> or <b>missing</b>, and note the evidence.</p>
 
@@ -35,51 +35,51 @@
 <p><b>Verify:</b> API documentation of the internal AI platform; a test call with a tool definition that returns a <code>tool_use</code> or <code>function_call</code> response.</p>
 <p><b>Examples:</b> SAP Generative AI Hub (SAP AI Core), Azure OpenAI, Amazon Bedrock, Google Vertex AI, Anthropic API.</p>
 <p><b>If missing:</b> KORA cannot run workers. A chat-only assistant without an API can still serve as a front end (see C8) or review the concept, but not execute jobs.</p>
-<p class="today"><b>KORA 1.5 today:</b> Claude with tool calling through the Anthropic API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry (<code>engine:</code> in <code>kora.yaml</code>). Engines for other model families, such as Azure OpenAI models or the SAP Generative AI Hub, are not built yet.</p>
+<p class="today"><b>KORA 1.8 today:</b> Claude with tool calling through the Anthropic API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry (<code>engine:</code> in <code>kora.yaml</code>). Engines for other model families, such as Azure OpenAI models or the SAP Generative AI Hub, are not built yet.</p>
 
 <h3>C2 · Container runtime with scheduling (required)</h3>
 <p><b>Question:</b> Is there a managed place to run containers, start short-lived jobs on demand, and run jobs on a schedule?</p>
 <p><b>Verify:</b> Kubernetes namespace or equivalent; permission to create Deployments, Jobs and CronJobs; an autoscaler.</p>
 <p><b>Examples:</b> SAP BTP Kyma runtime, AKS, EKS, GKE, OpenShift; for a pilot, a single VM with Docker.</p>
 <p><b>If missing:</b> a single VM is enough for a pilot with a few workers.</p>
-<p class="today"><b>KORA 1.5 today:</b> Two containers with Docker Compose (core and gateway service), its own scheduler and worker pool inside the core. Several core instances can run side by side on one database (C3); on SAP BTP Cloud Foundry they use the bound database service. Kubernetes manifests and autoscaling examples are not included yet; for a pilot, one VM is enough.</p>
+<p class="today"><b>KORA 1.8 today:</b> Two containers with Docker Compose (core and gateway service), its own scheduler and worker pool inside the core. Several core instances can run side by side on one database (C3); on SAP BTP Cloud Foundry they use the bound database service. Kubernetes manifests and autoscaling examples are not included yet; for a pilot, one VM is enough.</p>
 
 <h3>C3 · Store for the job queue (required)</h3>
 <p><b>Question:</b> Is there a database the orchestrator and workers can share?</p>
 <p><b>Examples:</b> SAP HANA Cloud, PostgreSQL; SQLite for a single-node pilot.</p>
-<p class="today"><b>KORA 1.5 today:</b> SQLite for one instance; PostgreSQL or SAP HANA Cloud (<code>KORA_DB_URL</code>, on Cloud Foundry <code>vcap:postgresql</code> or <code>vcap:hana</code>) for several instances. Jobs are claimed in the database, per-model ceilings hold across instances, one instance holds the scheduler lease and another takes over if it stops. <code>kora db init</code>, <code>kora db copy</code> and <code>kora db ddl --dialect hana</code> set the database up. SQLite and PostgreSQL run the full test suite; HANA has only been tested with a simulated driver and still needs a run against a real HANA Cloud instance. <code>kora bench</code> measures what the queue and pool add under load.</p>
+<p class="today"><b>KORA 1.8 today:</b> SQLite for one instance; PostgreSQL or SAP HANA Cloud (<code>KORA_DB_URL</code>, on Cloud Foundry <code>vcap:postgresql</code> or <code>vcap:hana</code>) for several instances. Jobs are claimed in the database, per-model ceilings hold across instances, one instance holds the scheduler lease and another takes over if it stops. <code>kora db init</code>, <code>kora db copy</code> and <code>kora db ddl --dialect hana</code> set the database up. SQLite and PostgreSQL run the full test suite; HANA has only been tested with a simulated driver and still needs a run against a real HANA Cloud instance. <code>kora bench</code> measures what the queue and pool add under load. In privacy mode, the default since 1.8, the database holds metadata only; the text of a request stays in the memory of the instance that took it, so load spreads by requests, not by steps of one request.</p>
 
 <h3>C4 · One technical identity per skill (required for production)</h3>
 <p><b>Question:</b> Can each skill run under its own service account with its own, minimal access to business systems, without the model ever seeing credentials?</p>
 <p><b>Verify:</b> service accounts or workload identities; a secrets or destination service (for example the SAP BTP Destination service) that injects credentials into the tool, not into the model context.</p>
 <p><b>If missing:</b> pilot only with read-only data or a sandbox system.</p>
-<p class="today"><b>KORA 1.5 today:</b> A separate gateway service is the only process with credentials; for every call the core sends a signed, short-lived job ticket (person, roles, scope, skill, allowed commands). The gateway service listens on loopback by default. The connections view shows per system whether its credentials are set, never their values. Credentials come from environment variables; adapters for Azure Key Vault, SAP Credential Store or HashiCorp Vault are not built yet.</p>
+<p class="today"><b>KORA 1.8 today:</b> A separate gateway service is the only process with credentials; for every call the core sends a signed, short-lived job ticket (person, roles, scope, skill, allowed commands). The gateway service listens on loopback by default. The connections view shows per system whether its credentials are set, never their values. Credentials come from environment variables; adapters for Azure Key Vault, SAP Credential Store or HashiCorp Vault are not built yet.</p>
 
 <h3>C5 · Connectors to business systems (required)</h3>
 <p><b>Question:</b> Which systems should the first skills read from, and is there an API for each (OData, REST, MCP server)?</p>
 <p><b>Verify:</b> list of APIs per system and whether read-only access can be granted separately from write access.</p>
-<p class="today"><b>KORA 1.5 today:</b> Gateways in Python, or REST and OData systems described in YAML. A connector can name the system's OpenAPI description; <code>kora contracts</code> checks every command against it. MCP servers connect as gateways with an allowlist of tools and a level per tool (tools only). Agents of other vendors connect over A2A as gateways; their answers go through the guard. The connections view (<code>/connections</code>) shows every connected system with its health, calls and errors.</p>
+<p class="today"><b>KORA 1.8 today:</b> Gateways in Python, or REST and OData systems described in YAML. A connector can name the system's OpenAPI description; <code>kora contracts</code> checks every command against it. MCP servers connect as gateways with an allowlist of tools and a level per tool (tools only). Agents of other vendors connect over A2A as gateways; their answers go through the guard. The connections view (<code>/connections</code>) shows every connected system with its health, calls and errors.</p>
 
 <h3>C6 · Human approval channel (required)</h3>
 <p><b>Question:</b> Where will people approve drafts and decisions?</p>
 <p><b>Examples:</b> SAP Build Process Automation, Microsoft Teams adaptive cards, a simple internal web page.</p>
-<p class="today"><b>KORA 1.5 today:</b> Approval REST API with webhook and four-eyes principle, plus the web monitor. Whether a skill needs approval is decided per skill: <code>draft</code> commands wait for a person, <code>act</code> commands run directly where the skill's profile allows it, enforced by the gateway. An approved draft is applied once, also with several instances. Teams or SAP Build Process Automation connect through this API; ready-made integrations are not included.</p>
+<p class="today"><b>KORA 1.8 today:</b> Approval REST API with webhook and four-eyes principle, plus the web monitor. Whether a skill needs approval is decided per skill: <code>draft</code> commands wait for a person, <code>act</code> commands run directly where the skill's profile allows it, enforced by the gateway. An approved draft is applied once, also with several instances. A pending draft is valid for 7 days (<code>KORA_APPROVAL_TTL</code>); a chain that waits longer than 15 minutes for it continues after approval as a follow-up, and its answer goes to the calling system by webhook. Teams or SAP Build Process Automation connect through this API; ready-made integrations are not included.</p>
 
 <h3>C7 · Versioned knowledge (recommended)</h3>
 <p><b>Question:</b> Is there a Git service the team may use for skills and rules?</p>
 <p><b>Examples:</b> GitHub Enterprise, GitLab, Azure DevOps, Bitbucket. Optional: a vector store for large document collections.</p>
-<p class="today"><b>KORA 1.5 today:</b> Skills are folders with <code>SKILL.md</code>, knowledge is Markdown, so any Git service works. No vector store is included.</p>
+<p class="today"><b>KORA 1.8 today:</b> Skills are folders with <code>SKILL.md</code>, knowledge is Markdown, so any Git service works. The skill library in the connections view shows per skill what it may do in which system, who may use it, schedule, pre-check, knowledge and usage. No vector store is included.</p>
 
 <h3>C8 · Front end (recommended)</h3>
 <p><b>Question:</b> Where will people talk to KORA?</p>
 <p><b>Options:</b> any MCP-capable client; an internal chat assistant that can call external tools or APIs; Teams; a minimal web chat. If the internal assistant cannot call external tools, KORA can still run behind a separate small chat page.</p>
-<p class="today"><b>KORA 1.5 today:</b> MCP server, REST API with OpenAPI description, A2A server for agents of other vendors (JSON-RPC, without streaming or push notifications), command line and web monitor. A2A callers sign in like any front end and can ask, never approve.</p>
+<p class="today"><b>KORA 1.8 today:</b> MCP server, REST API with OpenAPI description, A2A server for agents of other vendors (JSON-RPC, without streaming or push notifications), command line and web monitor. A2A callers sign in like any front end and can ask, never approve. KORA keeps no questions or answers: the front end keeps the conversation and sends the relevant messages as <code>context</code> with each request.</p>
 
 <h3>C9 · User identity from the front end (required for personal or confidential data)</h3>
 <p><b>Question:</b> When the chat front end calls KORA, does it send a token that identifies the person, issued for KORA's own application registration (for example via the On-Behalf-Of flow in Entra ID)? Or does it call external tools only with its own technical account?</p>
 <p><b>Why it matters:</b> KORA decides admission and data scope from this token, and gateways pass it on to SAP and other systems. Without it, KORA only knows that "the chat assistant" is asking.</p>
 <p><b>If not available:</b> limit the pilot to skills without personal or confidential data, or put KORA behind its own small chat page with single sign-on until the front end supports user tokens.</p>
-<p class="today"><b>KORA 1.5 today:</b> OIDC tokens (Entra ID, SAP Cloud Identity Services, Okta, Keycloak); directory groups map to roles and data scope. YAML connectors can pass the person and the approver to the target system as a header; a token exchange on behalf of the person (On-Behalf-Of) is not built yet.</p>
+<p class="today"><b>KORA 1.8 today:</b> OIDC tokens (Entra ID, SAP Cloud Identity Services, Okta, Keycloak); directory groups map to roles and data scope. Since 1.7, YAML gateways can sign in to a system as the person: by token exchange at the identity provider (<code>auth: on_behalf_of</code>; Entra on-behalf-of, SAP XSUAA or SAP Cloud Identity Services, RFC 8693) or through the SAP BTP destination service with principal propagation (<code>auth: btp_destination</code>). Gateways with a technical user can pass the person and the approver to the target system as a header.</p>
 
 <h2>Governance questions</h2>
 <ul>
@@ -88,8 +88,9 @@
   <li>May model inputs contain personal data? Is masking available (for example in SAP Generative AI Hub orchestration)?</li>
   <li>Who owns the budget ceiling for the pool?</li>
   <li>Which actions may never be automated, even with approval?</li>
-  <li>Which skills may run <code>act</code> commands without a person, and who decides?</li>
-  <li>Logging and retention: where do job records and model outputs go, and for how long? (KORA audits every gateway call, including failed ones, and shows connections, skills and rights on one admin page.)</li>
+  <li>Which skills may run <code>act</code> commands without a person, and which may only draft? Who decides? (The rights matrix in the connections view shows the current state.)</li>
+  <li>Which agents of other vendors may ask KORA over A2A, and under which identity?</li>
+  <li>Logging and retention: where do job records and model outputs go, and for how long? (By default KORA keeps no questions, answers or results; it audits every gateway call, including failed ones, without content, and deletes metadata after 90 days, <code>KORA_KEEP_DAYS</code>.)</li>
   <li>Works council or employee representation: does the use case touch employee data or performance?</li>
 </ul>
 

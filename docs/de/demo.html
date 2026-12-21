@@ -81,7 +81,9 @@ main{display:grid;grid-template-columns:270px 1fr 270px;gap:10px;min-height:0}
 main{grid-template-areas:"log stage side"}
 main>.col:first-child{grid-area:log}.stage{grid-area:stage}main>.col:last-child{grid-area:side}
 @media (max-width:1250px){main{grid-template-columns:1fr 250px;grid-template-rows:auto 1fr;grid-template-areas:"stage side" "stage log"}.kpis{gap:12px}.co{font-size:8px}main>.col:last-child .panel:last-child{max-height:150px}}
-@media (max-width:700px){main{grid-template-columns:1fr;grid-template-areas:"stage"}main>.col{display:none}}
+@media (max-width:700px){main{grid-template-columns:1fr;grid-template-rows:1fr;grid-template-areas:"stage"}main>.col{display:none}
+ .app{grid-template-rows:auto 1fr auto;padding:0 10px 10px}header{flex-wrap:wrap;gap:6px 12px;padding:8px 0}.co,.kpis .kpi:nth-child(2){display:none}.kpis{gap:12px}
+ .chat{grid-template-columns:1fr}.bubble{max-height:96px}}
 </style>
 </head>
 <body>
@@ -187,7 +189,7 @@ function blink(id, an=true){ $('#'+id).classList.toggle('aktiv', an); }
 let queue = [];
 function queueZeigen(){
   $('#q-n').textContent = queue.length; $('#queue-st').textContent = queue.length ? `${queue.length} wartend` : 'leer';
-  $('#queue').innerHTML = queue.map(j => `<div class="e"><b>#${j.nr} ${j.skill}</b><span class="chip m-${j.model}">${j.model}</span><span class="chip p-${j.perm}">${j.perm}</span><small>${j.task}</small></div>`).join('');
+  $('#queue').innerHTML = queue.map(j => `<div class="e"><b>#${j.nr} ${j.skill}</b><span class="chip m-${j.model}">${j.model}</span><span class="chip p-${j.perm}">${j.perm}</span><span class="chip">${j.src}</span></div>`).join('');
 }
 function log(j, text, status='fertig'){
   const el=document.createElement('div'); el.className='e';
@@ -204,7 +206,7 @@ function slotZeigen(){
 async function tippen(text){ const f=$('#frage'); f.textContent=''; for (const ch of text){ f.textContent += ch; await pause(28); } }
 async function antworten(text){ const a=$('#antwort'); a.textContent=''; for (const w of text.split(' ')){ a.textContent += w+' '; await pause(38); } }
 
-function job(skill, model, perm, task){ return {nr: ++jobNr, skill, model, perm, task}; }
+function job(skill, model, perm, task, src='prompt'){ return {nr: ++jobNr, skill, model, perm, task, src}; }
 
 async function arbeiten(j, dauer, ergebnis, {tokens=0, zuGate=false, leer: istLeer=false, effekt}={}){
   while (freierSlot() < 0) await pause(300);
@@ -217,7 +219,7 @@ async function arbeiten(j, dauer, ergebnis, {tokens=0, zuGate=false, leer: istLe
   puls('n-kb','n-pool','#8b5cf6',1100); await pause(500); puls('n-pool','n-tools','#ffb547',900);
   await pause(dauer);
   if (effekt) effekt();
-  slots[i]=null; slotZeigen(); jobs++; tok += tokens; kpi(); log(j, ergebnis);
+  slots[i]=null; slotZeigen(); jobs++; tok += tokens; kpi(); log(j, `erledigt · ${tokens.toLocaleString('de')} Tokens` + (zuGate ? ' · Entwurf wartet am Gate' : ''));
   if (zuGate){ blink('n-gate'); await puls('n-pool','n-gate','#ffb547'); gate++; kpi(); setTimeout(()=>blink('n-gate',false),1500); }
 }
 
@@ -239,7 +241,7 @@ async function frage(text, plan, antwort){
 async function zeitplan(skill, model, perm, task, opts){
   PSTAND[skill] = {lauf:true}; lager();
   $('#sched-st').textContent = `jetzt: ${skill}`; blink('n-sched');
-  const j = job(skill, model, perm, task); queue.push(j); queueZeigen(); await puls('n-sched','n-queue','#4ade80');
+  const j = job(skill, model, perm, task, 'schedule'); queue.push(j); queueZeigen(); await puls('n-sched','n-queue','#4ade80');
   blink('n-sched',false); await arbeiten(j, opts.dauer||1500, opts.ergebnis||'', opts);
   PSTAND[skill] = {r: opts.leer ? 'nichts zu tun · 0 Tokens' : 'Job #{n} eingereiht'.replace('{n}', j.nr)}; lager();
 }
@@ -248,7 +250,7 @@ const SZENEN = [
   async () => frage('Zeig mir den aktuellen Lagerbestand und die Umsätze für August, und mach gleichzeitig das Angebot für die Bayside High fertig: 120 Neon-Windjacken.', [
       {job:['stock-keeper','haiku','read','Lagerliste mit Mindestbeständen'], dauer:1900, ergebnis:'10 Artikel, 2 unter Mindestbestand (Disketten, 56k-Modems)', opt:{tokens:3400}},
       {job:['sales-report','sonnet','read','Umsatz August'], dauer:2700, ergebnis:'August: 1.812 Bestellungen, 48.230 $ Umsatz', opt:{tokens:12600}},
-      {job:['books','opus','finance','Preis und Marge für 120 Windjacken'], dauer:3400, ergebnis:'24,90 $ pro Stück, 32 % Marge, über der 30-%-Grenze', opt:{tokens:21800}},
+      {job:['margin-check','sonnet','read','Preis und Marge für 120 Windjacken'], dauer:3400, ergebnis:'24,90 $ pro Stück, 32 % Marge, über der 30-%-Grenze', opt:{tokens:21800}},
       {job:['quote-writer','sonnet','draft','Angebot für die Bayside High'], dauer:3000, ergebnis:'Angebot Q-0412 entworfen, Lieferung in 2 Wochen', opt:{tokens:9400, zuGate:true}}],
     'Lager: 10 Artikel, Disketten (46) und 56k-Modems (5) liegen unter dem Mindestbestand. August: 1.812 Bestellungen und 48.230 $ Umsatz, vorn liegen die Schnapparmbänder. Das Angebot für die Bayside High ist entworfen: 120 Neon-Windjacken zu 24,90 $, 32 % Marge, Lieferung in zwei Wochen. Es wartet am Approval Gate auf Ihre Freigabe.'),
   async () => zeitplan('fax-spam','haiku','act','Eingehende Faxe sortieren', {leer:true}),
@@ -264,9 +266,9 @@ const SZENEN = [
     'Ja, eine formatierte 3,5-Zoll-HD-Diskette fasst 1,44 MB. Die Antwort ist entworfen und wartet am Gate. Diese Woche hatten wir 214 Bestellungen. Vorn liegen die Schnapparmbänder mit 96 verkauften Stück, danach folgen die Leucht-Jo-Jos mit 41.'),
   async () => frage('Eine Schule möchte 120 Neon-Windjacken. Schaffen wir das, und wie hoch wäre die Marge?', [
       {job:['stock-keeper','haiku','read','Neon-Windjacken prüfen'], dauer:1500, ergebnis:'31 auf Lager, 89 fehlen', opt:{tokens:2900}},
-      {job:['books','opus','finance','Marge für 120 Windjacken'], dauer:3200, ergebnis:'Marge 34 % zum Listenpreis, 29 % mit 10 % Schulrabatt', opt:{tokens:22400}},
-      {job:['supplier-desk','sonnet','draft','Lieferant nach 89 Windjacken fragen'], dauer:2600, ergebnis:'Lieferantenanfrage entworfen', opt:{tokens:8700, zuGate:true}}],
-    'Wir haben 31 Neon-Windjacken, es fehlen also 89. Eine Anfrage an den Lieferanten habe ich entworfen. Zum Listenpreis liegt die Marge bei 34 %. Mit 10 % Schulrabatt sinkt sie auf 29 % und damit knapp unter Ihre Untergrenze von 30 %. Ob Sie den Rabatt anbieten, entscheiden Sie.'),
+      {job:['margin-check','sonnet','read','Marge für 120 Windjacken'], dauer:3200, ergebnis:'Marge 34 % zum Listenpreis, 29 % mit 10 % Schulrabatt', opt:{tokens:22400}},
+      {job:['reorder-check','haiku','draft','Bestellung über 89 Windjacken'], dauer:2600, ergebnis:'Bestellung entworfen', opt:{tokens:8700, zuGate:true}}],
+    'Wir haben 31 Neon-Windjacken, es fehlen also 89. Eine Bestellung beim Lieferanten habe ich entworfen; sie wartet am Gate. Zum Listenpreis liegt die Marge bei 34 %. Mit 10 % Schulrabatt sinkt sie auf 29 % und damit knapp unter Ihre Untergrenze von 30 %. Ob Sie den Rabatt anbieten, entscheiden Sie.'),
   async () => zeitplan('fax-spam','haiku','act','Eingehende Faxe sortieren', {dauer:1300, ergebnis:'3 Faxe: 2 Spam („Sie haben eine Kreuzfahrt gewonnen!“), 1 Bestellung abgelegt', tokens:2100}),
   async () => { $('#antwort').textContent = 'Sie haben 2 Entwürfe am Gate freigegeben. Beide wurden versendet.'; gate = Math.max(0, gate-2); kpi(); blink('n-gate'); await puls('n-gate','n-du','#ffb547'); blink('n-gate',false); await pause(1500); },
 ];

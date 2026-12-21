@@ -202,6 +202,8 @@ p.today{border-left:3px solid var(--cyan);background:var(--panel);padding:10px 1
 /* mobile menu and anchor scrolling */
 html{scroll-padding-top:76px}
 html,body{overflow-x:clip}
+.split>*{min-width:0}
+@media (max-width:860px){table{display:block;overflow-x:auto}}
 .burger{display:none;margin-left:auto;width:40px;height:40px;border:1px solid var(--line);border-radius:10px;background:transparent;cursor:pointer;position:relative}
 .burger span,.burger span:before,.burger span:after{position:absolute;left:11px;width:16px;height:2px;background:var(--text);border-radius:2px;transition:transform .2s,background .2s;content:""}
 .burger span{top:19px}.burger span:before{top:-5px;left:0}.burger span:after{top:5px;left:0}

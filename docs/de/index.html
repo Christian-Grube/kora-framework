@@ -48,7 +48,7 @@
     <div class="facts">
       <div><b>1</b>Ansprechpartner</div>
       <div><b>N</b>Worker, elastisch</div>
-      <div><b>6</b>Rechteprofile</div>
+      <div><b>3</b>Rechteprofile</div>
       <div><b>0</b>Tokens im Leerlauf</div>
     </div>
   </div>
@@ -89,7 +89,7 @@
 <section id="demo"><div class="wrap wide">
   <div class="eyebrow">Live erleben</div>
   <h2>Ein Tag bei Totally Rad Trading Co.</h2>
-  <p class="lead"><b>Sehen Sie zu, wie KORA drei Dinge auf einmal erledigt: Lagerbestand, Umsatz im August und ein Kundenangebot. Vier Worker laufen parallel, jeder mit eigenem Modell und eigenen Rechten.</b> Ein fiktiver Händler aus den 1990ern mit Lavalampen, Schnapparmbändern, Disketten und durchsichtigen Pagern im Sortiment. Sehen Sie zu, wie der Orchestrator Fragen in Jobs zerlegt, der Pool sie parallel abarbeitet, geplante Jobs ohne einen einzigen Token enden und jeder Entwurf am Gate auf Freigabe wartet.</p>
+  <p class="lead"><b>Sehen Sie zu, wie KORA drei Dinge auf einmal erledigt: Lagerbestand, Umsatz im August und ein Kundenangebot. Vier Worker laufen parallel (für das Angebot braucht es auch eine Margenprüfung), jeder mit eigenem Modell und eigenen Rechten.</b> Ein fiktiver Händler aus den 1990ern mit Lavalampen, Schnapparmbändern, Disketten und durchsichtigen Pagern im Sortiment. Sehen Sie zu, wie der Orchestrator Fragen in Jobs zerlegt, der Pool sie parallel abarbeitet, geplante Jobs ohne einen einzigen Token enden und jeder Entwurf am Gate auf Freigabe wartet. Wie im Datenschutzmodus zeigt der Monitor Jobs, Modelle, Status und Tokens, aber nicht, was gefragt oder gefunden wurde; das Gespräch bleibt im Chat.</p>
   <div style="margin-top:32px;border-radius:20px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 80px rgba(139,92,246,.15)">
     <iframe src="demo.html" title="KORA Live-Demo, simuliert" loading="lazy" style="display:block;width:100%;height:800px;border:0;background:#0b1020"></iframe>
   </div>
@@ -124,7 +124,7 @@
       <text class="st" x="695" y="222">Skill · Modell · Rechte</text><text class="st" x="695" y="238">je Worker</text>
       <rect class="n" x="840" y="150" width="140" height="70" rx="14" style="stroke:#ffb547"/><text class="t" x="910" y="182">Approval Gate</text><text class="st" x="910" y="202">ein Mensch entscheidet</text>
       <rect class="n" x="600" y="300" width="190" height="62" rx="14"/><text class="t" x="695" y="328">Knowledge Base</text><text class="st" x="695" y="347">Regeln, Notizen, Skills · versioniert</text>
-      <rect class="n" x="840" y="300" width="140" height="62" rx="14"/><text class="t" x="910" y="328">Werkzeuge &amp; Systeme</text><text class="st" x="910" y="347">Shop, Mail, ERP, Bücher</text>
+      <rect class="n" x="840" y="300" width="140" height="62" rx="14"/><text class="t" x="910" y="328">Gateways</text><text class="st" x="910" y="347">Shop, Mail, ERP, Bücher</text>
       <path class="l" d="M140 185H188"/><path class="l" d="M360 185H408"/><path class="l" d="M480 84V148"/><path class="l" d="M550 185H598"/><path class="l" d="M790 185H838"/>
       <path class="l" d="M910 150V110Q910 100 900 100H90Q80 100 80 110V148"/>
       <path class="d" d="M695 300V252"/><path class="d" d="M600 330H275V232"/><path class="d" d="M790 330H838"/>
@@ -148,13 +148,15 @@
     <p class="lead">KORA baut auf dem offenen Format <a href="https://agentskills.io">Agent Skills</a> auf. Ein Skill ist ein Ordner mit einer <code>SKILL.md</code>. KORA ergänzt, was ein Unternehmen braucht: welches Modell ihn ausführt, worauf er zugreifen darf und einen günstigen Pre-Check, der die KI ganz überspringt, wenn nichts zu tun ist.</p>
     <pre class="code" style="margin-top:24px"><span class="c">---</span>
 <span class="k">name</span>: <span class="s">customer-mail</span>
-<span class="k">description</span>: <span class="s">Neue Kundenmails lesen, Vorgängen zuordnen,
-  Antworten entwerfen. Sendet nie.</span>
+<span class="k">description</span>: <span class="s">Unbeantwortete Kundenmails lesen und Antworten
+  entwerfen. Antworten warten auf Freigabe.</span>
 <span class="k">model</span>: <span class="v">sonnet</span>          <span class="c"># haiku | sonnet | opus | beliebiges API-Modell</span>
-<span class="k">permission</span>: <span class="v">draft</span>      <span class="c"># read | draft | act | finance | private | admin</span>
-<span class="k">tool</span>: <span class="s">mailbox</span>         <span class="c"># der einzige Befehl, den dieser Worker ausführen darf</span>
-<span class="k">precheck</span>: <span class="s">count_new</span>   <span class="c"># 0 → Job endet, null Tokens</span>
-<span class="k">knowledge</span>: [<span class="s">tone-of-voice</span>, <span class="s">case-rules</span>]
+<span class="k">permission</span>: <span class="v">draft</span>      <span class="c"># read | draft | act</span>
+<span class="k">gateways</span>:              <span class="c"># die einzigen Befehle, die dieser Worker aufrufen darf</span>
+  <span class="k">mailbox</span>: [<span class="s">inbox.unanswered</span>, <span class="s">reply.draft</span>]
+  <span class="k">warehouse</span>: [<span class="s">stock.get</span>]
+<span class="k">precheck</span>: <span class="s">mailbox.inbox.count</span>   <span class="c"># 0 → Job endet, null Tokens</span>
+<span class="k">knowledge</span>: [<span class="s">rules.md</span>, <span class="s">company.md</span>]
 <span class="c">---</span>
 Du bist der Worker für Kundenmails. …</pre>
   </div>
@@ -163,18 +165,15 @@ Du bist der Worker für Kundenmails. …</pre>
 
 <section id="perm"><div class="wrap">
   <div class="eyebrow">Berechtigungen</div>
-  <h2>Durchgesetzt vom Betriebssystem, nicht vom Prompt.</h2>
-  <p class="lead">Jeder Worker läuft als Benutzer ohne Sonderrechte, der keine Zugangsdaten lesen kann. Er darf genau ein freigegebenes Werkzeug aufrufen. Das Werkzeug verwahrt die Schlüssel und entscheidet, was das Profil erlaubt. Ein verwirrtes Modell kann sein Profil nicht überschreiten, weil das System es schlicht nicht zulässt.</p>
+  <h2>Durchgesetzt vom System, nicht vom Prompt.</h2>
+  <p class="lead">Worker laufen in einem Prozess, der keine Zugangsdaten hat. Ein Worker darf nur die Gateway-Befehle aufrufen, die sein Skill nennt. Der Gateway-Dienst verwahrt die Schlüssel, prüft bei jedem Aufruf ein signiertes Ticket und entscheidet, was das Profil erlaubt. Ein verwirrtes Modell kann sein Profil nicht überschreiten, weil das System es schlicht nicht zulässt.</p>
   <table>
     <tr><th>Profil</th><th>Darf</th><th>Darf nicht</th><th>Typische Skills</th></tr>
     <tr><td><code>read</code></td><td>Daten abfragen</td><td>etwas ändern</td><td>Umsatzbericht, Kalender, Wochenübersicht</td></tr>
     <tr><td><code>draft</code></td><td>E-Mails, Notizen, Aufgaben vorbereiten</td><td>senden oder buchen</td><td>Kundenmails, Statusmeldungen</td></tr>
     <tr><td><code>act</code></td><td>die Befehle, die Sie als <code>act</code> erlauben, direkt und ohne Freigabe ausführen</td><td>alles darüber hinaus; Geld und Unumkehrbares besser als Entwurf</td><td>Spam sortieren, Ablage, Routine-Updates</td></tr>
-    <tr><td><code>finance</code></td><td>Bücher lesen, Buchungen vorschlagen</td><td>zahlen, überweisen</td><td>Prüfung der Buchhaltung</td></tr>
-    <tr><td><code>private</code></td><td>auf einen privaten, getrennten Bereich zugreifen</td><td>Unternehmensdaten berühren</td><td>private Finanzen</td></tr>
-    <tr><td><code>admin</code></td><td>Skills bauen und ändern</td><td>ohne Menschen laufen</td><td>die Werkstatt (eine Entwicklersitzung)</td></tr>
   </table>
-  <p class="muted" style="margin-top:14px;font-size:14px">Was jeder Skill in welchem System darf, zeigt die Connections-Ansicht für Admins: eine durchsuchbare Skill-Bibliothek mit Rollen, Verzeichnisgruppen, Zeitplan und Nutzung, dazu eine Rechte-Matrix Skill × System.</p>
+  <p class="muted" style="margin-top:14px;font-size:14px">Jeder Gateway-Befehl hat eine dieser Stufen, und das Profil eines Skills sagt, bis zu welcher Stufe er gehen darf. Die Referenzinstallation kennt weitere Profile wie <code>finance</code> (Bücher lesen, Buchungen vorschlagen, nie zahlen) und <code>private</code> (ein getrennter Bereich, keine Unternehmensdaten); in der Open-Source-Fassung entstehen sie aus den drei Stufen: Ein Buchhaltungs-Skill liest und entwirft, ein privater Bereich ist ein eigenes Gateway, das nur eine Rolle nutzen darf. KORA selbst zu steuern (Zeitplan, Queue, Audit) ist ein Rollenmerkmal, <code>admin: true</code>, das keine Geschäftsdaten freigibt.</p>
 </div></section>
 
 <section id="scale"><div class="wrap split rev">
@@ -185,9 +184,9 @@ Du bist der Worker für Kundenmails. …</pre>
     <ul class="check">
       <li><b>Obergrenze je Pool</b> schützt Ihr Budget, Ihr Tokenkontingent und die Ratenlimits der angebundenen Systeme.</li>
       <li><b>Obergrenze je Modell</b> sorgt dafür, dass das teure Modell die Ausnahme bleibt, zum Beispiel höchstens ein Worker mit großem Modell gleichzeitig.</li>
-      <li><b>Mehrere Instanzen, eine Datenbank.</b> Für Last oder Ausfallsicherheit laufen mehrere KORA-Instanzen auf einer gemeinsamen PostgreSQL- oder SAP-HANA-Cloud-Datenbank. Wer einen Job übernimmt, entscheidet die Datenbank. Die Obergrenzen je Modell gelten über alle Instanzen. Fällt die Instanz mit dem Scheduler aus, übernimmt eine andere nach 15 Sekunden.</li>
       <li><b>Pre-Checks ohne KI</b> beenden einen geplanten Job in Millisekunden, wenn nichts zu tun ist. Die meisten geplanten Läufe kosten null Tokens.</li>
       <li><b>Gleiches Muster, jede Größe.</b> Auf einem kleinen Server ist es ein Thread-Pool, auf Kubernetes sind es Pods mit Autoscaler.</li>
+      <li><b>Mehrere Instanzen, eine Datenbank.</b> Für Last oder Ausfallsicherheit laufen mehrere KORA-Instanzen auf einer gemeinsamen PostgreSQL- oder SAP-HANA-Cloud-Datenbank. Claims, Obergrenzen je Modell und Scheduler entscheidet die Datenbank, sodass jeder Job genau einmal läuft; fällt die Instanz mit dem Scheduler aus, übernimmt eine andere nach 15 Sekunden. Im Datenschutzmodus bleibt eine Anfrage auf der Instanz, die sie angenommen hat; die Last verteilt sich also nach Anfragen.</li>
     </ul>
   </div>
   <img src="../assets/pool.webp" alt="Ein elastischer Verbund von Worker-Modulen, der unter einer leuchtenden Obergrenze wächst und schrumpft" width="1024" height="1024" loading="lazy">
@@ -196,13 +195,13 @@ Du bist der Worker für Kundenmails. …</pre>
 <section id="gate"><div class="wrap split">
   <div>
     <div class="eyebrow">Approval Gate</div>
-    <h2>Entwürfe warten auf einen Menschen.</h2>
-    <p class="lead">Agenten bereiten vor, Menschen entscheiden. Wie weit ein Skill gehen darf, legt sein Profil fest. Nichts mit Wirkung nach außen passiert, wenn das Profil des Skills es nicht erlaubt. E-Mails, Zahlungen und Bestellungen landen als Entwurf oder Vorschlag auf dem Schreibtisch. Die Freigabe ist ein Fingertipp, auf Wunsch auch am Handy.</p>
+    <h2>Nichts geht ohne einen Menschen hinaus. Außer Sie legen es je Skill anders fest.</h2>
+    <p class="lead">Agenten bereiten vor, Menschen entscheiden. Ob ein Skill eine Freigabe braucht, legt sein Profil fest: <code>read</code> schaut nur nach, <code>draft</code>-Befehle landen als Entwurf oder Vorschlag auf dem Schreibtisch, <code>act</code>-Befehle laufen direkt, wo das Profil es erlaubt. Das setzt das Gateway durch, nicht der Prompt. Die Freigabe ist ein Fingertipp, auf Wunsch auch am Handy.</p>
     <ul class="check">
       <li><b>Entwürfe statt Versand.</b> Worker mit dem Profil <code>draft</code> können ausschließlich Entwürfe anlegen.</li>
       <li><b>Vom Gateway erzwungen.</b> <code>draft</code>-Befehle warten auf einen Menschen. <code>act</code>-Befehle laufen nur, wo das Profil des Skills es erlaubt, und nie, wenn der Guard den Job markiert hat. Ein freigegebener Entwurf wird genau einmal angewendet.</li>
       <li><b>Entscheidungen an einem Ort.</b> Offene Fragen aller Worker laufen in einer einzigen Liste zusammen.</li>
-      <li><b>Alles ist nachvollziehbar.</b> Jeder Job hat eine Nummer, eine Eingabe, ein Ergebnis, ein Modell und einen Tokenverbrauch.</li>
+      <li><b>Alles ist nachvollziehbar.</b> Jeder Job hat eine Nummer, einen Skill, ein Modell, einen Status und einen Tokenverbrauch; das Audit hält fest, wer gefragt, wer freigegeben und welches System aufgerufen wurde.</li>
     </ul>
   </div>
   <img src="../assets/gate.webp" alt="Ein leuchtendes Tor, an dem ausgehende Dokumente auf Freigabe warten" width="1024" height="1024" loading="lazy">
@@ -222,7 +221,7 @@ Du bist der Worker für Kundenmails. …</pre>
     <div class="schritt"><span class="wer">Kundenservice</span><span class="was">„Zeig mir die Zahlen für August.“</span><span class="erg nein">✕ nicht in <code>finance</code>: abgelehnt, keine Daten gelesen</span></div>
     <div class="schritt"><span class="wer">Controlling</span><span class="was">„Zeig mir die Zahlen für August.“</span><span class="erg ja">✓ zugelassen, das Gateway liefert nur die Gesellschaften dieser Person</span></div>
   </div>
-  <p class="muted" style="margin-top:14px;font-size:14px">Basic Auth, API-Schlüssel, Datenbanken, Webhooks, MCP-Server von Herstellern und A2A-Agenten werden auf dieselbe Weise angebunden: ein geprüftes Gateway je System, Zugangsdaten im Tresor und niemals in einem Worker. <a href="concept.html#access">Details im Konzept</a>.</p>
+  <p class="muted" style="margin-top:14px;font-size:14px">Basic Auth, API-Schlüssel, Datenbanken, Webhooks, MCP-Server von Herstellern und A2A-Agenten werden auf dieselbe Weise angebunden: ein geprüftes Gateway je System, Zugangsdaten im Tresor und niemals in einem Worker. Admins sehen alles auf einer Seite: Die Connections-Ansicht zeigt Eingänge, KORA und jedes System, und ihre Skill-Bibliothek zeigt, was jeder Skill je System darf und wer ihn nutzen darf. <a href="concept.html#access">Details im Konzept</a>.</p>
 </div></section>
 
 <section id="knowledge"><div class="wrap split rev">
@@ -246,7 +245,7 @@ Du bist der Worker für Kundenmails. …</pre>
   <div class="cards">
     <div class="card c1"><div class="ico">01</div><h3>MCP-Server als Gateway</h3><p>Ein MCP-Server wird ein weiteres System. Nur Tools aus der Freigabeliste existieren für KORA, jedes mit Stufe <code>read</code>, <code>draft</code> oder <code>act</code>. Feste Argumente setzt KORA, nicht das Modell.</p></div>
     <div class="card c2"><div class="ico">02</div><h3>Fremde Agenten fragen</h3><p>Ein Agent, der A2A spricht, wird ein Gateway. Seine Antworten laufen durch den Guard. Eine Nachricht mit Stufe <code>draft</code> geht erst hinaus, wenn ein Mensch sie freigibt.</p></div>
-    <div class="card c3"><div class="ico">03</div><h3>KORA als A2A-Server</h3><p>Agenten anderer Hersteller fragen KORA über A2A. Sie melden sich an wie jedes Frontend und arbeiten mit den Rollen dieser Identität. Sie dürfen fragen, aber nie freigeben.</p></div>
+    <div class="card c3"><div class="ico">03</div><h3>KORA als A2A-Server</h3><p>Agenten anderer Hersteller fragen KORA über A2A. Sie melden sich an wie jedes Frontend und arbeiten mit den Rollen dieser Identität. Sie dürfen fragen, aber nie freigeben: Entwürfe warten in KORA auf einen Menschen.</p></div>
     <div class="card c4"><div class="ico">04</div><h3>Alles auf einer Karte</h3><p>Die Connections-Ansicht zeigt Eingänge, KORA und jedes angebundene System mit Zustand, Aufrufen, Entwürfen, Fehlern und Guard-Treffern der letzten 24 Stunden. Von Zugangsdaten nur die Namen, nie die Werte.</p></div>
   </div>
 </div></section>
@@ -257,12 +256,12 @@ Du bist der Worker für Kundenmails. …</pre>
   <p class="lead">KORA braucht drei Dinge: eine Modell-API mit Tool Calling, eine Umgebung für Container und einen Weg, auf dem ein Mensch freigeben kann. Die Worker-Engine ist austauschbar.</p>
   <table>
     <tr><th>Baustein</th><th>Kleinunternehmen heute</th><th>Konzern auf SAP BTP</th><th>Andere Clouds</th></tr>
-    <tr><td>Worker-Engine</td><td>Claude Code CLI, headless</td><td>eigene Agentenschleife über Generative AI Hub</td><td>eigene Agentenschleife über Azure OpenAI, Bedrock, Vertex</td></tr>
+    <tr><td>Worker-Engine</td><td>Claude Code CLI, headless (Referenzinstallation), oder Claude über die API</td><td>eigene Agentenschleife über den Generative AI Hub</td><td>Claude auf Bedrock, Vertex AI oder Foundry; Azure OpenAI auf der Roadmap</td></tr>
     <tr><td>Container &amp; Skalierung</td><td>Docker auf einem Server</td><td>Kyma (Kubernetes)</td><td>AKS, EKS, GKE</td></tr>
     <tr><td>Queue</td><td>SQLite</td><td>SAP HANA Cloud oder PostgreSQL</td><td>PostgreSQL</td></tr>
     <tr><td>Berechtigungen</td><td>Gateway-Dienst + Betriebssystembenutzer</td><td>Service-Accounts, Destination Service</td><td>Workload Identities</td></tr>
     <tr><td>Freigabe</td><td>Webseite und Handy</td><td>Build Process Automation, Teams</td><td>Teams, Slack, E-Mail</td></tr>
-    <tr><td>Frontend</td><td>beliebiger MCP-Client</td><td>Joule, interner Chat, Teams</td><td>beliebiger MCP-Client</td></tr>
+    <tr><td>Frontend</td><td>beliebiger MCP-Client, REST, A2A-Agenten</td><td>Joule, interner Chat, Teams, A2A-Agenten</td><td>beliebiger MCP-Client, A2A-Agenten</td></tr>
   </table>
   <p class="note">Stand: Die Variante für Kleinunternehmen ist täglich im Produktivbetrieb. Die Open-Source-Fassung 1.8 speichert keine Fragen, Antworten oder Ergebnisse in ihrer Datenbank, meldet sich bei Systemen als die Person an, wo diese das unterstützen, plant Ketten aus Schritten, die aufeinander aufbauen, nutzt Claude über die Anthropic API, Amazon Bedrock, Google Cloud Vertex AI oder Microsoft Foundry und läuft mit mehreren Instanzen auf PostgreSQL oder SAP HANA Cloud. Engines für andere Modellfamilien stehen auf der Roadmap. Mit dem <a href="feasibility-check.html">Machbarkeitscheck</a> sehen Sie, was Ihre Plattform bereits mitbringt.</p>
 </div></section>
