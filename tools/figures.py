@@ -1,8 +1,8 @@
 """Generates the architecture and before/after SVG figures (EN and DE) for the website."""
 L = {
- "en": dict(human=("Human","chat, voice, phone"), orch=("Orchestrator","plans, delegates, gathers"), sched=("Scheduler","no AI, time-based"),
-   gate=("Approval gate","waits for a human"), queue=("Job queue","skill, identity, status, priority"), pool=("Worker pool","elastic, 0 to N"),
-   w1=("Worker","stock · Haiku · read"), w2=("Worker","reply · Sonnet · draft"), w3=("Free slot","starts on the next job"),
+ "en": dict(aria="KORA architecture: human, orchestrator, scheduler, approval gate, job queue, worker pool, knowledge base and the gateway service in front of the systems", human=("Human","chat, MCP, API"), orch=("Orchestrator","plans, delegates, gathers"), sched=("Scheduler","no AI, time-based"),
+   gate=("Approval gate","waits for a human"), queue=("Job queue","skill, identity, status, priority"), pool=("Worker pool","elastic, 0 to N","read · draft · act"),
+   w1=("Worker","stock · light model · read"), w2=("Worker","reply · strong model · draft"), w3=("Free slot","starts on the next job"),
    kb=("Knowledge base","rules, notes, skills · versioned"), gw=("Gateway service → systems","own container, the only one with keys · ERP, mail, shop, books"),
    e=dict(jobs="jobs", sched="schedule", start="starts workers", drafts="drafts", appr="approval", read="workers load skills", data="only through gateways"),
    before="Without KORA: one agent per use case", after="With KORA: skills instead of agents",
@@ -11,13 +11,13 @@ L = {
    a_orch="Orchestrator", a_skills="Skills: model + rights per task", a_kb="One knowledge base", a_pool="Elastic worker pool", a_gate="Approval gate",
    a_foot=["one rule, changed once","rights enforced per skill","capacity follows demand"],
    skills=["mail","stock","sales","books","quote","spam"]),
- "de": dict(human=("Mensch","Chat, Sprache, Telefon"), orch=("Orchestrator","plant, verteilt, sammelt"), sched=("Scheduler","ohne KI, zeitgesteuert"),
-   gate=("Approval Gate","wartet auf einen Menschen"), queue=("Job Queue","Skill, Identität, Status, Priorität"), pool=("Worker-Pool","elastisch, 0 bis N"),
-   w1=("Worker","Lager · Haiku · read"), w2=("Worker","Antwort · Sonnet · draft"), w3=("Freier Platz","startet beim nächsten Job"),
+ "de": dict(aria="KORA-Architektur: Mensch, Orchestrator, Scheduler, Approval Gate, Job Queue, Worker-Pool, Knowledge Base und der Gateway-Dienst vor den Systemen", human=("Mensch","Chat, MCP, API"), orch=("Orchestrator","plant, verteilt, sammelt"), sched=("Scheduler","ohne KI, zeitgesteuert"),
+   gate=("Approval Gate","wartet auf einen Menschen"), queue=("Job Queue","Skill, Identität, Status, Priorität"), pool=("Worker-Pool","elastisch, 0 bis N","read · draft · act"),
+   w1=("Worker","Lager · leichtes Modell · read"), w2=("Worker","Antwort · starkes Modell · draft"), w3=("Freier Platz","startet beim nächsten Job"),
    kb=("Knowledge Base","Regeln, Notizen, Skills · versioniert"), gw=("Gateway-Dienst → Systeme","eigener Container, als einziger mit Schlüsseln · ERP, Mail, Shop, Buchhaltung"),
    e=dict(jobs="Jobs", sched="Zeitplan", start="startet Worker", drafts="Entwürfe", appr="Freigabe", read="Worker laden Skills", data="nur über Gateways"),
    before="Ohne KORA: ein Agent pro Anwendungsfall", after="Mit KORA: Skills statt Agenten",
-   agent="Agent", own=["eigener Prompt","eigene Schlüssel","festes Modell"],
+   agent="Agent", own=["Prompt und Regeln","eigene Schlüssel","festes Modell"],
    b_foot=["Wissen 6-fach kopiert","Rechte nicht mehr prüfbar","Leerlauf oder Stau"],
    a_orch="Orchestrator", a_skills="Skills: Modell und Rechte je Aufgabe", a_kb="Eine Knowledge Base", a_pool="Elastischer Worker-Pool", a_gate="Approval Gate",
    a_foot=["eine Regel, einmal geändert","Rechte je Skill erzwungen","Kapazität folgt dem Bedarf"],
@@ -34,7 +34,7 @@ def box(x,y,w,h,t,s,art="n"):
     tc = "#8b93b8" if art=="slot" else "#ffffff"
     return (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="12" fill="{fill}" stroke="{stroke}" stroke-width="1.6"{dash}/>'
             f'<text x="{x+w/2}" y="{y+h/2-3 if s else y+h/2+6}" text-anchor="middle" style="{FONT};font-size:16px;font-weight:600" fill="{tc}">{t}</text>'
-            f'<text x="{x+w/2}" y="{y+h/2+16}" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">{s}</text>')
+            + (f'<text x="{x+w/2}" y="{y+h/2+16}" text-anchor="middle" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">{s}</text>' if s else ""))
 
 def linie(d, k, amber=False, beide=False):
     m = f"pa{k}" if amber else f"pf{k}"
@@ -47,9 +47,9 @@ def label(x,y,t,anchor="start"):
 
 def architektur(sp):
     t = L[sp]; e = t["e"]; k = "a"+sp
-    o = [f'<svg viewBox="-12 -12 1024 444" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="KORA architecture">', DEFS.format(k=k)]
+    o = [f'<svg viewBox="-12 -12 1024 444" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="{t["aria"]}">', DEFS.format(k=k)]
     o.append('<rect x="0" y="216" width="1000" height="96" rx="16" fill="rgba(56,232,255,.04)" stroke="rgba(56,232,255,.35)" stroke-width="1.4"/>')
-    o.append(f'<text x="20" y="258" style="{FONT};font-size:16px;font-weight:600" fill="#ffffff">{t["pool"][0]}</text><text x="20" y="278" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">{t["pool"][1]}</text>')
+    o.append(f'<text x="20" y="258" style="{FONT};font-size:16px;font-weight:600" fill="#ffffff">{t["pool"][0]}</text><text x="20" y="278" style="font-family:Inter,Arial,sans-serif;font-size:11.5px" fill="#9aa3c7">{t["pool"][1]}</text><text x="20" y="296" style="font-family:\'JetBrains Mono\',monospace;font-size:11px" fill="#b4bbd8">{t["pool"][2]}</text>')
     o += [box(0,0,192,66,*t["human"]), box(336,0,327,66,*t["orch"],art="core"), box(806,0,192,66,*t["sched"]),
           box(0,114,192,60,*t["gate"],art="gate"), box(336,114,327,60,*t["queue"]),
           box(232,234,236,60,*t["w1"],art="cyan"), box(492,234,236,60,*t["w2"],art="cyan"), box(752,234,236,60,*t["w3"],art="slot"),

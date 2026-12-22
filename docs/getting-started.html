@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="assets/style.css">
 <link rel="alternate" hreflang="en" href="https://kora-framework.dev/getting-started.html">
 <link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/getting-started.html">
+<link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/getting-started.html">
 </head>
 <body>
 <nav><div class="wrap">
@@ -33,23 +34,27 @@
 <h2>1. Run the demo</h2>
 <pre class="code">git clone https://github.com/Christian-Grube/kora-framework
 cd kora-framework
-cp .env.example .env                  # add ANTHROPIC_API_KEY, or set KORA_ENGINE=offline
-cp .env.gateway.example .env.gateway  # system credentials; only the gateway container reads this file
-# put the same random value (at least 32 characters) into KORA_GATEWAY_SECRET in .env and .env.gateway:
+# .env: add ANTHROPIC_API_KEY, or set KORA_ENGINE=offline (no key needed)
+cp .env.example .env
+# .env.gateway: system credentials; only the gateway container reads it
+cp .env.gateway.example .env.gateway
+# put the same random value (at least 32 characters) into
+# KORA_GATEWAY_SECRET in .env and .env.gateway:
 #   python -c "import secrets; print(secrets.token_urlsafe(48))"
-docker compose up --build             # two containers, kora and gateway. Monitor: http://localhost:8080</pre>
+# two containers, kora and gateway. Monitor: http://localhost:8080
+docker compose up --build</pre>
 <p>Or without Docker:</p>
 <pre class="code">python -m venv .venv &amp;&amp; . .venv/bin/activate
 pip install -e .
 KORA_HOME=demo KORA_ENGINE=offline kora serve
 KORA_USER=robin kora ask "Show me the stock and the sales figures for August 1996"</pre>
-<p>The monitor shows the same picture as the <a href="demo.html">live demo</a>, but real: ask as different people, watch the workers run in parallel, approve drafts at the gate.</p>
+<p>The monitor shows the same flow as the <a href="demo.html">live demo</a>, with the data of the demo company: ask as different people, watch the workers run in parallel, approve drafts at the gate.</p>
 <table>
   <tr><th>Try as</th><th>Roles</th><th>What you will see</th></tr>
   <tr><td><code>alex</code></td><td>staff</td><td>stock works; sales figures are refused before any worker starts</td></tr>
   <tr><td><code>sam</code></td><td>sales</td><td>a quote is drafted and waits at the approval gate</td></tr>
-  <tr><td><code>robin</code></td><td>finance, manager</td><td>figures for all regions; may approve drafts</td></tr>
-  <tr><td><code>jo</code></td><td>finance west</td><td>the same question returns region west only</td></tr>
+  <tr><td><code>robin</code></td><td>finance-basic, manager, kora-admin</td><td>figures for all regions; may approve drafts</td></tr>
+  <tr><td><code>jo</code></td><td>finance-west</td><td>the same question returns region west only</td></tr>
 </table>
 
 <h2>2. Create your own project</h2>
@@ -71,45 +76,55 @@ erp = Gateway("erp", "Sales and orders from the ERP")
 @erp.command("sales.by_month", "read", "Revenue for a month (YYYY-MM).",
              params={"month": {"type": "string", "required": True}})
 def sales_by_month(ctx, month):
-    token = ctx.secret("ERP_TOKEN")          # from env or vault, never from the model
-    region = ctx.scope.get("region")         # from the person's role
-    ...                                      # call the system, filter by region
+    token = ctx.secret("ERP_TOKEN")      # from the gateway's environment, never from the model
+    region = ctx.scope.get("region")     # from the person's role
+    ...                                  # call the system, filter by region
     return {"month": month, "revenue": 48230.0}
 
-@erp.command("quote.draft", "draft", "Draft a quote. Nothing is sent.")
+@erp.command("quote.draft", "draft", "Draft a quote. Nothing is sent.",
+             params={"customer": {"type": "string"},
+                     "amount": {"type": "number"}})
 def quote_draft(ctx, customer, amount):
-    return {"summary": f"Quote for {customer}", "payload": {"customer": customer, "amount": amount}}
+    return {"summary": f"Quote for {customer}",
+            "payload": {"customer": customer, "amount": amount}}
 
 @erp.on_approve("quote.draft")
-def quote_send(payload):                     # runs only after a human approves
+def quote_send(payload):                 # runs only after a human approves
     ...</pre>
-<p>Systems with single sign-on are called on behalf of the person (for SAP: a BTP destination with principal propagation). Systems with basic auth or API keys use a technical account from your vault, and the gateway filters by the person's scope. See <a href="concept.html#sap">concept section 9.7</a>.</p>
+<p>Systems with single sign-on are called on behalf of the person (for SAP: a BTP destination with principal propagation). Systems with basic auth or API keys use a technical account whose credentials only the gateway service holds, and the gateway filters by the person's scope. See <a href="concept.html#sap">concept section 9.7</a>.</p>
 <p>In a YAML gateway, signing in as the person is one <code>auth</code> block. <code>on_behalf_of</code> exchanges the person's token at the identity provider (<code>grant: jwt-bearer</code> for Microsoft Entra on-behalf-of and SAP XSUAA or SAP Cloud Identity Services, <code>grant: token-exchange</code> for RFC 8693). <code>btp_destination</code> goes through the SAP BTP destination service, the connectivity service and the Cloud Connector:</p>
 <pre class="code"># gateways/erp-btp.yaml
 gateway: erp_btp
 auth:
   type: btp_destination
-  destination: ERP_ONPREM          # ProxyType OnPremise, Authentication PrincipalPropagation
-  service: vcap                    # bound destination service
-  connectivity: vcap               # bound connectivity service
-  principal_propagation: true      # the ERP sees the person, not a technical user
+  # destination with ProxyType OnPremise, Authentication PrincipalPropagation
+  destination: ERP_ONPREM
+  service: vcap                  # bound destination service
+  connectivity: vcap             # bound connectivity service
+  # the ERP sees the person, not a technical user
+  principal_propagation: true
 commands:
-  quotes.list: { level: read, method: GET, path: /sap/opu/odata/sap/API_SALES_QUOTATION_SRV/A_SalesQuotation }</pre>
+  quotes.list:
+    level: read
+    method: GET
+    path: /sap/opu/odata/sap/API_SALES_QUOTATION_SRV/A_SalesQuotation</pre>
 <p>The system then checks the person's own rights; there is no fallback to a technical user. Requests without the person's token (API keys, dev mode, scheduled jobs) are refused with a clear message, and an approved draft runs with the approver's sign-in. KORA still decides which commands a skill may run. See <a href="concept.html#systems">concept section 9.6</a>.</p>
-<p>REST and OData systems can also be described in YAML, without Python. MCP servers and agents of other vendors connect the same way. An MCP server's tools become gateway commands; only tools on the allowlist exist:</p>
+<p>REST and OData systems can also be described in YAML, without Python. <b>MCP servers and A2A agents</b> connect the same way, without code. An MCP server's tools become gateway commands; only the tools on the allowlist exist, each with a level. Arguments under <code>fixed:</code> are set by KORA, not by the model:</p>
 <pre class="code"># gateways/wiki.yaml
 gateway: wiki
 type: mcp
 description: Company wiki
-transport: http                     # or stdio with command, args and env (names only)
+transport: http        # or stdio with command, args and env (names only)
 url_env: WIKI_MCP_URL
 auth: { type: bearer, token_env: WIKI_MCP_TOKEN }
-forward_user: true                  # requester (and on approval the approver) in _meta
+forward_user: true     # requester (and on approval the approver) in _meta
 tools:
-  search:      { level: read, fixed: { space: "{scope.space}" } }   # set by KORA, not by the model
+  # fixed: set by KORA, not by the model
+  search:      { level: read, fixed: { space: "{scope.space}" } }
   page.get:    { level: read, tool: get_page }
-  page.create: { level: draft, tool: create_page, summary: "New wiki page {title}" }   # runs only after approval</pre>
-<p>A remote agent that speaks A2A becomes a gateway from its agent card. Its answers go through the guard; a <code>draft</code> command is sent only after a person approves it:</p>
+  # draft: runs only after approval
+  page.create: { level: draft, tool: create_page, summary: "New wiki page {title}" }</pre>
+<p>An agent of another vendor that speaks A2A becomes a gateway from its agent card. Its answers go through the guard; a message with level <code>draft</code> is sent only after a person approves it:</p>
 <pre class="code"># gateways/travel.yaml
 gateway: travel
 type: a2a
@@ -129,7 +144,8 @@ permission: read            # read | draft | act
 gateways:
   erp: [sales.by_month]
 knowledge: [rules.md]
-precheck: null              # e.g. mailbox.inbox.count: 0 means no AI call at all
+# precheck, e.g. mailbox.inbox.count: 0 means no AI call at all
+precheck: null
 ---
 Report revenue and orders for the requested month. Name the top three products.</pre>
 <p>Start with read-only skills. Add <code>draft</code> skills once people trust the answers. Whether a skill needs approval is decided here, per skill: <code>draft</code> commands wait at the approval gate, <code>act</code> commands run directly only where the skill's <code>permission</code> allows it. The gateway enforces this.</p>
@@ -164,13 +180,13 @@ mapping:
 <h2>7. Connect people</h2>
 <ul>
   <li><b>MCP:</b> add KORA to Claude Code, Claude Desktop or any MCP client: <code>{"command": "kora", "args": ["mcp"], "env": {"KORA_URL": "...", "KORA_TOKEN": "..."}}</code></li>
-  <li><b>Chat or portal:</b> call <code>POST /api/ask</code> with the user's token.</li>
+  <li><b>Chat or portal:</b> call <code>POST /v1/ask</code> with the person's token.</li>
   <li><b>Any system that can call REST:</b> import <code>/openapi.json</code> as a tool or action and call <code>POST /v1/ask</code> with an API key (header <code>X-API-Key</code>). A trusted system may name the person in <code>X-KORA-On-Behalf-Of</code>; KORA then applies that person's roles. Keys are declared under <code>api_keys</code> in <code>kora.yaml</code>, the secrets stay in environment variables.</li>
   <li><b>CLI:</b> <code>kora ask</code>, <code>kora approvals</code>, <code>kora approve 12</code>.</li>
   <li><b>Agents of other vendors (A2A):</b> KORA is an A2A server. The agent card is at <code>/.well-known/agent-card.json</code>, the JSON-RPC endpoint at <code>/a2a</code> (<code>message/send</code>, <code>tasks/get</code>, <code>tasks/cancel</code>). Remote agents sign in like any other front end, with an OIDC token or an API key, and run under that identity's roles. They can ask, never approve. <code>KORA_A2A_PER_MINUTE</code> limits messages per caller (default 30).</li>
   <li><b>Monitor:</b> <code>http://&lt;host&gt;:8080</code> shows queue, workers, approvals and log.</li>
 </ul>
-<p><b>KORA keeps no content.</b> By default, questions, answers, the tasks of the workers and their results are never written to the database or the logs. The caller keeps the conversation and sends the messages that matter with each request in <code>context</code>, oldest first, at most 20 messages:</p>
+<p><b>KORA keeps no content.</b> By default, questions, answers, the tasks of the workers and their results are never written to the database or the logs. The caller keeps the conversation and sends the messages that matter with each request in <code>context</code>, oldest first, at most 20 messages, of which KORA plans with the last ten:</p>
 <pre class="code">curl -s http://localhost:8080/v1/ask \
   -H "X-API-Key: $KORA_KEY_CHAT" -H "X-KORA-On-Behalf-Of: robin" \
   -H "Content-Type: application/json" \
@@ -178,15 +194,19 @@ mapping:
        "context": [{"role": "user", "text": "Which items run low?"},
                    {"role": "kora", "text": "Lava lamps and see-through pagers."}]}'</pre>
 <p>An answer can be fetched for 15 minutes (<code>KORA_ANSWER_TTL</code>). Drafts are the only content KORA keeps, valid for 7 days (<code>KORA_APPROVAL_TTL</code>); their content is deleted once decided or expired. A chain that waits longer than 15 minutes for a draft continues after approval as a follow-up, and its answer arrives by webhook (<code>follow_up.answered</code>). Metadata is kept for 90 days (<code>KORA_KEEP_DAYS</code>). <code>KORA_KEEP_CONTENT=1</code> stores content as before 1.8, for demos and debugging. Questions are limited to 20,000 characters, request bodies to 1 MB. See <a href="concept.html#privacy">concept section 9.9</a>.</p>
-<p>To check what is connected, open <code>/connections</code> (link "connections" in the monitor, for roles with <code>admin: true</code>). It shows a map from entry points through KORA to every system with its health, a card per system with calls, drafts, approvals, errors and whether its credentials are set, the skill library with what each skill may do per system and who may use it, and a rights matrix. The same data is at <code>GET /v1/admin/connections</code>.</p>
+<p>To check what is connected, open <code>/connections</code> (link "connections" in the monitor, for roles with <code>admin: true</code>). It shows a map from entry points through KORA to every system with its health, a card per system with calls, drafts, approvals, errors and whether its credentials are set (names only), the skill library with what each skill may do per system and who may use it, and a rights matrix skill × system. The same data is at <code>GET /v1/admin/connections</code>.</p>
 
 <h2>8. Run several instances</h2>
-<p>SQLite is the default and right for one instance. For load or availability, point several instances at the same PostgreSQL or SAP HANA Cloud database:</p>
-<pre class="code">pip install "kora-framework[postgres]"      # or [hana]
-KORA_DB_URL=postgresql://user:pw@host:5432/kora kora db init
-KORA_DB_URL=postgresql://user:pw@host:5432/kora kora db copy   # optional: move data/kora.db over
-# on Cloud Foundry (SAP BTP): KORA_DB_URL=vcap:postgresql or vcap:hana</pre>
-<p>Jobs are claimed in the database, so each runs once, and the per-model ceilings hold across all instances. One instance holds the scheduler; another takes over after 15 seconds if it stops. With several gateway services, set <code>KORA_GATEWAY_DB</code> so an approved draft is applied once. HANA has so far only been tested with a simulated driver.</p>
+<p>SQLite is the default and enough for one instance. For load or availability, point several instances at the same PostgreSQL or SAP HANA Cloud database:</p>
+<pre class="code">pip install -e ".[postgres]"     # in the cloned repo; or ".[hana]"
+export KORA_DB_URL=postgresql://user:pw@host:5432/kora
+# on Cloud Foundry (SAP BTP), the bound service:
+#   KORA_DB_URL=vcap:postgresql   or   vcap:hana
+kora db init                     # create the tables
+kora db copy                     # optional: move data/kora.db over
+kora serve                       # on every instance</pre>
+<p>The Docker image installs KORA without these extras; add the extra to the <code>pip install</code> line of the <code>Dockerfile</code> if you run the image against PostgreSQL or SAP HANA Cloud.</p>
+<p>Jobs are claimed in the database, so each runs once, and the per-model ceilings hold across all instances; <code>pool.max_planners</code> limits planning per instance (default 4). One instance holds the scheduler; another takes over after 15 seconds if it stops. With several gateway services, set <code>KORA_GATEWAY_DB</code> so an approved draft is applied once. For an HDI container, <code>kora db ddl --dialect hana</code> prints the tables. SAP HANA Cloud has so far only been tested with a simulated driver.</p>
 <p>Because the text of a request lives only in the memory of the instance that took it, that instance plans, works on and gathers the whole request. Load spreads by requests, not by steps. Callers that fetch answers later with <code>/v1/answers/{id}</code> need to reach the same instance, or wait for the answer in the asking request. A restart loses the requests that were running; the caller asks again.</p>
 
 <h2>9. Run a pilot and measure</h2>
@@ -198,11 +218,12 @@ KORA_DB_URL=postgresql://user:pw@host:5432/kora kora db copy   # optional: move 
   <tr><td>Which model may a task use?</td><td><code>model</code> in the skill, ids in <code>kora.yaml</code></td></tr>
   <tr><td>Who may use a skill?</td><td>KORA roles in <code>roles.yaml</code>, mapped to directory groups</td></tr>
   <tr><td>What may a skill change?</td><td><code>permission</code> in the skill and the level of each gateway command</td></tr>
-  <tr><td>Which data does a person see?</td><td>the system itself via user propagation, or <code>scope</code> in the role and the gateway filter</td></tr>
+  <tr><td>Which data does a person see?</td><td>the system itself where the gateway signs in as the person, otherwise <code>scope</code> in the role and the gateway filter</td></tr>
   <tr><td>What needs a human?</td><td>every <code>draft</code> command, per skill; the change runs in <code>on_approve</code>. <code>act</code> commands run directly where the profile allows it</td></tr>
-  <tr><td>How much runs in parallel?</td><td><code>pool.max_workers</code>, <code>pool.max_per_model</code> and <code>pool.max_planners</code>; several instances with <code>KORA_DB_URL</code></td></tr>
-  <tr><td>What is connected, and who may use it?</td><td>the connections view: <code>/connections</code></td></tr>
-  <tr><td>Who did what?</td><td>the audit log: <code>/api/audit</code></td></tr>
+  <tr><td>How much runs in parallel?</td><td><code>pool.max_workers</code>, <code>pool.max_per_model</code> and <code>pool.max_planners</code></td></tr>
+  <tr><td>How many instances?</td><td>all with the same <code>KORA_DB_URL</code> (PostgreSQL or SAP HANA Cloud)</td></tr>
+  <tr><td>What is connected, and what may each skill do?</td><td>the connections view: <code>/connections</code></td></tr>
+  <tr><td>Who did what?</td><td>the audit log, for admins: <code>GET /v1/admin/audit</code></td></tr>
 </table>
 </main>
 

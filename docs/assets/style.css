@@ -70,8 +70,10 @@ ul.check li{padding-left:28px;position:relative;margin:10px 0;color:var(--muted)
 ul.check li::before{content:"";position:absolute;left:0;top:9px;width:14px;height:8px;border-left:2px solid var(--cyan);border-bottom:2px solid var(--cyan);transform:rotate(-45deg)}
 ul.check li b{color:var(--text);font-weight:600}
 
-pre.code{background:#070b17;border:1px solid var(--line);border-radius:14px;padding:22px;overflow:auto;line-height:1.6;color:#cbd3f0}
-.k{color:var(--violet)}.s{color:var(--green)}.c{color:#5d6788}.v{color:var(--amber)}
+pre.code{background:#070b17;border:1px solid var(--line);border-radius:14px;padding:22px;overflow:auto;line-height:1.6;color:#cbd3f0;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.3) transparent}
+pre.code::-webkit-scrollbar,.flow::-webkit-scrollbar,.figure::-webkit-scrollbar,table::-webkit-scrollbar{height:8px}
+pre.code::-webkit-scrollbar-thumb,.flow::-webkit-scrollbar-thumb,.figure::-webkit-scrollbar-thumb,table::-webkit-scrollbar-thumb{background:rgba(255,255,255,.3);border-radius:4px}
+.k{color:var(--violet)}.s{color:var(--green)}.c{color:#8b93b8}.v{color:var(--amber)}
 
 table{width:100%;border-collapse:collapse;margin-top:24px;font-size:15px}
 th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -180,6 +182,7 @@ footer .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
   .zitat{color:#0b1020;border-left-color:#7c3aed;font-size:17pt}
   .zitat cite{color:#555}
   pre.code,.doc .prompt{background:#f5f6fa;color:#111;border-color:#ccd}
+  .c{color:#5d6788}
   table,pre,figure,.glance,.doc li{page-break-inside:avoid}
   pre.code{white-space:pre-wrap;overflow:visible;font-size:8pt}
   .doc p{orphans:3;widows:3}
@@ -210,7 +213,7 @@ html,body{overflow-x:clip}
 nav.open .burger span{background:transparent}
 nav.open .burger span:before{transform:translateY(5px) rotate(45deg)}
 nav.open .burger span:after{transform:translateY(-5px) rotate(-45deg)}
-@media (max-width:860px){
+@media (max-width:1000px){
   nav{backdrop-filter:none;background:#0b1020}
   nav .wrap{gap:12px}
   .burger{display:block}
@@ -219,4 +222,34 @@ nav.open .burger span:after{transform:translateY(-5px) rotate(-45deg)}
   nav .links a,nav .links a:not(.lang),nav .links a[href$="#anywhere"],nav .links a[href$="#scale"]{display:block;padding:12px 8px;font-size:16px;border-bottom:1px solid var(--line)}
   nav .links a.lang{display:inline-block;align-self:flex-start;margin-top:12px;border-bottom:1px solid var(--line);padding:6px 12px;font-size:13px}
   nav .links a.gh{font-size:13px}nav .links a.gh svg{margin-right:6px!important}
+}
+
+.skip{position:absolute;left:-9999px;top:8px;z-index:20;background:var(--cyan);color:#0b1020;font-weight:600;padding:8px 14px;border-radius:8px}
+.skip:focus{left:8px}
+
+/* small screens: scroll hints, stacked tables, readable figures */
+.swipe,.demo-link{display:none}
+.flow,.figure{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.3) transparent}
+@media screen and (max-width:860px){
+  .swipe{display:block;font-size:13px;color:var(--muted);margin-top:16px}
+  .swipe::before{content:"\2194\00a0"}
+  .figure{overflow-x:auto}
+  .figure svg{min-width:760px}
+  table{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.3) transparent}
+}
+@media screen and (max-width:700px){
+  .demo-frame{display:none}
+  .demo-link{display:block;margin-top:24px}
+  table.stack{display:block;overflow:visible}
+  table.stack tbody{display:block}
+  table.stack tr{display:block;border:1px solid var(--line);border-radius:12px;padding:6px 14px;margin-top:12px;background:var(--panel)}
+  table.stack tr:first-child{display:none}
+  table.stack td{display:block;border:0;padding:6px 0}
+  table.stack td::before{content:attr(data-th);display:block;font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  table.stack td:first-child{font-weight:600;color:var(--text)}
+  table.stack td code{white-space:normal}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{transition:none!important;animation:none!important}
 }
