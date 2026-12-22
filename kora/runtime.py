@@ -341,6 +341,8 @@ class Kora:
         a draft or runs the scheduler's sweep calls this."""
         if not tid:
             return
+        if not self.store.holds(tid):               # privacy mode: the text of this request is in another instance's
+            return                                  # memory; that instance moves it on with its next sweep (10 s)
         released, _ = self.store.release_blocked(tid)
         if released:
             self._wake.set()

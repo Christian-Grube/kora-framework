@@ -155,7 +155,7 @@ footer .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
   /* contents */
   .toc{page-break-after:always;padding-top:6mm}
   .toc .eyebrow,.glance .eyebrow{color:#4338ca}
-  .toc ol{margin:4mm 0 0 14mm;font:500 13pt/2.1 var(--display);color:#1b2033}
+  .doc .toc ol{margin:4mm 0 0 14mm;font:500 13pt/2.1 var(--display);color:#1b2033}
   .toc li::marker{color:#38bdf8;font-family:var(--mono);font-size:10pt}
   .glance{margin-top:14mm;border:1px solid #dfe3f0;border-radius:4mm;padding:7mm;background:linear-gradient(135deg,#f6f8ff,#fbf7ff)}
   .glance-grid{display:grid;grid-template-columns:1fr 1fr;gap:6mm 10mm;margin-top:4mm}

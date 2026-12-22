@@ -1,6 +1,6 @@
 """Generates the architecture and before/after SVG figures (EN and DE) for the website."""
 L = {
- "en": dict(human=("Human","chat, voice, phone"), orch=("Orchestrator","plans, delegates, gathers"), sched=("Scheduler","no AI, time and events"),
+ "en": dict(human=("Human","chat, voice, phone"), orch=("Orchestrator","plans, delegates, gathers"), sched=("Scheduler","no AI, time-based"),
    gate=("Approval gate","waits for a human"), queue=("Job queue","skill, identity, status, priority"), pool=("Worker pool","elastic, 0 to N"),
    w1=("Worker","stock · Haiku · read"), w2=("Worker","reply · Sonnet · draft"), w3=("Free slot","starts on the next job"),
    kb=("Knowledge base","rules, notes, skills · versioned"), gw=("Gateway service → systems","own container, the only one with keys · ERP, mail, shop, books"),
@@ -11,7 +11,7 @@ L = {
    a_orch="Orchestrator", a_skills="Skills: model + rights per task", a_kb="One knowledge base", a_pool="Elastic worker pool", a_gate="Approval gate",
    a_foot=["one rule, changed once","rights enforced per skill","capacity follows demand"],
    skills=["mail","stock","sales","books","quote","spam"]),
- "de": dict(human=("Mensch","Chat, Sprache, Telefon"), orch=("Orchestrator","plant, verteilt, sammelt"), sched=("Scheduler","ohne KI, Zeit und Ereignisse"),
+ "de": dict(human=("Mensch","Chat, Sprache, Telefon"), orch=("Orchestrator","plant, verteilt, sammelt"), sched=("Scheduler","ohne KI, zeitgesteuert"),
    gate=("Approval Gate","wartet auf einen Menschen"), queue=("Job Queue","Skill, Identität, Status, Priorität"), pool=("Worker-Pool","elastisch, 0 bis N"),
    w1=("Worker","Lager · Haiku · read"), w2=("Worker","Antwort · Sonnet · draft"), w3=("Freier Platz","startet beim nächsten Job"),
    kb=("Knowledge Base","Regeln, Notizen, Skills · versioniert"), gw=("Gateway-Dienst → Systeme","eigener Container, als einziger mit Schlüsseln · ERP, Mail, Shop, Buchhaltung"),

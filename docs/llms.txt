@@ -17,7 +17,7 @@ Key facts:
 - Front ends: REST API /v1 with OpenAPI and API keys for systems that can only call an API (on-behalf-of for trusted systems), MCP server (tools ask, answer, status, approvals, decide, schedule), A2A server for agents of other vendors (agent card at /.well-known/agent-card.json, JSON-RPC at /a2a; callers sign in like any front end and can ask, never approve), CLI, live monitor.
 - Databases: SQLite for one instance; PostgreSQL or SAP HANA Cloud (KORA_DB_URL) for several instances. Job claims, per-model ceilings, bounded planners and the scheduler lease are decided in the database. HANA is so far tested with a simulated driver only.
 - Connections view (/connections, admins; GET /v1/admin/connections): map of entry points, KORA and systems with health; per-system calls, drafts, approvals, errors, guard hits and credential names (never values); skill library with what each skill may do per system and who may use it; rights matrix skill x system; models and live instances.
-- Current version: 1.9.2, released 2026-12-22.
+- Current version: 1.9.3, released 2026-12-22.
 - Demo company: Totally Rad Trading Co., a fictional 1996 retailer, with warehouse, shop, books, mailbox and purchasing.
 - Quick start: git clone https://github.com/Christian-Grube/kora-framework && cd kora-framework && cp .env.example .env && cp .env.gateway.example .env.gateway && (set the same KORA_GATEWAY_SECRET, 32+ characters, in both files) && docker compose up --build
 

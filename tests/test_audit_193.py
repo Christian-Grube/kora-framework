@@ -367,3 +367,40 @@ def test_mcp_server_survives_lines_that_are_no_messages(monkeypatch, capsys):
     lines = [json.loads(l) for l in capsys.readouterr().out.splitlines()]
     assert [l.get("error", {}).get("code") for l in lines[:2]] == [-32700, -32600]
     assert lines[2]["result"]["isError"] and len(lines[3]["result"]["tools"]) == len(mcp_server.TOOLS)
+
+
+def test_a_decision_taken_on_another_instance_leaves_the_answer_with_its_own(tmp_path, monkeypatch):
+    """Privacy mode, two instances, one database: the approver's request lands on B, the request lives on A.
+    B must not gather it (B has no text of it); A does with its next sweep."""
+    home = tmp_path / "demo"
+    shutil.copytree(ROOT / "demo", home, ignore=shutil.ignore_patterns("*.db*"))
+    for k, v in (("KORA_HOME", str(home)), ("KORA_ENGINE", "offline"), ("KORA_OFFLINE_DELAY", "0")):
+        monkeypatch.setenv(k, v)
+    from kora import config, gateway
+    gateway.REGISTRY.clear()
+    from kora.runtime import Kora
+    monkeypatch.setenv("KORA_INSTANCE", "A"); a = Kora(config.load(home))
+    monkeypatch.setenv("KORA_INSTANCE", "B"); b = Kora(config.load(home))
+    assert a.store.private and (a.instance, b.instance) == ("A", "B")
+    a.engine.plan = lambda q, catalog: {"answer": "", "jobs": [
+        {"id": "s", "skill": "stock-keeper", "task": "stock first"},
+        {"id": "q", "skill": "quote-writer", "task": "quote", "after": ["s"]},
+        {"id": "m", "skill": "margin-check", "task": "margins after the quote", "after": ["q", "s"]}]}
+    a.start()
+    try:
+        tid = a.ask(a.access.authenticate(None, "sam"), "stock, quote, margins")["turn"]
+        end = time.time() + 20
+        while time.time() < end and not a.store.q("SELECT id FROM approvals WHERE status='pending'"):
+            time.sleep(0.05)
+        aid = a.store.q("SELECT id FROM approvals WHERE status='pending'")[0]["id"]
+        gateway.decide(b.store, aid, "robin", "reject", "no")
+        b._after_decision(aid, None)
+        assert a.store.one("SELECT status FROM turns WHERE id=?", (tid,))["status"] != "answered"   # B left it alone
+        a.sweep_own()
+        end = time.time() + 10
+        while time.time() < end and a.store.turn(tid)["status"] != "answered":
+            time.sleep(0.05)
+        answer = a.store.turn(tid)["answer"]
+        assert "rejected" in answer and "stock-keeper" in answer, answer
+    finally:
+        a.stop(); b.stop()
