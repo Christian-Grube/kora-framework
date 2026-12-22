@@ -29,11 +29,12 @@ auth:
 dev_users:                   # only used in dev mode
   alex:  { groups: [TR-Staff] }
   sam:   { groups: [TR-Sales] }
-  robin: { groups: [TR-Finance, TR-Managers, TR-KORA-Admins] }
+  robin: { groups: [TR-Finance, TR-Managers, TR-KORA-Admins, TR-Integrators] }   # also docks systems
   jo:    { groups: [TR-Finance-West], region: west }
   pat:   { groups: [TR-Sales, TR-Sales-Leads] }           # approves quotes, and only quotes
   kim:   { groups: [TR-Skill-Editors] }                  # writes skills in the dashboard
-  lee:   { groups: [TR-Skill-Editors, TR-Operations] }   # releases them (four-eyes) and watches the load
+  lee:   { groups: [TR-Skill-Editors, TR-Operations, TR-Integrators] }   # releases them (four-eyes), watches the load,
+                                                                         # and releases a docked system
 
 api_keys:                    # for systems that can only call a REST API (chat assistants, low-code, workflows)
   - name: chat-assistant     # trusted system: names the person in header X-KORA-On-Behalf-Of,

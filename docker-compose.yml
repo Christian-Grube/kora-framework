@@ -28,12 +28,14 @@ services:
       KORA_HEALTH_PORT: "8710"      # the image's health check asks this port
     expose: ["8710"]
     volumes:
-      - gateway-data:/app/demo/data     # also keeps the list of applied approvals across restarts
+      - gateway-data:/app/demo/data     # applied approvals, and the systems docked in the dashboard with their
+                                        # secrets and the key that encrypts them (secret.key): back this volume up
     networks: [internal]                # only kora can reach it; no route to the outside world needed for the demo
 
 networks:
   internal:
-    internal: true                      # no outbound access; connect real systems by adding the gateway to a network that has it
+    internal: true                      # no outbound access; connect real systems (also ones docked in the dashboard)
+                                        # by adding the gateway to a network that has it
 
 volumes:
   kora-data:

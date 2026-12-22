@@ -134,6 +134,17 @@ forward_user: true
 commands:
   ask:  { level: read, description: Fragen zu Zügen, Flügen und Hotels }
   book: { level: draft, summary: "Buchungsanfrage: {text}" }</pre>
+<h3>Keine Deployment-Pipeline und kein Vault? Systeme im Dashboard andocken</h3>
+<p>Die Dateien oben sind der Weg eines Unternehmens, das aus Git ausrollt und Zugangsdaten in einem Vault hält. Ohne das erledigt eine Person, deren Rolle <code>connections: manage</code> enthält, dasselbe im Dashboard, während KORA läuft:</p>
+<ol>
+  <li>Einer Rolle das Recht geben: <code>integrator: { connections: manage, skills: [] }</code> in <code>roles.yaml</code>, und diese Rolle zwei Personen geben (eine Änderung braucht eine zweite Person; <code>connections: { four_eyes: false }</code> in <code>kora.yaml</code> für eine einzelne Betreuerin oder einen einzelnen Betreuer).</li>
+  <li><b>Connections</b> öffnen und <b>Dock a system</b> wählen. Mit einer von fünf Vorlagen beginnen (REST mit API-Schlüssel, REST mit OAuth 2.0, OData mit Benutzer und Passwort, MCP-Server, A2A-Agent) und Adresse und Befehle eintragen. Die Prüfung rechts sagt, was angedockt würde.</li>
+  <li>Die zweite Person sieht den Text vorher und nachher und was sich ändert, und gibt den Vorschlag frei. Das System erscheint als Karte.</li>
+  <li>Die Karte öffnen und unter <b>Credentials</b> jede Zugangsangabe eintragen. Sie liegt verschlüsselt in KORAs Geheimnisspeicher, wird nur für die Adresse dieses Systems verwendet und lässt sich ersetzen oder löschen, aber nie wieder lesen.</li>
+  <li><b>Test connection</b> wählen. Der Test sagt, welcher Schritt geklappt hat und mit welchem Status das System geantwortet hat.</li>
+  <li>Die neuen Befehle in einem Skill nennen und den Skill in einer Rolle. Ein angedocktes System gewährt für sich nichts.</li>
+</ol>
+<p>Dieselbe Seite legt unter <b>Change models</b> die Modelle der KI-Engine fest (Claude, OpenAI, Azure OpenAI oder jeder Endpunkt mit dem OpenAI-Chatformat, auch ein lokaler) und nimmt den Schlüssel jedes Endpunkts entgegen. Eine frische Installation zeigt unter <b>Getting started</b>, was ihr noch fehlt. Was sich so andocken lässt, ist enger gefasst als eine Datei: Adressen stehen ausgeschrieben da und nutzen https (einfaches http nur im eigenen Netz), kein Programm wird gestartet, und aus der Umgebung des Servers wird nichts gelesen. Der Schlüssel des Geheimnisspeichers gehört zur Sicherung der Datenbank: <code>KORA_SECRET_KEY</code> oder die Datei <code>secret.key</code> neben einer SQLite-Datenbank; mit dem Gateway-Dienst liegt er in diesem Dienst. <code>KORA_SYSTEMS_DASHBOARD=off</code> schaltet das Andocken ab.</p>
 
 <h2>4. Den ersten Skill schreiben</h2>
 <pre class="code">---
@@ -247,6 +258,7 @@ kora serve                       # auf jeder Instanz</pre>
   <tr><td>Welches Modell nutzt eine Aufgabe?</td><td><code>model</code> im Skill, Modell-IDs in <code>kora.yaml</code></td></tr>
   <tr><td>Wer darf einen Skill nutzen?</td><td>KORA-Rollen in <code>roles.yaml</code>, abgebildet auf Verzeichnisgruppen</td></tr>
   <tr><td>Wer sieht Freigaben, Monitoring und Skill-Bibliothek?</td><td><code>approver</code>, <code>monitor</code>, <code>skill_library</code> und <code>admin</code> in einer Rolle</td></tr>
+  <tr><td>Wer darf Systeme andocken, Zugangsdaten eintragen und die Modelle festlegen?</td><td><code>connections: manage</code> in einer Rolle; eine Änderung gibt eine zweite Person frei</td></tr>
   <tr><td>Wer darf ändern, was ein Skill tut?</td><td>in Git oder in der Skill-Bibliothek: vorgeschlagen von einer Person mit <code>skill_library: edit</code>, freigegeben von einer zweiten</td></tr>
   <tr><td>Was darf ein Skill ändern?</td><td><code>permission</code> im Skill und die Stufe jedes Gateway-Befehls</td></tr>
   <tr><td>Welche Daten sieht eine Person?</td><td>das System selbst, wenn sich das Gateway als die Person anmeldet, sonst <code>scope</code> in der Rolle und der Filter im Gateway</td></tr>

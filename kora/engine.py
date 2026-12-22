@@ -21,7 +21,7 @@ model marked strong; KORA refuses to start otherwise. Claude Opus and Sonnet are
 model must be rated by the operator in `models:`.
 """
 from __future__ import annotations
-import json, logging, os, random, re, threading, time, urllib.error, urllib.parse, urllib.request
+import http.client, json, logging, os, random, re, ssl, threading, time, urllib.error, urllib.parse, urllib.request
 from dataclasses import dataclass
 
 
@@ -42,11 +42,27 @@ def _need(*names: str) -> str:
     raise RuntimeError(f"engine needs {' or '.join(names)} in the environment")
 
 
-def make_client(platform: str):
+CLAUDE_API = "https://api.anthropic.com"
+
+
+def claude_api() -> str:
+    """Where the Claude API is called (the SDK reads ANTHROPIC_BASE_URL itself)."""
+    return os.environ.get("ANTHROPIC_BASE_URL") or CLAUDE_API
+
+
+def stored(cfg, kind: str, url: str, also: str | None = None) -> str:
+    """A credential of a model endpoint from KORA's own secret store (1.13), or "". The store hands it out only
+    for the address it was entered for. also: a second address it must have been entered for (a client secret is
+    sent to the token endpoint, the token it buys to the model endpoint)."""
+    fn = getattr(cfg, "engine_secret", None)
+    return (fn(kind, url, also) if fn else None) or ""
+
+
+def make_client(platform: str, key: str | None = None):
     """The SDK's own client class for each platform; all of them offer the same messages.create."""
     import anthropic
     if platform == "anthropic":
-        return anthropic.Anthropic()
+        return anthropic.Anthropic(api_key=key) if key else anthropic.Anthropic()
     if platform == "bedrock":
         return anthropic.AnthropicBedrockMantle(aws_region=_need("KORA_AWS_REGION", "AWS_REGION"))
     if platform == "vertex":
@@ -72,7 +88,11 @@ class AnthropicEngine:
     def __init__(self, cfg, client=None, platform: str | None = None):
         self.cfg = cfg
         self.platform = platform or cfg.engine
-        self.client = client or make_client(self.platform)
+        key = None
+        if client is None and self.platform == "anthropic" and not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
+            key = stored(cfg, "key", claude_api())      # no key from the company's environment: the one entered in the dashboard
+        self.has_key = bool(key or os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"))
+        self.client = client or make_client(self.platform, key)
 
     def model(self, alias: str) -> str:
         return platform_model(self.platform, self.cfg.model_id(alias))
@@ -84,8 +104,9 @@ class AnthropicEngine:
         except TypeError as e:                       # the SDK's way of saying that it found no key
             if "auth" not in str(e).lower() and "api_key" not in str(e).lower():
                 raise
-            raise EngineError(f"model {alias}: no credentials for the Claude API. Set ANTHROPIC_API_KEY, give the "
-                              f"alias a model you have in kora.yaml, or run without a model with KORA_ENGINE=offline") from None
+            raise EngineError(f"model {alias}: no credentials for the Claude API. Set ANTHROPIC_API_KEY or enter the key "
+                              f"in the dashboard (Connections), give the alias a model you have, or run without a model "
+                              f"with KORA_ENGINE=offline") from None
         except Exception as e:
             if type(e).__name__ in ("AuthenticationError", "PermissionDeniedError"):
                 raise EngineError(f"model {alias}: the platform refused the credentials "
@@ -188,14 +209,50 @@ _OPENER = urllib.request.build_opener(_NoRedirect)
 log = logging.getLogger("kora.engine")
 
 
+class _PinnedHTTP(http.client.HTTPConnection):
+    """Connects to the address that was looked at (secretstore.checked_address), not to a second lookup of the name."""
+
+    def connect(self):
+        from .secretstore import connect_checked
+        self.sock = connect_checked(self.host, self.port, self.timeout, self.source_address)
+
+
+class _PinnedHTTPS(http.client.HTTPSConnection):
+    def __init__(self, *a, context=None, **kw):
+        self.kora_context = context or ssl.create_default_context()
+        super().__init__(*a, context=self.kora_context, **kw)
+
+    def connect(self):
+        from .secretstore import connect_checked
+        sock = connect_checked(self.host, self.port, self.timeout, self.source_address)
+        self.sock = self.kora_context.wrap_socket(sock, server_hostname=self.host)     # the certificate is for the name
+
+
+class _PinHTTP(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return self.do_open(_PinnedHTTP, req)
+
+
+class _PinHTTPS(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(_PinnedHTTPS, req)
+
+
+# for a model entered in the dashboard; no proxy, because a proxy would resolve the name once more
+_PINNED = urllib.request.build_opener(_NoRedirect, _PinHTTP, _PinHTTPS, urllib.request.ProxyHandler({}))
+
+
 class OpenAIEngine:
     """Chat completions with tool calling (OpenAI, Azure OpenAI, Mistral, Ollama, vLLM and other compatible servers).
 
     One instance per model alias; spec is the entry in `models:`. post(url, headers, body) -> dict is replaceable
     for tests."""
 
-    def __init__(self, cfg, alias: str, spec: dict, post=None):
+    def __init__(self, cfg, alias: str, spec: dict, post=None, managed: bool = False):
         self.cfg, self.alias, self.spec = cfg, alias, spec
+        # managed: the model was set in the dashboard. Its credentials come from KORA's secret store only, by the
+        # address they are sent to; a name typed into a web page never reads the environment of this process.
+        self.managed = managed
         self.id = spec.get("id") or alias
         self.base = (spec.get("base_url") or "https://api.openai.com/v1").rstrip("/")
         self.azure = bool(spec.get("api_version"))
@@ -216,12 +273,14 @@ class OpenAIEngine:
         self.extra = {str(k): str(v) for k, v in (spec.get("headers") or {}).items()}
         self.key = ""
         if self.oauth:
-            for k in ("token_url", "client_id_env", "client_secret_env"):
+            for k in ("token_url",) if managed else ("token_url", "client_id_env", "client_secret_env"):
                 if not self.oauth.get(k):
                     raise RuntimeError(f"model {alias!r}: oauth needs {k}")
-            for k in ("client_id_env", "client_secret_env"):
-                if not os.environ.get(self.oauth[k]):
+            for k in () if managed else ("client_id_env", "client_secret_env"):
+                if not self._cred(k[:-4], self.oauth[k], self.oauth["token_url"], self._url()):
                     raise RuntimeError(f"model {alias!r} needs {self.oauth[k]} in the environment")
+        elif managed:
+            self.key = "" if spec.get("no_key") else self._cred("key", None, self._url())   # missing: said at the first call
         elif not spec.get("no_key"):
             # a key goes only where it belongs: OPENAI_API_KEY to OpenAI itself, AZURE_OPENAI_API_KEY to Azure; any other
             # endpoint names its own variable, so no key of one vendor is ever sent to another server
@@ -229,7 +288,7 @@ class OpenAIEngine:
             key_env = spec.get("api_key_env") or default
             if not key_env:
                 raise RuntimeError(f"model {alias!r}: name the key with api_key_env (or no_key: true for a local server)")
-            self.key = os.environ.get(key_env, "")
+            self.key = self._cred("key", key_env, self._url())
             if not self.key:
                 raise RuntimeError(f"model {alias!r} needs {key_env} in the environment (or no_key: true for a local server)")
         self.timeout = float(spec.get("timeout", 300))
@@ -240,6 +299,35 @@ class OpenAIEngine:
         self._post = post or self._http
         self._token = ("", 0.0)
         self._token_lock = threading.Lock()
+
+    def _guard(self, url: str) -> None:
+        """An address entered in the dashboard is looked at again when the call goes out: its name must not lead to
+        the metadata service of a cloud platform."""
+        if self.managed:
+            from .secretstore import resolves_badly
+            bad = resolves_badly(url)
+            if bad:
+                raise EngineError(f"model {self.alias}: {bad}")
+
+    def _cred(self, kind: str, env_name: str | None, url: str, also: str | None = None) -> str:
+        """A credential for a call to url: from the environment (a model from kora.yaml), else from KORA's secret store."""
+        if not self.managed and env_name and os.environ.get(env_name):
+            return os.environ[env_name]
+        return stored(self.cfg, kind, url, also)
+
+    def _open(self, req, timeout: float):
+        from .secretstore import proxied
+        opener = _PINNED if self.managed and not proxied() else _OPENER
+        try:
+            return opener.open(req, timeout=timeout)  # nosec B310 - http(s) only, checked in __init__
+        except urllib.error.HTTPError:
+            raise
+        except (urllib.error.URLError, OSError) as e:
+            if isinstance(e, PermissionError) or isinstance(getattr(e, "reason", None), PermissionError):
+                raise EngineError(f"model {self.alias}: the address is not one of a model endpoint") from None
+            raise
+        except ValueError:                            # a header the HTTP library refuses; its message would quote the value
+            raise EngineError(f"model {self.alias}: the request could not be built; enter the key again as one line") from None
 
     def _url(self) -> str:
         if self.spec.get("url"):                        # a full address, for example a deployment behind an AI gateway
@@ -257,12 +345,16 @@ class OpenAIEngine:
             return self._fetch_token()
 
     def _fetch_token(self) -> str:
-        data = urllib.parse.urlencode({"grant_type": "client_credentials", "client_id": os.environ[self.oauth["client_id_env"]],
-                                       "client_secret": os.environ[self.oauth["client_secret_env"]]}).encode()
+        cid = self._cred("client_id", self.oauth.get("client_id_env"), self.oauth["token_url"], self._url())
+        csec = self._cred("client_secret", self.oauth.get("client_secret_env"), self.oauth["token_url"], self._url())
+        if not cid or not csec:
+            raise EngineError(f"model {self.alias}: client id and client secret are not set; enter them in the dashboard (Connections)")
+        self._guard(self.oauth["token_url"])
+        data = urllib.parse.urlencode({"grant_type": "client_credentials", "client_id": cid, "client_secret": csec}).encode()
         req = urllib.request.Request(self.oauth["token_url"], data=data, method="POST",  # nosec B310 - scheme checked in __init__
                                      headers={"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"})
         try:
-            with _OPENER.open(req, timeout=30) as r:  # nosec B310 - http(s) only, checked in __init__
+            with self._open(req, 30) as r:
                 d = json.load(r)
             tok, life = d["access_token"], float(d.get("expires_in", 3600))
         except urllib.error.HTTPError as e:
@@ -281,17 +373,20 @@ class OpenAIEngine:
             h["Authorization"] = "Bearer " + self._bearer()
         elif self.key:
             h["api-key" if self.azure else "Authorization"] = self.key if self.azure else "Bearer " + self.key
+        elif self.managed and not self.spec.get("no_key"):
+            raise EngineError(f"model {self.alias}: its key is not set; enter it in the dashboard (Connections)")
         return h
 
     def _http(self, url: str, headers: dict, body: dict) -> dict:
         """One POST, retried on 429 and 5xx. Errors name the model and the status, never the request or the answer."""
+        self._guard(url)
         data = json.dumps(body).encode()
         deadline = time.monotonic() + self.timeout    # retries share one budget, so a call never outlasts `timeout`
         for attempt in range(self.retries + 1):
             req = urllib.request.Request(url, data=data, headers=headers, method="POST")
             left = deadline - time.monotonic()
             try:
-                with _OPENER.open(req, timeout=max(1.0, left)) as r:  # nosec B310 - http(s) only, checked in __init__
+                with self._open(req, max(1.0, left)) as r:
                     raw = r.read()
             except urllib.error.HTTPError as e:
                 wait = self._wait(e, attempt)
@@ -468,7 +563,7 @@ class Router:
         spec = self.cfg.model_spec(alias)
         kind = spec.get("engine", self.cfg.engine)
         if kind == "openai":
-            e = OpenAIEngine(self.cfg, alias, spec)
+            e = OpenAIEngine(self.cfg, alias, spec, managed=alias in (getattr(self.cfg, "managed_models", None) or ()))
         elif kind in PLATFORMS:
             if kind not in self._claude:
                 self._claude[kind] = AnthropicEngine(self.cfg, platform=kind)
@@ -500,10 +595,10 @@ def check_models(cfg, engine, aliases) -> list[str]:
         except (RuntimeError, ValueError) as x:
             problems.append(f"{alias} (used by {', '.join(sorted(used_by))}): {x}")
             continue
-        if isinstance(e, AnthropicEngine) and e.platform == "anthropic" and not (
-                os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
-            warnings.append(f"{alias} (used by {', '.join(sorted(used_by))}) runs on the Claude API, but ANTHROPIC_API_KEY "
-                            f"is not set; fine after `ant auth login`, otherwise give it a model you have in kora.yaml")
+        if isinstance(e, AnthropicEngine) and e.platform == "anthropic" and not getattr(e, "has_key", True):
+            warnings.append(f"{alias} (used by {', '.join(sorted(used_by))}) runs on the Claude API, but there is no key: set "
+                            f"ANTHROPIC_API_KEY or enter the key in the dashboard (Connections); fine after `ant auth login`, "
+                            f"otherwise give it a model you have")
     if problems:
         raise RuntimeError("models in kora.yaml that cannot be used:\n  " + "\n  ".join(problems))
     return warnings

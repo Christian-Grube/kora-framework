@@ -20,6 +20,10 @@ from pathlib import Path
 from typing import Any, Callable
 
 REGISTRY: dict[str, "Gateway"] = {}
+# While a system from the dashboard is checked it is built into its own dict, not into the registry: a system
+# that is only being looked at never answers a call.
+_BUILD: contextvars.ContextVar[dict | None] = contextvars.ContextVar("kora_gateway_build", default=None)
+SYSTEMS = None                # systems.Systems of this process, where gateways run here (local mode, gateway service)
 
 
 @dataclass
@@ -54,7 +58,9 @@ class Gateway:
     def __init__(self, name: str, description: str = ""):
         self.name, self.description = name, description
         self.commands: dict[str, Command] = {}
-        REGISTRY[name] = self
+        self.managed = False                # True: docked in the dashboard, kept in the database (systems.py)
+        target = _BUILD.get()
+        (REGISTRY if target is None else target)[name] = self
 
     def command(self, name: str, level: str = "read", description: str = "", params: dict | None = None):
         if level not in ("read", "draft", "act"):
@@ -192,7 +198,9 @@ def local_gateways() -> dict[str, dict]:
             target = None
         out[g.name] = {"kind": kind, "description": g.description, "target": target,
                        "secrets": {n: bool(os.environ.get(n)) for n in sorted(_secret_names(spec))},
-                       "commands": sorted(g.commands)}
+                       "commands": sorted(g.commands), "source": "dashboard" if getattr(g, "managed", False) else "files"}
+    if SYSTEMS is not None:                  # KORA's own secret store: what is set there, what can be entered there
+        SYSTEMS.describe(out)
     return out
 
 
@@ -241,6 +249,14 @@ class LocalBackend:
 
     def apply(self, full: str, payload: dict, approval: int, by: str, assertion: str | None = None) -> Any:
         return apply_local(full, payload, assertion)
+
+    def manage(self, op: str, **kw) -> dict:
+        """Dock, change, test or remove a system, or put a secret into the store (systems.py)."""
+        from . import systems
+        return systems.run(SYSTEMS, op, **kw)
+
+    def refresh(self) -> bool:
+        return bool(SYSTEMS is not None and SYSTEMS.refresh())
 
 
 class RemoteBackend:
@@ -295,6 +311,51 @@ class RemoteBackend:
         from .ticket import sign
         r = self.http.get("/v1/gateways", headers={"X-KORA-Ticket": sign({"kind": "catalog"}, self.secret, 60)})
         r.raise_for_status()
+        return r.json()
+
+    def refresh(self) -> bool:
+        """Ask the service again what can be called (a system may have been docked through another core instance).
+        True if the answer differs. When the service does not answer, what is known stays."""
+        from .ticket import sign
+        try:
+            r = self.http.get("/v1/catalog", headers={"X-KORA-Ticket": sign({"kind": "catalog"}, self.secret, 60)})
+            r.raise_for_status()
+            new = r.json()
+        except Exception:
+            return False
+        changed, self._catalog = new != self._catalog, new
+        return changed
+
+    def manage(self, op: str, by: str | None = None, name: str | None = None, text: str | None = None,
+               value: str | None = None, secret: str | None = None, expect: int | None = None) -> dict:
+        """The same as LocalBackend.manage, carried out by the gateway service. A specification and a secret travel
+        next to the ticket; the ticket carries their hashes, so nothing else can be attached to it. The secret is
+        not kept here: this process passes it on once."""
+        import httpx
+        from .systems import SystemsError
+        from .ticket import sign
+        claims = {"kind": "manage", "op": op, "by": by, "name": name, "secret": secret, "expect": expect,
+                  "jti": os.urandom(16).hex(),       # the service carries out a ticket that changes something once
+                  **({"text_sha256": assertion_hash(text)} if text is not None else {}),
+                  **({"value_sha256": assertion_hash(value)} if value is not None else {})}
+        body = {"ticket": sign(claims, self.secret, 60), **({"text": text} if text is not None else {}),
+                **({"value": value} if value is not None else {})}
+        try:
+            r = self.http.post("/v1/manage", json=body)
+        except httpx.TransportError as e:
+            raise GatewayUnavailable(f"gateway service not reachable ({type(e).__name__})") from e
+        if r.status_code >= 400:
+            try:
+                d = r.json().get("detail")
+            except ValueError:
+                d = None
+            if isinstance(d, dict):
+                raise SystemsError(str(d.get("message")), list(d.get("problems") or []), r.status_code)
+            if r.status_code == 404:
+                raise SystemsError("the gateway service is older than 1.13 and cannot dock systems; update it", status=409)
+            raise GatewayError(f"gateway service: {d or r.status_code}")
+        if op in ("save", "remove"):
+            self.refresh()
         return r.json()
 
     # The person's sign-in token travels next to the ticket, not inside it: the ticket carries only its hash,

@@ -126,6 +126,7 @@ class HttpSession(_Session):
         from .connectors import RestConnector                # reuse its auth (bearer, api_key, oauth2, basic)
         self.auth = RestConnector({**spec, "forward_user": None}, client)
         self.client = client or httpx.Client(timeout=self.timeout)
+        self.own_client = client is None
         self.session_id: str | None = None
         self.version = PROTOCOL
 
@@ -134,7 +135,8 @@ class HttpSession(_Session):
         return self.spec.get("url") or _env(self.spec.get("url_env"))
 
     def _headers(self) -> tuple[dict, Any]:
-        h, auth = self.auth._headers(None)
+        self.auth.guard(self.url)
+        h, auth = self.auth._headers(None, to=self.url)
         h["Accept"] = "application/json, text/event-stream"
         h["Content-Type"] = "application/json"
         h["MCP-Protocol-Version"] = self.version

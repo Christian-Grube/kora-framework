@@ -20,14 +20,14 @@
 
 <main class="doc">
 <section class="cover print-only">
-  <div class="cover-top"><span>KORA FRAMEWORK</span><span>KONZEPTPAPIER · VERSION 1.12.0</span></div>
+  <div class="cover-top"><span>KORA FRAMEWORK</span><span>KONZEPTPAPIER · VERSION 1.13.0</span></div>
   <div class="cover-title">
     <div class="cover-kicker">Knowledge-Orchestrated Runtime for Agents</div>
     <h1>KI&#8209;Agenten führen wie ein gut geführtes Unternehmen.</h1>
     <p>Ein offenes Framework, mit dem KI-Agenten in echten Organisationen produktiv arbeiten: ein Orchestrator, ein elastischer Pool von Workern, Skills mit eigenem Modell und eigenen Rechten und eine menschliche Freigabe.</p>
   </div>
   <img class="cover-img" src="../assets/hero.webp" alt="">
-  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>22. Dezember 2026</b><br>Version 1.12.0</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
+  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>22. Dezember 2026</b><br>Version 1.13.0</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
 </section>
 
 <section class="toc print-only">
@@ -47,7 +47,7 @@
   </div>
 </section>
 <header class="screen-only">
-<div class="eyebrow">Konzept · Version 1.12.0 · 22. Dezember 2026</div>
+<div class="eyebrow">Konzept · Version 1.13.0 · 22. Dezember 2026</div>
 <h1>KORA: Knowledge-Orchestrated Runtime for Agents</h1>
 <p class="lead">Ein offenes Framework für den Betrieb von KI-Agenten in echten Unternehmen. Autor: Christian Grube.</p>
 </header>
@@ -55,7 +55,7 @@
 <h2>1. Zusammenfassung</h2>
 <p>KORA ist eine Architektur, mit der KI-Agenten in einer Organisation produktiv arbeiten. Sie trennt das Gespräch von der Arbeit. Ein Orchestrator spricht mit den Menschen und zerlegt Anfragen in Jobs, ein elastischer Pool kurzlebiger Worker führt sie parallel aus. Jeder Worker wird für genau einen Skill gestartet, und dieser Skill legt fest, auf welchem Modell und mit welchem Rechteprofil er läuft. Die Rechte setzen ein eigener Gateway-Dienst und die Plattform durch, nicht eine Anweisung im Prompt. Eine gemeinsame, versionierte Knowledge Base gibt jedem Worker die Regeln, die er braucht. Nichts mit Wirkung nach außen passiert, wenn das Profil des Skills es nicht erlaubt, und Entwürfe warten auf eine menschliche Freigabe.</p>
 <p>KORA ist zuerst ein Muster und erst dann eine Implementierung. Die Bausteine sind bekannt: Queue, Worker-Pool, Zeitplanung, minimale Rechte, Gateways und Freigaben. Neu ist, dass sie in einem offenen, herstellerunabhängigen Rahmen zusammenarbeiten, den ein Unternehmen selbst betreiben kann. Das Muster läuft im täglichen Betrieb eines kleinen Onlinehändlers.</p>
-<p>Die Open-Source-Fassung 1.12.0 steht unter der Apache-Lizenz 2.0. Sie enthält den Orchestrator mit Ketten aus Schritten, die auf den Ergebnissen anderer aufbauen, Worker-Pool, Scheduler, Rollen aus dem Firmenverzeichnis, einen eigenen Gateway-Dienst, eine Freigabe-API, Admin-Werkzeuge, ein Dashboard, dessen Seiten den Rechten der Person folgen (Freigaben, Monitoring, Skill-Bibliothek, Verbindungen, Audit-Protokoll), eine Erkennung manipulierter Texte und eine erfundene Demo-Firma. Sie bindet MCP-Server und Agenten anderer Hersteller über A2A an, antwortet anderen Agenten selbst als A2A-Server und läuft mit mehreren Instanzen auf einer gemeinsamen PostgreSQL- oder SAP-HANA-Cloud-Datenbank. Standardmäßig speichert sie keine Fragen, Antworten oder Ergebnisse in der Datenbank oder in Logs (Abschnitt 9.9), und wo ein System es unterstützt, meldet sich das Gateway als die fragende Person an (Abschnitt 9.6). Die Container laufen im eigenen Rechenzentrum oder in jeder Cloud, die Container betreibt, etwa SAP BTP, Azure, AWS oder Google Cloud. Das Modell wird je Skill gewählt und kann von jedem Anbieter kommen: Claude über die Anthropic API, Amazon Bedrock, Google Cloud Vertex AI oder Microsoft Foundry, oder jedes Modell mit OpenAI-Schnittstelle (Chat Completions), etwa OpenAI, Azure OpenAI, Mistral, lokale Modelle oder ein KI-Gateway wie der SAP Generative AI Hub. Eine Firma nutzt also den Modellvertrag, den sie ohnehin hat. Der Orchestrator läuft nur auf einem Modell der Qualität strong. Läufe gegen echte Endpunkte dieser Anbieter und fertige Kubernetes-Manifeste sind noch offen (Abschnitt 11). Abschnitt 10 nennt offen, wo die Grenzen liegen.</p>
+<p>Die Open-Source-Fassung 1.13.0 steht unter der Apache-Lizenz 2.0. Sie enthält den Orchestrator mit Ketten aus Schritten, die auf den Ergebnissen anderer aufbauen, Worker-Pool, Scheduler, Rollen aus dem Firmenverzeichnis, einen eigenen Gateway-Dienst, eine Freigabe-API, Admin-Werkzeuge, ein Dashboard, dessen Seiten den Rechten der Person folgen (Freigaben, Monitoring, Skill-Bibliothek, Verbindungen, Audit-Protokoll), eine Erkennung manipulierter Texte und eine erfundene Demo-Firma. Sie bindet MCP-Server und Agenten anderer Hersteller über A2A an, antwortet anderen Agenten selbst als A2A-Server und läuft mit mehreren Instanzen auf einer gemeinsamen PostgreSQL- oder SAP-HANA-Cloud-Datenbank. Standardmäßig speichert sie keine Fragen, Antworten oder Ergebnisse in der Datenbank oder in Logs (Abschnitt 9.9), und wo ein System es unterstützt, meldet sich das Gateway als die fragende Person an (Abschnitt 9.6). Jeder Baustein kommt entweder vom Unternehmen oder von KORA selbst: Ohne Identity Provider führt KORA die Benutzer (Abschnitt 9.1), und ohne Vault und Deployment-Pipeline werden Systeme, ihre Zugangsdaten und die Modelle im Dashboard eingetragen (Abschnitt 9.6). Die Container laufen im eigenen Rechenzentrum oder in jeder Cloud, die Container betreibt, etwa SAP BTP, Azure, AWS oder Google Cloud. Das Modell wird je Skill gewählt und kann von jedem Anbieter kommen: Claude über die Anthropic API, Amazon Bedrock, Google Cloud Vertex AI oder Microsoft Foundry, oder jedes Modell mit OpenAI-Schnittstelle (Chat Completions), etwa OpenAI, Azure OpenAI, Mistral, lokale Modelle oder ein KI-Gateway wie der SAP Generative AI Hub. Eine Firma nutzt also den Modellvertrag, den sie ohnehin hat. Der Orchestrator läuft nur auf einem Modell der Qualität strong. Läufe gegen echte Endpunkte dieser Anbieter und fertige Kubernetes-Manifeste sind noch offen (Abschnitt 11). Abschnitt 10 nennt offen, wo die Grenzen liegen.</p>
 
 <h2>2. Das Problem</h2>
 <p>Die meisten Unternehmen beginnen mit einem Agenten, und er funktioniert. Dann baut das nächste Team einen eigenen, und das übernächste auch. Spätestens beim zehnten Agenten zeigen sich überall dieselben drei Probleme:</p>
@@ -139,7 +139,7 @@
   <li><b>Monitor:</b> Worker-Pool, Warteschlange und abgeschlossene Jobs mit Modell, Status und Tokens, ohne Namen und ohne Text.</li>
   <li><b>Live:</b> derselbe Status als Fluss. Anfragen, Jobs, Aufrufe und Entwürfe bewegen sich als Punkte zwischen Menschen, Orchestrator, Warteschlange, Worker-Pool, Gateways, Approval Gate und Systemen, daneben eine Liste dessen, was gerade geschehen ist. Jeder Punkt ist eine Änderung im Status, nichts ist simuliert. Die Seite braucht das Recht <code>monitor</code> und zeigt keine Namen und keinen Text.</li>
   <li><b>Schedule:</b> die Einträge des Schedulers mit nächstem und letztem Lauf; jetzt ausführen, pausieren.</li>
-  <li><b>Connections:</b> eine Karte je angebundenem System mit Aufrufen, Entwürfen, Fehlern und den Namen der Zugangsdaten, ob gesetzt oder fehlend (Werte erscheinen nie); wer hereinkommt; Jobs und Tokens je Modell; die laufenden Instanzen; und die Matrix Skill × System mit der höchsten Stufe, die jeder Skill nutzen darf. Dieselben Daten liefert <code>GET /v1/admin/connections</code>.</li>
+  <li><b>Connections:</b> eine Karte je angebundenem System mit Aufrufen, Entwürfen, Fehlern und den Namen der Zugangsdaten, ob gesetzt oder fehlend (Werte erscheinen nie); wer hereinkommt; Jobs und Tokens je Modell; die laufenden Instanzen; und die Matrix Skill × System mit der höchsten Stufe, die jeder Skill nutzen darf. Dieselben Daten liefert <code>GET /v1/admin/connections</code>. Mit dem Recht <code>connections: manage</code> dockt die Seite auch Systeme an, nimmt ihre Zugangsdaten entgegen und legt die Modelle fest (Abschnitt 9.6).</li>
   <li><b>Audit log:</b> wer was wann getan hat.</li>
 </ul>
 <p>Das Dashboard besteht aus HTML, CSS und JavaScript ohne Framework. Es lädt nichts von anderen Servern und wird mit einer Content Security Policy ausgeliefert, die kein eingebettetes Skript und keinen eingebetteten Stil zulässt.</p>
@@ -278,7 +278,8 @@ mapping:
   <tr><td><code>approver: true</code> oder <code>approver: [quotes]</code></td><td>Entwürfe entscheiden, von allen Skills oder nur von den genannten, und diese Entwürfe lesen</td></tr>
   <tr><td><code>monitor: true</code></td><td>die Last aller sehen: Pool, Warteschlange, abgeschlossene Jobs und Kennzahlen, ohne Namen und ohne Text</td></tr>
   <tr><td><code>skill_library: view</code>, <code>manage</code> oder <code>edit</code></td><td>jeden Skill lesen; zusätzlich pausieren und fortsetzen; zusätzlich vorschlagen, freigeben und ablehnen</td></tr>
-  <tr><td><code>admin: true</code></td><td>KORA steuern: Scheduler, Verbindungen, Audit-Protokoll, das Monitoring mit Namen. Für sich allein keine Geschäftsdaten</td></tr>
+  <tr><td><code>connections: manage</code></td><td>Systeme im Dashboard andocken, ihre Zugangsdaten in KORAs Geheimnisspeicher eintragen und die Modelle festlegen; eine Änderung braucht eine zweite Person mit dem Recht</td></tr>
+  <tr><td><code>admin: true</code></td><td>KORA steuern: Scheduler, Audit-Protokoll, das Monitoring mit Namen und die Seite Connections zum Lesen. Für sich allein keine Geschäftsdaten und keine Änderung an Verbindungen</td></tr>
 </table>
 <p>Ohne eines dieser Rechte sieht eine Person die eigene Arbeit: die eigenen Jobs und Anfragen, die Entwürfe aus den eigenen Anfragen und die Skills, die ihre Rollen enthalten.</p>
 
@@ -336,6 +337,8 @@ mapping:
   <tr><td>Agent eines anderen Herstellers (A2A)</td><td>als Gateway (<code>type: a2a</code>) aus seiner Agent Card; Antworten laufen durch den Guard, <code>draft</code>-Nachrichten gehen erst nach Freigabe hinaus</td><td>die Anmeldung beim fremden Agenten plus Zulassung durch KORA</td></tr>
 </table>
 <p>Geheimnisse liegen im Tresor der Plattform (zum Beispiel HashiCorp Vault, Azure Key Vault oder SAP BTP Credential Store) und werden nur in den Prozess des Gateways eingespielt. Ein Passwort zu wechseln heißt, einen Eintrag zu ändern, nicht zehn Agentenkonfigurationen.</p>
+<p><b>Ohne Vault und ohne Deployment-Pipeline.</b> Seit 1.13 geht dasselbe im Dashboard, durch eine Person, deren Rolle <code>connections: manage</code> enthält; Administratoren sehen die Seite, sie ändern sie nicht. Ein System wird mit demselben YAML angedockt wie eine Gateway-Datei: ein REST- oder OData-Dienst, ein MCP-Server über HTTP oder ein Agent eines anderen Herstellers. Seine Zugangsdaten kommen in KORAs eigenen Geheimnisspeicher: einmal eingetragen, mit AES-256-GCM verschlüsselt abgelegt, ersetzbar und löschbar, nie lesbar. Jedes Geheimnis ist an die Adresse gebunden, für die es eingetragen wurde, und diese Bindung ist Teil der Verschlüsselung. Ein Geheimnis geht deshalb nie an einen anderen Host, und zieht ein System auf eine andere Adresse um, werden seine Geheimnisse neu eingetragen. Client-ID und Client-Secret einer OAuth-Anmeldung sind an den Token-Endpunkt und an das System gebunden, sie besorgen also kein Token für ein umgezogenes System. Mit dem Gateway-Dienst liegen angedockte Systeme und ihre Geheimnisse in diesem Dienst; der Kern reicht ein neues Geheimnis einmal durch, mit einem Ticket, das der Dienst ein einziges Mal ausführt, und behält nichts. Die Modelle der KI-Engine werden auf demselben Weg festgelegt, der Schlüssel jedes Endpunkts liegt im Geheimnisspeicher, und ein Test je System und je Modell sagt, ob die Verbindung steht, ohne zu zeigen, was geantwortet wurde.</p>
+<p>Eine Webseite ist leichter zu erreichen als das Dateisystem eines Servers, deshalb ist enger gefasst, was sich dort andocken lässt, als was eine Datei sagen darf. Kein Python und kein Programm, das gestartet wird. Adressen stehen ausgeschrieben da und werden geprüft: https, einfaches http nur im eigenen Netz, nie der Metadatendienst einer Cloud-Plattform; bei jedem Aufruf wird der Name einmal aufgelöst, und die Verbindung geht genau an die angesehenen Adressen. Ein Befehl, der ändert oder löscht (PUT, PATCH, DELETE), ist nie ein lesender. Aus Umgebungsvariablen wird nichts gelesen, ein in eine Seite getippter Name kann also keine Variable des Servers irgendwohin schicken. Andocken, Ändern und Entfernen eines Systems und das Ändern der Modelle brauchen eine zweite Person (Vier-Augen-Prinzip); sie sieht den Text vorher und nachher und was sich ändert: Befehle, Stufen, die Adresse der Aufrufe und die Adresse der Anmeldung. Ein Befehl, den ein Skill nutzt, lässt sich nicht wegnehmen. Ein angedocktes System gewährt für sich nichts: Skills, Rollen und die Stufe jedes Befehls entscheiden wie bisher. Das Audit-Protokoll nennt jeden Schritt mit Person und Adressen, nie einen Wert. Der Schlüssel des Geheimnisspeichers gehört in die Sicherung der Datenbank; ohne ihn kann niemand die abgelegten Geheimnisse öffnen.</p>
 <p><b>Anmeldung als Person (Principal Propagation).</b> Mit einem technischen User sieht ein System nur KORA und verlässt sich auf die Prüfungen von KORA. Mit Principal Propagation sieht es die Person, die gefragt hat, und prüft zusätzlich deren eigene Rechte. Seit Version 1.7 legt ein YAML-Gateway das in seinem <code>auth</code>-Block fest; Skills und Rollen bleiben gleich.</p>
 <ul>
   <li><code>on_behalf_of</code> tauscht den Token der Person beim Identity Provider: <code>grant: jwt-bearer</code> für Microsoft Entra On-Behalf-Of sowie SAP XSUAA oder SAP Cloud Identity Services, <code>grant: token-exchange</code> für RFC 8693 (Keycloak, Okta und andere). Getauschte Tokens werden je Person zwischengespeichert, bis kurz vor ihrem Ablauf.</li>
@@ -494,7 +497,7 @@ mapping:
 </ul>
 
 <h2>11. Roadmap</h2>
-<p><b>Erledigt</b> (Versionen 1.0 bis 1.12.0):</p>
+<p><b>Erledigt</b> (Versionen 1.0 bis 1.13.0):</p>
 <ul>
   <li>Open-Source-Veröffentlichung mit einer erfundenen Demo-Firma (Shop, Lager, Buchhaltung, Postfach) und Live-Demo im Browser.</li>
   <li>REST-API mit OpenAPI-Beschreibung, MCP-Server und Kommandozeile.</li>
@@ -521,10 +524,10 @@ mapping:
   <li>1.10.0: ein Dashboard mit Rechten. Monitor und Connections-Seite wurden zu einem Dashboard; die Rechte <code>approver</code> (auch je Skill), <code>monitor</code> und <code>skill_library</code> entscheiden, wer Freigaben, Monitoring und Skill-Bibliothek sieht; Skills werden im Dashboard vorgeschlagen, von einer zweiten Person freigegeben, versioniert und pausiert. Wer freigibt, sieht die Last aller nur noch mit dem Recht <code>monitor</code>.</li>
   <li>1.11.0: Die Seite Live zeigt die Arbeit als Fluss, gespeist aus demselben Status wie der Monitor. Jeder Skill nennt die Plattform, auf der sein Modell läuft; so ist sichtbar, wenn ein Skill auf dem Modell eines Herstellers läuft und der nächste auf dem eines anderen. Im Dev-Modus zeigt die Personenauswahl die Rollen jedes Demo-Benutzers.</li>
   <li>1.12.0: KORAs eigene Benutzer für Unternehmen ohne Identity Provider (<code>auth.mode: local</code>): erster Administrator über einen einmaligen Einrichtungscode, die Seite Users für Administratoren, Passwörter als scrypt-Hash, Authenticator-App mit Wiederherstellungscodes, an den Host gebundenes Sitzungs-Cookie mit Token gegen gefälschte Anfragen, Pause nach Fehlversuchen, vorläufige Passwörter, persönliche Tokens für Werkzeuge und <code>kora user</code> auf der Kommandozeile.</li>
+  <li>1.13.0: Andocken im Dashboard für Unternehmen ohne Vault und Deployment-Pipeline: das Recht <code>connections: manage</code>, Systeme (REST und OData, MCP über HTTP, A2A) als YAML mit Prüfung und fünf Vorlagen, KORAs eigener Geheimnisspeicher (AES-256-GCM, an die Adresse gebunden, nur schreibbar), die Modelle der KI-Engine und ihre Schlüssel im Dashboard, ein Test je System und je Modell und eine Vier-Augen-Freigabe für Änderungen an Systemen und Modellen.</li>
 </ul>
 <p><b>Offen:</b></p>
 <ul>
-  <li>Systeme im Dashboard anbinden, mit einem eigenen Geheimnisspeicher von KORA für Unternehmen ohne Vault.</li>
   <li>Die Versionen der Skill-Bibliothek in ein Git-Repository spiegeln.</li>
   <li>Ein Lauf gegen eine echte SAP-HANA-Cloud-Instanz.</li>
   <li>A2A-Streaming und Push-Benachrichtigungen.</li>

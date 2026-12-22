@@ -8,8 +8,9 @@ from __future__ import annotations
 import difflib
 
 KORA = {"company", "engine", "models", "orchestrator_model", "pool", "auth", "dev_users", "users", "api_keys",
-        "scheduler_identity", "schedule", "gateway", "approvals", "guard", "database", "skill_library"}
+        "scheduler_identity", "schedule", "gateway", "approvals", "guard", "database", "skill_library", "connections"}
 SKILL_LIBRARY = {"four_eyes"}
+CONNECTIONS = {"four_eyes"}
 POOL = {"max_workers", "max_per_model", "max_planners", "worker_timeout"}
 AUTH = {"mode", "issuer", "audience", "jwks_url", "user_claim", "groups_claim",
         "mfa", "session_hours", "idle_minutes", "password_min", "allow_http"}      # the second line: mode local
@@ -23,7 +24,7 @@ APPROVALS = {"self_approval"}
 GUARD = {"mode", "classifier", "extra_patterns"}
 CLASSIFIER = {"model", "when"}
 ROLES_FILE = {"roles", "mapping"}
-ROLE = {"skills", "scope", "approver", "admin", "monitor", "skill_library", "description"}
+ROLE = {"skills", "scope", "approver", "admin", "monitor", "skill_library", "connections", "description"}
 LIBRARY = ("view", "manage", "edit")
 # name, description, license, compatibility, metadata and allowed-tools are the keys of the Agent Skills format
 SKILL = {"name", "description", "not_for", "model", "permission", "gateways", "knowledge", "precheck", "activity",
@@ -124,6 +125,9 @@ def kora_yaml(raw, name: str = "kora.yaml") -> dict:
     lib = known(f"{name}: skill_library", raw.get("skill_library"), SKILL_LIBRARY)
     if lib.get("four_eyes") is not None and not isinstance(lib["four_eyes"], bool):
         raise ValueError(f"{name}: skill_library.four_eyes must be true or false")
+    con = known(f"{name}: connections", raw.get("connections"), CONNECTIONS)
+    if con.get("four_eyes") is not None and not isinstance(con["four_eyes"], bool):
+        raise ValueError(f"{name}: connections.four_eyes must be true or false")
     guard = known(f"{name}: guard", raw.get("guard"), GUARD)
     if guard.get("mode", "warn") not in ("warn", "block", "off"):
         raise ValueError(f"{name}: guard.mode {guard.get('mode')!r} unknown; use warn, block or off")
@@ -161,6 +165,8 @@ def roles_yaml(raw, name: str = "roles.yaml") -> dict:
                 raise ValueError(f"{name}: role {r}: {k} must be true or false")
         if spec.get("skill_library") is not None and spec["skill_library"] not in LIBRARY:
             raise ValueError(f"{name}: role {r}: skill_library must be one of {', '.join(LIBRARY)}")
+        if spec.get("connections") is not None and spec["connections"] != "manage":
+            raise ValueError(f"{name}: role {r}: connections must be manage (dock systems, enter secrets, set the models)")
     for g, rs in items(f"{name}: mapping", raw.get("mapping")).items():
         if not isinstance(rs, list):
             raise ValueError(f"{name}: mapping {g}: must be a list of roles")

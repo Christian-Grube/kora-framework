@@ -129,6 +129,8 @@ class Kora:
         else:
             gateway.use(gateway.LocalBackend())
             gateway.load_gateways(cfg.gateways_dir)
+            from .systems import Systems            # systems docked in the dashboard, and KORA's own secret store
+            Systems(self.store).install()
         wrong = schema.problems(cfg, self.skills)
         for s in self.skills.values():
             for c in s.gateway_commands + ([s.precheck] if s.precheck else []):
@@ -139,21 +141,10 @@ class Kora:
                                  + schema._near(c, gateway.BACKEND.catalog()))
         if wrong:
             raise RuntimeError("the configuration does not fit together:\n  " + "\n  ".join(wrong))
-        self.engine = engine_mod.make(cfg)
-        clf = cfg.guard.get("classifier")
+        from .docking import Docking
+        self.docking = Docking(self)                # systems, secrets and models set in the dashboard (1.13)
         self.model_warnings: list[str] = []
-        if not isinstance(self.engine, engine_mod.OfflineEngine):
-            used: dict[str, set] = {cfg.orchestrator_model: {"orchestrator"}}
-            for s in self.skills.values():
-                used.setdefault(s.model, set()).add("skill " + s.name)
-            if clf:
-                used.setdefault(clf.get("model", "haiku"), set()).add("guard classifier")
-            self.model_warnings = engine_mod.check_models(cfg, self.engine, used)
-            for w in self.model_warnings:
-                log.warning("model: %s", w)
-        classify = (guard_mod.model_classifier(self.engine, clf.get("model", "haiku"))
-                    if clf and not isinstance(self.engine, engine_mod.OfflineEngine) else None)
-        guard_mod.use(guard_mod.Guard(cfg.guard, classify))
+        self.reload_engine()
         self.overlaps = lint.overlaps(self.skills)  # skills the orchestrator could confuse; shown by kora check
         from .library import Library
         self.library = Library(self)                # skills released in the dashboard, and what is paused
@@ -174,6 +165,53 @@ class Kora:
         self._planning = 0
         self._plan_wake = threading.Event()
         self.store.lease(f"instance:{self.instance}", self.instance, ttl=INSTANCE_TTL)
+
+    # ------------------------------------------------------------------ models
+    def models_in_use(self, cfg=None) -> dict[str, set]:
+        """Every model alias KORA will call, with who uses it."""
+        cfg = cfg or self.cfg
+        used: dict[str, set] = {cfg.orchestrator_model: {"orchestrator"}}
+        for s in self.skills.values():
+            used.setdefault(s.model, set()).add("skill " + s.name)
+        clf = cfg.guard.get("classifier")
+        if clf:
+            used.setdefault(clf.get("model", "haiku"), set()).add("guard classifier")
+        return used
+
+    def _build_engine(self):
+        eng = engine_mod.make(self.cfg)
+        warnings = [] if isinstance(eng, engine_mod.OfflineEngine) else engine_mod.check_models(self.cfg, eng, self.models_in_use())
+        return eng, warnings
+
+    def reload_engine(self) -> None:
+        """Build the engines from kora.yaml and what the dashboard laid over it (models, keys in the secret store).
+        Called at the start and whenever one of them changed. Settings from the dashboard that no longer fit never
+        stop KORA: kora.yaml alone applies then, and the dashboard says why."""
+        cfg, d = self.cfg, self.docking
+        d.broken = None
+        try:
+            d.overlay(cfg)
+            eng, warnings = self._build_engine()
+        except (RuntimeError, ValueError) as e:
+            if not cfg.managed_models and cfg.orchestrator_model == cfg.file_orchestrator:
+                raise                               # kora.yaml itself does not fit
+            d.broken = str(e)
+            log.error("the models set in the dashboard are not in force, kora.yaml applies: %s", e)
+            d.overlay(cfg, {"models": {}, "orchestrator_model": None})
+            eng, warnings = self._build_engine()
+        if warnings != self.model_warnings:
+            for w in warnings:
+                log.warning("model: %s", w)
+        self.engine, self.model_warnings = eng, warnings
+        clf = cfg.guard.get("classifier")
+        classify = (guard_mod.model_classifier(eng, clf.get("model", "haiku"))
+                    if clf and not isinstance(eng, engine_mod.OfflineEngine) else None)
+        guard_mod.use(guard_mod.Guard(cfg.guard, classify))
+        d._stamp = d.stamp()
+
+    def catalog_changed(self) -> None:
+        """A system was docked, changed or removed: skills from the library are checked against the commands again."""
+        self.library.refresh(force=True)
 
     # ------------------------------------------------------------------ knowledge
     def knowledge_index(self) -> str:
@@ -689,6 +727,7 @@ class Kora:
                 self._last_sweep = now
                 self.sweep_own()
                 self.library.refresh()               # skills released or paused on another instance
+                self.docking.refresh()               # systems docked or models changed on another instance
             # Every instance advances its clock, leader or not: a new leader does not repeat what the old one ran.
             for n, it in its.items():
                 while now >= self._next[n]:
@@ -887,6 +926,7 @@ class Kora:
             gateways.append({"name": name, "kind": info["kind"], "description": info.get("description", ""),
                              "target": info.get("target"), "secrets": info.get("secrets", {}), "health": health,
                              "pending": pending.get(name, 0), "commands": commands,
+                             **{k: info[k] for k in ("source", "secret_info", "version", "updated", "updated_by", "broken") if k in info},
                              **{k: s[k] for k in ("calls", "drafts", "errors", "denied", "guard", "applied", "rejected",
                                                   "last", "last_error", "hours", "error_hours")},
                              "skills": sorted(x for x in s["skills"] if x), "people": len(s["users"])})

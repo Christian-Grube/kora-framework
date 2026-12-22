@@ -74,12 +74,14 @@ class A2AClient:
         self.spec = spec
         self.auth = RestConnector({**spec, "forward_user": None}, client)
         self.client = client or httpx.Client(timeout=30)
+        self.own_client = client is None
         self.timeout = float(spec.get("timeout", 120))
         self.poll = float(spec.get("poll_seconds", 1.0))
         self._endpoint: str | None = spec.get("url")
 
-    def _h(self) -> tuple[dict, Any]:
-        h, auth = self.auth._headers(None)
+    def _h(self, to: str) -> tuple[dict, Any]:
+        self.auth.guard(to)
+        h, auth = self.auth._headers(None, to=to)
         h["Content-Type"] = "application/json"
         return h, auth
 
@@ -89,7 +91,7 @@ class A2AClient:
             card_url = self.spec.get("agent_card_url") or os.environ.get(self.spec.get("agent_card_url_env") or "")
             if not card_url:
                 raise KeyError(f"{self.spec['gateway']}: agent_card_url not configured")
-            h, auth = self._h()
+            h, auth = self._h(card_url)
             r = self.client.get(card_url, headers=h, auth=auth)
             if r.status_code >= 400:
                 raise A2AError(f"{self.spec['gateway']}: agent card answered {r.status_code}")
@@ -109,8 +111,9 @@ class A2AClient:
         return self._endpoint
 
     def rpc(self, method: str, params: dict) -> dict:
-        h, auth = self._h()
-        r = self.client.post(self.endpoint, json={"jsonrpc": "2.0", "id": uuid.uuid4().hex, "method": method,
+        to = self.endpoint
+        h, auth = self._h(to)
+        r = self.client.post(to, json={"jsonrpc": "2.0", "id": uuid.uuid4().hex, "method": method,
                                                   "params": params}, headers=h, auth=auth)
         if r.status_code >= 400:
             raise A2AError(f"{self.spec['gateway']}: {method} answered {r.status_code}: {r.text[:200]}")

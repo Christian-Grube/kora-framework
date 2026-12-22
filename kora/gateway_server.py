@@ -2,13 +2,15 @@
 
     KORA_HOME=/app/demo KORA_GATEWAY_SECRET=... kora gateway        # port KORA_GATEWAY_PORT, default 8710
 
-It loads the project's gateways (Python modules and YAML connectors) and answers four calls from the
+It loads the project's gateways (Python modules and YAML connectors) and answers these calls from the
 KORA core, each with a ticket signed by the core:
 
     GET  /v1/catalog   which commands exist (level, description, parameters)
     GET  /v1/gateways  kind and host of each gateway, whether its credentials are set (not their values)
     POST /v1/call      run one command for one job
     POST /v1/apply     carry out an approved draft
+    POST /v1/manage    dock, change, test or remove a system from the dashboard, and take a secret for the
+                       secret store (systems.py, secretstore.py). A secret comes in once and never goes out.
 
 The service trusts nothing but the ticket. It checks signature and expiry and enforces, independently of
 the core, that the command belongs to the job's skill and that the skill's permission profile allows its
@@ -47,6 +49,12 @@ class CallIn(BaseModel):
 class ApplyIn(BaseModel):
     ticket: str
     assertion: str | None = None        # the approver's sign-in
+
+
+class ManageIn(BaseModel):
+    ticket: str
+    text: str | None = None             # the specification of a system; the ticket names its hash
+    value: str | None = None            # a secret for the store; the ticket names its hash
 
 
 def _audit(out, **rec):
@@ -114,7 +122,26 @@ def create_gateway_app(home: Path | None = None, secret: bytes | None = None, au
         audit_to = open(path, "a", buffering=1) if path else sys.stdout
     gateway.REGISTRY.clear()
     gateway.load_gateways(home / "gateways")
-    catalog = gateway.local_catalog()
+    # approvals this service has carried out (a replayed or repeated ticket is refused), and, in the same database,
+    # the systems docked in the dashboard with their secrets
+    if applied_store is None:
+        applied_store = _applied_store(home)
+    from . import systems as systems_mod
+    from .store import Store
+    systems = systems_mod.Systems(applied_store).install() if isinstance(applied_store, Store) else None
+    if systems is None:
+        from . import connectors
+        connectors.SECRETS, gateway.SYSTEMS = None, None
+    cached = {"version": None, "catalog": {}}
+
+    def catalog_now() -> dict:
+        """What can be called right now: the gateways from files and the systems docked in the dashboard."""
+        if systems is not None:
+            systems.maybe_refresh()
+        v = systems.version if systems is not None else 0
+        if cached["version"] != v:
+            cached["catalog"], cached["version"] = gateway.local_catalog(), v
+        return cached["catalog"]
     app = FastAPI(title="KORA gateway service", version=VERSION, docs_url=None, redoc_url=None, openapi_url=None)
 
     def check(token: str, kind: str, need: dict | None = None) -> dict:
@@ -131,17 +158,45 @@ def create_gateway_app(home: Path | None = None, secret: bytes | None = None, au
 
     @app.get("/v1/health")
     def health():
-        return {"ok": True, "version": VERSION, "commands": len(catalog)}
+        return {"ok": True, "version": VERSION, "commands": len(catalog_now())}
 
     @app.get("/v1/catalog")
     def get_catalog(x_kora_ticket: str = Header(...)):
         check(x_kora_ticket, "catalog")
-        return catalog
+        return catalog_now()
 
     @app.get("/v1/gateways")
     def get_gateways(x_kora_ticket: str = Header(...)):
         check(x_kora_ticket, "catalog")
+        catalog_now()
         return gateway.local_gateways()      # kind, host, whether credentials are set; never their values
+
+    @app.post("/v1/manage")
+    def manage(body: ManageIn):
+        c = check(body.ticket, "manage", {"op": str})
+        rec = {"op": c.get("op"), "by": c.get("by"), "system": c.get("name"), "secret": c.get("secret")}
+        for sent, claim in ((body.text, "text_sha256"), (body.value, "value_sha256")):
+            want = c.get(claim)                 # what travels next to the ticket must be what the core signed for
+            if (sent is None) != (want is None) or (sent is not None and not hmac.compare_digest(str(want), gateway.assertion_hash(sent))):
+                _audit(audit_to, kind="gateway.denied", reason=f"{claim} does not belong to the ticket", **rec)
+                raise HTTPException(403, "the content does not belong to this ticket")
+        if c["op"] in ("save", "remove", "secret.set", "secret.drop") and systems is not None:
+            # a ticket that changes something is used once: sent again within its minute it would put an old
+            # secret or an old description back
+            if not isinstance(c.get("jti"), str) or not applied_store.once("manage:" + c["jti"]):
+                _audit(audit_to, kind="gateway.denied", reason="ticket already used", **rec)
+                raise HTTPException(409, {"message": "this ticket was already used", "problems": []})
+        try:
+            out = systems_mod.run(systems, c["op"], by=c.get("by"), name=c.get("name"), text=body.text, value=body.value,
+                                  secret=c.get("secret"), expect=c.get("expect") if isinstance(c.get("expect"), int) else None)
+        except systems_mod.SystemsError as e:
+            if c["op"] not in ("check", "get", "info"):
+                _audit(audit_to, kind="gateway.system.refused", reason=str(e), **rec)
+            raise HTTPException(e.status, {"message": str(e), "problems": e.problems})
+        if c["op"] in ("save", "remove", "secret.set", "secret.drop", "test"):
+            _audit(audit_to, kind="gateway.system." + c["op"], **{**rec, "system": rec["system"] or out.get("name")},
+                   version=out.get("version"), ok=out.get("ok"))
+        return out
 
     def draft_of(c: dict) -> tuple[str, float | None]:
         """Fingerprint and creation time of the draft a ticket names. A core before 1.9.5 sends the number only."""
@@ -164,7 +219,7 @@ def create_gateway_app(home: Path | None = None, secret: bytes | None = None, au
     def call(body: CallIn):
         c = check(body.ticket, "job", {"commands": list, "levels": list})
         rec = {"job": c.get("job"), "user": c.get("user"), "skill": c.get("skill"), "command": body.command}
-        spec = catalog.get(body.command)
+        spec = catalog_now().get(body.command)
         if spec is None:
             _audit(audit_to, kind="gateway.denied", reason="unknown command", **rec)
             raise HTTPException(404, f"unknown command {body.command}")
@@ -191,10 +246,6 @@ def create_gateway_app(home: Path | None = None, secret: bytes | None = None, au
         _audit(audit_to, kind="gateway.call", level=spec["level"], args=args, scope=c.get("scope"), **rec)
         return {"result": result}
 
-    # approvals this service has carried out: a replayed or repeated ticket is refused
-    if applied_store is None:
-        applied_store = _applied_store(home)
-
     @app.post("/v1/apply")
     def apply(body: ApplyIn):
         c = check(body.ticket, "apply", {"approval": int, "command": str})
@@ -202,7 +253,7 @@ def create_gateway_app(home: Path | None = None, secret: bytes | None = None, au
         if not isinstance(c.get("payload") or {}, dict):
             _audit(audit_to, kind="gateway.ticket_refused", reason="claim payload malformed", **rec)
             raise HTTPException(400, "ticket claim payload is malformed")
-        spec = catalog.get(c.get("command"))
+        spec = catalog_now().get(c.get("command"))
         if spec is None or spec["level"] != "draft":   # checked before the id is used up: a refusal leaves it free
             _audit(audit_to, kind="gateway.denied", reason="not a draft command", **rec)
             raise HTTPException(403, "only draft commands can be applied")

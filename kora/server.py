@@ -222,7 +222,7 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
                                  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
                                  "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
             r.headers.setdefault("Cache-Control", "no-store")
-        if request.url.path.startswith(("/auth/", "/v1/admin/users")):     # sessions, one-time passwords: never cached
+        if request.url.path.startswith(("/auth/", "/v1/admin/users", "/v1/admin/connections")):     # sessions, one-time passwords: never cached
             r.headers["Cache-Control"] = "no-store"
         return r
 
@@ -692,7 +692,8 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
     def role_cards() -> list[dict]:
         return [{"role": r, "description": (spec or {}).get("description") or "", "admin": bool((spec or {}).get("admin")),
                  "approver": bool((spec or {}).get("approver")), "monitor": bool((spec or {}).get("monitor")),
-                 "skill_library": (spec or {}).get("skill_library"), "skills": len((spec or {}).get("skills") or []),
+                 "skill_library": (spec or {}).get("skill_library"), "connections": (spec or {}).get("connections") == "manage",
+                 "skills": len((spec or {}).get("skills") or []),
                  "needs": sorted(k for k, val in ((spec or {}).get("scope") or {}).items() if val == "from-directory")}
                 for r, spec in kora.cfg.roles.items()]
 
@@ -791,8 +792,114 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
              summary="Everything KORA is connected to: entry points, gateways with health and numbers, rights matrix",
              description="Last 24 hours. Shows names of credentials and whether they are set, never their values; "
                          "of URLs only scheme and host.")
-    def v1_connections(me: Identity = Depends(admin)):
-        return kora.connections()
+    def v1_connections(me: Identity = Depends(ident)):
+        from .docking import TEMPLATES
+        if not (me.admin or me.connections):
+            raise HTTPException(403, "needs a role with admin: true or connections: manage")
+        d = kora.connections()
+        dock = kora.docking                         # what can be docked in the dashboard, and what waits for release
+        d["docking"] = {"can": me.connections and me.via is None, "four_eyes": dock.four_eyes(), **dock.info(),
+                        "changes": dock.changes(me), "setup": dock.setup(len(d.get("gateways") or [])),
+                        "templates": TEMPLATES if me.connections else []}
+        d["ai"] = dock.models_view()
+        return d
+
+    # ------------------------------------------------------------------ docking in the dashboard (1.13)
+    from .docking import DockingError
+
+    def docker(request: Request, me: Identity = Depends(ident)) -> Identity:
+        """Who may dock systems, enter secrets and set the models: a person with `connections: manage` who is
+        signed in as themselves. An API key or a personal token reads the page, it does not change it."""
+        if not me.connections:
+            raise HTTPException(403, "needs a role with connections: manage")
+        if me.via is not None or (kora.accounts is not None and getattr(request.state, "session", None) is None):
+            raise HTTPException(403, "changing connections needs a person signed in at the dashboard, not a key or token")
+        return me
+
+    def dock(fn, *a, **kw):
+        try:
+            return fn(*a, **kw)
+        except DockingError as e:
+            raise HTTPException(e.status, {"message": str(e), "problems": e.problems})
+
+    def name_of(text: str, what: str = "name") -> str:
+        if not isinstance(text, str) or not text or len(text) > 80 or any(c.isspace() or ord(c) < 32 or c in "/\\?#" for c in text):
+            raise HTTPException(422, f"{what} is not a valid name")
+        return text
+
+    @app.get("/v1/admin/connections/systems/{name}", operation_id="getSystem", tags=["admin"],
+             summary="The text of a system docked in the dashboard, to change it")
+    def v1_system(name: str, me: Identity = Depends(docker)):
+        return dock(kora.docking.system_text, name_of(name))
+
+    @app.post("/v1/admin/connections/systems/check", operation_id="checkSystem", tags=["admin"],
+              summary="Read the text of a system and say what it would dock; changes nothing")
+    def v1_system_check(body: dict = Body(...), me: Identity = Depends(docker)):
+        try:
+            return {"ok": True, **kora.docking.check_system(fields(body, "text")[0])}
+        except DockingError as e:
+            if e.status != 400:
+                raise HTTPException(e.status, {"message": str(e), "problems": e.problems})
+            return {"ok": False, "message": str(e), "problems": e.problems}
+
+    @app.post("/v1/admin/connections/systems", operation_id="dockSystem", tags=["admin"],
+              summary="Dock a system or change one; with four-eyes it waits for a second person")
+    def v1_system_save(body: dict = Body(...), me: Identity = Depends(docker)):
+        text, expect = fields(body, "text", "expect")
+        return dock(kora.docking.propose_system, me, text, expect if isinstance(expect, int) and not isinstance(expect, bool) else None)
+
+    @app.post("/v1/admin/connections/systems/{name}/{action}", operation_id="systemAction", tags=["admin"],
+              summary="test: try the connection; remove: take the system away")
+    def v1_system_action(name: str, action: str, me: Identity = Depends(docker)):
+        if action == "test":
+            return dock(kora.docking.test_system, me, name_of(name))
+        if action == "remove":
+            return dock(kora.docking.propose_removal, me, name_of(name))
+        raise HTTPException(404, "unknown action")
+
+    @app.post("/v1/admin/connections/systems/{name}/secrets/{secret}", operation_id="setSystemSecret", tags=["admin"],
+              summary="Put a credential of a system into KORA's secret store; it can be replaced, never read")
+    def v1_system_secret(name: str, secret: str, body: dict = Body(...), me: Identity = Depends(docker)):
+        return dock(kora.docking.set_secret, me, name_of(name), name_of(secret, "secret"), fields(body, "value")[0])
+
+    @app.post("/v1/admin/connections/systems/{name}/secrets/{secret}/remove", operation_id="removeSystemSecret", tags=["admin"],
+              summary="Remove a credential of a system from the secret store")
+    def v1_system_secret_remove(name: str, secret: str, me: Identity = Depends(docker)):
+        return dock(kora.docking.drop_secret, me, name_of(name), name_of(secret, "secret"))
+
+    @app.post("/v1/admin/connections/models", operation_id="setModels", tags=["admin"],
+              summary="Set the models of the AI engine and which one plans; with four-eyes it waits for a second person")
+    def v1_models(body: dict = Body(...), me: Identity = Depends(docker)):
+        return dock(kora.docking.propose_models, me, body)
+
+    @app.post("/v1/admin/connections/models/{model}/test", operation_id="testModel", tags=["admin"],
+              summary="One very small request to a model: does the endpoint answer with these credentials?")
+    def v1_model_test(model: str, me: Identity = Depends(docker)):
+        return dock(kora.docking.test_model, me, name_of(model, "model"))
+
+    @app.post("/v1/admin/connections/models/{model}/secrets/{kind}", operation_id="setModelSecret", tags=["admin"],
+              summary="Put the key of a model's endpoint into KORA's secret store; it can be replaced, never read")
+    def v1_model_secret(model: str, kind: str, body: dict = Body(...), me: Identity = Depends(docker)):
+        return dock(kora.docking.set_model_key, me, name_of(model, "model"), name_of(kind, "kind"), fields(body, "value")[0])
+
+    @app.post("/v1/admin/connections/models/{model}/secrets/{kind}/remove", operation_id="removeModelSecret", tags=["admin"],
+              summary="Remove the key of a model's endpoint from the secret store")
+    def v1_model_secret_remove(model: str, kind: str, me: Identity = Depends(docker)):
+        return dock(kora.docking.drop_model_key, me, name_of(model, "model"), name_of(kind, "kind"))
+
+    @app.get("/v1/admin/connections/changes", operation_id="listChanges", tags=["admin"],
+             summary="Changes to systems and models: the ones that wait for a second person, and the last ten decided")
+    def v1_changes(me: Identity = Depends(ident)):
+        if not (me.admin or me.connections):
+            raise HTTPException(403, "needs a role with admin: true or connections: manage")
+        return [{k: v for k, v in c.items() if k not in ("text", "before")} for c in kora.docking.changes(me)]
+
+    @app.post("/v1/admin/connections/changes/{change}/{decision}", operation_id="decideChange", tags=["admin"],
+              summary="approve (release), reject or withdraw a change that waits for a second person")
+    def v1_change(change: int, decision: str, me: Identity = Depends(docker)):
+        if not 1 <= change <= MAX_ID:
+            raise HTTPException(404, "no such change")
+        return dock(kora.docking.decide, me, change, decision)
 
     @app.get("/connections", include_in_schema=False)
     def connections_page():
@@ -853,6 +960,7 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
     def whoami(me: Identity = Depends(ident)):
         return {"user": me.user, "groups": me.groups, "roles": me.roles, "scope": me.scope, "approver": me.approver,
                 "approves": me.approves, "admin": me.admin, "monitor": me.monitor, "skill_library": me.library,
+                "connections": me.connections,
                 "via": me.via, "skills": sorted(kora.access.skills_for_roles(me.roles))}
 
     @app.post("/api/ask", include_in_schema=False)

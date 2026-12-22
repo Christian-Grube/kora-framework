@@ -83,11 +83,20 @@ TABLES: dict[str, list[tuple[str, str]]] = {
                      ("last_used", "real"), ("expires", "real")],
     "local_state": [("name", "key"), ("mark", "short"), ("expires", "real")],        # the one-time setup code, as a hash
     "local_devices": [("id", "key"), ("user", "short"), ("created", "real"), ("failed", "int0")],   # browsers that signed in before
+    # 1.13: KORA's own secret store, systems docked in the dashboard, settings changed there, changes waiting for release
+    "secrets": [("id", "key"), ("scope", "short"), ("name", "short"), ("sealed", "long"), ("origins", "long"),
+                ("created", "real"), ("updated", "real"), ("updated_by", "short")],
+    "systems": [("name", "key"), ("content", "long"), ("version", "int"), ("created", "real"), ("created_by", "short"),
+                ("updated", "real"), ("updated_by", "short")],
+    "settings": [("name", "key"), ("content", "long"), ("version", "int"), ("updated", "real"), ("updated_by", "short")],
+    "changes": [("id", "id"), ("kind", "short"), ("name", "short"), ("action", "short"), ("content", "long"),
+                ("summary", "long"), ("status", "short"), ("proposed_by", "short"), ("proposed", "real"),
+                ("decided_by", "short"), ("decided", "real")],
 }
 INDEXES = [("jobs_status", "jobs", "status"), ("jobs_turn", "jobs", "turn"), ("turns_status", "turns", "status"),
            ("messages_conversation", "messages", "conversation"), ("approvals_status", "approvals", "status"),
            ("local_tokens_hash", "local_tokens", "hash"), ("local_sessions_user", "local_sessions", "user")]
-LOCKS = ("claim", "accounts")
+LOCKS = ("claim", "accounts", "connections")
 APPLY_STALE = 900          # seconds after which a carry-out that never ended counts as interrupted
 PRIO = "CASE WHEN source='prompt' THEN 0 ELSE 1 END"   # prompt jobs before scheduled ones
 
@@ -894,6 +903,17 @@ class Store:
         if r["done"]:
             return "done"
         return "running" if time.time() - r["at"] < stale else "unknown"
+
+    def once(self, what: str, keep: float = 900.0) -> bool:
+        """True the first time `what` is seen, across all instances sharing this database. Remembered for `keep`
+        seconds, which is longer than any ticket lives."""
+        now = time.time()
+        self.changed("DELETE FROM gateway_drafts WHERE draft LIKE 'once:%' AND at < ?", (now - keep,))
+        try:
+            self.x("INSERT INTO gateway_drafts(draft,approval,at) VALUES(?,?,?)", ("once:" + what, 0, now))
+        except self.b.integrity_errors:
+            return False
+        return True
 
     def end_apply(self, draft: str, ok: bool):
         if ok:

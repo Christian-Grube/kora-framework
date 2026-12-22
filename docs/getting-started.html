@@ -134,6 +134,17 @@ forward_user: true
 commands:
   ask:  { level: read, description: Ask about trains, flights and hotels }
   book: { level: draft, summary: "Booking request: {text}" }</pre>
+<h3>No deployment pipeline and no vault? Dock systems in the dashboard</h3>
+<p>The files above are the way of a company that deploys from Git and keeps credentials in a vault. Without that, a person whose role says <code>connections: manage</code> does the same in the dashboard while KORA runs:</p>
+<ol>
+  <li>Give a role the right: <code>integrator: { connections: manage, skills: [] }</code> in <code>roles.yaml</code>, and give that role to two people (a change needs a second person; <code>connections: { four_eyes: false }</code> in <code>kora.yaml</code> for a single maintainer).</li>
+  <li>Open <b>Connections</b> and choose <b>Dock a system</b>. Start from one of five examples (REST with an API key, REST with OAuth 2.0, OData with user and password, MCP server, A2A agent) and write the address and the commands. The check on the right says what would be docked.</li>
+  <li>The second person sees the text before and after and what changes, and releases the proposal. The system appears as a card.</li>
+  <li>Open the card and enter each credential under <b>Credentials</b>. It is stored encrypted in KORA's secret store, used only for the address of this system, and can be replaced or removed but never read again.</li>
+  <li>Choose <b>Test connection</b>. It says which step worked and with which status the system answered.</li>
+  <li>Name the new commands in a skill, and the skill in a role. A docked system grants nothing by itself.</li>
+</ol>
+<p>The same page sets the models of the AI engine under <b>Change models</b> (Claude, OpenAI, Azure OpenAI, or any endpoint with the OpenAI chat format, also a local one) and takes the key of each endpoint. A fresh installation shows under <b>Getting started</b> what it still needs. What can be docked this way is narrower than a file: addresses are written out and use https (plain http only inside the own network), no program is started, and nothing is read from the environment of the server. Keep the key of the secret store with the backup of the database: <code>KORA_SECRET_KEY</code>, or the file <code>secret.key</code> next to a SQLite database; with the gateway service it lives in that service. <code>KORA_SYSTEMS_DASHBOARD=off</code> switches docking off.</p>
 
 <h2>4. Write your first skill</h2>
 <pre class="code">---
@@ -247,6 +258,7 @@ kora serve                       # on every instance</pre>
   <tr><td>Which model may a task use?</td><td><code>model</code> in the skill, ids in <code>kora.yaml</code></td></tr>
   <tr><td>Who may use a skill?</td><td>KORA roles in <code>roles.yaml</code>, mapped to directory groups</td></tr>
   <tr><td>Who sees approvals, monitoring and the skill library?</td><td><code>approver</code>, <code>monitor</code>, <code>skill_library</code> and <code>admin</code> in a role</td></tr>
+  <tr><td>Who may dock systems, enter credentials and set the models?</td><td><code>connections: manage</code> in a role; a change is released by a second person</td></tr>
   <tr><td>Who may change what a skill does?</td><td>in Git, or in the skill library: proposed by one person with <code>skill_library: edit</code>, released by another</td></tr>
   <tr><td>What may a skill change?</td><td><code>permission</code> in the skill and the level of each gateway command</td></tr>
   <tr><td>Which data does a person see?</td><td>the system itself where the gateway signs in as the person, otherwise <code>scope</code> in the role and the gateway filter</td></tr>

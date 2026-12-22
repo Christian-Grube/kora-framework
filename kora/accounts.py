@@ -211,26 +211,13 @@ class Accounts:
 
     # ------------------------------------------------------------------ the key for secrets at rest
     def _key(self) -> bytes:
-        k = os.environ.get("KORA_SECRET_KEY", "")
-        if k:
-            if len(k) < 32:
-                raise AccountError("KORA_SECRET_KEY must have at least 32 characters", 503)
-            return hashlib.sha256(k.encode()).digest()
-        if self.store.kind != "sqlite" or not isinstance(self.cfg.database, Path):
+        from .secretstore import SecretError, master_key
+        if not os.environ.get("KORA_SECRET_KEY") and not isinstance(self.cfg.database, Path):
             raise AccountError("set KORA_SECRET_KEY (32 characters or more, the same on every instance) to use authenticator apps", 503)
-        path = self.cfg.database.parent / "secret.key"      # one installation, one file: next to the database, for KORA's user only
-        if not path.exists():
-            try:
-                fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-                with os.fdopen(fd, "wb") as f:
-                    f.write(os.urandom(32))
-                log.warning("created %s to encrypt authenticator secrets; keep it with the database, or set KORA_SECRET_KEY", path.name)
-            except FileExistsError:
-                pass
-        key = path.read_bytes()
-        if len(key) != 32:
-            raise AccountError("the key file next to the database is damaged; set KORA_SECRET_KEY", 503)
-        return key
+        try:
+            return master_key(self.store)
+        except SecretError as e:
+            raise AccountError(str(e) + " to use authenticator apps" if "set KORA_SECRET_KEY" in str(e) else str(e), e.status) from None
 
     def _seal(self, name: str, secret: bytes) -> str:
         from cryptography.hazmat.primitives.ciphers.aead import AESGCM

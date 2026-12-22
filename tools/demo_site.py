@@ -149,6 +149,13 @@ def seed(c: Client) -> None:
              .replace("Point out anything below its minimum.", "Point out anything below its minimum and draft a purchase order for it."))
     print("  propose", c.call("POST", "/v1/library/proposals", "lee",
                               {"name": "stock-keeper", "content": wider, "note": "Let the stock keeper draft the reorder itself."})[0])
+    # a system docked in the dashboard (robin proposes, lee releases), and one that still waits for a second person
+    templates = {t["id"]: t["text"] for t in ((c.get("robin", "/v1/admin/connections") or {}).get("docking") or {}).get("templates") or []}
+    for by, release, template in (("robin", "lee", "rest-key"), ("lee", None, "mcp")):
+        status, made = c.call("POST", "/v1/admin/connections/systems", by, {"text": templates.get(template, "")})
+        print("  dock", template, status, (made or {}).get("status"))
+        if release and made and made.get("change"):
+            print("  release", c.call("POST", f"/v1/admin/connections/changes/{made['change']}/approve", release)[0])
 
 
 QUOTE = "make a quote for Bayside High"
@@ -216,11 +223,17 @@ def record(url: str, seconds: int) -> None:
     for u in PEOPLE:
         mine = still[u] = {"/api/whoami": c.get(u, "/api/whoami")}
         paths = ["/v1/approvals?status=pending&limit=200", "/v1/approvals?status=all&limit=200", "/v1/library/skills", "/v1/library/proposals",
-                 "/v1/admin/schedule", "/v1/admin/connections", "/v1/admin/audit?limit=200", "/v1/admin/users"]
+                 "/v1/admin/schedule", "/v1/admin/connections", "/v1/admin/connections/changes", "/v1/admin/audit?limit=200",
+                 "/v1/admin/users"]
         for path in paths:
             data = c.get(u, path)
             if data is not None:
                 mine[path] = data
+        for g in (mine.get("/v1/admin/connections") or {}).get("gateways") or []:
+            if g.get("source") == "dashboard":                       # its text, for the people who may change it
+                one = c.get(u, "/v1/admin/connections/systems/" + urllib.parse.quote(g["name"]))
+                if one is not None:
+                    mine["/v1/admin/connections/systems/" + g["name"]] = one
         for s in mine.get("/v1/library/skills") or []:
             one = c.get(u, "/v1/library/skills/" + urllib.parse.quote(s["name"]))
             if one is not None:

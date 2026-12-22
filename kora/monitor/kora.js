@@ -4,6 +4,7 @@
 (() => {
 'use strict';
 const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const S = {user: null, devUsers: [], me: null, status: null, route: '', timer: null, hist: [], asking: false, tab: {}, filter: {}, auth: {mode: 'dev'}, csrf: null};
 
@@ -113,6 +114,7 @@ function ask2(title, text, okLabel, opts = {}) {
 const can = {
   monitor: () => S.me && S.me.monitor,
   admin: () => S.me && S.me.admin,
+  connections: () => S.me && (S.me.admin || S.me.connections),
   library: need => S.me && S.me.skill_library && ['view', 'manage', 'edit'].indexOf(S.me.skill_library) >= ['view', 'manage', 'edit'].indexOf(need),
   decide: skill => S.me && S.me.approver && (!S.me.approves || S.me.approves.includes(skill)),
 };
@@ -121,11 +123,11 @@ const NAV = [
   {id: 'overview', label: 'Overview', icon: 'home', show: () => true},
   {id: 'approvals', label: 'Approvals', icon: 'check', show: () => true, count: () => S.status ? S.status.approvals.filter(a => !a.hidden).length : 0, hot: true},
   {id: 'skills', label: 'Skills', icon: 'book', show: () => true, count: () => S.proposals || 0, hot: true},
-  {group: 'Operations', show: () => can.monitor() || can.admin()},
+  {group: 'Operations', show: () => can.monitor() || can.connections()},
   {id: 'monitor', label: 'Monitor', icon: 'pulse', show: can.monitor},
   {id: 'live', label: 'Live', icon: 'live', show: can.monitor},
   {id: 'schedule', label: 'Schedule', icon: 'clock', show: can.admin},
-  {id: 'connections', label: 'Connections', icon: 'link', show: can.admin},
+  {id: 'connections', label: 'Connections', icon: 'link', show: can.connections, count: () => S.changes || 0, hot: true},
   {id: 'audit', label: 'Audit log', icon: 'list', show: can.admin},
   {id: 'users', label: 'Users', icon: 'users', show: can.admin},
 ];
@@ -136,7 +138,7 @@ function nav() {
   const me = S.me;
   if (!me) return;
   const rights = [me.admin && 'admin', me.approver && (me.approves ? 'approver for ' + me.approves.join(', ') : 'approver'),
-    me.monitor && !me.admin && 'monitor', me.skill_library && 'skill library: ' + me.skill_library].filter(Boolean);
+    me.monitor && !me.admin && 'monitor', me.skill_library && 'skill library: ' + me.skill_library, me.connections && 'connections'].filter(Boolean);
   $('#foot').innerHTML = `<b>${esc(me.user)}</b><br>${esc(me.roles.join(', ') || 'no roles')}` + (rights.length ? `<br>${esc(rights.join(' · '))}` : '') +
     (me.scope && Object.keys(me.scope).length ? `<br>scope: ${esc(Object.entries(me.scope).map(([k, v]) => k + ' ' + v).join(', '))}` : '');
   const own = S.auth.mode === 'local';             // then the name opens the own account: password, authenticator, tokens, sign out
@@ -724,40 +726,300 @@ V.schedule = {
   },
 };
 
-// ---- connections (admin)
+// ---- connections (admin, or the right connections: manage)
+const KEY_NAMES = {key: 'API key', client_id: 'Client ID', client_secret: 'Client secret'};
+const keyBadge = k => !k || !k.needed ? '<span class="badge">no key needed</span>' : k.from === 'environment' ? '<span class="badge ok dot">from the environment</span>'
+  : k.from === 'store' ? '<span class="badge ok dot">in the secret store</span>' : '<span class="badge warn dot">key missing</span>';
+const secretBadge = i => i.from === 'environment' ? '<span class="badge ok dot">from the environment</span>' : i.from === 'store' ? '<span class="badge ok dot">in the secret store</span>'
+  : i.stale ? '<span class="badge warn dot">entered for another address</span>' : '<span class="badge warn dot">missing</span>';
+const sentTo = list => (list || []).map(o => `<span class="chip">${esc(o)}</span>`).join('') || '<span class="faint">–</span>';
+const CHANGE = {save: 'Dock or change', remove: 'Remove'};
+function changeTitle(c) {
+  if (c.kind === 'models') return 'Change the models of the AI engine';
+  return (c.action === 'remove' ? 'Remove the system ' : c.summary && c.summary.exists ? 'Change the system ' : 'Dock the system ') + c.name;
+}
 V.connections = {
   async enter() {
-    $('#view').innerHTML = head('Connections', 'Who comes in, which systems KORA reaches and what each skill may do there. Names of credentials and whether they are set, never their values.') + '<div id="conn"><p class="muted">Loading …</p></div>';
+    $('#view').innerHTML = head('Connections', 'Who comes in, which systems KORA reaches, which models answer and what each skill may do there. Names of credentials and whether they are set, never their values.') + '<div id="conn"><p class="muted">Loading …</p></div>';
     await this.load();
   },
   async load() {
     const d = await get('/v1/admin/connections');
     if (!d || !$('#conn')) return;
     S.conn = d;
-    const t = d.today, gws = d.gateways || [];
+    const t = d.today, gws = d.gateways || [], k = d.docking || {}, ai = d.ai || {models: []};
     const tiles = [['Gateway calls, 24 h', t.calls], ['Drafts created', t.drafts], ['Drafts waiting', t.pending, t.pending ? 'warn' : ''], ['Errors', t.errors, t.errors ? 'bad' : ''], ['Denied by a gateway', t.denied, t.denied ? 'warn' : ''], ['Guard findings', t.guard, t.guard ? 'warn' : ''], ['Tokens', t.tokens]];
     const cols = gws.map(g => g.name);
-    $('#conn').innerHTML = (d.backend_error ? note('bad', 'The gateway service is not reachable: ' + esc(d.backend_error)) : '') +
-      `<div class="tiles">${tiles.map(([l, v, c]) => `<div class="tile ${c || ''}"><small>${l}</small><b>${num(v)}</b></div>`).join('')}</div>
-      <div class="head section"><div><h2 class="h2">Systems</h2><p>Each system is reached through a gateway. ${d.backend === 'remote' ? 'The gateways run in their own service; this process holds no system credential.' : 'The gateways run in this process (local mode).'}</p></div></div>
-      <div class="grid gauto">${gws.map(g => `<div class="card gw" data-act="gw" data-name="${esc(g.name)}"><h3><span class="health ${g.health === 'error' ? 'error' : g.health === 'config' ? 'config' : g.calls ? 'ok' : ''}"></span>${esc(g.name)}<span class="sp"></span></h3><p>${esc(g.description || g.kind)}</p>${spark(g)}<div class="nums"><span><b>${num(g.calls)}</b> calls</span><span><b>${num(g.errors)}</b> errors</span><span><b>${num(g.pending)}</b> waiting</span><span class="chip">${esc(g.kind)}</span></div></div>`).join('')}</div>
+    const waiting = (k.changes || []).filter(c => c.status === 'pending' || c.status === 'releasing');
+    const usage = Object.fromEntries((d.models || []).map(m => [m.model, m]));
+    S.changes = waiting.filter(c => c.may_release).length; nav();
+    const dockBtn = k.can && k.enabled ? `<button class="btn primary" data-act="sys-new">${icon('plus')}Dock a system</button>` : '';
+    const dockNote = k.can && !k.enabled ? note('', esc(k.why || 'Systems cannot be docked here.')) : k.can && k.secrets === false ? note('warn', esc(k.why || 'The secret store has no key.')) : '';
+    const rows = (ai.models || []).map(m => {
+      const u = usage[m.model] || {}, key = m.key || {}, mark = m.model === ai.orchestrator_model ? '<span class="badge violet">orchestrator</span>' : '';
+      const act = (k.can && key.needed && key.enterable ? `<button class="btn small" data-act="ai-key" data-model="${esc(m.model)}">Key</button>` : '') + (k.can ? `<button class="btn small" data-act="ai-test" data-model="${esc(m.model)}">Test</button>` : '');
+      return `<tr><td><b class="mono">${esc(m.model)}</b> ${mark}<small>${m.used_by && m.used_by.length ? esc(m.used_by.join(', ')) : 'not in use'}</small></td>
+        <td>${esc(m.platform || '–')}<small class="mono">${esc(m.model_id || '')}${m.endpoint ? ' · ' + esc(m.endpoint) : ''}</small></td><td>${esc(m.quality || '–')}</td>
+        <td><span class="chip">${esc(m.source)}</span></td><td>${keyBadge(key)}</td><td class="num">${num(u.jobs)}<small>${num(u.tokens)} tokens</small></td><td class="nw"><div class="row end">${act}</div></td></tr>`;
+    }).join('');
+    $('#conn').innerHTML = (d.backend_error ? note('bad', 'The gateway service is not reachable: ' + esc(d.backend_error)) : '') + this.setup(d) +
+      `<div class="tiles">${tiles.map(([l, v, c]) => `<div class="tile ${c || ''}"><small>${l}</small><b>${num(v)}</b></div>`).join('')}</div>` +
+      (waiting.length ? `<section class="card section"><header><h2>Waiting for a second person</h2><div class="sp"></div><small>${k.four_eyes ? 'Nobody releases their own change' : 'Four-eyes is switched off'}</small></header><div class="body flush list">${waiting.map(c => `<div data-act="chg" data-id="${num(c.id)}" class="click"><span class="r">${c.may_release ? '<span class="badge warn dot">yours to decide</span>' : c.mine ? '<span class="badge">your proposal</span>' : ''}</span><b>${esc(changeTitle(c))}</b><small>proposed by ${esc(c.proposed_by)} ${ago(c.proposed)}</small></div>`).join('')}</div></section>` : '') +
+      `<div class="head section"><div><h2 class="h2">Systems</h2><p>Each system is reached through a gateway. ${d.backend === 'remote' ? 'The gateways run in their own service; this process holds no system credential.' : 'The gateways run in this process (local mode).'}</p></div><div class="sp"></div>${dockBtn}</div>${dockNote}
+      <div class="grid gauto">${gws.map(g => `<div class="card gw" data-act="gw" data-name="${esc(g.name)}"><h3><span class="health ${g.broken || g.health === 'error' ? 'error' : g.health === 'config' ? 'config' : g.calls ? 'ok' : ''}"></span>${esc(g.name)}<span class="sp"></span>${g.source === 'dashboard' ? '<span class="badge info">docked here</span>' : ''}</h3><p>${esc(g.broken ? 'Not in force: ' + g.broken : g.description || g.kind)}</p>${spark(g)}<div class="nums"><span><b>${num(g.calls)}</b> calls</span><span><b>${num(g.errors)}</b> errors</span><span><b>${num(g.pending)}</b> waiting</span><span class="chip">${esc(g.kind)}</span></div></div>`).join('') || empty('No system yet', k.can ? 'Dock the first one with the button above.' : 'Systems come from the gateways folder, or from someone with the right connections: manage.')}</div>
+      <section class="card section"><header><h2>AI engine</h2>${ai.offline ? '<span class="badge warn">offline: no model is called</span>' : ''}<div class="sp"></div><small>${ai.version ? 'changed here ' + ago(ai.updated) + ' by ' + esc(ai.updated_by || '–') : 'as in the configuration file'}</small>${k.can ? '<button class="btn small" data-act="ai-edit">Change models</button>' : ''}</header>
+        <div class="body flush">${ai.broken ? note('bad', 'The models set here are not in force, the configuration file applies: ' + esc(ai.broken)) : ''}${(ai.warnings || []).map(w => note('warn', esc(w))).join('')}
+        <div class="scroll"><table><thead><tr><th>Model</th><th>Runs on</th><th>Quality</th><th>From</th><th>Key</th><th class="num">Jobs, 24 h</th><th></th></tr></thead><tbody>${rows}</tbody></table></div><div id="ai-test"></div></div></section>
       <div class="grid g2 section"><section class="card"><header><h2>Who comes in</h2><div class="sp"></div><small>last 24 hours</small></header><div class="body flush list">${(d.inbound || []).map(i => `<div><span class="r">${num(i.requests)} request(s)</span><b>${esc(i.name)}</b><small>${i.people ? i.people + ' people · ' : ''}last ${ago(i.last)}</small></div>`).join('') || empty('No requests in the last 24 hours', '')}</div></section>
-      <section class="card"><header><h2>Models and instances</h2></header><div class="body"><dl class="kv"><dt>Engine</dt><dd>${esc(d.engine)}</dd><dt>Database</dt><dd>${esc(d.instances.store)}</dd><dt>Instances</dt><dd>${(d.instances.live || []).map(x => `<span class="chip">${esc(x)}${x === d.instances.this ? ' (this)' : ''}</span>`).join('')}</dd><dt>Scheduler runs on</dt><dd>${esc(d.instances.scheduler || '–')}</dd>
-        ${(d.models || []).map(m => `<dt>${esc(m.model)}</dt><dd>${num(m.jobs)} job(s), ${num(m.tokens)} tokens<small>${esc(m.platform || '')}${m.model_id ? ' · ' + esc(m.model_id) : ''}</small></dd>`).join('')}</dl></div></section></div>
+      <section class="card"><header><h2>Instances</h2></header><div class="body"><dl class="kv"><dt>Engine</dt><dd>${esc(d.engine)}</dd><dt>Database</dt><dd>${esc(d.instances.store)}</dd><dt>Instances</dt><dd>${(d.instances.live || []).map(x => `<span class="chip">${esc(x)}${x === d.instances.this ? ' (this)' : ''}</span>`).join('')}</dd><dt>Scheduler runs on</dt><dd>${esc(d.instances.scheduler || '–')}</dd></dl></div></section></div>
       <section class="card section"><header><h2>What each skill may do where</h2><div class="sp"></div><small><span class="lv read">R</span> read <span class="lv draft">D</span> draft, needs approval <span class="lv act">A</span> act <span class="lv no">R</span> listed, but above the skill's permission</small></header>
         <div class="body flush scroll"><table class="matrix"><thead><tr><th>Skill</th>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${(d.skills || []).map(s => `<tr><td><b>${esc(s.name)}</b></td>${cols.map(c => `<td>${(s.rights || []).filter(r => r.command.split('.')[0] === c).map(r => `<span class="lv ${r.allowed ? esc(r.level) : 'no'}" title="${esc(r.command)}: ${esc(r.level)}${r.allowed ? '' : ' (not allowed by the permission of the skill)'}">${esc((r.level || '?')[0].toUpperCase())}</span>`).join('') || '<span class="faint">·</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`;
   },
+  /* What a fresh installation still needs, for the people who can do something about it. */
+  setup(d) {
+    const k = d.docking || {}, st = k.setup;
+    if (!k.can || !st || (st.engine.done && st.systems.done)) return '';
+    const e = st.engine, s = st.systems;
+    const eText = e.offline ? 'KORA runs offline and calls no model. Start it without the offline switch to use a model.' : e.done ? 'The model that plans has what it needs.' : 'The model that plans has no key yet. Enter it here; it is stored encrypted and never shown again.';
+    const eBtn = !e.done && !e.offline ? `<button class="btn primary small" data-act="ai-key" data-model="${esc(e.model)}">Enter the key</button>` : '';
+    const sBtn = !s.done && k.enabled ? '<button class="btn primary small" data-act="sys-new">Dock a system</button>' : '';
+    return `<section class="card setup"><header><h2>Getting started</h2><div class="sp"></div><small>what this installation still needs</small></header><div class="body"><ol class="steps">
+      <li class="done"><i>${icon('check')}</i><div><b>Administrator</b><small>You are signed in and may manage connections.</small></div></li>
+      <li class="${e.done ? 'done' : ''}"><i>${e.done ? icon('check') : '2'}</i><div><b>AI engine</b><small>${eText}</small>${eBtn}</div></li>
+      <li class="${s.done ? 'done' : ''}"><i>${s.done ? icon('check') : '3'}</i><div><b>First system</b><small>${s.done ? num(s.count) + ' system(s) are connected.' : 'Dock a REST or OData service, an MCP server or an agent. Skills can only use what is docked.'}</small>${sBtn}</div></li></ol></div></section>`;
+  },
+  creds(rows) {
+    return rows.map(r => `<div class="row cred"><div><b class="mono">${esc(r.label)}</b> ${r.badge}<small class="muted">${r.set ? 'entered ' + ago(r.updated) + ' by ' + esc(r.by || '–') + ' · ' : ''}used only for ${sentTo(r.origins)}</small></div><div class="sp"></div>${r.can ? `<button class="btn small" data-act="secret" data-owner="${esc(r.owner)}" data-name="${esc(r.name)}" data-of="${esc(r.of)}">${r.set ? 'Replace' : 'Enter'}</button>` : ''}${r.can && r.set ? `<button class="btn small danger" data-act="secret-drop" data-owner="${esc(r.owner)}" data-name="${esc(r.name)}" data-of="${esc(r.of)}">Remove</button>` : ''}</div>`).join('');
+  },
   open(name) {
-    const g = ((S.conn || {}).gateways || []).find(x => x.name === name);
+    const d = S.conn || {}, k = d.docking || {}, g = (d.gateways || []).find(x => x.name === name);
     if (!g) return;
-    const sec = Object.entries(g.secrets || {});
-    dialog(dlgHead(`<span class="skill-ic big">${icon('link')}</span>`, esc(g.name), esc(g.description || ''), `<span class="badge ${g.health === 'error' ? 'bad' : g.health === 'config' ? 'warn' : 'ok'} dot">${esc(g.health)}</span>`) +
+    S.gw = name;
+    const info = g.secret_info || {}, names = Object.keys(info).length ? Object.keys(info) : Object.keys(g.secrets || {});
+    const creds = this.creds(names.map(n => { const i = info[n] || {from: g.secrets[n] ? 'environment' : null}; return {label: n, name: n, owner: g.name, of: 'system', badge: secretBadge(i), set: !!i.updated, updated: i.updated, by: i.updated_by, origins: i.origins, can: k.can && i.enterable && i.from !== 'environment'}; }));
+    const here = g.source === 'dashboard', testable = k.can && ['rest', 'mcp', 'a2a'].includes(g.kind);
+    dialog(dlgHead(`<span class="skill-ic big">${icon('link')}</span>`, esc(g.name), esc(g.description || ''), `<span class="badge ${g.broken || g.health === 'error' ? 'bad' : g.health === 'config' ? 'warn' : 'ok'} dot">${g.broken ? 'not in force' : esc(g.health)}</span>`) +
       `<div class="content"><div class="tiles"><div class="tile"><small>Calls, 24 h</small><b>${num(g.calls)}</b></div><div class="tile ${g.errors ? 'bad' : ''}"><small>Errors</small><b>${num(g.errors)}</b></div><div class="tile"><small>Drafts</small><b>${num(g.drafts)}</b><em>${num(g.applied)} carried out</em></div><div class="tile ${g.denied ? 'warn' : ''}"><small>Denied</small><b>${num(g.denied)}</b></div></div>
-        ${g.last_error ? note('bad', `Last error ${ago(g.last_error.ts)} in ${esc(g.last_error.command || '')}: ${esc(g.last_error.text || '')}`) : ''}
+        ${g.broken ? note('bad', 'This system is stored but not in force: ' + esc(g.broken)) : ''}${g.last_error ? note('bad', `Last error ${ago(g.last_error.ts)} in ${esc(g.last_error.command || '')}: ${esc(g.last_error.text || '')}`) : ''}
         <dl class="kv"><dt>Kind</dt><dd>${esc(g.kind)}</dd>${g.target ? `<dt>Target</dt><dd class="mono">${esc(g.target)}</dd>` : ''}
-          ${sec.length ? `<dt>Credentials</dt><dd>${sec.map(([k, v]) => `<span class="badge ${v ? 'ok' : 'warn'} dot">${esc(k)} ${v ? 'set' : 'missing'}</span> `).join('')}</dd>` : ''}<dt>Used by</dt><dd>${num(g.people)} people, skills: ${esc((g.skills || []).join(', ') || '–')}</dd></dl>
-        <h4>Commands</h4><table><thead><tr><th>Command</th><th>Level</th><th class="num">Calls</th><th>Skills</th></tr></thead><tbody>${(g.commands || []).map(c => `<tr><td><span class="mono">${esc(c.name)}</span><small>${esc(c.description || '')}</small></td><td>${level(c.level)}</td><td class="num">${num(c.calls)}</td><td>${(c.skills || []).map(s => `<span class="chip">${esc(s.skill)}${s.allowed ? '' : ' (not allowed)'}</span>`).join('') || '<span class="muted">no skill</span>'}</td></tr>`).join('')}</tbody></table>
-      </div><footer><div class="sp"></div><button class="btn" data-act="close">Close</button></footer>`, 'wide');
+          <dt>Comes from</dt><dd>${here ? 'docked in the dashboard' : 'the gateways folder of the installation'}${here && g.updated ? `<small>version ${num(g.version)}, ${ago(g.updated)} by ${esc(g.updated_by || '–')}</small>` : ''}</dd>
+          <dt>Used by</dt><dd>${num(g.people)} people, skills: ${esc((g.skills || []).join(', ') || '–')}</dd></dl>
+        ${names.length ? `<h4>Credentials</h4><div class="creds">${creds}</div>` : ''}<div id="gw-test"></div>
+        <h4>Commands</h4><table><thead><tr><th>Command</th><th>Level</th><th class="num">Calls</th><th>Skills</th></tr></thead><tbody>${(g.commands || []).map(c => `<tr><td><span class="mono">${esc(c.name)}</span><small>${esc(c.description || '')}</small></td><td>${level(c.level)}</td><td class="num">${num(c.calls)}</td><td>${(c.skills || []).map(s => `<span class="chip">${esc(s.skill)}${s.allowed ? '' : ' (not allowed)'}</span>`).join('') || '<span class="faint">–</span>'}</td></tr>`).join('')}</tbody></table>
+      </div><footer>${here && k.can ? `<button class="btn danger" data-act="sys-remove" data-name="${esc(g.name)}">Remove</button><button class="btn" data-act="sys-edit" data-name="${esc(g.name)}">Change</button>` : ''}${testable ? `<button class="btn" data-act="sys-test" data-name="${esc(g.name)}">Test connection</button>` : ''}<div class="sp"></div><button class="btn" data-act="close">Close</button></footer>`, 'wide');
+  },
+  async reopen() { await this.load(); if ($('#dialog').open && S.gw) this.open(S.gw); else if ($('#dialog').open && S.aiKey) this.key(S.aiKey); },
+  steps(r) {
+    return (r.steps || []).map(s => note(s.ok ? 'ok' : 'bad', `<b>${esc(s.step)}</b>: ${esc(s.detail || '')}`)).join('');
+  },
+  async test(name) {
+    const box = $('#gw-test');
+    if (box) box.innerHTML = '<p class="muted">Testing …</p>';
+    const r = await api('POST', `/v1/admin/connections/systems/${encodeURIComponent(name)}/test`);
+    if (!$('#gw-test')) return;
+    $('#gw-test').innerHTML = `<h4>Connection test</h4>` + (r.ok ? this.steps(r.data) + `<p class="muted small">${num(r.data.ms)} ms. The test says how the system answered, never what.</p>` : note('bad', esc(why(r))));
+  },
+  // ---- docking a system
+  async edit(name) {
+    const k = (S.conn || {}).docking || {};
+    let text = (k.templates && k.templates[0] ? k.templates[0].text : ''), version = null;
+    if (name) {
+      const r = await api('GET', '/v1/admin/connections/systems/' + encodeURIComponent(name));
+      if (!r.ok) return toast(why(r), 'bad');
+      text = r.data.text; version = r.data.version;
+    }
+    S.sysEdit = {name, version};
+    dialog(dlgHead(`<span class="skill-ic big">${icon(name ? 'link' : 'plus')}</span>`, name ? `Change ${esc(name)}` : 'Dock a system', k.four_eyes ? 'A proposal. The system is docked once a second person has released it.' : 'The system is docked at once. Its secrets are entered afterwards.') +
+      `<div class="content"><div class="split"><div>
+        ${name ? '' : `<div class="field"><label for="sy-tpl">Start from</label><select id="sy-tpl">${(k.templates || []).map((t, i) => `<option value="${num(i)}">${esc(t.label)}</option>`).join('')}</select></div>`}
+        <div class="field"><label for="sy-text">Description of the system</label><textarea class="code" id="sy-text" spellcheck="false">${esc(text)}</textarea><small class="muted">The names under <code>auth</code> are names in KORA's secret store, not values. Addresses are written out; nothing is read from the environment of the server.</small></div>
+      </div><div><h4>Check</h4><div id="sy-check" class="muted">Checking …</div></div></div></div>
+      <footer><span class="muted" id="sy-state"></span><div class="sp"></div><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="sys-submit" id="sy-submit">${k.four_eyes ? 'Submit proposal' : name ? 'Save' : 'Dock'}</button></footer>`, 'wide');
+    let t = null;
+    $('#sy-text').oninput = () => { clearTimeout(t); t = setTimeout(() => this.check(), 450); };
+    if ($('#sy-tpl')) $('#sy-tpl').onchange = () => { $('#sy-text').value = k.templates[+$('#sy-tpl').value].text; this.check(); };
+    this.check();
+  },
+  async check() {
+    if (!$('#sy-text')) return;
+    const r = await api('POST', '/v1/admin/connections/systems/check', {text: $('#sy-text').value});
+    if (!$('#sy-check')) return;
+    if (!r.ok || !r.data.ok) {
+      const p = r.ok ? r.data.problems || [] : problems(r), head = r.ok ? r.data.message : why(r);
+      $('#sy-check').innerHTML = note('bad', esc(head) + (p.length ? `<ul>${p.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''));
+      $('#sy-submit').disabled = true; return;
+    }
+    const x = r.data, ch = x.changes || {}, blocked = x.blocked || [];
+    const sec = Object.entries(x.secrets || {}).map(([n, o]) => `<div><b class="mono">${esc(n)}</b><small class="muted">used only for ${sentTo(o)}</small></div>`).join('');
+    const delta = x.exists ? [ch.targets ? note('warn', `Calls go to ${esc(ch.targets.to.join(', '))} instead of ${esc(ch.targets.from.join(', '))}. Secrets entered for the old address are not sent there and have to be entered again.`) : '',
+      ch.sign_in ? note('warn', `Sign-in changes from ${esc(ch.sign_in.from)} to ${esc(ch.sign_in.to)}.`) : '',
+      ch.sign_in_address ? note('warn', `Sign-in goes to ${esc(ch.sign_in_address.to || 'no address')} instead of ${esc(ch.sign_in_address.from || 'no address')}. That address gets the client id and the client secret, and where KORA signs in as the person, their sign-in.`) : '',
+      (ch.auth || []).length ? note('warn', 'Sign-in settings change: ' + esc(ch.auth.join(', '))) : '',
+      (ch.removed || []).length ? note('warn', 'Removed: ' + esc(ch.removed.join(', '))) : '',
+      (ch.levels || []).map(l => note('warn', `${esc(l.command)}: ${esc(l.from)} becomes ${esc(l.to)}`)).join(''),
+      (ch.changed || []).map(c => note('warn', c.from === c.to ? `${esc(c.command)} changes (${esc((c.keys || []).join(', '))})` : `${esc(c.command)} was ${esc(c.from)} and becomes ${esc(c.to)}`)).join(''),
+      (ch.settings || []).length ? note('', 'Other settings change: ' + esc(ch.settings.join(', '))) : '',
+      (ch.added || []).length ? note('', 'New: ' + esc(ch.added.map(a => a.command).join(', '))) : ''].join('') : '';
+    const hints = (x.notes || []).map(n => note('warn', esc(n))).join('');
+    $('#sy-check').innerHTML = (blocked.length ? note('bad', `Skills use what this change takes away:<ul>${blocked.map(b => `<li>${esc(b)}</li>`).join('')}</ul>`) : note('ok', x.exists ? `Fits. This changes ${esc(x.name)}.` : `Fits. This docks ${esc(x.name)}.`)) + delta + hints +
+      `<dl class="kv"><dt>Kind</dt><dd>${esc(x.kind)}</dd><dt>Calls go to</dt><dd>${sentTo(x.targets)}</dd>${(x.sign_in || {}).address ? `<dt>Signs in at</dt><dd class="mono">${esc(x.sign_in.address)}</dd>` : ''}</dl>
+      <h4>Secrets to enter afterwards</h4><div class="creds plain">${sec || '<p class="muted">None.</p>'}</div>
+      <h4>Commands</h4><table><tbody>${(x.commands || []).map(c => `<tr><td><span class="mono">${esc(x.name)}.${esc(c.name)}</span><small>${esc(c.description || '')}</small></td><td class="mono small">${esc(c.does || '')}</td><td>${level(c.level)}</td></tr>`).join('')}</tbody></table>
+      <p class="muted small">A skill can use a command only when it lists it, and people only through the roles that name the skill.</p>`;
+    $('#sy-submit').disabled = blocked.length > 0;
+    S.sysEdit.checked = x.name;
+  },
+  async submit() {
+    const r = await api('POST', '/v1/admin/connections/systems', {text: $('#sy-text').value, expect: S.sysEdit.version});
+    if (!r.ok) { const p = problems(r); return toast(why(r) + (p.length ? ' ' + p.join(' · ') : ''), 'bad'); }
+    closeDialog();
+    await this.load();
+    if (r.data.status === 'pending') return toast(`The change to ${r.data.name} is waiting for a second person.`, 'ok');
+    toast(`${r.data.name} is docked. Enter its secrets now.`, 'ok');
+    this.open(r.data.name);
+  },
+  async remove(name) {
+    const four = ((S.conn || {}).docking || {}).four_eyes;
+    if (await ask2(`Remove ${name}?`, four ? 'A proposal: the system and its secrets are removed once a second person has released it.' : 'The system and its secrets are removed. Skills cannot use its commands any more.', 'Remove', {danger: true}) === null) return;
+    const r = await api('POST', `/v1/admin/connections/systems/${encodeURIComponent(name)}/remove`);
+    if (!r.ok) { const p = problems(r); return toast(why(r) + (p.length ? ' ' + p.join(' · ') : ''), 'bad'); }
+    closeDialog(); S.gw = null; this.load();
+    toast(r.data.status === 'pending' ? `Removing ${name} is waiting for a second person.` : `${name} is removed.`, 'ok');
+  },
+  // ---- secrets: they go in once and never come back
+  secretPath(el) {
+    const o = encodeURIComponent(el.dataset.owner), n = encodeURIComponent(el.dataset.name);
+    return el.dataset.of === 'model' ? `/v1/admin/connections/models/${o}/secrets/${n}` : `/v1/admin/connections/systems/${o}/secrets/${n}`;
+  },
+  secret(el) {
+    const path = this.secretPath(el), label = el.dataset.of === 'model' ? (KEY_NAMES[el.dataset.name] || el.dataset.name) : el.dataset.name;
+    const d = dialog(`${dlgHead('', 'Enter ' + esc(label), 'for ' + esc(el.dataset.owner))}<div class="content"><p class="muted">Stored encrypted in KORA's secret store and used only for the address it is entered for. It can be replaced or removed, never read again.</p>
+      <div class="field"><label for="sec-v">Value</label><input type="password" id="sec-v" maxlength="8000" autocomplete="new-password" spellcheck="false"></div></div>
+      <footer><button class="btn" data-act="close2">Cancel</button><button class="btn primary" id="sec-ok">Save</button></footer>`, 'narrow', true);
+    $('#sec-v', d).focus();
+    const save = async () => {
+      const v = $('#sec-v', d).value;
+      if (!v) return;
+      const r = await api('POST', path, {value: v});
+      $('#sec-v', d).value = '';
+      if (!r.ok) return toast(why(r), 'bad');
+      d.close(); toast(`${label} is stored.`, 'ok'); this.reopen();
+    };
+    $('#sec-ok', d).onclick = save;
+    $('#sec-v', d).onkeydown = e => { if (e.key === 'Enter') save(); };
+  },
+  async secretDrop(el) {
+    if (await ask2(`Remove ${el.dataset.name}?`, 'Calls that need it fail until it is entered again.', 'Remove', {danger: true}) === null) return;
+    const r = await api('POST', this.secretPath(el) + '/remove');
+    if (!r.ok) return toast(why(r), 'bad');
+    toast('Removed.', 'ok'); this.reopen();
+  },
+  // ---- the models of the AI engine
+  key(alias) {
+    const d = S.conn || {}, k = d.docking || {}, m = ((d.ai || {}).models || []).find(x => x.model === alias);
+    if (!m) return;
+    S.gw = null; S.aiKey = alias;
+    const key = m.key || {}, missing = key.missing || [];
+    const rows = this.creds((key.kinds || []).map(n => ({label: KEY_NAMES[n] || n, name: n, owner: m.model, of: 'model', badge: missing.includes(n) ? '<span class="badge warn dot">missing</span>' : keyBadge(key), set: key.from === 'store' || (!missing.includes(n) && !!key.updated), updated: key.updated, by: key.updated_by, origins: key.origins || [key.origin], can: k.can && key.enterable})));
+    dialog(dlgHead(`<span class="skill-ic big">${icon('pulse')}</span>`, 'Key for ' + esc(m.model), esc(m.platform || '') + ' · ' + esc(m.model_id || '')) +
+      `<div class="content"><p class="muted">Every model on the same address shares this key. A key from the environment of the server comes first and is not changed here.</p><div class="creds">${rows || '<p class="muted">This model needs no key.</p>'}</div><div id="gw-test"></div></div>
+      <footer>${k.can ? `<button class="btn" data-act="ai-test" data-model="${esc(m.model)}">Test</button>` : ''}<div class="sp"></div><button class="btn" data-act="close">Close</button></footer>`);
+  },
+  async testModel(alias) {
+    const box = $('#dialog').open && $('#gw-test') ? $('#gw-test') : $('#ai-test');
+    if (box) box.innerHTML = '<p class="muted pad">Asking the model …</p>';
+    const r = await api('POST', `/v1/admin/connections/models/${encodeURIComponent(alias)}/test`);
+    if (!box.isConnected) return;
+    box.innerHTML = `<div class="pad">${!r.ok ? note('bad', esc(why(r))) : r.data.ok ? note('ok', `<b>${esc(alias)}</b> answered in ${num(r.data.ms)} ms (${num(r.data.tokens)} tokens).`) : note('bad', `<b>${esc(alias)}</b>: ${esc(r.data.detail || 'no answer')}`)}</div>`;
+  },
+  models() {
+    const ai = (S.conn || {}).ai || {}, set = ai.settings || {models: {}}, four = ((S.conn || {}).docking || {}).four_eyes;
+    S.aiRows = Object.entries(set.models || {}).map(([alias, spec]) => ({alias, spec: {...spec}}));
+    S.aiOrch = set.orchestrator_model || '';
+    dialog(dlgHead(`<span class="skill-ic big">${icon('pulse')}</span>`, 'Models of the AI engine', four ? 'A proposal. It applies once a second person has released it.' : 'Applies at once. Keys are entered afterwards.') +
+      `<div class="content"><p class="muted">Models named here are added to the ones from the configuration file; the same name replaces it. Any vendor works: Claude on its platforms, and every endpoint that speaks the OpenAI chat format.</p>
+      <div id="ai-rows"></div><div class="row"><button class="btn small" data-act="ai-add" data-p="anthropic">${icon('plus')}Claude API</button><button class="btn small" data-act="ai-add" data-p="openai">${icon('plus')}OpenAI</button><button class="btn small" data-act="ai-add" data-p="azure">${icon('plus')}Azure OpenAI</button><button class="btn small" data-act="ai-add" data-p="other">${icon('plus')}Other endpoint</button></div>
+      <h4>Orchestrator</h4><div class="field"><label for="ai-orch">The model that plans every request (it must be a strong one)</label><select id="ai-orch"></select></div></div>
+      <footer><div class="sp"></div><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="ai-save">${four ? 'Submit proposal' : 'Save'}</button></footer>`, 'wide');
+    this.modelRows();
+  },
+  modelRows() {
+    const ai = (S.conn || {}).ai || {}, opt = (list, cur) => list.map(v => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(v)}</option>`).join('');
+    $('#ai-rows').innerHTML = S.aiRows.map((r, i) => { const s = r.spec, open = s.engine === 'openai', engines = opt(ai.platforms || [], s.engine), grades = opt(['', ...(ai.qualities || [])], s.quality || ''); return `<div class="model-row" data-i="${num(i)}">
+      <div class="field"><label>Name used in skills</label><input type="text" data-f="alias" maxlength="40" value="${esc(r.alias)}" autocapitalize="none" spellcheck="false"></div>
+      <div class="field"><label>Platform</label><select data-f="engine">${engines}</select></div>
+      <div class="field"><label>Model id at the platform</label><input type="text" data-f="id" maxlength="200" value="${esc(s.id || '')}" spellcheck="false"></div>
+      <div class="field"><label>Quality</label><select data-f="quality">${grades}</select></div>
+      ${open ? `<div class="field wide"><label>Address of the endpoint (empty: OpenAI itself)</label><input type="text" data-f="base_url" maxlength="2000" value="${esc(s.base_url || '')}" spellcheck="false"></div>
+      <div class="field"><label>API version (Azure only)</label><input type="text" data-f="api_version" maxlength="40" value="${esc(s.api_version || '')}" spellcheck="false"></div>
+      <div class="field"><label>Key</label><select data-f="no_key"><option value="">needs a key</option><option value="1" ${s.no_key ? 'selected' : ''}>no key (local server)</option></select></div>` : ''}
+      <button class="btn small danger" data-act="ai-del" data-i="${num(i)}">Remove</button></div>`; }).join('') || '<p class="muted">No model is set here. The ones from the configuration file apply.</p>';
+    $$('#ai-rows [data-f]').forEach(el => { el.onchange = () => { this.readRows(); if (el.dataset.f === 'engine' || el.dataset.f === 'alias' || el.dataset.f === 'quality') this.modelRows(); }; });
+    const names = [...new Set([...((ai.models || []).filter(m => !S.aiRows.some(r => r.alias === m.model) && m.quality === 'strong' && m.source !== 'dashboard').map(m => m.model)), ...S.aiRows.filter(r => r.alias && r.spec.quality === 'strong').map(r => r.alias)])];
+    $('#ai-orch').innerHTML = `<option value="">as in the configuration file (${esc(ai.orchestrator_file || '–')})</option>` + opt(names, S.aiOrch);
+    $('#ai-orch').onchange = () => { S.aiOrch = $('#ai-orch').value; };
+  },
+  readRows() {
+    $$('#ai-rows .model-row').forEach(row => {
+      const r = S.aiRows[+row.dataset.i], s = r.spec;
+      $$('[data-f]', row).forEach(el => {
+        const f = el.dataset.f, v = el.value.trim();
+        if (f === 'alias') r.alias = v;
+        else if (f === 'no_key') { if (v) s.no_key = true; else delete s.no_key; }
+        else if (v) s[f] = v; else delete s[f];
+      });
+      if (s.engine !== 'openai') ['base_url', 'url', 'api_version', 'no_key', 'oauth', 'headers', 'token_param', 'send_model'].forEach(f => delete s[f]);
+    });
+  },
+  addModel(p) {
+    this.readRows();
+    const spec = p === 'anthropic' ? {engine: 'anthropic', quality: 'strong'} : p === 'azure' ? {engine: 'openai', quality: 'strong', api_version: '2024-10-21'} : {engine: 'openai', quality: 'strong'};
+    S.aiRows.push({alias: '', spec});
+    this.modelRows();
+    const last = $$('#ai-rows [data-f="alias"]').pop();
+    if (last) last.focus();
+  },
+  delModel(i) { this.readRows(); S.aiRows.splice(i, 1); this.modelRows(); },
+  async saveModels() {
+    this.readRows();
+    if (S.aiRows.some(r => !r.alias)) return toast('Every model needs a name.', 'bad');
+    if (new Set(S.aiRows.map(r => r.alias)).size !== S.aiRows.length) return toast('Two models have the same name.', 'bad');
+    const r = await api('POST', '/v1/admin/connections/models', {models: Object.fromEntries(S.aiRows.map(x => [x.alias, x.spec])), orchestrator_model: S.aiOrch || null});
+    if (!r.ok) { const p = problems(r); return toast(why(r) + (p.length ? ' ' + p.join(' · ') : ''), 'bad'); }
+    closeDialog(); this.load();
+    toast(r.data.status === 'pending' ? 'The change to the models is waiting for a second person.' : 'The models are changed. Enter the keys that are missing.', 'ok');
+  },
+  // ---- changes that wait for a second person
+  change(id) {
+    const k = (S.conn || {}).docking || {}, c = (k.changes || []).find(x => x.id === id);
+    if (!c) return;
+    S.gw = null; S.aiKey = null;
+    const s = c.summary || {}, ch = s.changes || {};
+    const facts = c.kind === 'models' ? [['New models', (ch.added || []).join(', ')], ['Changed', (ch.changed || []).join(', ')], ['Removed', (ch.removed || []).join(', ')], ['Requests go to', (ch.endpoints || []).join(', ')], ['Sign-in goes to', (ch.sign_in || []).join(', ')], ['Orchestrator', ch.orchestrator ? `${ch.orchestrator.from || 'as in the file'} → ${ch.orchestrator.to || 'as in the file'}` : '']]
+      : [['Kind', s.kind], ['Calls go to', (s.targets || []).join(', ')], ['Signs in at', (s.sign_in || {}).address], ['Commands', s.commands],
+        ['New', (ch.added || []).map(a => a.command + ' (' + a.level + (a.does ? ', ' + a.does : '') + ')').join(', ')], ['Removed', (ch.removed || []).join(', ')],
+        ['Levels', (ch.levels || []).map(l => l.command + ': ' + l.from + ' → ' + l.to).join(', ')],
+        ['Changed commands', (ch.changed || []).map(x => x.from === x.to ? x.command + ' (' + (x.keys || []).join(', ') + ')' : x.command + ': ' + x.from + ' → ' + x.to).join('; ')],
+        ['Address', ch.targets ? `${ch.targets.from.join(', ')} → ${ch.targets.to.join(', ')}` : ''],
+        ['Sign-in', ch.sign_in ? `${ch.sign_in.from} → ${ch.sign_in.to}` : ''],
+        ['Sign-in address', ch.sign_in_address ? `${ch.sign_in_address.from || 'none'} → ${ch.sign_in_address.to || 'none'}` : ''],
+        ['Sign-in settings', (ch.auth || []).join(', ')], ['Other settings', (ch.settings || []).join(', ')]];
+    const pretty = t => { if (c.kind !== 'models' || !t) return t || ''; try { return JSON.stringify(JSON.parse(t), null, 2); } catch (e) { return t; } };
+    const text = pretty(c.text), before = pretty(c.before);
+    const hints = (s.notes || []).map(n => note('warn', esc(n))).join('');
+    const body = !text ? '' : before ? `<h4>What changes in the text</h4>${diff(before, text)}` : `<h4>${c.kind === 'models' ? 'Models' : 'Description of the system'}</h4><pre class="code">${esc(text)}</pre>`;
+    dialog(dlgHead(`<span class="skill-ic big">${icon('check')}</span>`, esc(changeTitle(c)), `proposed by ${esc(c.proposed_by)} ${ago(c.proposed)}`, `<span class="badge warn dot">waiting</span>`) +
+      `<div class="content">${c.mine && k.four_eyes ? note('', 'Your proposal. Another person with the right releases it.') : ''}
+      <dl class="kv">${facts.filter(f => f[1] !== '' && f[1] !== undefined && f[1] !== null).map(f => `<dt>${f[0]}</dt><dd>${esc(f[1])}</dd>`).join('')}</dl>
+      ${hints}${body}</div>
+      <footer>${c.mine ? `<button class="btn" data-act="chg-do" data-id="${num(c.id)}" data-d="withdraw">Withdraw</button>` : ''}<div class="sp"></div><button class="btn" data-act="close">Close</button>${c.may_release ? `<button class="btn danger" data-act="chg-do" data-id="${num(c.id)}" data-d="reject">Reject</button><button class="btn primary" data-act="chg-do" data-id="${num(c.id)}" data-d="approve">Release</button>` : ''}</footer>`, 'wide');
+  },
+  async decide(id, decision) {
+    const r = await api('POST', `/v1/admin/connections/changes/${id}/${decision}`);
+    if (!r.ok) { const p = problems(r); return toast(why(r) + (p.length ? ' ' + p.join(' · ') : ''), 'bad'); }
+    closeDialog(); await this.load();
+    toast(decision === 'approve' ? 'Released. It applies now.' : decision === 'reject' ? 'Rejected.' : 'Withdrawn.', 'ok');
+    if (decision === 'approve' && r.data.name && r.data.secrets) this.open(r.data.name);
   },
   tick() { if (S.n % 10 === 0 && !$('#dialog').open) this.load(); },
 };
@@ -791,7 +1053,7 @@ V.audit = {
 // ------------------------------------------------------------------ users (who may sign in, with which roles)
 const person = u => `<span class="avatar">${esc(u.user.slice(0, 2))}</span>`;
 const gives = r => [r.admin && '<span class="badge violet">admin</span>', r.approver && '<span class="badge info">approver</span>', r.monitor && '<span class="badge">monitor</span>',
-  r.skill_library && `<span class="badge">skill library: ${esc(r.skill_library)}</span>`].filter(Boolean).join(' ');
+  r.skill_library && `<span class="badge">skill library: ${esc(r.skill_library)}</span>`, r.connections && '<span class="badge info">connections</span>'].filter(Boolean).join(' ');
 function state(u) {
   if (!u.active) return '<span class="badge">disabled</span>';
   if (u.paused_until) return '<span class="badge warn" title="Too many failed sign-ins">paused</span>';
@@ -1116,6 +1378,7 @@ async function poll() {
   $('#engine').hidden = false; $('#engine').textContent = 'engine: ' + s.engine;
   $('#private').hidden = !s.private;
   if (can.library('view') && S.n % 5 === 1) { const p = await get('/v1/library/proposals'); if (p) S.proposals = p.length; }
+  if (S.me && S.me.connections && S.n % 5 === 2) { const c = await get('/v1/admin/connections/changes'); if (c) S.changes = c.filter(x => x.may_release).length; }
   nav();
   const v = V[S.route];
   if (v && v.tick) v.tick(s);
@@ -1155,6 +1418,21 @@ const ACT = {
   prop: el => V.skills.decide(+el.dataset.id, el.dataset.d),
   sched: el => V.schedule.act(+el.dataset.n, el.dataset.a),
   gw: el => V.connections.open(el.dataset.name),
+  'sys-new': () => V.connections.edit(null),
+  'sys-edit': el => V.connections.edit(el.dataset.name),
+  'sys-submit': () => V.connections.submit(),
+  'sys-remove': el => V.connections.remove(el.dataset.name),
+  'sys-test': el => V.connections.test(el.dataset.name),
+  secret: el => V.connections.secret(el),
+  'secret-drop': el => V.connections.secretDrop(el),
+  'ai-key': el => V.connections.key(el.dataset.model),
+  'ai-test': el => V.connections.testModel(el.dataset.model),
+  'ai-edit': () => V.connections.models(),
+  'ai-add': el => V.connections.addModel(el.dataset.p),
+  'ai-del': el => V.connections.delModel(+el.dataset.i),
+  'ai-save': () => V.connections.saveModels(),
+  chg: el => V.connections.change(+el.dataset.id),
+  'chg-do': el => V.connections.decide(+el.dataset.id, el.dataset.d),
   audit: el => V.audit.open(+el.dataset.id),
   'audit-load': () => V.audit.load(),
   user: el => V.users.open(el.dataset.name),

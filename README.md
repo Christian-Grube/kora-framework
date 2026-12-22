@@ -89,7 +89,7 @@ scheduler (cron, no AI) ──────────────────�
 
 1. Copy `demo/` to a folder of your own and set `KORA_HOME` to it.
 2. Describe the company in `knowledge/*.md`.
-3. Connect each system with a gateway in `gateways/`: a YAML file for REST/OData systems ([`examples/gateways/erp.yaml`](examples/gateways/erp.yaml)), or Python for anything else ([`demo/gateways/totally_rad.py`](demo/gateways/totally_rad.py)). Credentials only by name; the values live in `.env.gateway` or your vault. Prefer user propagation (for example SAP BTP destinations with principal propagation).
+3. Connect each system with a gateway: dock it in the dashboard ([Docking](#docking-in-the-dashboard-systems-secrets-and-models)), or put a file in `gateways/`: a YAML file for REST/OData systems ([`examples/gateways/erp.yaml`](examples/gateways/erp.yaml)), or Python for anything else ([`demo/gateways/totally_rad.py`](demo/gateways/totally_rad.py)). Credentials only by name; the values live in `.env.gateway`, your vault, or KORA's own secret store. Prefer user propagation (for example SAP BTP destinations with principal propagation).
 4. Write skills in `skills/<name>/SKILL.md`; start read-only.
 5. Map your directory groups to KORA roles in `roles.yaml`.
 6. Switch `auth.mode` to `oidc` with your issuer, JWKS URL and audience. No identity provider? Use `auth.mode: local` and add the people in the dashboard ([Users](#users-your-identity-provider-or-koras-own)).
@@ -327,7 +327,7 @@ Changing accounts needs an administrator who signed in at the dashboard; an API 
 
 ## Dashboard and rights
 
-`http://<host>:8080` is one dashboard for everything KORA does. It asks the API as the signed-in person, so the server decides what each view contains; the navigation only mirrors the rights. Four rights in `roles.yaml` answer who sees what:
+`http://<host>:8080` is one dashboard for everything KORA does. It asks the API as the signed-in person, so the server decides what each view contains; the navigation only mirrors the rights. Five rights in `roles.yaml` answer who sees what:
 
 | Key in a role | Gives | Pages |
 |---|---|---|
@@ -335,13 +335,15 @@ Changing accounts needs an administrator who signed in at the dashboard; an API 
 | `approver: true` or `approver: [quote-writer]` | decide drafts, of every skill or of the skills named; read those drafts | Approvals |
 | `monitor: true` | the load of everyone: pool, queue, finished jobs, numbers, and the same as a live flow. No names, no text | Monitor, Live |
 | `skill_library: view` · `manage` · `edit` | read every skill · also pause and resume · also propose, release, reject and remove | Skills |
-| `admin: true` | steer KORA: scheduler, connections, audit log, the monitoring with names, and the users where KORA keeps them. Includes `monitor` and `skill_library: view`; no business data by itself | Schedule, Connections, Audit log, Users |
+| `connections: manage` | dock systems, enter their secrets into KORA's secret store, set the models; a change needs a second person with the right | Connections |
+| `admin: true` | steer KORA: scheduler, audit log, the monitoring with names, the connections page to read, and the users where KORA keeps them. Includes `monitor` and `skill_library: view`; no business data by itself, and it does not change connections | Schedule, Connections, Audit log, Users |
 
 ```yaml
 roles:
   sales-lead:   { approver: [quote-writer], skills: [] }   # decides quotes and nothing else
   operations:   { monitor: true, skills: [] }               # sees the load, not who asked or what
   skill-editor: { skill_library: edit, skills: [] }         # writes and releases skills
+  integrator:   { connections: manage, skills: [] }         # docks systems, enters secrets, sets the models
 ```
 
 A right is its own decision: an approver does not see the monitoring, the monitoring does not show drafts, and the skill library grants no use of a skill. `GET /v1/me` returns the rights of the caller.
@@ -378,6 +380,61 @@ Skills start as files in `skills/`. With the right `skill_library: edit`, people
 | POST | `/v1/library/proposals/check` | `edit` | check a text without saving it |
 | POST | `/v1/library/proposals` | `edit` | propose a new skill, a change, or (`"action": "remove"`) a removal |
 | POST | `/v1/library/proposals/{id}/approve` · `/reject` · `/withdraw` | `edit` | release or reject another person's proposal, withdraw the own |
+
+## Docking in the dashboard: systems, secrets and models
+
+Systems in `gateways/`, models in `kora.yaml` and credentials in the environment are the way of a company that has a deployment pipeline and a vault. A company without that machinery does the same in the dashboard, while KORA runs. The files stay the base; what is entered in the dashboard is added to them.
+
+The right is its own line in `roles.yaml`: `connections: manage`. It is not part of `admin`: an administrator sees the page, a person with the right changes it. Changes need a person who signed in as themselves; an API key or a personal token reads the page and changes nothing.
+
+```yaml
+roles:
+  integrator: { connections: manage, skills: [] }   # docks systems, enters secrets, sets the models
+```
+
+**Dock a system.** *Connections → Dock a system* opens an editor with the same YAML as a gateway file and five starting points: a REST service with an API key, a REST service with OAuth 2.0, an OData service with user and password, an MCP server over HTTP, and an agent of another vendor (A2A). The text is checked while it is typed; the check names the address calls go to, the commands with their level and the secrets to enter afterwards. A change shows what it changes: commands added and removed, a command that moves from `read` to `draft` or `act`, a command that keeps its name but becomes another call (method and path before and after), another address, another sign-in, another sign-in address.
+
+**Four-eyes.** Docking, changing and removing a system and changing the models are proposals; a second person with the right releases them (`connections: { four_eyes: false }` in `kora.yaml` for a single maintainer). That person sees the text before and after, line by line, and the same summary as the editor. A command a skill uses cannot be taken away: the skill is changed first, and this is checked again at the release. Entering or replacing a secret needs no second person; it is written to the audit log with the person and the addresses.
+
+**A docked system grants nothing by itself.** Its commands are usable only by a skill that lists them, a skill only through the roles that name it, and the level of every command is checked for every call, as for a gateway from a file.
+
+**What can be docked here is narrower than what a file may say,** because a web page is reached more easily than the file system of the server:
+
+- kinds `rest` (REST and OData), `mcp` over HTTP and `a2a`. No Python, no MCP server started as a program, no OpenAPI file.
+- Addresses are written out (`base_url`, `url`, `agent_card_url`); nothing is read from an environment variable. They use `https://`; plain `http://` is accepted only inside the own network (a private address, `localhost`, a host name without a dot or with an internal ending). No user or password in the address. The metadata services of the cloud platforms and other link-local addresses are refused. When a call goes out, the name is resolved once, the addresses are looked at, and the connection is made to exactly those addresses, so a name cannot answer differently between the check and the call. (Behind an outgoing proxy the proxy resolves the name; KORA then checks before each call.)
+- Sign-in types `none`, `basic`, `bearer`, `api_key`, `oauth2` and `on_behalf_of`.
+- A command with `PUT`, `PATCH` or `DELETE` is `draft` or `act`, never `read`. A `POST` at level `read` (a search) is possible and is pointed out to the person who releases it.
+- Plain YAML: no anchors and aliases (`&`, `*`).
+- The names under `auth` (`token_env`, `key_env`, `client_secret_env` ...) are names in KORA's secret store. A system docked here never reads the environment of the server, so a name typed into a web page cannot be used to send a variable of the server somewhere.
+
+`KORA_SYSTEMS_DASHBOARD=off` switches docking off; systems then come from files only.
+
+**KORA's secret store.** A credential is entered once in the dashboard, kept encrypted (AES-256-GCM) in the database and can be replaced or removed, never read: no answer of the API, no audit entry and no log contains it. Every secret is bound to the address it was entered for, and that binding is part of the encryption: a secret of one system is never sent to another host, and when a system moves to another address its secrets have to be entered again. A client id and a client secret are bound to the token endpoint and to the system: they buy no token for a system that moved. The binding is the address (scheme, host, port), not a path below it. A secret is one line; a value with a line break is refused. The key is `KORA_SECRET_KEY` (32 characters or more, the same on every instance); one installation on SQLite without it gets a key file `secret.key` next to the database. Back up the key with the database: without it the stored secrets cannot be opened, and nobody can recover them.
+
+A system from a file takes a missing credential from the store as well, so `gateways/erp.yaml` can stay in Git while its password is entered in the dashboard. A value in the environment comes first.
+
+With the gateway service, docked systems and their secrets live in that service, in its own database; the core passes a new secret on once, with a signed ticket that the service carries out a single time, and keeps nothing. Give the service its own `KORA_SECRET_KEY` (or its own data volume, as `docker-compose.yml` does), and several gateway instances a shared `KORA_GATEWAY_DB`.
+
+**Test.** *Test connection* signs in and asks the system for an answer. It says which step worked and with which status the system answered, never what it answered (for an MCP server and an agent too).
+
+**The models of the AI engine.** *Change models* names models next to the ones from `kora.yaml`: Claude on its platforms, OpenAI, Azure OpenAI, or any endpoint that speaks the OpenAI chat format (a local server too), each with the name skills use, the model id and its quality, and which model plans (the orchestrator, a strong one). The key of an endpoint goes into the secret store, bound to the endpoint; every model on the same address shares it. Client id and client secret of an endpoint with OAuth are bound to the token endpoint and the model endpoint together. `timeout` is at most 900 seconds and `retries` at most 5; a header whose name sounds like a key or token is refused, because it would be kept in clear text. The key of the Claude API can be entered the same way when `ANTHROPIC_API_KEY` is not set. *Test* sends one very small request and says how long the answer took. Models set in the dashboard that no longer fit never stop KORA: the file applies and the page says why. `KORA_ENGINE=offline` still calls no model.
+
+A fresh installation shows **Getting started** on the Connections page until the model that plans has its key and a first system is connected.
+
+Audit: `connection.change.proposed`, `connection.change.rejected`, `connection.change.withdrawn`, `connection.system.saved`, `connection.system.removed`, `connection.system.tested`, `connection.secret.set`, `connection.secret.removed`, `connection.models.saved`, `connection.model.secret.set`, `connection.model.secret.removed`, `connection.model.tested`, with the person, the system or model, and the addresses; never a value.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/v1/admin/connections` | the page: systems, models, what waits for release (`admin` or `connections: manage`) |
+| POST | `/v1/admin/connections/systems/check` | check the text of a system without saving it |
+| POST | `/v1/admin/connections/systems` | dock or change a system |
+| POST | `/v1/admin/connections/systems/{name}/test` · `/remove` | test the connection · remove the system |
+| POST | `/v1/admin/connections/systems/{name}/secrets/{secret}` · `/remove` | enter or replace a secret · remove it |
+| POST | `/v1/admin/connections/models` | set the models and the orchestrator |
+| POST | `/v1/admin/connections/models/{model}/test` | one small request to the model |
+| POST | `/v1/admin/connections/models/{model}/secrets/{kind}` · `/remove` | enter or replace the key of the model's endpoint · remove it |
+| GET | `/v1/admin/connections/changes` | changes that wait, and the last ten decided |
+| POST | `/v1/admin/connections/changes/{id}/approve` · `/reject` · `/withdraw` | release or reject another person's change, withdraw the own |
 
 ## Guard: manipulated text in your data
 
@@ -522,6 +579,8 @@ KORA_TEST_DB_URL=postgresql://kora@127.0.0.1:5432/kora_test pytest    # the same
 GitHub Actions runs the tests on Python 3.11 to 3.13 and starts both containers as described above for every push and pull request.
 
 ## Status and roadmap
+
+Version 1.13.0: docking in the dashboard. A person with the new right `connections: manage` docks a REST or OData service, an MCP server or an agent of another vendor in the dashboard, with the same YAML as a gateway file and five starting points; the editor checks the text and shows what a change changes. Credentials go into KORA's own secret store: encrypted with AES-256-GCM, bound to the address they are sent to, replaceable and removable, never readable. The models of the AI engine can be set the same way (Claude, OpenAI, Azure OpenAI, any OpenAI-compatible endpoint, also a local one) with the key of each endpoint in the secret store, and a test per system and per model. Changes to systems and models need a second person (four-eyes). A system docked in the dashboard never reads the environment of the server, accepts only written-out addresses and no program to start; with the gateway service, systems and secrets live in that service. A fresh installation shows what it still needs. With local users (1.12) this lets KORA run without an identity provider, a vault or a deployment pipeline.
 
 Version 1.12.0: KORA's own users. A company without an identity provider sets `auth.mode: local`, creates the first administrator with a one-time setup code from the server log and adds people in the dashboard, with roles from `roles.yaml`. Passwords are kept as scrypt hashes, an authenticator app (TOTP) with recovery codes adds a second step (`auth.mfa` says who must use one), sessions live in a host-bound cookie with a token against forged requests, failed attempts pause an account, and personal tokens connect the command line and the MCP server. The page Users exists in every mode and is read-only where the people come from the identity provider or from `dev_users`. `kora user` manages accounts on the server. Planned next: adding systems in the dashboard with a secret store of KORA's own, and mirroring skill versions to Git.
 

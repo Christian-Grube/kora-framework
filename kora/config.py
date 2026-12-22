@@ -32,6 +32,11 @@ class Config:
     approvals: dict = field(default_factory=lambda: {"self_approval": False})
     skill_library: dict = field(default_factory=lambda: {"four_eyes": True})
     guard: dict = field(default_factory=lambda: {"mode": "warn"})
+    connections: dict = field(default_factory=lambda: {"four_eyes": True})   # 1.13: systems and models changed in the dashboard
+    file_models: dict = field(default_factory=dict)        # models and orchestrator as kora.yaml says; the dashboard's
+    file_orchestrator: str = ""                            # settings are laid over them (connections.py)
+    managed_models: set = field(default_factory=set)       # aliases that come from the dashboard
+    engine_secret: object = None                           # (kind, url) -> value from KORA's secret store, or None
     database: Path | str | None = None             # SQLite file, or postgresql://..., hana://..., vcap:postgresql, vcap:hana
 
     @property
@@ -105,7 +110,9 @@ def load(home: str | os.PathLike | None = None) -> Config:
         approvals={"self_approval": False, **(raw.get("approvals") or {})},
         skill_library={"four_eyes": True, **(raw.get("skill_library") or {})},
         guard={"mode": "warn", **(raw.get("guard") or {})},
+        connections={"four_eyes": True, **(raw.get("connections") or {})},
     )
+    cfg.file_models, cfg.file_orchestrator = dict(cfg.models), cfg.orchestrator_model
     db = str(os.environ.get("KORA_DB_URL") or os.environ.get("KORA_DB") or raw.get("database") or "data/kora.db")
     if "://" in db or db.startswith("vcap:"):
         scheme = db.split(":", 1)[0].lower()

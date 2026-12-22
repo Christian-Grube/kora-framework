@@ -144,6 +144,11 @@ def _env(name: str | None) -> str:
     return v
 
 
+# KORA's own secret store, set by systems.Systems in the process that runs the gateways:
+# SECRETS(system, name, to) -> the value for a call to the address `to`, or None if it is not there.
+SECRETS = None
+
+
 def pick(data: Any, path: str | None) -> Any:
     if not path:
         return data
@@ -195,7 +200,14 @@ def _h(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+class Unusable(ValueError):
+    """A request that cannot be built. The text is KORA's own and never quotes a value."""
+    kora = True
+
+
 class RestConnector:
+    managed = False                     # True for a system docked in the dashboard (set by systems.Systems)
+
     def __init__(self, spec: dict, client: httpx.Client | None = None):
         self.spec = spec
         self.auth = spec.get("auth") or {"type": "none"}
@@ -208,9 +220,41 @@ class RestConnector:
     def base_url(self) -> str:
         return (self.spec.get("base_url") or _env(self.spec.get("base_url_env"))).rstrip("/")
 
+    def _targets(self) -> list[str]:
+        """The addresses calls of this system go to. A token bought with a client secret is sent there."""
+        from .systems import targets
+        return targets(self.spec, env=not self.managed)
+
+    def _secret(self, name: str | None, to: str | None, need=None) -> str:
+        """A credential by name, for a call to the address `to`. A system from a file takes it from the environment
+        (the company's secret management) and, when it is not there, from KORA's secret store. A system docked in
+        the dashboard takes it from the store only: a name typed into a web page must never read the environment
+        of this process, where other credentials live."""
+        if not name:
+            raise KeyError("credential name missing in connector config")
+        if not self.managed and os.environ.get(name) is not None:
+            return os.environ[name]
+        if SECRETS is not None:
+            v = SECRETS(self.spec.get("gateway"), name, to or "", need)
+            if v is not None:
+                return v
+        raise KeyError(f"secret {name} not configured")
+
+    def guard(self, url: str) -> None:
+        """Before a call of a system docked in the dashboard goes out: the address must not lead to the metadata
+        service of a cloud platform or a similar address."""
+        if self.managed:
+            from .secretstore import resolves_badly
+            bad = resolves_badly(url)
+            if bad:
+                raise PermissionError(f"{self.spec.get('gateway')}: {bad}")
+
     def _http(self, proxy: str | None = None) -> httpx.Client:
         if self.client:
             return self.client
+        if self.managed and not proxy:              # connect to the address that was checked, not to a second lookup
+            from .secretstore import pinned_client
+            return pinned_client(float(self.spec.get("timeout", 30)))
         return httpx.Client(timeout=float(self.spec.get("timeout", 30)), proxy=proxy)
 
     # ---------------------------------------------------------------- signing in as the person
@@ -229,7 +273,9 @@ class RestConnector:
         if hit:
             return hit
         grant = a.get("grant", "jwt-bearer")
-        data = {"client_id": _env(a.get("client_id_env")), "client_secret": _env(a.get("client_secret_env"))}
+        self.guard(a["token_url"])
+        data = {"client_id": self._secret(a.get("client_id_env"), a.get("token_url"), self._targets()),
+                "client_secret": self._secret(a.get("client_secret_env"), a.get("token_url"), self._targets())}
         if grant == "jwt-bearer":
             data.update(grant_type="urn:ietf:params:oauth:grant-type:jwt-bearer", assertion=token)
         elif grant == "token-exchange":
@@ -319,18 +365,19 @@ class RestConnector:
             h[self.spec["forward_approver"]] = approver
         if t in ("on_behalf_of", "btp_destination"):
             return {"headers": h, "auth": None, "base": base or self.base_url, "proxy": proxy, "query": query}
-        h2, auth = self._headers(user, approver)
+        h2, auth = self._headers(user, approver, to=self.base_url)
         return {"headers": h2, "auth": auth, "base": self.base_url, "proxy": None, "query": {}}
 
-    def _headers(self, user: str | None, approver: str | None = None) -> tuple[dict, Any]:
+    def _headers(self, user: str | None, approver: str | None = None, to: str | None = None) -> tuple[dict, Any]:
+        """Headers and basic auth for one call to the address `to` (what a secret from the store is checked against)."""
         h, auth, a = {"Accept": "application/json"}, None, self.auth
         t = a.get("type", "none")
         if t == "basic":
-            auth = (_env(a.get("user_env")), _env(a.get("password_env")))
+            auth = (self._secret(a.get("user_env"), to), self._secret(a.get("password_env"), to))
         elif t == "bearer":
-            h["Authorization"] = "Bearer " + _env(a.get("token_env"))
+            h["Authorization"] = "Bearer " + self._secret(a.get("token_env"), to)
         elif t == "api_key":
-            h[a.get("header", "X-API-Key")] = _env(a.get("key_env"))
+            h[a.get("header", "X-API-Key")] = self._secret(a.get("key_env"), to)
         elif t == "oauth2":
             h["Authorization"] = "Bearer " + self._oauth_token()
         elif t != "none":
@@ -339,6 +386,11 @@ class RestConnector:
             h[self.spec["forward_user"]] = user
         if approver and self.spec.get("forward_approver"):
             h[self.spec["forward_approver"]] = approver
+        for k, v in h.items():
+            # the HTTP library refuses such a value too, but its error quotes it, and errors are shown and logged
+            if any(ord(ch) < 32 or ord(ch) > 126 for ch in str(v)):
+                raise Unusable(f"{self.spec.get('gateway')}: the value for the header {k} contains a line break or a character "
+                               "that cannot be sent in a header; enter the secret again as one line")
         return h, auth
 
     def _oauth_token(self) -> str:
@@ -346,8 +398,10 @@ class RestConnector:
             if self._token and self._token[1] > time.time() + 30:
                 return self._token[0]
             a = self.auth
-            data = {"grant_type": "client_credentials", "client_id": _env(a.get("client_id_env")),
-                    "client_secret": _env(a.get("client_secret_env"))}
+            self.guard(a["token_url"])
+            data = {"grant_type": "client_credentials",
+                    "client_id": self._secret(a.get("client_id_env"), a.get("token_url"), self._targets()),
+                    "client_secret": self._secret(a.get("client_secret_env"), a.get("token_url"), self._targets())}
             if a.get("scope"):
                 data["scope"] = a["scope"]
             r = self._http().post(a["token_url"], data=data)
@@ -360,9 +414,14 @@ class RestConnector:
     def request(self, req: dict, user: str | None, approver: str | None = None) -> Any:
         p = self.prepare(user, approver)
         params = {**(req.get("query") or {}), **p["query"]} or None
+        url = p["base"] + req["path"]
+        from .secretstore import origin
+        if origin(url) != origin(p["base"]):          # a path like "@other.example/x" would move the call, and the
+            raise ValueError(f"{self.spec['gateway']}: the path leaves the address of the system")   # credentials with it
+        self.guard(url)
         http = self._http(p["proxy"])
         try:
-            r = http.request(req.get("method", "GET"), p["base"] + req["path"], params=params,
+            r = http.request(req.get("method", "GET"), url, params=params,
                              json=req.get("body"), headers=p["headers"], auth=p["auth"])
         finally:
             if http is not self.client:
@@ -378,11 +437,17 @@ class RestConnector:
 
 
 def load_connector(path: Path, client: httpx.Client | None = None) -> Gateway | None:
-    from . import schema
     try:
         spec = yaml.safe_load(path.read_text()) or {}
     except yaml.YAMLError:
         raise ValueError(f"{path.name}: not valid YAML") from None
+    return load_spec(spec, path, client)
+
+
+def load_spec(spec, path: Path, client: httpx.Client | None = None) -> Gateway | None:
+    """Build the gateway a specification describes. path names it in messages (a file, or the name of a system
+    kept in the database)."""
+    from . import schema
     if not isinstance(spec, dict):
         raise ValueError(f"{path.name}: must be a mapping (gateway: name, ...)")
     if "gateway" not in spec and ("openapi" in spec or "swagger" in spec):

@@ -24,6 +24,9 @@ roles:
   skill-editor:                           # skill library: view (read all skills), manage (also pause), edit (also
     skill_library: edit                   # propose and release skills; a release needs a second editor
     skills: []
+  integrator:                             # docks systems in the dashboard, enters their secrets into KORA's
+    connections: manage                   # secret store and sets the models; a change needs a second integrator
+    skills: []
   ops-scheduler:                          # technical identity of the scheduler
     skills: [customer-mail, reorder-check]
 
@@ -37,3 +40,4 @@ mapping:                                  # groups from Entra ID, SAP Cloud Iden
   TR-KORA-Admins:  [kora-admin]
   TR-Operations:   [operations]
   TR-Skill-Editors: [skill-editor]
+  TR-Integrators:  [integrator]

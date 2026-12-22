@@ -328,3 +328,29 @@ dialog::backdrop{background:rgba(5,8,14,.62)}
 .tok{padding:6px 0} .tok input{flex:1;min-width:160px} .tok select{width:auto}
 .who .btn{padding:3px 8px 3px 3px;gap:8px}
 @media (max-width:640px){.mfa{grid-template-columns:1fr}.qr{margin:0 auto}}
+/* connections: docking systems, secrets, models (1.13) */
+.setup{margin-bottom:16px;border-color:var(--accent)}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.steps li{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);flex-wrap:wrap}
+.steps li>div{flex:1;min-width:150px}
+.steps i{font:700 11px/1 var(--sans);font-style:normal;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--surface-3);flex:none}
+.steps i svg{width:13px;height:13px}
+.steps .done i{background:var(--ok-soft);color:var(--ok)}
+.steps small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.steps .btn{margin-top:8px}
+.creds{display:grid;gap:8px;margin-bottom:14px}
+.cred{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
+.cred small,.creds.plain small{display:block;margin-top:4px;font-size:12.5px}
+.creds.plain>div{padding:8px 0;border-bottom:1px solid var(--line)}
+.creds.plain>div:last-child{border-bottom:0}
+.model-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 12px;align-items:start;padding:12px 12px 2px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);margin-bottom:10px}
+.model-row .wide{grid-column:span 2}
+.model-row>.btn{justify-self:start;margin-bottom:12px;grid-column:1/-1}
+.model-row input{width:100%}
+.model-row select{width:100%}
+.row.end{justify-content:flex-end;flex-wrap:nowrap}
+.list .click{cursor:pointer}
+.pad{padding:12px 14px 0}
+#gw-test h4{margin-top:4px}
+@media (max-width:1080px){.steps{grid-template-columns:1fr}.model-row{grid-template-columns:1fr 1fr}}
+@media (max-width:640px){.model-row{grid-template-columns:1fr}.model-row .wide{grid-column:auto}}

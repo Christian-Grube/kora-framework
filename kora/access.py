@@ -25,6 +25,7 @@ class Identity:
     admin: bool = False                             # may see and steer the scheduler, queue and audit
     monitor: bool = False                           # may see the load of everyone (no names, no text); admins too
     library: str | None = None                      # skill library: view, manage (pause) or edit (propose, release)
+    connections: bool = False                       # may dock systems, enter their secrets and set the models (1.13)
     via: str | None = None                          # API key name, if the request came with one
     assertion: str | None = field(default=None, repr=False, compare=False)   # the person's sign-in token (OIDC),
     # kept only for gateways that sign in as the person (principal propagation); never logged or stored in clear
@@ -52,6 +53,7 @@ class Access:
                 ident.approver, ident.approves = True, sorted(set(ident.approves or []) | {str(x) for x in a})
             ident.admin = ident.admin or bool(spec.get("admin"))
             ident.monitor = ident.monitor or bool(spec.get("monitor")) or bool(spec.get("admin"))
+            ident.connections = ident.connections or spec.get("connections") == "manage"
             lib = spec.get("skill_library")
             if lib in LIBRARY and (ident.library is None or LIBRARY.index(lib) > LIBRARY.index(ident.library)):
                 ident.library = lib
