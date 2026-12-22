@@ -11,7 +11,10 @@ KORA = {"company", "engine", "models", "orchestrator_model", "pool", "auth", "de
         "scheduler_identity", "schedule", "gateway", "approvals", "guard", "database", "skill_library"}
 SKILL_LIBRARY = {"four_eyes"}
 POOL = {"max_workers", "max_per_model", "max_planners", "worker_timeout"}
-AUTH = {"mode", "issuer", "audience", "jwks_url", "user_claim", "groups_claim"}
+AUTH = {"mode", "issuer", "audience", "jwks_url", "user_claim", "groups_claim",
+        "mfa", "session_hours", "idle_minutes", "password_min", "allow_http"}      # the second line: mode local
+AUTH_LOCAL = {"mfa": ("off", "optional", "admins", "all"), "session_hours": (1, 168), "idle_minutes": (5, 1440),
+              "password_min": (12, 128)}
 API_KEY = {"name", "key_env", "user", "groups", "roles", "scope", "on_behalf_of", "approver", "admin"}
 SCHEDULER_IDENTITY = {"user", "roles"}
 SCHEDULE = {"skill", "cron", "task"}
@@ -98,8 +101,21 @@ def kora_yaml(raw, name: str = "kora.yaml") -> dict:
     known(f"{name}: pool", raw.get("pool"), POOL)
     auth = known(f"{name}: auth", raw.get("auth"), AUTH)
     mode = auth.get("mode", "dev")
-    if mode not in ("dev", "oidc"):
-        raise ValueError(f"{name}: auth.mode {mode!r} unknown; use dev or oidc")
+    if mode not in ("dev", "oidc", "local"):
+        raise ValueError(f"{name}: auth.mode {mode!r} unknown; use dev, oidc or local")
+    for key, allowed in AUTH_LOCAL.items():
+        v = auth.get(key)
+        if v is None:
+            continue
+        if mode != "local":
+            raise ValueError(f"{name}: auth.{key} belongs to auth.mode local, and the mode is {mode}")
+        if key == "mfa":
+            if not isinstance(v, bool) and v not in allowed:        # YAML reads a bare off as false, on as true (all)
+                raise ValueError(f"{name}: auth.mfa {v!r} unknown; use one of {', '.join(allowed)}")
+        elif isinstance(v, bool) or not isinstance(v, (int, float)) or not allowed[0] <= v <= allowed[1]:
+            raise ValueError(f"{name}: auth.{key} must be a number from {allowed[0]} to {allowed[1]}")
+    if auth.get("allow_http") is not None and (mode != "local" or not isinstance(auth["allow_http"], bool)):
+        raise ValueError(f"{name}: auth.allow_http must be true or false, and belongs to auth.mode local")
     if mode == "oidc":
         known(f"{name}: auth (mode oidc)", auth, AUTH, required=("issuer", "audience", "jwks_url"))
     known(f"{name}: scheduler_identity", raw.get("scheduler_identity"), SCHEDULER_IDENTITY)
@@ -168,6 +184,14 @@ def problems(cfg, skills: dict) -> list[str]:
         for r in rs or []:
             if r not in cfg.roles:
                 out.append(f"roles.yaml: group {g} is mapped to the role {r!r}, which does not exist" + _near(r, cfg.roles))
+    if (cfg.auth or {}).get("mode") == "local" and not any((spec or {}).get("admin") for spec in cfg.roles.values()):
+        out.append("roles.yaml: auth.mode local needs a role with admin: true, or nobody can add users")
+    if (cfg.auth or {}).get("mode") == "local" and cfg.users:
+        technical = {k.get("user") or k.get("name") for k in cfg.api_keys or []}
+        people = sorted(u for u in cfg.users if u not in technical)
+        if people:
+            out.append("kora.yaml: with auth.mode local people are KORA's own accounts and users: does not count. Remove "
+                       + ", ".join(people[:5]) + (" and others" if len(people) > 5 else "") + " there and add them on the Users page or with `kora user add`")
     for n, k in enumerate(cfg.api_keys or [], 1):
         for r in k.get("roles") or []:
             if r not in cfg.roles:

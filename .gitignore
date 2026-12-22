@@ -9,3 +9,4 @@ __pycache__/
 demo/data/*.db*
 .env
 .env.gateway
+secret.key

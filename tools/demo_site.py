@@ -216,7 +216,7 @@ def record(url: str, seconds: int) -> None:
     for u in PEOPLE:
         mine = still[u] = {"/api/whoami": c.get(u, "/api/whoami")}
         paths = ["/v1/approvals?status=pending&limit=200", "/v1/approvals?status=all&limit=200", "/v1/library/skills", "/v1/library/proposals",
-                 "/v1/admin/schedule", "/v1/admin/connections", "/v1/admin/audit?limit=200"]
+                 "/v1/admin/schedule", "/v1/admin/connections", "/v1/admin/audit?limit=200", "/v1/admin/users"]
         for path in paths:
             data = c.get(u, path)
             if data is not None:

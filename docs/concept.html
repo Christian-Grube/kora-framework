@@ -20,14 +20,14 @@
 
 <main class="doc">
 <section class="cover print-only">
-  <div class="cover-top"><span>KORA FRAMEWORK</span><span>CONCEPT PAPER · VERSION 1.11.0</span></div>
+  <div class="cover-top"><span>KORA FRAMEWORK</span><span>CONCEPT PAPER · VERSION 1.12.0</span></div>
   <div class="cover-title">
     <div class="cover-kicker">Knowledge-Orchestrated Runtime for Agents</div>
     <h1>Run AI agents like a well&#8209;run company.</h1>
     <p>An open framework for putting AI agents to productive work in real organisations: one orchestrator, an elastic pool of workers, skills with their own model and permissions, and a human approval gate.</p>
   </div>
   <img class="cover-img" src="assets/hero.webp" alt="">
-  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>22 December 2026</b><br>Version 1.11.0</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
+  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>22 December 2026</b><br>Version 1.12.0</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
 </section>
 
 <section class="toc print-only">
@@ -47,7 +47,7 @@
   </div>
 </section>
 <header class="screen-only">
-<div class="eyebrow">Concept · version 1.11.0 · 22 December 2026</div>
+<div class="eyebrow">Concept · version 1.12.0 · 22 December 2026</div>
 <h1>KORA: Knowledge-Orchestrated Runtime for Agents</h1>
 <p class="lead">An open framework for running AI agents in real companies. Author: Christian Grube.</p>
 </header>
@@ -55,7 +55,7 @@
 <h2>1. Summary</h2>
 <p>KORA is an architecture for putting AI agents to productive work in an organisation. It separates the conversation from the work: one orchestrator talks to people and splits requests into jobs; an elastic pool of short-lived workers executes them in parallel. Every worker is started for exactly one skill, and that skill declares the model it runs on and the permission profile it runs with. Permissions are enforced by a separate gateway service and the platform, not by instructions in a prompt. A shared, versioned knowledge base gives every worker the rules it needs, and nothing that affects the outside world happens unless the skill's profile allows it; drafts wait for a person to approve them.</p>
 <p>KORA is a pattern first and an implementation second. The building blocks are well known: queues, worker pools, scheduling, least privilege, gateways and approvals. What is new is that they work together in one open, vendor-neutral framework that a company can run itself. The pattern runs in the daily operations of a small online retailer.</p>
-<p>The open source version 1.11.0 is licensed under Apache 2.0. It contains the orchestrator with chains of steps that build on each other's results, worker pool, scheduler, roles from the company directory, a separate gateway service, an approval API, admin tools, a dashboard whose pages follow the rights of the person (approvals, monitoring, skill library, connections, audit log), detection of manipulated text and a fictional demo company. It connects MCP servers and agents of other vendors over A2A, answers other agents as an A2A server itself, and runs as several instances on one PostgreSQL or SAP HANA Cloud database. By default it keeps no questions, answers or results in its database or logs (section 9.9), and where a system supports it, the gateway signs in as the person who asks (section 9.6). The containers run in your own data centre or on any cloud that runs containers, such as SAP BTP, Azure, AWS or Google Cloud. The model is chosen per skill and can come from any vendor: Claude through the Anthropic API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry, or any model behind the OpenAI chat completions interface, such as OpenAI, Azure OpenAI, Mistral, local models or an AI gateway like the SAP Generative AI Hub. So a company uses the model contract it already has. The orchestrator runs only on a model rated strong. Runs against real endpoints of these vendors and ready-made Kubernetes manifests are still open (section 11). Section 10 openly names its limits.</p>
+<p>The open source version 1.12.0 is licensed under Apache 2.0. It contains the orchestrator with chains of steps that build on each other's results, worker pool, scheduler, roles from the company directory, a separate gateway service, an approval API, admin tools, a dashboard whose pages follow the rights of the person (approvals, monitoring, skill library, connections, audit log), detection of manipulated text and a fictional demo company. It connects MCP servers and agents of other vendors over A2A, answers other agents as an A2A server itself, and runs as several instances on one PostgreSQL or SAP HANA Cloud database. By default it keeps no questions, answers or results in its database or logs (section 9.9), and where a system supports it, the gateway signs in as the person who asks (section 9.6). The containers run in your own data centre or on any cloud that runs containers, such as SAP BTP, Azure, AWS or Google Cloud. The model is chosen per skill and can come from any vendor: Claude through the Anthropic API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry, or any model behind the OpenAI chat completions interface, such as OpenAI, Azure OpenAI, Mistral, local models or an AI gateway like the SAP Generative AI Hub. So a company uses the model contract it already has. The orchestrator runs only on a model rated strong. Runs against real endpoints of these vendors and ready-made Kubernetes manifests are still open (section 11). Section 10 openly names its limits.</p>
 
 <h2>2. The problem</h2>
 <p>Most organisations start with one agent, and it works. Then the next team builds its own, and the next. By agent number ten the same three problems show up everywhere:</p>
@@ -244,6 +244,7 @@
 <h3>9.1 Every request carries an identity</h3>
 <p>Front ends authenticate the person, not the agent. The MCP server of the open source version is a local process (stdio) that signs in to KORA with a token of the person, issued by the company identity provider, for example Microsoft Entra ID, SAP Cloud Identity Services, Okta or Keycloak. A remote MCP endpoint with the authorization flow of the MCP specification (OAuth 2.1) is not built yet (section 11). A chat in Teams or a web portal uses the existing single sign-on. The result is a verified identity with its groups or roles, which travels with the conversation and is written onto every job the orchestrator creates. The orchestrator cannot change it, and a worker cannot see or forge it.</p>
 <p><b>Other agents.</b> An agent of another vendor that calls KORA over A2A signs in like every other front end: with an OIDC token or an API key, for trusted keys with <code>X-KORA-On-Behalf-Of</code>. It runs under that identity's roles. It can ask, never approve: drafts wait for a person in KORA, and the task says so. It does not find tasks of other people. A limit applies per caller (<code>KORA_A2A_PER_MINUTE</code>, 30 messages per minute by default). Dev mode, with demo users instead of tokens, only works on loopback, and <code>/api/status</code> needs an identity.</p>
+<p><b>Without an identity provider.</b> Each building block is either the one the company has, or KORA's own. A company without an identity provider sets <code>auth.mode: local</code> (since 1.12): KORA keeps the accounts, and an administrator adds people in the dashboard and gives them roles from <code>roles.yaml</code>. Nobody registers themselves; the first administrator needs a one-time setup code from the server log. Passwords are kept as scrypt hashes only. An authenticator app (TOTP) with recovery codes adds a second step, and <code>auth.mfa</code> says who must use one (by default the administrators). The session lives in a cookie that scripts cannot read and that is bound to the host; a request that changes something carries a token of the session and comes from the same origin. After five failed attempts an account pauses, each time longer, and every failure reads the same; a browser that signed in to the account before is not held up by a pause that others caused. A new or reset account gets a temporary password that is shown once and must be changed at the first sign-in. Nobody changes their own roles or attributes, and the last administrator stays. Tools sign in with a personal token of the person, which cannot change accounts. Everything else is the same as with an identity provider: the identity is written onto every job, roles decide the admission, and the audit log names every sign-in and every change to an account.</p>
 
 <h3>9.2 Roles: from directory group to skill</h3>
 <p>Skills are not assigned to people one by one, and directory groups are not written into skills. KORA uses three layers, so that a new skill or a new employee changes exactly one place:</p>
@@ -493,7 +494,7 @@ mapping:
 </ul>
 
 <h2>11. Roadmap</h2>
-<p><b>Done</b> (versions 1.0 to 1.11.0):</p>
+<p><b>Done</b> (versions 1.0 to 1.12.0):</p>
 <ul>
   <li>Open source release with a fictional demo company (shop, warehouse, books, mailbox) and a live demo in the browser.</li>
   <li>REST API with OpenAPI description, MCP server and command line.</li>
@@ -519,9 +520,12 @@ mapping:
   <li>1.9.5: fixes from a container test. The gateway service knows a draft by a fingerprint of its number, creation time, command and content, and tells "being carried out" from "carried out"; a draft whose answer got lost says so and cannot be filed as rejected when it was carried out; roles and scope travel with each request, and steps after an approval run with the roles the person has then; admins without a business role read neither results of scheduled jobs nor other people's drafts or questions; the guard also reads the summary of a draft; wrong input gets an answer that does not repeat it.</li>
   <li>1.10.0: one dashboard with rights. Monitor and connections page became one dashboard; the rights <code>approver</code> (also per skill), <code>monitor</code> and <code>skill_library</code> decide who sees approvals, monitoring and the skill library; skills are proposed, released by a second person, versioned and paused in the dashboard. An approver no longer sees everyone's load without the right <code>monitor</code>.</li>
   <li>1.11.0: the page Live shows the work as a flow, fed by the same status as the monitor. Every skill names the platform its model runs on, so it is visible when one skill runs on a model of one vendor and the next on another. In dev mode the person switch shows the roles of each demo user.</li>
+  <li>1.12.0: KORA's own users for companies without an identity provider (<code>auth.mode: local</code>): first administrator by a one-time setup code, the page Users for administrators, passwords as scrypt hashes, authenticator app with recovery codes, host-bound session cookie with a token against forged requests, pause after failed attempts, temporary passwords, personal tokens for tools, and <code>kora user</code> on the command line.</li>
 </ul>
 <p><b>Open:</b></p>
 <ul>
+  <li>Adding systems in the dashboard, with a secret store of KORA's own for companies without a vault.</li>
+  <li>Mirroring the versions of the skill library to a Git repository.</li>
   <li>A run against a real SAP HANA Cloud instance.</li>
   <li>A2A streaming and push notifications.</li>
   <li>A remote MCP endpoint with the authorization flow of the MCP specification (OAuth 2.1).</li>

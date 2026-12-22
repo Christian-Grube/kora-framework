@@ -224,7 +224,7 @@ You are the customer mail worker. …</pre>
   <h2>Who is asking, and may they see this?</h2>
   <p class="lead">Every request carries the identity of the person, from the company's single sign-on. KORA checks it before any worker starts, and every system only answers within that person's rights.</p>
   <div class="cards">
-    <div class="card c1"><div class="ico">01</div><h3>Sign in once</h3><p>The person signs in with your identity provider (Entra ID, SAP Cloud Identity Services, Okta or Keycloak), whichever front end they use: an MCP client, your chat or the dashboard. The identity is stamped on every job.</p></div>
+    <div class="card c1"><div class="ico">01</div><h3>Sign in once</h3><p>The person signs in with your identity provider (Entra ID, SAP Cloud Identity Services, Okta or Keycloak), whichever front end they use: an MCP client, your chat or the dashboard. No identity provider? KORA keeps the users itself, with password, authenticator app and roles. The identity is stamped on every job.</p></div>
     <div class="card c2"><div class="ico">02</div><h3>Roles, not lists</h3><p>Directory groups map to KORA roles, and roles bundle skills. Without the right role, a polite no comes before a single number is read.</p></div>
     <div class="card c3"><div class="ico">03</div><h3>Scope at the gateway</h3><p>Where a system supports it, the gateway signs in as the person, by token exchange or SAP BTP principal propagation, and the system checks that person's own rights. Otherwise a technical account whose credentials only the gateway service holds, with a per-person filter.</p></div>
     <div class="card c4"><div class="ico">04</div><h3>Audit without content</h3><p>For every figure: who asked, which skill, which system, which rights. What was asked and answered is not stored; the caller keeps the conversation.</p></div>
@@ -275,7 +275,7 @@ You are the customer mail worker. …</pre>
     <tr><td data-th="Building block">Approval</td><td data-th="Small business today">web page and phone</td><td data-th="Enterprise on SAP BTP">Build Process Automation, Teams</td><td data-th="Other clouds">Teams, Slack, email</td></tr>
     <tr><td data-th="Building block">Front end</td><td data-th="Small business today">any MCP client, REST, A2A agents</td><td data-th="Enterprise on SAP BTP">Joule, internal chat, Teams, A2A agents</td><td data-th="Other clouds">any MCP client, A2A agents</td></tr>
   </table>
-  <p class="note">Status: the small-business setup is in daily production. The open-source release 1.11.0 keeps no questions, answers or results in its database, signs in to systems as the person where they support it, plans chains of steps that build on each other, chooses the model per skill from any vendor (Claude on four platforms, or any model behind the OpenAI interface: OpenAI, Azure OpenAI, Mistral, local models), lets the orchestrator plan only on a model rated strong, and runs with several instances on PostgreSQL or SAP HANA Cloud. SAP HANA Cloud and the model platforms other than the Anthropic API are tested with simulated endpoints so far. Use the <a href="feasibility-check.html">feasibility check</a> to see what your platform already offers.</p>
+  <p class="note">Status: the small-business setup is in daily production. The open-source release 1.12.0 keeps no questions, answers or results in its database, signs in to systems as the person where they support it, plans chains of steps that build on each other, chooses the model per skill from any vendor (Claude on four platforms, or any model behind the OpenAI interface: OpenAI, Azure OpenAI, Mistral, local models), lets the orchestrator plan only on a model rated strong, and runs with several instances on PostgreSQL or SAP HANA Cloud. SAP HANA Cloud and the model platforms other than the Anthropic API are tested with simulated endpoints so far. Use the <a href="feasibility-check.html">feasibility check</a> to see what your platform already offers.</p>
 </div></section>
 
 <section id="field"><div class="wrap">
@@ -288,7 +288,7 @@ You are the customer mail worker. …</pre>
 <section id="start"><div class="wrap">
   <div class="eyebrow">Get involved</div>
   <h2>Open source, early, and looking for practitioners.</h2>
-  <p class="lead">Concept, code and demo company are on GitHub under the Apache 2.0 licence. The current version is 1.11.0 of 22 December 2026. Start the demo in five minutes; no API key needed with the offline engine. If you run agents in a real organisation, your experience is the most valuable contribution.</p>
+  <p class="lead">Concept, code and demo company are on GitHub under the Apache 2.0 licence. The current version is 1.12.0 of 22 December 2026. Start the demo in five minutes; no API key needed with the offline engine. If you run agents in a real organisation, your experience is the most valuable contribution.</p>
   <pre class="code" style="margin-top:20px">git clone https://github.com/Christian-Grube/kora-framework
 cd kora-framework
 cp .env.example .env &amp;&amp; cp .env.gateway.example .env.gateway

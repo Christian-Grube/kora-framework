@@ -15,7 +15,10 @@ pool:
   worker_timeout: 600
 
 auth:
-  mode: dev                  # dev: header X-KORA-User. Production: oidc (see below)
+  mode: dev                  # dev: header X-KORA-User. Production: oidc (see below), or local when there is no
+                             # identity provider: KORA keeps the users, an administrator adds them in the dashboard
+  # mode: local
+  # mfa: admins              # who needs an authenticator app: off | optional | admins | all
   # mode: oidc
   # issuer: https://login.microsoftonline.com/<tenant-id>/v2.0
   # jwks_url: https://login.microsoftonline.com/<tenant-id>/discovery/v2.0/keys

@@ -40,6 +40,12 @@ def main(argv=None):
     d.add_argument("action", choices=["init", "ddl", "copy"])
     d.add_argument("--dialect", choices=["sqlite", "postgresql", "hana"], help="ddl: print for this database")
     d.add_argument("--source", help="copy: the SQLite file to copy from (default: KORA_DB or data/kora.db)")
+    u = sub.add_parser("user", help="people who sign in to KORA itself (auth.mode local): run on the server, works on the database")
+    u.add_argument("action", choices=["add", "list", "reset", "roles", "disable", "enable", "mfa-reset", "delete", "setup-code"])
+    u.add_argument("name", nargs="?", help="the user name")
+    u.add_argument("--role", action="append", default=[], help="add, roles: a role from roles.yaml; repeat for several")
+    u.add_argument("--display", default="", help="add: the name shown in the dashboard")
+    u.add_argument("--attr", action="append", default=[], help="add: an attribute a role takes from the directory, e.g. region=west")
     args = p.parse_args(argv)
     try:
         _run(args)
@@ -48,6 +54,54 @@ def main(argv=None):
         if line is None:                              # not a mistake we know: show where it happened
             raise
         raise SystemExit(f"kora {args.cmd}: {line}") from None
+
+
+def _user(args):
+    """Accounts from the command line, for the first administrator and for the day nobody can sign in any more.
+    Whoever can run this can read the database anyway; it asks for no sign-in."""
+    import types
+    from . import config, store as st
+    from .access import Access
+    from .accounts import Accounts, AccountError, SETUP_CODE_MINUTES
+    cfg = config.load()
+    if (cfg.auth or {}).get("mode") != "local":
+        raise ValueError("kora.yaml has auth.mode " + str((cfg.auth or {}).get("mode", "dev")) + "; `kora user` is for auth.mode local")
+    store = st.Store(cfg.database)
+    acc = Accounts(types.SimpleNamespace(cfg=cfg, store=store, access=Access(cfg)))
+    by, name = "command line", args.name
+    try:
+        if args.action == "list":
+            for p in acc.users():
+                print(f"{p['user']:<28} {'active' if p['active'] else 'disabled':<9} {'2-step' if p['mfa'] else '      '} {', '.join(p['roles']) or '(no role)'}")
+            if not acc.count():
+                print("no user yet. `kora user add NAME --role ROLE` adds the first one, or use the setup code in the dashboard.")
+            return
+        if args.action == "setup-code":
+            code = acc.setup_code()
+            print(f"setup code (valid for {SETUP_CODE_MINUTES} minutes, once): {code}" if code else "there are users already; the setup code is for the first one")
+            return
+        if not name:
+            raise ValueError(f"kora user {args.action} needs a user name")
+        if args.action == "add":
+            attrs = dict(a.split("=", 1) for a in args.attr if "=" in a)
+            out = acc.create(by, name, args.display, args.role, attrs)
+            print(f"user {out['user']} added with the roles {', '.join(out['roles']) or '(none)'}.\n"
+                  f"temporary password (valid for {out['temporary_hours']} hours, to be changed at the first sign-in): {out['temporary_password']}")
+        elif args.action == "reset":
+            out = acc.reset_password(by, name)
+            print(f"temporary password for {out['user']} (valid for {out['temporary_hours']} hours): {out['temporary_password']}")
+        elif args.action == "roles":
+            print(f"{name}: roles {', '.join(acc.update(by, name, roles=args.role)['roles']) or '(none)'}")
+        elif args.action in ("disable", "enable"):
+            acc.update(by, name, active=args.action == "enable"); print(f"{name}: {args.action}d")
+        elif args.action == "mfa-reset":
+            acc.reset_mfa(None, name); print(f"{name}: authenticator removed")
+        elif args.action == "delete":
+            acc.delete(by, name); print(f"{name}: deleted")
+    except AccountError as e:
+        raise ValueError(str(e)) from None
+    finally:
+        store.close()
 
 
 DRIVERS = {"psycopg": ("PostgreSQL", "postgres"), "hdbcli": ("SAP HANA", "hana"), "boto3": ("Amazon Bedrock", "bedrock"),
@@ -137,6 +191,8 @@ def _run(args):
         if any(i.level == "error" for i in issues):
             sys.exit("contract errors: a gateway command no longer fits its system")
         print("ok"); return
+    if args.cmd == "user":
+        return _user(args)
     if args.cmd == "db":
         from . import config, store as st
         if args.action == "ddl":           # e.g. for an HDI container, where the runtime user may not create tables

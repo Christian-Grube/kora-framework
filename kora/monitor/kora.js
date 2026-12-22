@@ -5,7 +5,7 @@
 'use strict';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
-const S = {user: null, devUsers: [], me: null, status: null, route: '', timer: null, hist: [], asking: false, tab: {}, filter: {}};
+const S = {user: null, devUsers: [], me: null, status: null, route: '', timer: null, hist: [], asking: false, tab: {}, filter: {}, auth: {mode: 'dev'}, csrf: null};
 
 // ------------------------------------------------------------------ transport
 // window.KORA_API can replace the transport (the demo on the website runs this file against simulated data).
@@ -19,6 +19,7 @@ async function api(method, path, body) {
   const h = {};
   if (body !== undefined) h['Content-Type'] = 'application/json';
   if (S.user) h['X-KORA-User'] = S.user;
+  if (S.csrf && method !== 'GET') h['X-KORA-CSRF'] = S.csrf;      // local sign-in: the token of the session, see server.py
   try { return await transport(method, path, body, h); }
   catch (e) { return {ok: false, status: 0, data: {detail: 'KORA is not reachable'}}; }
 }
@@ -50,6 +51,7 @@ const I = {
   pause: '<path d="M8.5 5.5v13M15.5 5.5v13"/>',
   play: '<path d="M8 5.5v13l10.5-6.5z"/>',
   live: '<circle cx="12" cy="12" r="8.5"/><path d="M10 8.4v7.2l6-3.6z"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c2 .7 3.2 2.4 3.6 5.2"/>',
 };
 const icon = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
 const num = n => Number(n || 0).toLocaleString('en');
@@ -125,6 +127,7 @@ const NAV = [
   {id: 'schedule', label: 'Schedule', icon: 'clock', show: can.admin},
   {id: 'connections', label: 'Connections', icon: 'link', show: can.admin},
   {id: 'audit', label: 'Audit log', icon: 'list', show: can.admin},
+  {id: 'users', label: 'Users', icon: 'users', show: can.admin},
 ];
 function nav() {
   $('#nav').innerHTML = NAV.filter(n => !n.show || n.show()).map(n => n.group ? `<h3>${n.group}</h3>` :
@@ -136,7 +139,8 @@ function nav() {
     me.monitor && !me.admin && 'monitor', me.skill_library && 'skill library: ' + me.skill_library].filter(Boolean);
   $('#foot').innerHTML = `<b>${esc(me.user)}</b><br>${esc(me.roles.join(', ') || 'no roles')}` + (rights.length ? `<br>${esc(rights.join(' · '))}` : '') +
     (me.scope && Object.keys(me.scope).length ? `<br>scope: ${esc(Object.entries(me.scope).map(([k, v]) => k + ' ' + v).join(', '))}` : '');
-  $('#who').innerHTML = `<span class="avatar">${esc(me.user.slice(0, 2))}</span><span class="name">${esc(me.user)}</span>`;
+  const own = S.auth.mode === 'local';             // then the name opens the own account: password, authenticator, tokens, sign out
+  $('#who').innerHTML = `${own ? '<button class="btn ghost" data-act="account" title="Your account">' : ''}<span class="avatar">${esc(me.user.slice(0, 2))}</span><span class="name">${esc(me.user)}</span>${own ? '</button>' : ''}`;
 }
 function head(title, text, right) {
   return `<div class="head"><div><h1>${title}</h1>${text ? `<p>${text}</p>` : ''}</div><div class="sp"></div>${right || ''}</div>`;
@@ -784,6 +788,300 @@ V.audit = {
   },
 };
 
+// ------------------------------------------------------------------ users (who may sign in, with which roles)
+const person = u => `<span class="avatar">${esc(u.user.slice(0, 2))}</span>`;
+const gives = r => [r.admin && '<span class="badge violet">admin</span>', r.approver && '<span class="badge info">approver</span>', r.monitor && '<span class="badge">monitor</span>',
+  r.skill_library && `<span class="badge">skill library: ${esc(r.skill_library)}</span>`].filter(Boolean).join(' ');
+function state(u) {
+  if (!u.active) return '<span class="badge">disabled</span>';
+  if (u.paused_until) return '<span class="badge warn" title="Too many failed sign-ins">paused</span>';
+  if (u.must_change) return '<span class="badge warn">temporary password</span>';
+  return '<span class="badge ok dot">active</span>';
+}
+function showOnce(title, text, value) {
+  dialog(`<header><div><h2>${esc(title)}</h2></div></header><div class="content"><p class="muted">${esc(text)}</p><div class="once"><code id="once-v">${esc(value)}</code><button class="btn" data-act="copy-once">Copy</button></div></div>
+    <footer><button class="btn primary" data-act="close2">Done</button></footer>`, 'narrow', true);
+}
+const copy = text => navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text).then(() => toast('Copied'), () => toast('The browser did not allow copying. Mark the text and copy it by hand.', 'bad')) : toast('Mark the text and copy it by hand.', 'bad');
+V.users = {
+  async enter() {
+    $('#view').innerHTML = head('Users', 'Who may sign in, and with which roles. Roles and what they give are defined in roles.yaml.', '<span id="us-add"></span>') + '<div id="us"></div>';
+    await this.load();
+  },
+  async load() {
+    const d = await get('/v1/admin/users');
+    if (!$('#us')) return;
+    if (!d) { $('#us').innerHTML = empty('Not available', 'The list of users could not be read.'); return; }
+    S.users = d;
+    const us = d.users, local = d.source === 'local', count = {};
+    us.forEach(u => u.roles.forEach(r => { count[r] = (count[r] || 0) + 1; }));
+    $('#us-add').innerHTML = d.manage ? `<button class="btn primary" data-act="user-new">${icon('plus')}Add user</button>` : '';
+    const where = local ? '' : d.source === 'file'
+      ? note('', 'Dev mode: these people come from <code>dev_users</code> in kora.yaml and nobody needs a password. For real use set <code>auth.mode: local</code> to keep users here, with passwords and an authenticator app, or <code>auth.mode: oidc</code> to use the identity provider of your company.')
+      : note('', 'People sign in through the identity provider of your company. Their roles follow from the groups in the sign-in (mapping below). Listed here are only the people a trusted system may name (<code>users</code> in kora.yaml).');
+    const rows = us.map(u => `<tr ${d.manage ? `class="click" data-act="user" data-name="${esc(u.user)}"` : ''}><td><div class="row">${person(u)}<div><b>${esc(u.user)}</b>${u.display ? `<small>${esc(u.display)}</small>` : ''}</div></div></td>
+      <td>${u.roles.map(r => `<span class="chip">${esc(r)}</span>`).join('') || '<span class="muted">no role</span>'}${u.admin ? ' <span class="badge violet">admin</span>' : ''}</td>` +
+      (local ? `<td>${state(u)}</td><td>${u.mfa ? '<span class="badge ok">on</span>' : '<span class="muted">off</span>'}</td><td class="nw">${ago(u.last_login)}</td>` : '') + '</tr>').join('');
+    $('#us').innerHTML = where + `<div class="tiles"><div class="tile"><small>People</small><b>${num(us.length)}</b><em>${esc(local ? 'kept by KORA' : 'from ' + d.source)}</em></div>
+      <div class="tile"><small>Administrators</small><b>${num(us.filter(u => u.admin && u.active).length)}</b><em>may add people and give roles</em></div>` +
+      (local ? `<div class="tile"><small>Two-step sign-in</small><b>${num(us.filter(u => u.mfa).length)} of ${num(us.length)}</b><em>${esc({off: 'switched off', optional: 'everybody may', admins: 'administrators must', all: 'everybody must'}[d.mfa] || '')}</em></div>
+      <div class="tile ${us.some(u => u.must_change) ? 'warn' : ''}"><small>First sign-in open</small><b>${num(us.filter(u => u.must_change).length)}</b><em>still on a temporary password</em></div>` : '') + `</div>
+      <section class="card"><div class="body flush scroll">${us.length ? `<table><thead><tr><th>Person</th><th>Roles</th>${local ? '<th>Status</th><th>Two-step</th><th>Last sign-in</th>' : ''}</tr></thead><tbody>${rows}</tbody></table>` : empty('Nobody yet', 'Add the people who work with KORA.')}</div></section>
+      <div class="grid g2 section"><section class="card"><header><h2>Roles</h2><div class="sp"></div><small>roles.yaml</small></header><div class="body flush scroll"><table><thead><tr><th>Role</th><th>Gives</th><th class="num">Skills</th><th class="num">People</th></tr></thead><tbody>` +
+      d.roles.map(r => `<tr><td><b>${esc(r.role)}</b>${r.description ? `<small>${esc(r.description)}</small>` : ''}</td><td>${gives(r) || '<span class="muted">skills only</span>'}${r.needs.length ? `<small>needs the attribute ${esc(r.needs.join(', '))}</small>` : ''}</td><td class="num">${num(r.skills)}</td><td class="num">${num(count[r.role])}</td></tr>`).join('') +
+      `</tbody></table></div></section>` + (d.mapping && Object.keys(d.mapping).length && !local ? `<section class="card"><header><h2>Groups of the directory</h2><div class="sp"></div><small>mapping in roles.yaml</small></header><div class="body flush scroll"><table><thead><tr><th>Group</th><th>Roles</th></tr></thead><tbody>` +
+      Object.entries(d.mapping).map(([g, rs]) => `<tr><td class="mono">${esc(g)}</td><td>${rs.map(r => `<span class="chip">${esc(r)}</span>`).join('')}</td></tr>`).join('') + '</tbody></table></div></section>'
+      : `<section class="card"><header><h2>How sign-in works here</h2></header><div class="body"><ul class="plain"><li>A new user gets a temporary password, shown once. It must be changed at the first sign-in.</li><li>Passwords are kept as salted hashes only. Nobody can read one, also no administrator.</li><li>After several failed attempts sign-in pauses, each time longer.</li><li>An authenticator app adds a second step. The setting <code>auth.mfa</code> in kora.yaml says who must use one.</li><li>The audit log names every sign-in and every change to an account.</li></ul></div></section>`) + '</div>';
+  },
+  picks(have, own) {
+    return S.users.roles.map(r => `<label class="pick"><input type="checkbox" name="role" value="${esc(r.role)}" ${have.includes(r.role) ? 'checked' : ''} ${own ? 'disabled' : ''}><span><b>${esc(r.role)}</b> ${gives(r)}<small>${esc(r.description || (r.skills ? num(r.skills) + (r.skills === 1 ? ' skill' : ' skills') : 'no skills of its own'))}</small></span></label>`).join('');
+  },
+  attrFields(attrs, own) {
+    const keys = [...new Set(S.users.roles.flatMap(r => r.needs))];
+    return keys.map(k => `<div class="field"><label for="ua-${esc(k)}">Attribute ${esc(k)}</label><input type="text" id="ua-${esc(k)}" data-attr="${esc(k)}" maxlength="200" value="${esc((attrs || {})[k] ?? '')}" ${own ? 'disabled' : ''}><small class="muted">Roles that limit what a person sees take this value, e.g. a region.</small></div>`).join('');
+  },
+  read(d, attrs) {
+    const out = {...(attrs || {})};
+    d.querySelectorAll('[data-attr]').forEach(i => { if (i.value.trim()) out[i.dataset.attr] = i.value.trim(); else delete out[i.dataset.attr]; });
+    return {roles: [...d.querySelectorAll('input[name=role]:checked')].map(i => i.value), attrs: out};
+  },
+  add() {
+    const d = dialog(dlgHead(`<span class="skill-ic big">${icon('plus')}</span>`, 'Add user', 'The person gets a temporary password and chooses their own at the first sign-in.') +
+      `<div class="content"><div class="split"><div><div class="field"><label for="un-user">User name</label><input type="text" id="un-user" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false"><small class="muted">Lower case letters, digits, and . _ - @. A mail address works too.</small></div>
+      <div class="field"><label for="un-display">Name shown</label><input type="text" id="un-display" maxlength="80" autocomplete="off"></div>${this.attrFields({})}</div>
+      <div><h4>Roles</h4><div class="picks">${this.picks([], false)}</div></div></div></div>
+      <footer><div class="sp"></div><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="user-create">Add user</button></footer>`, 'wide');
+    $('#un-user', d).focus();
+  },
+  async create() {
+    const d = $('#dialog'), body = {user: $('#un-user').value.trim(), display: $('#un-display').value.trim(), ...this.read(d, {})};
+    const r = await api('POST', '/v1/admin/users', body);
+    if (!r.ok) return toast(why(r), 'bad');
+    closeDialog(); this.load();
+    showOnce('Temporary password for ' + r.data.user, `Shown once, valid for ${r.data.temporary_hours} hours. Hand it over on a way only this person can read. They choose their own password at the first sign-in.`, r.data.temporary_password);
+  },
+  async open(name) {
+    const u = await get('/v1/admin/users/' + encodeURIComponent(name));
+    if (!u) return toast('This user does not exist any more.', 'bad');
+    const log = await get('/v1/admin/audit?limit=6&kind=login.&user=' + encodeURIComponent(name)) || [];
+    S.userOpen = u;
+    const own = S.me && S.me.user === u.user, picks = this.picks(u.roles, own);
+    dialog(dlgHead(`<span class="avatar big">${esc(u.user.slice(0, 2))}</span>`, esc(u.display || u.user), `${esc(u.user)} · added ${day(u.created)}${u.created_by ? ' by ' + esc(u.created_by) : ''}`, state(u)) +
+      `<div class="content"><div class="tiles"><div class="tile"><small>Last sign-in</small><b>${ago(u.last_login)}</b><em>${day(u.last_login)}</em></div>
+      <div class="tile ${u.must_change ? 'warn' : ''}"><small>Password</small><b>${u.must_change ? 'Temporary' : 'Own'}</b><em>set ${ago(u.password_changed)}</em></div>
+      <div class="tile ${u.mfa ? 'ok' : ''}"><small>Two-step sign-in</small><b>${u.mfa ? 'On' : 'Off'}</b><em>${u.mfa ? 'authenticator app' : 'password only'}</em></div>
+      <div class="tile"><small>Tokens</small><b>${num(u.tokens.length)}</b><em>for command line and tools</em></div></div>
+      <div class="split"><div><div class="field"><label for="ue-display">Name shown</label><input type="text" id="ue-display" maxlength="80" value="${esc(u.display)}"></div>${this.attrFields(u.attrs, own)}
+      <h4>Roles</h4>${own ? '<p class="muted small">Nobody changes their own roles or attributes. Another administrator does that.</p>' : ''}<div class="picks">${picks}</div></div>
+      <div><h4>Recent sign-ins</h4>${log.length ? `<ul class="timeline">${log.map(e => `<li class="${e.kind === 'login.ok' ? 'active' : 'rejected'}"><b>${e.kind === 'login.ok' ? 'Signed in' : 'Failed attempt'}</b><small>${day(e.ts)}</small></li>`).join('')}</ul>` : '<p class="muted">None yet.</p>'}
+      <h4>Tokens</h4>${u.tokens.length ? u.tokens.map(t => `<div class="row tok"><span class="chip">${esc(t.name)}</span><small class="muted">used ${ago(t.last_used)} · ends ${day(t.expires)}</small><div class="sp"></div><button class="btn small" data-act="user-token" data-id="${t.id}">Revoke</button></div>`).join('') : '<p class="muted">None.</p>'}</div></div></div>
+      <footer>${own ? '' : `<button class="btn danger" data-act="user-do" data-a="delete">Delete</button><button class="btn" data-act="user-do" data-a="${u.active ? 'disable' : 'enable'}">${u.active ? 'Disable' : 'Enable'}</button>`}
+      ${u.mfa && !own ? '<button class="btn" data-act="user-do" data-a="reset-mfa">Remove authenticator</button>' : ''}<button class="btn" data-act="user-do" data-a="reset-password">Reset password</button>
+      <div class="sp"></div><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="user-save">Save</button></footer>`, 'wide');
+  },
+  async save() {
+    const u = S.userOpen, d = $('#dialog'), own = S.me && S.me.user === u.user, v = this.read(d, u.attrs);
+    const r = await api('POST', '/v1/admin/users/' + encodeURIComponent(u.user), {display: $('#ue-display').value.trim(), ...(own ? {} : {roles: v.roles, attrs: v.attrs})});
+    if (!r.ok) return toast(why(r), 'bad');
+    toast('Saved'); closeDialog(); this.load();
+  },
+  async act(a) {
+    const u = S.userOpen, path = '/v1/admin/users/' + encodeURIComponent(u.user);
+    const Q = {
+      'delete': ['Delete this user?', 'The account, its sessions and its tokens are removed. The audit log keeps what the person did.', 'Delete'],
+      disable: ['Disable this user?', 'The person is signed out at once and cannot sign in until you enable the account again.', 'Disable'],
+      enable: ['Enable this user?', 'The person can sign in again with the password they had.', 'Enable'],
+      'reset-mfa': ['Remove the authenticator?', 'For a lost phone. The person is signed out and sets up a new app at the next sign-in where the rules ask for one.', 'Remove'],
+      'reset-password': ['Reset the password?', 'The person is signed out, their tokens end, and you get a temporary password to hand over.', 'Reset'],
+    }[a];
+    if (await ask2(Q[0], Q[1], Q[2], {danger: a === 'delete'}) === null) return;
+    const r = a === 'disable' || a === 'enable' ? await api('POST', path, {active: a === 'enable'}) : await api('POST', path + '/' + a);
+    if (!r.ok) return toast(why(r), 'bad');
+    closeDialog(); this.load();
+    if (a === 'reset-password') return showOnce('Temporary password for ' + r.data.user, `Shown once, valid for ${r.data.temporary_hours} hours. The person chooses their own password at the next sign-in.`, r.data.temporary_password);
+    toast('Done');
+  },
+  async token(id) {
+    const u = S.userOpen, r = await api('POST', '/v1/admin/users/' + encodeURIComponent(u.user) + '/tokens/' + id + '/revoke');
+    if (!r.ok) return toast(why(r), 'bad');
+    toast('Token revoked'); this.open(u.user);
+  },
+};
+
+// ------------------------------------------------------------------ sign-in to KORA itself (auth.mode: local)
+const field = (id, label, type, extra, hint) => `<div class="field"><label for="${id}">${label}</label><input type="${type}" id="${id}" ${extra || ''}>${hint ? `<small class="muted">${hint}</small>` : ''}</div>`;
+const STEPS = ['Administrator', 'Authenticator app', 'Recovery codes'];
+const wizard = at => S.wizard && ['admins', 'all'].includes(S.auth.mfa) ? `<ol class="wizard">${STEPS.map((s, i) => `<li class="${i < at ? 'done' : i === at ? 'on' : ''}"><i>${i < at ? icon('check') : i + 1}</i>${s}</li>`).join('')}</ol>` : '';
+const authMsg = (text, kind) => { const m = $('#auth-msg'); if (m) m.innerHTML = text ? note(kind === undefined ? 'bad' : kind, esc(text)) : ''; };
+const OUT = '<p class="muted small center"><a href="#" data-act="signout">Sign out</a></p>';
+function gate(title, text, body, at) {
+  S.me = null; closeDialog(true); closeDialog();
+  $('#app').classList.add('gate');
+  $('#nav').innerHTML = ''; $('#foot').textContent = ''; $('#who').textContent = '';
+  $('#view').innerHTML = `<div class="auth"><div class="logo brand">${$('.logo').innerHTML}</div>${wizard(at || 0)}<section class="card"><div class="body"><h1>${title}</h1><p class="muted lead">${text}</p><div id="auth-msg"></div>${body}</div></section></div>`;
+  const first = $('#view input'); if (first) first.focus();
+}
+function onSubmit(id, fn) {
+  const f = $(id);
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const b = $('button[type=submit]', f);
+    b.disabled = true; authMsg('');
+    try { await fn(); } finally { b.disabled = false; }
+  };
+}
+const pwFields = p => field(p + '-pw', 'New password', 'password', 'autocomplete="new-password" maxlength="256" required', `At least ${num(S.auth.password_min || 12)} characters. A sentence of a few words is a good one.`) +
+  field(p + '-pw2', 'Repeat it', 'password', 'autocomplete="new-password" maxlength="256" required');
+function newPw(p) {
+  const a = $('#' + p + '-pw').value;
+  if (a !== $('#' + p + '-pw2').value) { authMsg('The two passwords differ.'); return null; }
+  return a;
+}
+async function account(msg) {        // who is signed in, and what has to happen before the dashboard opens
+  const m = await get('/auth/mode'); if (m) S.auth = m;
+  if (S.auth.setup) { S.wizard = true; return gateSetup(); }
+  const r = await api('GET', '/auth/session');
+  if (!r.ok) { S.csrf = null; return gateLogin(msg); }
+  S.acct = r.data; S.csrf = r.data.csrf;
+  if (r.data.limited === 'password') return gatePassword();
+  if (r.data.limited === 'mfa') return gateMfa();
+  $('#app').classList.remove('gate');
+  if (S.wizard) { S.wizard = false; location.hash = '#/users'; }
+  await signIn();
+}
+function gateLogin(msg) {
+  gate('Sign in', 'KORA shows what the signed-in person may see.',
+    `<form id="f-login">${field('li-user', 'User name', 'text', 'autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="100" required')}` +
+    field('li-pw', 'Password', 'password', 'autocomplete="current-password" maxlength="256" required') +
+    `<div id="li-code-box" hidden>${field('li-code', 'Code from your authenticator app', 'text', 'autocomplete="one-time-code" inputmode="numeric" maxlength="12"', 'Or one of your recovery codes.')}</div>
+    <button type="submit" class="btn primary block">Sign in</button></form><p class="muted small center">Forgot the password? An administrator gives you a new temporary one.</p>`);
+  if (msg) authMsg(msg, 'warn');
+  onSubmit('#f-login', async () => {
+    const body = {user: $('#li-user').value, password: $('#li-pw').value};
+    if (!$('#li-code-box').hidden) body.code = $('#li-code').value;
+    const r = await api('POST', '/auth/login', body);
+    if (r.ok) { S.csrf = r.data.csrf; return account(); }
+    const d = r.data && r.data.detail;
+    if (d && d.need === 'code') { $('#li-code-box').hidden = false; $('#li-code').required = true; $('#li-code').focus(); return authMsg(why(r), ''); }
+    authMsg(why(r)); $('#li-pw').select();
+  });
+}
+function gateSetup() {
+  gate('Set up KORA', 'Create the first administrator. KORA wrote a setup code to its log when it started. It works once.' + (['admins', 'all'].includes(S.auth.mfa) ? ' After that you set up an authenticator app.' : ''),
+    `<form id="f-setup">${field('su-code', 'Setup code', 'text', 'autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="XXXX-XXXX-XXXX" required', 'From the log of the server. <code>kora user setup-code</code> prints a new one.')}` +
+    field('su-user', 'User name', 'text', 'autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required', 'Lower case letters, digits, and . _ - @') + pwFields('su') +
+    '<button type="submit" class="btn primary block">Create administrator</button></form>', 0);
+  onSubmit('#f-setup', async () => {
+    const pw = newPw('su'); if (pw === null) return;
+    const r = await api('POST', '/auth/setup', {code: $('#su-code').value, user: $('#su-user').value, password: pw});
+    if (!r.ok) return authMsg(why(r));
+    S.csrf = r.data.csrf; await account();
+  });
+}
+function gatePassword() {
+  gate('Choose your password', 'You signed in with a temporary password. Choose your own before you go on.',
+    `<form id="f-pw">${field('cp-old', 'Temporary password', 'password', 'autocomplete="current-password" maxlength="256" required')}${pwFields('cp')}<button type="submit" class="btn primary block">Save password</button></form>` + OUT);
+  onSubmit('#f-pw', async () => {
+    const pw = newPw('cp'); if (pw === null) return;
+    const r = await api('POST', '/auth/password', {old: $('#cp-old').value, new: pw});
+    if (!r.ok) return authMsg(why(r));
+    S.csrf = r.data.csrf; await account();
+  });
+}
+function gateMfa() {
+  gate('Set up your authenticator app', 'Your account needs a second step at sign-in: a code from an app on your phone.', '<div id="mfa-box"></div>' + OUT, 1);
+  mfaForm($('#mfa-box'), () => account());
+}
+function qr(rows) {
+  const n = rows.length;
+  let d = '';
+  rows.forEach((row, y) => { for (let x = 0; x < n; x++) if (row[x] === '1') d += `M${x + 4} ${y + 4}h1v1h-1z`; });
+  return `<svg class="qr" viewBox="0 0 ${n + 8} ${n + 8}" role="img" aria-label="QR code for the authenticator app"><rect width="${n + 8}" height="${n + 8}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
+/* Three steps in one box: the password once more, the code to scan and the first code from the app, the recovery codes. */
+function mfaForm(box, done) {
+  box.innerHTML = `<form id="f-mfa1">${field('mf-pw', 'Your password', 'password', 'autocomplete="current-password" maxlength="256" required', 'To make sure it is you.')}<button type="submit" class="btn primary block">Continue</button></form>`;
+  $('#mf-pw').focus();
+  onSubmit('#f-mfa1', async () => {
+    const r = await api('POST', '/auth/mfa/begin', {password: $('#mf-pw').value});
+    if (!r.ok) return authMsg(why(r));
+    box.innerHTML = `<div class="mfa">${qr(r.data.qr)}<div><ol class="plain"><li>Open an authenticator app on your phone. Any app for time-based codes (TOTP) works.</li><li>Scan the picture, or type this key into the app:<code class="key">${esc(r.data.secret)}</code></li><li>Enter the six digits the app shows.</li></ol>
+      <form id="f-mfa2">${field('mf-code', 'Code from the app', 'text', 'autocomplete="one-time-code" inputmode="numeric" maxlength="7" required')}<button type="submit" class="btn primary block">Confirm</button></form></div></div>`;
+    $('#mf-code').focus();
+    onSubmit('#f-mfa2', async () => {
+      const c = await api('POST', '/auth/mfa/confirm', {code: $('#mf-code').value});
+      if (!c.ok) { authMsg(why(c)); return $('#mf-code').select(); }
+      const w = $('.wizard'); if (w) w.outerHTML = wizard(2);
+      S.codes = c.data.recovery_codes.join('\n');
+      box.innerHTML = note('ok', 'The authenticator app is set up. From now on sign-in asks for a code.') + `<p class="muted">These recovery codes replace the app when the phone is lost. Each works once. Keep them where only you find them, not on the phone.</p>
+        <div class="codes">${c.data.recovery_codes.map(x => `<code>${esc(x)}</code>`).join('')}</div><div class="row"><button class="btn" data-act="copy-codes">Copy</button><div class="sp"></div><button class="btn primary" id="mf-done">I have saved them</button></div>`;
+      $('#mf-done').onclick = () => { S.codes = null; done(); };
+    });
+  });
+}
+V.account = {
+  async open() {
+    const r = await api('GET', '/auth/session');
+    if (!r.ok) return account('Your session ended. Sign in again.');
+    const a = S.acct = r.data; S.csrf = a.csrf;
+    dialog(dlgHead(`<span class="avatar big">${esc(a.user.slice(0, 2))}</span>`, esc(a.display || a.user), `${esc(a.user)} · ${esc(a.roles.join(', ') || 'no roles')}`) +
+      `<div class="content"><div class="tiles"><div class="tile ${a.mfa ? 'ok' : ''}"><small>Two-step sign-in</small><b>${a.mfa ? 'On' : 'Off'}</b><em>${a.mfa ? num(a.recovery_left) + ' recovery codes left' : 'password only'}</em></div>
+      <div class="tile"><small>Password</small><b>${ago(a.password_changed)}</b><em>last changed</em></div>
+      <div class="tile"><small>Session ends</small><b>${hm(a.session_expires)}</b><em>or after ${num(a.idle_minutes)} minutes without a request</em></div>
+      <div class="tile"><small>Tokens</small><b>${num(a.tokens.length)}</b><em>for command line and tools</em></div></div><div id="auth-msg"></div><div id="acct"></div></div>
+      <footer><button class="btn" data-act="signout-all">Sign out everywhere</button><div class="sp"></div><button class="btn" data-act="close">Close</button><button class="btn primary" data-act="signout">Sign out</button></footer>`);
+    this.body();
+  },
+  body() {
+    const a = S.acct;
+    $('#acct').innerHTML = `<h4>Password</h4><div class="row"><span class="muted">Kept as a salted hash only. Changing it signs you out everywhere else.</span><div class="sp"></div><button class="btn" data-act="acct" data-a="pw">Change password</button></div>
+      <h4>Authenticator app</h4><div class="row"><span class="muted">${a.mfa ? 'On. Sign-in asks for a code from your app.' : a.mfa_policy === 'off' ? 'Switched off for this installation (auth.mfa in kora.yaml).' : 'Off. A code from an app on your phone makes a stolen password useless.'}</span><div class="sp"></div>` +
+      (a.mfa_policy === 'off' ? '' : `${a.mfa && !a.mfa_required ? '<button class="btn" data-act="acct" data-a="mfa-off">Switch off</button>' : ''}<button class="btn" data-act="acct" data-a="mfa">${a.mfa ? 'Set up a new app' : 'Set up'}</button>`) + `</div>
+      <h4>Personal tokens</h4><p class="muted">A token lets a tool act as you: the command line, the MCP server, a script. It has the roles you have at that moment and cannot change accounts.</p>` +
+      a.tokens.map(t => `<div class="row tok"><span class="chip">${esc(t.name)}</span><small class="muted">made ${day(t.created)} · used ${ago(t.last_used)} · ends ${day(t.expires)}</small><div class="sp"></div><button class="btn small" data-act="acct-token" data-id="${t.id}">Revoke</button></div>`).join('') +
+      `<form id="f-token" class="row tok"><input type="text" id="tk-name" maxlength="60" placeholder="Name, e.g. laptop command line" aria-label="Name of the token" required><select id="tk-days" aria-label="Valid for"><option value="30">30 days</option><option value="90" selected>90 days</option><option value="365">a year</option></select><button type="submit" class="btn">Create token</button></form>`;
+    onSubmit('#f-token', async () => {
+      const r = await api('POST', '/auth/tokens', {name: $('#tk-name').value.trim(), days: +$('#tk-days').value});
+      if (!r.ok) return authMsg(why(r));
+      await this.open();
+      showOnce('Token ' + r.data.name, 'Shown once. Give it to the tool as KORA_TOKEN. Whoever has it acts as you until it ends or you revoke it.', r.data.token);
+    });
+  },
+  act(a) {
+    const box = $('#acct'), back = '<button type="button" class="btn" data-act="acct" data-a="back">Cancel</button>';
+    authMsg('');
+    if (a === 'back') return this.body();
+    if (a === 'mfa') return mfaForm(box, () => this.open());
+    if (a === 'pw') {
+      box.innerHTML = `<h4>Change password</h4><form id="f-acpw">${field('ac-old', 'Current password', 'password', 'autocomplete="current-password" maxlength="256" required')}${pwFields('ac')}<div class="row">${back}<div class="sp"></div><button type="submit" class="btn primary">Save password</button></div></form>`;
+      $('#ac-old').focus();
+      return onSubmit('#f-acpw', async () => {
+        const pw = newPw('ac'); if (pw === null) return;
+        const r = await api('POST', '/auth/password', {old: $('#ac-old').value, new: pw});
+        if (!r.ok) return authMsg(why(r));
+        S.csrf = r.data.csrf; toast('Password changed'); await this.open();
+      });
+    }
+    box.innerHTML = `<h4>Switch the authenticator app off</h4><form id="f-acoff">${field('ao-pw', 'Your password', 'password', 'autocomplete="current-password" maxlength="256" required')}<div class="row">${back}<div class="sp"></div><button type="submit" class="btn danger">Switch off</button></div></form>`;
+    $('#ao-pw').focus();
+    onSubmit('#f-acoff', async () => {
+      const r = await api('POST', '/auth/mfa/disable', {password: $('#ao-pw').value});
+      if (!r.ok) return authMsg(why(r));
+      toast('Authenticator app switched off'); await this.open();
+    });
+  },
+  async revoke(id) {
+    const r = await api('POST', `/auth/tokens/${id}/revoke`);
+    if (!r.ok) return authMsg(why(r));
+    toast('Token revoked'); this.open();
+  },
+  async out(everywhere) {
+    await api('POST', '/auth/logout', {everywhere});
+    S.csrf = null; S.acct = null; S.status = null;
+    account(everywhere ? 'You are signed out on every device.' : '');
+  },
+};
+
 // ------------------------------------------------------------------ routing, polling, actions
 async function route() {
   const old = new URLSearchParams(location.search).get('open');      // links of the connections page before 1.10
@@ -810,7 +1108,8 @@ async function route() {
 }
 async function poll() {
   if (document.hidden || !S.me) return;
-  const s = await get('/api/status');
+  const st = await api('GET', '/api/status'), s = st.ok ? st.data : null;
+  if (st.status === 401 && S.auth.mode === 'local') return account('Your session ended. Sign in again.');
   if (!s) return;
   S.status = s; S.n = (S.n || 0) + 1;
   $('#company').textContent = s.company || '';
@@ -858,6 +1157,19 @@ const ACT = {
   gw: el => V.connections.open(el.dataset.name),
   audit: el => V.audit.open(+el.dataset.id),
   'audit-load': () => V.audit.load(),
+  user: el => V.users.open(el.dataset.name),
+  'user-new': () => V.users.add(),
+  'user-create': () => V.users.create(),
+  'user-save': () => V.users.save(),
+  'user-do': el => V.users.act(el.dataset.a),
+  'user-token': el => V.users.token(+el.dataset.id),
+  account: () => V.account.open(),
+  acct: el => V.account.act(el.dataset.a),
+  'acct-token': el => V.account.revoke(+el.dataset.id),
+  signout: () => V.account.out(false),
+  'signout-all': () => V.account.out(true),
+  'copy-once': () => copy($('#once-v').textContent),
+  'copy-codes': () => copy(S.codes || ''),
 };
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
@@ -876,6 +1188,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) poll
 (async function start() {
   theme(false);
   $('#theme').innerHTML = icon('sun'); $('.menu-btn').innerHTML = icon('menu');
+  S.auth = await get('/auth/mode') || S.auth;
+  if (S.auth.mode === 'local') { await account(); S.timer = setInterval(poll, 2000); return; }
   S.devUsers = (await get('/api/dev-users') || []).map(p => typeof p === 'string' ? {user: p, roles: []} : p);
   if (S.devUsers.length) {
     const sel = $('#user'), want = new URLSearchParams(location.search).get('user') || sessionStorage.getItem('kora-user');

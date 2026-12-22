@@ -185,7 +185,7 @@ mapping:
 <p>Skills legen fest, wonach eine Person fragen darf. Die vier Rechte legen fest, was eine Person im Dashboard sieht: ohne eines davon die eigene Arbeit, mit <code>approver</code> die Entwürfe, über die sie entscheidet, mit <code>monitor</code> die Last aller, mit <code>skill_library</code> die Skill-Bibliothek, mit <code>admin</code> die Seiten, mit denen KORA gesteuert wird. Jedes Recht ist eine eigene Entscheidung: Wer freigibt, sieht nicht das Monitoring, und wer die Bibliothek bearbeitet, darf deshalb noch keinen Skill nutzen.</p>
 <p>In der Skill-Bibliothek schreiben und ändern Personen mit <code>skill_library: edit</code> Skills im Dashboard. Eine Änderung ist ein Vorschlag, den eine zweite Person freigibt; jede Fassung bleibt erhalten. Ein neuer Skill ist für niemanden nutzbar, bis eine Rolle in dieser Datei ihn nennt.</p>
 
-<h2>6. Single Sign-on einschalten</h2>
+<h2>6. Single Sign-on einschalten, oder KORAs eigene Benutzer</h2>
 <pre class="code">auth:
   mode: oidc
   issuer: https://login.microsoftonline.com/&lt;tenant-id&gt;/v2.0
@@ -194,6 +194,17 @@ mapping:
   user_claim: preferred_username
   groups_claim: groups</pre>
 <p>Registrieren Sie KORA als Anwendung in Ihrem Identity Provider. Frontends rufen die API mit einem Token für diese Anwendung auf, ausgestellt im Namen der Person (On-Behalf-Of). Siehe <a href="concept.html#access">Konzept, Abschnitt 9</a>.</p>
+<h3>Kein Identity Provider? KORA führt die Benutzer</h3>
+<pre class="code">auth:
+  mode: local
+  mfa: admins          # wer eine Authenticator-App braucht: off | optional | admins | all</pre>
+<ol>
+  <li>KORA starten. Solange es keinen Benutzer gibt, schreibt KORA einen einmaligen Einrichtungscode in sein Protokoll (60 Minuten gültig; <code>kora user setup-code</code> gibt einen neuen aus).</li>
+  <li>Das Dashboard öffnen. Es fragt nach dem Code und legt den ersten Administrator an: Name und Passwort, Authenticator-App, Wiederherstellungscodes.</li>
+  <li>Auf der Seite Users die Personen anlegen und ihre Rollen wählen. Jede Person bekommt ein vorläufiges Passwort, das einmal angezeigt wird, und wählt bei der ersten Anmeldung ihr eigenes.</li>
+  <li>Für die Kommandozeile und den MCP-Server legt eine Person im Konto-Dialog ein persönliches Token an und setzt es als <code>KORA_TOKEN</code>.</li>
+</ol>
+<p>Die Anmeldung braucht HTTPS oder den Browser auf demselben Rechner (<code>localhost</code>). Hinter einem Reverse Proxy, der TLS beendet, steht der Proxy in <code>KORA_TRUSTED_PROXIES</code> (Adressen oder Netze; ein Proxy auf demselben Rechner gilt ohne Eintrag als vertraut). Er schickt <code>X-Forwarded-Proto: https</code> mit und überschreibt <code>X-Forwarded-For</code>; KORA glaubt diese Kopfzeilen sonst niemandem. Mit einem Datenbankserver ist <code>KORA_SECRET_KEY</code> zu setzen (mindestens 32 Zeichen, auf jeder Instanz gleich); damit sind die Geheimnisse der Authenticator-Apps verschlüsselt. Konten lassen sich auch auf dem Server über die Kommandozeile verwalten: <code>kora user add</code>, <code>list</code>, <code>reset</code>, <code>roles</code>, <code>disable</code>, <code>enable</code>, <code>mfa-reset</code>, <code>delete</code>.</p>
 
 <h2>7. Menschen anbinden</h2>
 <ul>

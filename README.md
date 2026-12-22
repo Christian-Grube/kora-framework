@@ -79,7 +79,7 @@ scheduler (cron, no AI) ──────────────────�
 - **Worker pool**: starts one worker per job below `max_workers` and `max_per_model`; prompt jobs before scheduled ones. Planning runs in at most `max_planners` threads per instance, so many questions at once queue instead of piling up.
 - **Skills** ([`demo/skills`](demo/skills)): `SKILL.md` files with front matter (`model`, `permission`, `gateways`, `precheck`, `knowledge`) and an instruction.
 - **Roles** ([`demo/roles.yaml`](demo/roles.yaml)): directory group → KORA role → skills, plus data scope and the rights to approve drafts, see the monitoring and manage the skill library ([Dashboard and rights](#dashboard-and-rights)).
-- **Access** ([`kora/access.py`](kora/access.py)): dev users or OIDC tokens (Entra ID, SAP Cloud Identity Services, Okta, Keycloak); admission before a job is queued.
+- **Access** ([`kora/access.py`](kora/access.py), [`kora/accounts.py`](kora/accounts.py)): people sign in through your identity provider (OIDC: Entra ID, SAP Cloud Identity Services, Okta, Keycloak) or, where there is none, with accounts KORA keeps itself ([Users](#users-your-identity-provider-or-koras-own)); dev users for the demo; admission before a job is queued.
 - **Gateways** ([`kora/gateway.py`](kora/gateway.py), [`demo/gateways`](demo/gateways)): the only way to a system. Commands have a level (`read`, `draft`, `act`); the identity comes from the job, never from the worker; every call is audited; `draft` commands create approvals, `act` commands run directly where the skill's permission profile allows it. Whether a skill needs approval is decided per skill, and the gateway enforces it. Write gateways in Python, describe a REST/OData system in YAML ([`kora/connectors.py`](kora/connectors.py), [`examples/gateways/erp.yaml`](examples/gateways/erp.yaml)), or connect an MCP server or an A2A agent (see below).
 - **Gateway service** ([`kora/gateway_server.py`](kora/gateway_server.py), [`kora/ticket.py`](kora/ticket.py)): runs the gateways in their own container, the only place with system credentials. See below.
 - **Engines** ([`kora/engine.py`](kora/engine.py)): the model per skill from any vendor: Claude on the Claude API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry, or any model behind the OpenAI interface (OpenAI, Azure OpenAI, Mistral, local models, AI gateways); the orchestrator only on a model rated strong ([Models](#models-any-vendor-per-skill)). An offline engine without any model runs demos and tests.
@@ -92,7 +92,7 @@ scheduler (cron, no AI) ──────────────────�
 3. Connect each system with a gateway in `gateways/`: a YAML file for REST/OData systems ([`examples/gateways/erp.yaml`](examples/gateways/erp.yaml)), or Python for anything else ([`demo/gateways/totally_rad.py`](demo/gateways/totally_rad.py)). Credentials only by name; the values live in `.env.gateway` or your vault. Prefer user propagation (for example SAP BTP destinations with principal propagation).
 4. Write skills in `skills/<name>/SKILL.md`; start read-only.
 5. Map your directory groups to KORA roles in `roles.yaml`.
-6. Switch `auth.mode` to `oidc` with your issuer, JWKS URL and audience.
+6. Switch `auth.mode` to `oidc` with your issuer, JWKS URL and audience. No identity provider? Use `auth.mode: local` and add the people in the dashboard ([Users](#users-your-identity-provider-or-koras-own)).
 7. Connect people: MCP (`kora mcp`), your chat, or the API; connect agents of other vendors over A2A. Run a pilot and measure.
 8. For more than one instance, use PostgreSQL or SAP HANA Cloud (`KORA_DB_URL`).
 
@@ -278,6 +278,53 @@ Every command takes `text` and optionally `context_id` to continue an earlier ex
 
 Not yet: streaming (`message/stream`), push notifications, the authenticated extended card, the gRPC and REST bindings of A2A.
 
+## Users: your identity provider, or KORA's own
+
+Every building block of KORA is either the one your company already has, or KORA's own. For sign-in that means three modes in `kora.yaml`:
+
+| `auth.mode` | Who the people are | For |
+|---|---|---|
+| `oidc` | your identity provider issues the token; groups map to roles in `roles.yaml` | companies with Entra ID, SAP Cloud Identity Services, Okta, Keycloak ... |
+| `local` | KORA keeps the accounts; an administrator adds people and gives them roles in the dashboard | companies and teams without an identity provider |
+| `dev` | a plain header names the person, nobody needs a password | the demo and tests, on this machine only |
+
+```yaml
+auth:
+  mode: local
+  mfa: admins          # who needs an authenticator app: off | optional | admins (default) | all
+  session_hours: 12    # a session ends after this time ...
+  idle_minutes: 60     # ... or after this time without a request
+  password_min: 12     # characters; length counts, not character classes
+```
+
+**First start.** With `auth.mode: local` and no user yet, `kora serve` writes a one-time setup code to its log. The dashboard asks for it and creates the first administrator in three steps: name and password, authenticator app, recovery codes. `kora user add robin --role kora-admin` does the same from the command line, and `kora user reset robin` helps on the day nobody can sign in any more. Nobody registers themselves.
+
+**Users in the dashboard.** The page Users (roles with `admin: true`) lists the people with roles, status, second step and last sign-in. An administrator adds a person, chooses the roles from `roles.yaml`, sets attributes a role takes from the directory (`scope: { region: from-directory }`), resets a password, removes a lost authenticator, disables or deletes an account. A new or reset account gets a temporary password that is shown once, is valid for 72 hours and must be changed at the first sign-in. Nobody changes their own roles or attributes, and the last active administrator stays, also when two administrators act at the same moment. These rules guard against mistakes; an administrator can still add another administrator. Changed roles, a disabled account and a reset password take effect at the next request, also for sessions that are open. In the modes `oidc` and `dev` the page shows where the people come from and is read-only. With `auth.mode: local` the people are the accounts alone: KORA does not start while `users:` in `kora.yaml` still lists people, so an entry there cannot bring a disabled account back.
+
+**What KORA keeps, and how.**
+
+- Passwords only as scrypt hashes with their own salt (N=2^15, r=8, p=3). At least 12 characters, at most 256; a short list of common choices is refused.
+- The secret of an authenticator app (TOTP, RFC 6238) encrypted with AES-GCM. The key is `KORA_SECRET_KEY` (32 characters or more, the same on every instance); a single installation on SQLite without that variable gets a key file next to the database. Recovery codes (eight, each works once) only as hashes made with the same key, so a copy of the database alone does not give them back. The picture to scan is drawn by KORA; nothing is sent to a service on the internet.
+- Sessions and personal tokens only as SHA-256 of a long random value. No address of the device that signed in. A browser that signed in gets a second cookie that marks it as known for 180 days, also kept as a hash; it opens nothing by itself (see Failed attempts).
+- Every sign-in, failed attempt and change to an account in the audit log, without what was typed.
+
+**In the browser.** The session lives in a cookie the page's scripts cannot read (`HttpOnly`, `SameSite=Strict`, over HTTPS `Secure` and bound to the host with the `__Host-` prefix). A request that changes something must carry the token of the session in a header and come from the same origin. A password is accepted over HTTPS, or on this machine (`localhost`); for a closed network `auth.allow_http: true` allows plain HTTP.
+
+**Behind a reverse proxy.** Let the proxy end TLS, set `X-Forwarded-Proto: https` and overwrite `X-Forwarded-For` with the address it saw. Name the proxy in `KORA_TRUSTED_PROXIES` (addresses or networks, comma separated; a proxy on the same machine is trusted without it). KORA believes these two headers from nobody else: otherwise anybody could claim to have come over HTTPS or from another address. Without the setting KORA refuses the sign-in and writes the reason to its log. A proxy on the same machine that offers plain HTTP to the outside and sends no forwarding header looks like a local browser to KORA; such a proxy must end TLS. With `KORA_PUBLIC_URL` set, a request that changes something must come from that address.
+
+**Failed attempts.** Every failure reads the same, whatever was wrong. After five failed attempts an account pauses for 30 seconds, then each time twice as long, at most 15 minutes. Attempts are also counted in memory per address (IPv6 per /64 network) and per name. Each attempt is counted before the password is checked and one sign-in per name runs at a time, so many requests at the same moment get no further than the same requests one after the other. With several instances each one keeps its own counters in memory; the pause is in the database and holds for all. Anybody who knows a name can cause a pause. So that this does not lock the person out, a browser that signed in to the account before is not held up by it; it has ten attempts of its own, then it is forgotten. A new browser waits, or an administrator resets the password, which lifts the pause (`kora user reset` on the server when no administrator gets in).
+
+**Tools.** A signed-in person creates personal tokens in the account dialog (a name, valid for up to a year, shown once). The command line and the MCP server take one as `KORA_TOKEN`. A token acts as the person with the roles the person has at that moment; it cannot change accounts. Tokens stay valid when the person changes the password and end when an administrator resets or disables the account, so look through them in the account dialog after a password change. API keys from `kora.yaml` work as before, and a trusted system may name a local user in `X-KORA-On-Behalf-Of` whose account is active and has finished its first sign-in (own password, and the authenticator where the rules ask for one).
+
+| Method | Path | operationId | Purpose |
+|---|---|---|---|
+| GET | `/v1/admin/users` | `listUsers` | the people, the roles and where the people are kept (every mode) |
+| POST | `/v1/admin/users` | `addUser` | add a user; the answer carries the temporary password once |
+| GET · POST | `/v1/admin/users/{user}` | `getUser` · `changeUser` | one user with tokens · change name shown, roles, attributes, `active` |
+| POST | `/v1/admin/users/{user}/reset-password` · `/reset-mfa` · `/delete` | `userAction` | a new temporary password · remove the authenticator · delete |
+
+Changing accounts needs an administrator who signed in at the dashboard; an API key or a personal token reads the list and nothing more.
+
 ## Dashboard and rights
 
 `http://<host>:8080` is one dashboard for everything KORA does. It asks the API as the signed-in person, so the server decides what each view contains; the navigation only mirrors the rights. Four rights in `roles.yaml` answer who sees what:
@@ -288,7 +335,7 @@ Not yet: streaming (`message/stream`), push notifications, the authenticated ext
 | `approver: true` or `approver: [quote-writer]` | decide drafts, of every skill or of the skills named; read those drafts | Approvals |
 | `monitor: true` | the load of everyone: pool, queue, finished jobs, numbers, and the same as a live flow. No names, no text | Monitor, Live |
 | `skill_library: view` · `manage` · `edit` | read every skill · also pause and resume · also propose, release, reject and remove | Skills |
-| `admin: true` | steer KORA: scheduler, connections, audit log, the monitoring with names. Includes `monitor` and `skill_library: view`; no business data by itself | Schedule, Connections, Audit log |
+| `admin: true` | steer KORA: scheduler, connections, audit log, the monitoring with names, and the users where KORA keeps them. Includes `monitor` and `skill_library: view`; no business data by itself | Schedule, Connections, Audit log, Users |
 
 ```yaml
 roles:
@@ -475,6 +522,8 @@ KORA_TEST_DB_URL=postgresql://kora@127.0.0.1:5432/kora_test pytest    # the same
 GitHub Actions runs the tests on Python 3.11 to 3.13 and starts both containers as described above for every push and pull request.
 
 ## Status and roadmap
+
+Version 1.12.0: KORA's own users. A company without an identity provider sets `auth.mode: local`, creates the first administrator with a one-time setup code from the server log and adds people in the dashboard, with roles from `roles.yaml`. Passwords are kept as scrypt hashes, an authenticator app (TOTP) with recovery codes adds a second step (`auth.mfa` says who must use one), sessions live in a host-bound cookie with a token against forged requests, failed attempts pause an account, and personal tokens connect the command line and the MCP server. The page Users exists in every mode and is read-only where the people come from the identity provider or from `dev_users`. `kora user` manages accounts on the server. Planned next: adding systems in the dashboard with a secret store of KORA's own, and mirroring skill versions to Git.
 
 Version 1.11.0: a live view, and the platform of every model. The page Live draws the work as a flow between people, orchestrator, queue, worker pool, gateways, approval gate and systems; every dot is a change in the status the monitor shows (nothing is simulated), so it needs `monitor: true` and shows no names and no text. Every skill now names the platform its model runs on (Claude API, Amazon Bedrock, Google Vertex AI, Microsoft Foundry, OpenAI API, Azure OpenAI or an OpenAI-compatible endpoint; never an address or a key name), in the skill library, in `GET /v1/library/skills` (`platform`, `model_id`, `quality`) and for the models in the connections view. In dev mode the person switch shows each demo user's roles (`GET /api/dev-users` returns `user` and `roles` instead of names). The demo company defines one more model alias, `gpt-mini`, to show a second vendor; no bundled skill uses it.
 

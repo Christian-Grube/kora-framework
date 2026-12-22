@@ -10,7 +10,7 @@ services:
     environment:
       KORA_HOME: /app/demo
       KORA_HOST: 0.0.0.0              # inside the container; reachable from the host only (see ports)
-      KORA_ALLOW_DEV_AUTH: "1"        # demo only. In production use auth mode oidc and remove this line
+      KORA_ALLOW_DEV_AUTH: "1"        # demo only. In production use auth mode oidc or local and remove this line
       KORA_GATEWAY_URL: http://gateway:8710
     volumes:
       - kora-data:/app/demo/data

@@ -107,3 +107,29 @@ def test_the_platform_is_named_without_address_and_without_key_name():
     assert engine.where(cfg, "cloud") == {"platform": "Amazon Bedrock", "model_id": "claude-sonnet-5-5", "quality": "strong"}
     assert "intranet" not in str(engine.where(cfg, "house")) and "HOUSE_KEY" not in str(engine.where(cfg, "house"))
     assert engine.where(cfg, None)["platform"] is None
+
+
+# ---- 1.12: users, and the sign-in to KORA itself
+def test_the_users_page_needs_admin_and_the_sign_in_keeps_nothing_in_the_browser():
+    js = (UI / "kora.js").read_text()
+    assert "{id: 'users', label: 'Users', icon: 'users', show: can.admin}" in js and "V.users = {" in js
+    assert "if (S.csrf && method !== 'GET') h['X-KORA-CSRF'] = S.csrf;" in js          # the token of the session, on every change
+    stored = re.findall(r"(?:localStorage|sessionStorage)\.setItem\('([^']+)'", js)
+    assert sorted(stored) == ["kora-theme", "kora-user"]                               # no password, token or code is kept
+    assert "document.cookie" not in js                                                 # the session cookie is not readable anyway
+    forms = set(re.findall(r'<form id="(f-[a-z0-9]+)"', js))
+    handled = set(re.findall(r"onSubmit\('#(f-[a-z0-9]+)'", js))
+    assert forms and forms == handled                 # every form is sent by script: the policy forbids a real form submit
+    for kind in ("current-password", "new-password", "one-time-code", "username"):     # password managers find the fields
+        assert f'autocomplete="{kind}"' in js
+
+
+def test_users_page_in_dev_mode_lists_people_and_roles_read_only(app):
+    c, _ = app
+    r = c.get("/v1/admin/users", headers=H("robin")).json()
+    assert r["source"] == "file" and r["manage"] is False and r["mapping"]["TR-KORA-Admins"] == ["kora-admin"]
+    robin = next(u for u in r["users"] if u["user"] == "robin")
+    assert robin["admin"] is True and "kora-admin" in robin["roles"]
+    card = next(x for x in r["roles"] if x["role"] == "finance-west")
+    assert card["needs"] == ["region"] and card["skills"] == 1
+    assert c.get("/v1/admin/users", headers=H("lee")).status_code == 403 and c.get("/v1/admin/users").status_code == 401

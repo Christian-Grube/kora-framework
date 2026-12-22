@@ -121,7 +121,7 @@ summary{cursor:pointer;margin-bottom:8px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
 .field label{font-size:12px;font-weight:600;color:var(--muted)}
-input[type=text],input[type=search],select,textarea{background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+input[type=text],input[type=search],input[type=password],select,textarea{background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
 textarea{min-height:84px;resize:vertical;line-height:1.5}
 textarea.code{font:12.5px/1.55 var(--mono);min-height:340px;white-space:pre;tab-size:2}
@@ -294,3 +294,37 @@ dialog::backdrop{background:rgba(5,8,14,.62)}
   .scroll table{min-width:700px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}.fnode .ring{animation:none}}
+
+/* users, and the sign-in to KORA itself (auth.mode: local) */
+.app.gate{grid-template-columns:1fr}
+.app.gate .side,.app.gate .menu-btn{display:none}
+.auth{max-width:440px;margin:4vh auto 0}
+.auth .brand{justify-content:center;padding:0 0 18px}
+.auth h1{font:650 22px/1.2 var(--sans);letter-spacing:-.01em}
+.auth .lead{margin:6px 0 16px}
+.auth .card .body{padding:24px}
+.btn.block{width:100%;justify-content:center;padding:10px 12px;margin-top:4px}
+.small{font-size:12.5px} .center{text-align:center}
+.auth .small{margin-top:14px}
+.field small code,.note code,.plain code{font:500 12px/1 var(--mono);background:var(--surface-3);padding:2px 5px;border-radius:5px}
+.wizard{list-style:none;display:flex;gap:6px;margin:0 0 14px;padding:0;font-size:12.5px;color:var(--muted)}
+.wizard li{flex:1;display:flex;align-items:center;gap:7px;padding:8px 10px;border-radius:10px;background:var(--surface);border:1px solid var(--line)}
+.wizard i{font:700 11px/1 var(--sans);font-style:normal;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--surface-3);flex:none}
+.wizard i svg{width:12px;height:12px}
+.wizard .on{color:var(--text);border-color:var(--accent)} .wizard .on i{background:var(--accent);color:var(--accent-ink)}
+.wizard .done i{background:var(--ok-soft);color:var(--ok)}
+.mfa{display:grid;grid-template-columns:168px minmax(0,1fr);gap:18px;align-items:start}
+.qr{width:168px;height:168px;border-radius:10px;border:1px solid var(--line)}
+.plain{margin:0 0 14px;padding-left:18px;color:var(--muted);font-size:13px} .plain li{margin-bottom:6px}
+.key{display:block;margin-top:6px;font:600 13px/1.5 var(--mono);color:var(--text);word-break:break-all;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:7px 9px}
+.codes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:12px 0 14px}
+.codes code,.once code{font:600 13.5px/1 var(--mono);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:10px;text-align:center;user-select:all}
+.once{display:flex;gap:8px;align-items:stretch} .once code{flex:1;word-break:break-all;line-height:1.4;text-align:left}
+.picks{display:grid;gap:6px;max-height:340px;overflow:auto}
+.pick{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.pick:hover{background:var(--surface-2)} .pick:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.pick input{margin-top:3px;accent-color:var(--accent)} .pick small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.avatar.big{width:44px;height:44px;font-size:16px;flex:none}
+.tok{padding:6px 0} .tok input{flex:1;min-width:160px} .tok select{width:auto}
+.who .btn{padding:3px 8px 3px 3px;gap:8px}
+@media (max-width:640px){.mfa{grid-template-columns:1fr}.qr{margin:0 auto}}

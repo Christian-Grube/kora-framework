@@ -70,10 +70,24 @@ TABLES: dict[str, list[tuple[str, str]]] = {
     "gateway_drafts": [("draft", "key"), ("approval", "int"), ("at", "real"),    # 1.9.5: drafts a gateway carries out, by
                        ("done", "real")],                                         # fingerprint; done is empty while it runs
     "turn_assertions": [("turn", "ikey"), ("sealed", "long"), ("expires", "real")],  # 1.7: sign-in for principal propagation
+    # 1.12: people who sign in to KORA itself (auth.mode: local), see accounts.py. pw is an scrypt hash, totp is
+    # encrypted, sessions and tokens are kept as SHA-256 of a random value.
+    "local_users": [("name", "key"), ("display", "short"), ("pw", "short"), ("roles", "long"), ("attrs", "long"),
+                    ("active", "int0"), ("must_change", "int0"), ("temp_until", "real"), ("totp", "long"),
+                    ("totp_new", "long"), ("totp_on", "int0"), ("totp_last", "int"), ("recovery", "long"),
+                    ("rc_used", "int0"), ("failed", "int0"), ("locked_until", "real"), ("created", "real"),
+                    ("created_by", "short"), ("last_login", "real"), ("pw_changed", "real")],
+    "local_sessions": [("id", "key"), ("user", "short"), ("csrf", "short"), ("created", "real"), ("seen", "real"),
+                       ("expires", "real"), ("mfa", "int0")],
+    "local_tokens": [("id", "id"), ("user", "short"), ("name", "short"), ("hash", "short"), ("created", "real"),
+                     ("last_used", "real"), ("expires", "real")],
+    "local_state": [("name", "key"), ("mark", "short"), ("expires", "real")],        # the one-time setup code, as a hash
+    "local_devices": [("id", "key"), ("user", "short"), ("created", "real"), ("failed", "int0")],   # browsers that signed in before
 }
 INDEXES = [("jobs_status", "jobs", "status"), ("jobs_turn", "jobs", "turn"), ("turns_status", "turns", "status"),
-           ("messages_conversation", "messages", "conversation"), ("approvals_status", "approvals", "status")]
-LOCKS = ("claim",)
+           ("messages_conversation", "messages", "conversation"), ("approvals_status", "approvals", "status"),
+           ("local_tokens_hash", "local_tokens", "hash"), ("local_sessions_user", "local_sessions", "user")]
+LOCKS = ("claim", "accounts")
 APPLY_STALE = 900          # seconds after which a carry-out that never ended counts as interrupted
 PRIO = "CASE WHEN source='prompt' THEN 0 ELSE 1 END"   # prompt jobs before scheduled ones
 

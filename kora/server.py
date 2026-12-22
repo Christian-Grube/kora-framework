@@ -6,9 +6,10 @@ Two layers:
   /api/...  internal API used by the monitor, the CLI and the MCP server.
 """
 from __future__ import annotations
-import asyncio, json, logging, os, time
+import asyncio, hmac, json, logging, os, time
 from pathlib import Path
-from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request, Security
+from urllib.parse import urlparse
+from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request, Response, Security
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import APIKeyHeader, HTTPBearer
 from pydantic import BaseModel, Field
@@ -221,6 +222,8 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
                                  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
                                  "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
             r.headers.setdefault("Cache-Control", "no-store")
+        if request.url.path.startswith(("/auth/", "/v1/admin/users")):     # sessions, one-time passwords: never cached
+            r.headers["Cache-Control"] = "no-store"
         return r
 
     # ------------------------------------------------------------------ requests per person and minute
@@ -276,15 +279,195 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
     api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False, description="API key from kora.yaml api_keys")
     bearer = HTTPBearer(auto_error=False, description="OIDC token, or the API key as bearer")
 
-    def ident(authorization: str | None = Header(None, include_in_schema=False),
+    # ------------------------------------------------------------------ sign-in to KORA itself (auth.mode: local)
+    from .accounts import AccountError
+    COOKIE, COOKIE_HTTP = "__Host-kora", "kora"      # the first only exists over HTTPS and cannot be set by another host
+    DEVICE = "-device"                               # a second cookie: this browser signed in to the account before
+    FORWARDED = ("x-forwarded-for", "x-forwarded-proto", "x-forwarded-host", "forwarded", "x-real-ip", "via")
+    public_host = urlparse(public).netloc.lower() if public else ""
+    warned = []
+
+    def over_https(request: Request) -> bool:
+        """Only what the server itself knows: TLS on its own socket, or X-Forwarded-Proto from a proxy named in
+        KORA_TRUSTED_PROXIES. A header anybody can send says nothing."""
+        return request.url.scheme == "https"
+
+    def same_origin(request: Request) -> None:
+        """Refuse what another site made the browser send. The cookie is SameSite=Strict already; this is the second lock."""
+        site = request.headers.get("sec-fetch-site")
+        origin = request.headers.get("origin")
+        host = public_host or request.headers.get("host", "").lower()        # with KORA_PUBLIC_URL that address alone counts
+        if (site and site not in ("same-origin", "none")) or (origin and urlparse(origin).netloc.lower() != host):
+            raise HTTPException(403, "this request came from another site")
+
+    def cookie(request: Request, name: str) -> str | None:
+        """The cookie with exactly this name. Read from the header as it came: a name that only looks like it after
+        tidying up does not count, and neither does a name that is there twice."""
+        found = [v for line in request.headers.getlist("cookie") for part in line.split(";")
+                 for k, _, v in [part.strip(" \t").partition("=")] if k == name]
+        return found[0] if len(found) == 1 else None
+
+    def session_of(request: Request):
+        token = cookie(request, COOKIE if over_https(request) else COOKIE_HTTP)
+        return kora.accounts.session(token) if token and kora.accounts is not None else None
+
+    def signed_in(request: Request, limited: tuple = ()) -> tuple[Identity, dict]:
+        """The person of the session cookie. A request that changes something must carry the token of the session
+        in a header, which a page of another site can neither read nor send."""
+        try:
+            found = session_of(request)
+        except AccessDenied as e:
+            raise HTTPException(403, str(e))
+        if found is None:
+            raise HTTPException(401, "sign in first")
+        me, s = found
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            same_origin(request)
+            if not hmac.compare_digest(request.headers.get("x-kora-csrf", "").encode(), s["csrf"].encode()):
+                raise HTTPException(403, "the request does not carry the token of this session; reload the page")
+        if s["limited"] and s["limited"] not in limited:
+            raise HTTPException(403, {"password": "change your temporary password first",   # nosec B105: a message, no password
+                                      "mfa": "set up your authenticator app first"}[s["limited"]])
+        request.state.session = s
+        return me, s
+
+    def ident(request: Request,
+              authorization: str | None = Header(None, include_in_schema=False),
               x_kora_user: str | None = Header(None, include_in_schema=False),
               x_api_key: str | None = Security(api_key_header),
               _bearer=Security(bearer),
               x_kora_on_behalf_of: str | None = Header(None, description="Only for trusted API keys: the person the request is for")) -> Identity:
+        if kora.accounts is not None and not x_api_key and not authorization:
+            return signed_in(request)[0]
         try:
             return kora.access.authenticate(authorization, x_kora_user, x_api_key, x_kora_on_behalf_of)
         except AccessDenied as e:
             raise HTTPException(401 if "unknown API key" in str(e) or "missing" in str(e) or "dev mode" in str(e) or "invalid token" in str(e) else 403, str(e))
+
+    def accounts():
+        if kora.accounts is None:
+            raise HTTPException(404, "this KORA does not keep its own users (auth.mode is not local)")
+        return kora.accounts
+
+    def acc(fn, *a, **kw):
+        try:
+            return fn(*a, **kw)
+        except AccountError as e:
+            raise HTTPException(e.status, {"message": str(e), "need": e.need} if e.need else str(e))
+        except AccessDenied as e:
+            raise HTTPException(403, str(e))
+
+    def fields(body, *names) -> list:
+        if not isinstance(body, dict):
+            raise HTTPException(422, "the body must be a JSON object")
+        return [body.get(n) for n in names]
+
+    def address(request: Request) -> str:
+        """Where a sign-in attempt comes from. Behind a proxy that is the proxy, unless KORA_TRUSTED_PROXIES names it."""
+        return request.client.host if request.client else "?"
+
+    def may_sign_in(request: Request) -> None:
+        """A password travels over HTTPS, or stays on this machine."""
+        peer = address(request)
+        sent = [x.strip() for x in request.headers.get("x-forwarded-for", "").split(",") if x.strip()]
+        if sent and peer not in sent and not warned:        # said once: the person at the sign-in page sees only a refusal
+            warned.append(1)
+            log.warning("requests reach KORA through a proxy it does not trust (%s): sign-in attempts of all people are "
+                        "counted as one address, and HTTPS at the proxy is not seen. Set KORA_TRUSTED_PROXIES to the "
+                        "address or network of the proxy.", peer)
+        same_origin(request)
+        local = request.url.hostname in ("localhost", "127.0.0.1", "::1") and not any(h in request.headers for h in FORWARDED)
+        if not over_https(request) and not local and not accounts().allow_http:
+            raise HTTPException(400, "signing in needs HTTPS. Behind a reverse proxy that ends TLS, name the proxy in "
+                                     "KORA_TRUSTED_PROXIES and let it send X-Forwarded-Proto: https. "
+                                     "For a closed network, auth.allow_http: true in kora.yaml allows plain HTTP.")
+
+    def device_of(request: Request) -> str | None:
+        return cookie(request, (COOKIE if over_https(request) else COOKIE_HTTP) + DEVICE)
+
+    def keep(request: Request, response: Response, s: dict) -> None:
+        secure = over_https(request)
+        response.set_cookie(COOKIE if secure else COOKIE_HTTP, s["token"], max_age=int(accounts().session_hours * 3600),
+                            httponly=True, secure=secure, samesite="strict", path="/")
+        if s.get("device"):                          # opens nothing by itself, see Accounts.login
+            response.set_cookie((COOKIE if secure else COOKIE_HTTP) + DEVICE, s["device"], max_age=180 * 86400,
+                                httponly=True, secure=secure, samesite="strict", path="/")
+
+    def forget(request: Request, response: Response) -> None:
+        secure = over_https(request)
+        response.delete_cookie(COOKIE if secure else COOKIE_HTTP, path="/", httponly=True, secure=secure, samesite="strict")
+
+    @app.get("/auth/mode", include_in_schema=False)
+    def auth_mode():
+        """What the sign-in page needs before anybody is signed in. Nothing about who has an account."""
+        a = kora.accounts
+        return {"mode": kora.access.mode, "setup": bool(a and a.setup_open()), "password_min": a.password_min if a else None,
+                "mfa": a.mfa if a else None}
+
+    @app.post("/auth/setup", include_in_schema=False)
+    def auth_setup(request: Request, response: Response, body: dict = Body(...)):
+        code, user, password = fields(body, "code", "user", "password")
+        may_sign_in(request)
+        acc(accounts().setup, code, user, password, address=address(request))
+        s = acc(accounts().login, user, password, address=address(request), device=device_of(request))
+        keep(request, response, s)
+        return {"user": s["user"], "limited": s["limited"], "csrf": s["csrf"]}
+
+    @app.post("/auth/login", include_in_schema=False)
+    def auth_login(request: Request, response: Response, body: dict = Body(...)):
+        user, password, code = fields(body, "user", "password", "code")
+        may_sign_in(request)
+        s = acc(accounts().login, user, password, code, address=address(request), device=device_of(request))
+        keep(request, response, s)
+        return {"user": s["user"], "limited": s["limited"], "csrf": s["csrf"]}
+
+    @app.get("/auth/session", include_in_schema=False)
+    def auth_session(request: Request):
+        me, s = signed_in(request, limited=("password", "mfa"))
+        return accounts().me(me.user, s)
+
+    @app.post("/auth/logout", include_in_schema=False)
+    def auth_logout(request: Request, response: Response, body: dict = Body(default={})):
+        signed_in(request, limited=("password", "mfa"))
+        accounts().logout(cookie(request, COOKIE if over_https(request) else COOKIE_HTTP), everywhere=fields(body, "everywhere")[0] is True)
+        forget(request, response)
+        return {"ok": True}
+
+    @app.post("/auth/password", include_in_schema=False)
+    def auth_password(request: Request, response: Response, body: dict = Body(...)):
+        me, s = signed_in(request, limited=("password", "mfa"))
+        old, new = fields(body, "old", "new")
+        out = acc(accounts().change_password, me.user, old, new, s)
+        keep(request, response, out)
+        return {"limited": out["limited"], "csrf": out["csrf"]}
+
+    @app.post("/auth/mfa/begin", include_in_schema=False)
+    def auth_mfa_begin(request: Request, body: dict = Body(...)):
+        me, _ = signed_in(request, limited=("mfa",))
+        return acc(accounts().mfa_begin, me.user, fields(body, "password")[0])
+
+    @app.post("/auth/mfa/confirm", include_in_schema=False)
+    def auth_mfa_confirm(request: Request, body: dict = Body(...)):
+        me, s = signed_in(request, limited=("mfa",))
+        return acc(accounts().mfa_confirm, me.user, fields(body, "code")[0], s)
+
+    @app.post("/auth/mfa/disable", include_in_schema=False)
+    def auth_mfa_disable(request: Request, body: dict = Body(...)):
+        me, _ = signed_in(request)
+        acc(accounts().mfa_disable, me.user, fields(body, "password")[0])
+        return {"ok": True}
+
+    @app.post("/auth/tokens", include_in_schema=False)
+    def auth_token_create(request: Request, body: dict = Body(...)):
+        me, _ = signed_in(request)
+        name, days = fields(body, "name", "days")
+        return acc(accounts().token_create, me.user, name, days)
+
+    @app.post("/auth/tokens/{token_id}/revoke", include_in_schema=False)
+    def auth_token_revoke(token_id: int, request: Request):
+        me, _ = signed_in(request)
+        acc(accounts().token_revoke, me.user, token_id)
+        return {"ok": True}
 
     @app.get("/", include_in_schema=False)
     def monitor():
@@ -497,6 +680,79 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
         if not me.admin:
             raise HTTPException(403, "needs a role with admin: true")
         return me
+
+    def admin_signed_in(request: Request, me: Identity = Depends(admin)) -> Identity:
+        """Changing accounts needs an administrator who signed in at the dashboard: an API key or a personal
+        token reads the list, it does not add people or hand out roles."""
+        accounts()
+        if getattr(request.state, "session", None) is None:
+            raise HTTPException(403, "changing accounts needs a sign-in at the dashboard, not a key or token")
+        return me
+
+    def role_cards() -> list[dict]:
+        return [{"role": r, "description": (spec or {}).get("description") or "", "admin": bool((spec or {}).get("admin")),
+                 "approver": bool((spec or {}).get("approver")), "monitor": bool((spec or {}).get("monitor")),
+                 "skill_library": (spec or {}).get("skill_library"), "skills": len((spec or {}).get("skills") or []),
+                 "needs": sorted(k for k, val in ((spec or {}).get("scope") or {}).items() if val == "from-directory")}
+                for r, spec in kora.cfg.roles.items()]
+
+    @app.get("/v1/admin/users", operation_id="listUsers", tags=["admin"],
+             summary="The people who may sign in, with their roles, and where they are kept")
+    def v1_users(me: Identity = Depends(admin)):
+        mode, a = kora.access.mode, kora.accounts
+        if a is not None:
+            return {"source": "local", "manage": True, "mfa": a.mfa, "users": a.users(), "roles": role_cards()}
+        listed = {**(kora.cfg.dev_users if mode == "dev" else {}), **kora.cfg.users}
+        people = []
+        for name, spec in listed.items():
+            try:
+                i = kora.access.identity(name, list((spec or {}).get("groups", [])), spec or {})
+                people.append({"user": name, "roles": i.roles, "admin": i.admin, "active": True})
+            except AccessDenied:
+                people.append({"user": name, "roles": [], "admin": False, "active": True})
+        return {"source": "file" if mode == "dev" else "identity provider", "manage": False, "users": people,
+                "roles": role_cards(), "mapping": kora.cfg.mapping}
+
+    @app.post("/v1/admin/users", operation_id="addUser", tags=["admin"],
+              summary="Add a user (auth.mode local). The answer carries a temporary password once")
+    def v1_user_add(body: dict = Body(...), me: Identity = Depends(admin_signed_in)):
+        user, display, roles, attrs = fields(body, "user", "display", "roles", "attrs")
+        return acc(accounts().create, me.user, user, display or "", roles or [], attrs)
+
+    @app.get("/v1/admin/users/{user}", operation_id="getUser", tags=["admin"], summary="One user with the tokens they made")
+    def v1_user(user: str, me: Identity = Depends(admin)):
+        row = accounts()._user(user)
+        if not row:
+            raise HTTPException(404, "no such user")
+        return accounts().view(row, tokens=True)
+
+    @app.post("/v1/admin/users/{user}", operation_id="changeUser", tags=["admin"],
+              summary="Change display name, roles, attributes, or disable and enable a user")
+    def v1_user_change(user: str, body: dict = Body(...), me: Identity = Depends(admin_signed_in)):
+        display, roles, attrs, active = fields(body, "display", "roles", "attrs", "active")
+        if active is not None and not isinstance(active, bool):
+            raise HTTPException(422, "active must be true or false")
+        return acc(accounts().update, me.user, user, display=display, roles=roles, attrs=attrs, active=active)
+
+    @app.post("/v1/admin/users/{user}/{action}", operation_id="userAction", tags=["admin"],
+              summary="reset-password (a temporary password, shown once), reset-mfa, delete")
+    def v1_user_action(user: str, action: str, me: Identity = Depends(admin_signed_in)):
+        a = accounts()
+        if action == "reset-password":
+            return acc(a.reset_password, me.user, user)
+        if action == "reset-mfa":
+            acc(a.reset_mfa, me.user, user)
+        elif action == "delete":
+            acc(a.delete, me.user, user)
+        else:
+            raise HTTPException(404, "unknown action")
+        return {"ok": True}
+
+    @app.post("/v1/admin/users/{user}/tokens/{token_id}/revoke", operation_id="revokeUserToken", tags=["admin"],
+              summary="Revoke a personal token of a user")
+    def v1_user_token_revoke(user: str, token_id: int, me: Identity = Depends(admin_signed_in)):
+        acc(accounts().token_revoke, user, token_id, by=me.user)
+        return {"ok": True}
 
     @app.get("/v1/admin/schedule", response_model=list[ScheduleOut], operation_id="listSchedule", tags=["admin"],
              summary="Scheduler entries with next and last run")
@@ -788,7 +1044,7 @@ def dev_mode_refused(mode: str, host: str, allow: str | None) -> str | None:
     from outside (e.g. a container whose port is published on 127.0.0.1 only)."""
     if mode != "dev" or allow == "1" or host in ("127.0.0.1", "localhost", "::1"):
         return None
-    return (f"auth mode 'dev' on {host} would let anybody on the network act as any user. Use auth mode oidc, "
+    return (f"auth mode 'dev' on {host} would let anybody on the network act as any user. Use auth mode local or oidc, "
             "bind KORA_HOST=127.0.0.1, or set KORA_ALLOW_DEV_AUTH=1 only if the port is not reachable from outside.")
 
 
@@ -801,4 +1057,7 @@ def main():
     if refused:
         raise SystemExit(refused)
     app.state.kora.start()
-    uvicorn.run(app, host=host, port=int(os.environ.get("KORA_PORT", "8080")))
+    # KORA_TRUSTED_PROXIES: addresses or networks (comma separated) of the reverse proxy in front of KORA. Only from
+    # those are X-Forwarded-For and X-Forwarded-Proto believed. Without it only a proxy on this machine is trusted.
+    uvicorn.run(app, host=host, port=int(os.environ.get("KORA_PORT", "8080")),
+                forwarded_allow_ips=os.environ.get("KORA_TRUSTED_PROXIES") or None)

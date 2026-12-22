@@ -185,7 +185,7 @@ mapping:
 <p>Skills say what a person may ask for. The four rights say what a person sees in the dashboard: without any of them the own work, with <code>approver</code> the drafts to decide, with <code>monitor</code> the load of everyone, with <code>skill_library</code> the skill library, with <code>admin</code> the pages that steer KORA. Each right is its own decision; an approver does not see the monitoring, and editing the library grants no use of a skill.</p>
 <p>In the skill library, people with <code>skill_library: edit</code> write and change skills in the dashboard. A change is a proposal that a second person releases; every version is kept. A new skill is usable by nobody until a role in this file names it.</p>
 
-<h2>6. Switch on single sign-on</h2>
+<h2>6. Switch on single sign-on, or KORA's own users</h2>
 <pre class="code">auth:
   mode: oidc
   issuer: https://login.microsoftonline.com/&lt;tenant-id&gt;/v2.0
@@ -194,6 +194,17 @@ mapping:
   user_claim: preferred_username
   groups_claim: groups</pre>
 <p>Register KORA as an application in your identity provider. Front ends call the API with a token for that application, issued on behalf of the person (On-Behalf-Of). See <a href="concept.html#access">concept section 9</a>.</p>
+<h3>No identity provider? KORA keeps the users</h3>
+<pre class="code">auth:
+  mode: local
+  mfa: admins          # who needs an authenticator app: off | optional | admins | all</pre>
+<ol>
+  <li>Start KORA. While there is no user, it writes a one-time setup code to its log (valid for 60 minutes; <code>kora user setup-code</code> prints a new one).</li>
+  <li>Open the dashboard. It asks for the code and creates the first administrator: name and password, authenticator app, recovery codes.</li>
+  <li>On the page Users, add the people and choose their roles. Each gets a temporary password, shown once, and chooses their own at the first sign-in.</li>
+  <li>For the command line and the MCP server, a person creates a personal token in the account dialog and sets it as <code>KORA_TOKEN</code>.</li>
+</ol>
+<p>Sign-in needs HTTPS, or the browser on the same machine (<code>localhost</code>). Behind a reverse proxy that ends TLS, name the proxy in <code>KORA_TRUSTED_PROXIES</code> (addresses or networks; a proxy on the same machine is trusted without it) and let it send <code>X-Forwarded-Proto: https</code> and overwrite <code>X-Forwarded-For</code>; KORA believes these headers from nobody else. With a database server, set <code>KORA_SECRET_KEY</code> (32 characters or more, the same on every instance); it encrypts the secrets of the authenticator apps. The command line manages accounts on the server as well: <code>kora user add</code>, <code>list</code>, <code>reset</code>, <code>roles</code>, <code>disable</code>, <code>enable</code>, <code>mfa-reset</code>, <code>delete</code>.</p>
 
 <h2>7. Connect people</h2>
 <ul>

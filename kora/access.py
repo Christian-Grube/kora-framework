@@ -37,6 +37,7 @@ class Access:
     def __init__(self, cfg):
         self.cfg = cfg
         self.mode = (cfg.auth or {}).get("mode", "dev")
+        self.accounts = None                        # auth.mode local: the people KORA keeps itself (accounts.py)
         self._jwks = None
         self.paused: dict[str, str] = {}            # skill -> who paused it (skill library); kept current by the runtime
 
@@ -98,6 +99,13 @@ class Access:
     def person_now(self, user: str) -> Identity | None:
         """The roles a person has now, where KORA can know them without a sign-in: dev users and people listed
         under users:. None with OIDC alone, where roles come from the token and there is none at this moment."""
+        if self.accounts is not None:               # local accounts: roles as they are now; no account, no roles
+            ident = self.accounts.person(user)
+            if ident is not None:
+                return ident
+        technical = {k.get("user") or k.get("name") for k in self.cfg.api_keys} | {self.scheduler_identity().user}
+        if self.accounts is not None and user not in technical:    # people come from the accounts alone: an entry under
+            raise AccessDenied(f"the account {user} does not exist any more or is disabled")    # users: never revives one
         spec = (self.cfg.dev_users.get(user) if self.mode == "dev" else None) or (self.cfg.users or {}).get(user)
         if spec is None:
             return None
@@ -116,8 +124,16 @@ class Access:
             match = self._api_key(key)
             if match:
                 return self._identity_for_key(match, on_behalf_of)
+            if self.accounts is not None:           # a personal token of a local account
+                ident = self.accounts.token_identity(key)
+                if ident is not None:
+                    return ident
             if api_key:
                 raise AccessDenied("unknown API key")
+        if self.mode == "local":
+            if key:
+                raise AccessDenied("invalid token")
+            raise AccessDenied("missing sign-in: sign in at the dashboard, or send a personal token as bearer")
         if self.mode == "dev":
             name = dev_user or (authorization or "").removeprefix("Dev ").strip()
             if not name or name not in self.cfg.dev_users:
@@ -169,6 +185,13 @@ class Access:
         if on_behalf_of:
             if not spec.get("on_behalf_of"):
                 raise AccessDenied(f"API key {name} may not act on behalf of other users")
+            if self.accounts is not None:           # KORA's own users: the roles of that account, never more. No account,
+                local = self.accounts.person(on_behalf_of, ready=True)     # a disabled one or one that still has to change
+                if local is None:                   # its password or set up its authenticator: nobody acts for it
+                    raise AccessDenied(f"unknown user {on_behalf_of!r} (with auth.mode local a person needs an active "
+                                       "account that finished its first sign-in; users: in kora.yaml does not count)")
+                local.via = name
+                return local
             known = self._directory().get(on_behalf_of)
             if known is None:
                 raise AccessDenied(f"unknown user {on_behalf_of!r}"

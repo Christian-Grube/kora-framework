@@ -117,6 +117,10 @@ class Kora:
         self.cfg = cfg
         self.store = store or Store(cfg.database)
         self.access = access_mod.Access(cfg)
+        self.accounts = None
+        if self.access.mode == "local":             # people sign in to KORA itself
+            from .accounts import Accounts
+            self.accounts = self.access.accounts = Accounts(self)
         self.skills = skills_mod.load_all(cfg.skills_dir)
         if cfg.gateway_url:                         # gateways in their own service; this process holds no system credential
             from .ticket import secret_from_env
@@ -712,6 +716,10 @@ class Kora:
                 log.exception("heartbeat failed")
 
     def start(self):
+        if self.accounts is not None and self.accounts.setup_open():
+            from .accounts import SETUP_CODE_MINUTES
+            log.warning("there is no user yet. Open the dashboard and create the first administrator with this setup "
+                        "code (valid for %s minutes, once): %s", SETUP_CODE_MINUTES, self.accounts.setup_code())
         threading.Thread(target=self.heartbeat, daemon=True, name="heartbeat").start()
         threading.Thread(target=self.run_planners, daemon=True, name="planners").start()
         threading.Thread(target=self.run_pool, daemon=True, name="pool").start()
