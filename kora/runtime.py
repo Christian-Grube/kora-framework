@@ -130,6 +130,16 @@ class Kora:
                 gateway.command_spec(c)             # fail early on typos
         self.engine = engine_mod.make(cfg)
         clf = cfg.guard.get("classifier")
+        self.model_warnings: list[str] = []
+        if not isinstance(self.engine, engine_mod.OfflineEngine):
+            used: dict[str, set] = {cfg.orchestrator_model: {"orchestrator"}}
+            for s in self.skills.values():
+                used.setdefault(s.model, set()).add("skill " + s.name)
+            if clf:
+                used.setdefault(clf.get("model", "haiku"), set()).add("guard classifier")
+            self.model_warnings = engine_mod.check_models(cfg, self.engine, used)
+            for w in self.model_warnings:
+                log.warning("model: %s", w)
         classify = (guard_mod.model_classifier(self.engine, clf.get("model", "haiku"))
                     if clf and not isinstance(self.engine, engine_mod.OfflineEngine) else None)
         guard_mod.use(guard_mod.Guard(cfg.guard, classify))
@@ -709,7 +719,7 @@ class Kora:
             "recent": q("SELECT id,skill,model,status,source,user,substr(coalesce(result,error,''),1,240) AS text,tokens_in+tokens_out AS tokens,finished FROM jobs WHERE status NOT IN ('waiting','running') ORDER BY id DESC LIMIT 30"),
             "turns": q("SELECT id,conversation,status,question,substr(coalesce(answer,''),1,400) AS answer FROM turns ORDER BY id DESC LIMIT 8"),
             "approvals": q("SELECT id,job,user,gateway,command,summary,created,warning FROM approvals WHERE status='pending' ORDER BY id"),
-            "guard": {"mode": guard_mod.GUARD.mode,
+            "guard": {"mode": guard_mod.GUARD.mode, "classifier_errors": guard_mod.GUARD.classifier_errors,
                       "flagged_today": q("SELECT count(*) n FROM jobs WHERE created>? AND flags IS NOT NULL", (day,))[0]["n"]},
             "overlaps": [o.text() for o in self.overlaps],
             "today": {

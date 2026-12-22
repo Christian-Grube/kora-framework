@@ -41,7 +41,15 @@ def main(argv=None):
     d.add_argument("--dialect", choices=["sqlite", "postgresql", "hana"], help="ddl: print for this database")
     d.add_argument("--source", help="copy: the SQLite file to copy from (default: KORA_DB or data/kora.db)")
     args = p.parse_args(argv)
+    try:
+        _run(args)
+    except (RuntimeError, ValueError) as e:
+        if args.cmd not in ("serve", "check", "eval", "bench", "mcp", "gateway"):
+            raise
+        raise SystemExit(f"kora {args.cmd}: {e}") from None
 
+
+def _run(args):
     if args.cmd == "serve":
         from .server import main as serve; serve(); return
     if args.cmd == "gateway":
@@ -54,6 +62,13 @@ def main(argv=None):
         cfg = config.load(); k = Kora(cfg)
         from . import gateway as g
         print(f"company: {cfg.company}\nengine:  {cfg.engine}\nskills:  {', '.join(k.skills)}")
+        from . import engine as eng
+        if not isinstance(k.engine, eng.OfflineEngine):
+            used = sorted({cfg.orchestrator_model, *(s.model for s in k.skills.values())})
+            print("models:  " + ", ".join(f"{a} = {k.engine.engine_for(a).__class__.__name__.replace('Engine', '').lower()}"
+                                          f" {cfg.model_id(a)} ({eng.quality_of(cfg, a) or 'unrated'})" for a in used))
+            for w in k.model_warnings:
+                print("warning: " + w)
         from .store import describe
         print(f"store:   {k.store.kind} {describe(cfg.database)}, instance {k.instance}, "
               f"{cfg.max_planners} planners, {cfg.max_workers} workers")
@@ -174,7 +189,10 @@ def _eval(what: str, file: str | None):
     r = routing_eval(k, cases)
     for row in r["rows"]:
         print(("ok   " if row["ok"] else "WRONG") + f"  {row['question'][:60]:<60}  expected {row['expect']}  got {row['got']}")
-    print(f"routing ({cfg.engine}): {r['correct']}/{r['cases']} correct ({100*(r['accuracy'] or 0):.0f} %)")
+    from . import engine as eng
+    planner = (f"{cfg.orchestrator_model} on {cfg.model_spec(cfg.orchestrator_model).get('engine', cfg.engine)}"
+               if not isinstance(k.engine, eng.OfflineEngine) else "offline")
+    print(f"routing ({planner}): {r['correct']}/{r['cases']} correct ({100*(r['accuracy'] or 0):.0f} %)")
     if r["correct"] < r["cases"]:
         sys.exit(1)
 

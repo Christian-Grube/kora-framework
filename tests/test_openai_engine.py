@@ -82,7 +82,7 @@ def test_ai_gateway_with_oauth_and_headers(monkeypatch):
         def read(self, *a): return json.dumps(self.d).encode()
     def fake_urlopen(req, timeout=0):
         asked.append(req.full_url); return Resp({"access_token": "tok", "expires_in": 3600})
-    monkeypatch.setattr(eng.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(eng._OPENER, "open", fake_urlopen)
     srv = FakeServer([{"content": "a"}, {"content": "b"}])
     e = eng.OpenAIEngine(cfg({}), "hub", spec, post=srv)
     e.complete("s", [{"role": "user", "content": "1"}], "hub"); e.complete("s", [{"role": "user", "content": "2"}], "hub")
@@ -110,7 +110,8 @@ def test_missing_key_and_errors_name_no_content(monkeypatch):
     e = eng.OpenAIEngine(cfg({}), "gpt", {"engine": "openai"})
     def boom(req, timeout=0):
         raise eng.urllib.error.HTTPError(req.full_url, 429, "secret question text", {}, None)
-    monkeypatch.setattr(eng.urllib.request, "urlopen", boom)
+    monkeypatch.setattr(eng._OPENER, "open", boom)
+    e.retries = 0
     with pytest.raises(eng.EngineError) as x:
         e.complete("s", [{"role": "user", "content": "secret question text"}], "gpt")
     assert str(x.value) == "model gpt: HTTP 429"
@@ -167,3 +168,132 @@ def test_config_reads_model_entries(tmp_path):
     c = config.load(tmp_path)
     assert c.model_spec("planner") == {"id": "gpt-x", "quality": "strong"} and c.model_id("fast") == "gpt-x-mini"
     assert eng.quality_of(c, "planner") == "strong"
+
+
+class _Resp:
+    def __init__(self, raw): self.raw = raw
+    def __enter__(self): return self
+    def __exit__(self, *a): return False
+    def read(self, *a): return self.raw
+
+
+def test_no_redirect_carries_a_key_elsewhere(monkeypatch):
+    """N9-01: a 301/302/303 from the endpoint must not take the key to the redirect target."""
+    import http.server, threading
+    hits = []
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            hits.append((self.path, self.headers.get("Authorization")))
+            self.send_response(302); self.send_header("Location", "/elsewhere"); self.send_header("Content-Length", "0"); self.end_headers()
+        def log_message(self, *a): pass
+    srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+    t = threading.Thread(target=srv.serve_forever, daemon=True); t.start()
+    try:
+        monkeypatch.setenv("K", "k-secret")
+        e = eng.OpenAIEngine(cfg({}), "m", {"engine": "openai", "base_url": f"http://127.0.0.1:{srv.server_port}/v1", "api_key_env": "K", "retries": 0})
+        with pytest.raises(eng.EngineError, match="HTTP 302"):
+            e.complete("s", [{"role": "user", "content": "x"}], "m")
+        assert [h[0] for h in hits] == ["/v1/chat/completions"]
+    finally:
+        srv.shutdown()
+
+
+def test_bad_answers_name_the_model(monkeypatch):
+    """N9-05: timeouts, non-JSON and odd shapes give an EngineError naming the model, nothing from the answer."""
+    monkeypatch.setenv("OPENAI_API_KEY", "k")
+    e = eng.OpenAIEngine(cfg({}), "gpt", {"engine": "openai", "retries": 0})
+    for raw in (b"<html>ZQSECRET</html>", b"[1,2]", b'{"choices": []}', b'{"choices": [{"message": "ZQSECRET"}]}'):
+        monkeypatch.setattr(eng._OPENER, "open", lambda req, timeout=0, raw=raw: _Resp(raw))
+        with pytest.raises(eng.EngineError) as x:
+            e.complete("s", [{"role": "user", "content": "x"}], "gpt")
+        assert str(x.value).startswith("model gpt:") and "ZQSECRET" not in str(x.value)
+    def slow(req, timeout=0): raise TimeoutError("timed out")
+    monkeypatch.setattr(eng._OPENER, "open", slow)
+    with pytest.raises(eng.EngineError, match="model gpt: endpoint not reachable"):
+        e.complete("s", [{"role": "user", "content": "x"}], "gpt")
+    e2 = eng.OpenAIEngine(cfg({}), "gpt", {"engine": "openai"}, post=lambda u, h, b: {"choices": [{"message": {"content": "ok"}}], "usage": {"prompt_tokens": "x"}})
+    assert e2.complete("s", [{"role": "user", "content": "x"}], "gpt").tokens_in == 0
+    e3 = eng.OpenAIEngine(cfg({}), "gpt", {"engine": "openai"}, post=lambda u, h, b: {"choices": [{"message": {"tool_calls": "junk"}}]})
+    with pytest.raises(eng.EngineError, match="malformed tool calls"):
+        e3.work("s", "t", TOOLS, lambda n, a: None, "gpt")
+
+
+def test_retry_on_429_then_success(monkeypatch):
+    """N9-07: 429 and 5xx are retried, honouring Retry-After."""
+    monkeypatch.setenv("OPENAI_API_KEY", "k")
+    calls, slept = [], []
+    def flaky(req, timeout=0):
+        calls.append(1)
+        if len(calls) < 3:
+            raise eng.urllib.error.HTTPError(req.full_url, 429 if len(calls) == 1 else 503, "busy", {"Retry-After": "1"}, None)
+        return _Resp(b'{"choices": [{"message": {"content": "ok"}}]}')
+    monkeypatch.setattr(eng._OPENER, "open", flaky)
+    monkeypatch.setattr(eng.time, "sleep", slept.append)
+    e = eng.OpenAIEngine(cfg({}), "gpt", {"engine": "openai"})
+    assert e.complete("s", [{"role": "user", "content": "x"}], "gpt").text == "ok" and len(calls) == 3 and slept == [1.0, 1.0]
+
+
+def test_arguments_must_be_an_object(monkeypatch):
+    """N9-06: null or a list must not run the tool with defaults."""
+    monkeypatch.setenv("OPENAI_API_KEY", "k")
+    srv = FakeServer([{"tool_calls": [{"id": "a", "function": {"name": "shop__stock", "arguments": "null"}},
+                                      {"id": "b", "function": {"name": "shop__stock", "arguments": "[1,2]"}}]}, {"content": "done"}])
+    e = eng.OpenAIEngine(cfg({}), "gpt", {"engine": "openai"}, post=srv)
+    ran = []
+    assert e.work("s", "t", TOOLS, lambda n, a: ran.append(a), "gpt").text == "done"
+    assert ran == [] and all(m["content"] == "ERROR: arguments must be a JSON object" for m in srv.calls[1]["body"]["messages"][-2:])
+
+
+def test_token_renewal_and_token_param(monkeypatch):
+    """N9-08: a short-lived token is reused within its life; N9-12: reasoning models get max_completion_tokens."""
+    monkeypatch.setenv("I", "i"); monkeypatch.setenv("S", "s")
+    fetched = []
+    def tok(req, timeout=0):
+        fetched.append(1); return _Resp(json.dumps({"access_token": "t", "expires_in": 30}).encode())
+    monkeypatch.setattr(eng._OPENER, "open", tok)
+    srv = FakeServer([{"content": "a"}, {"content": "b"}])
+    e = eng.OpenAIEngine(cfg({}), "hub", {"engine": "openai", "base_url": "https://gw.example/v1", "token_param": "max_completion_tokens",
+                                          "oauth": {"token_url": "https://auth.example/t", "client_id_env": "I", "client_secret_env": "S"}}, post=srv)
+    e.complete("s", [{"role": "user", "content": "1"}], "hub"); e.complete("s", [{"role": "user", "content": "2"}], "hub")
+    assert len(fetched) == 1
+    assert "max_completion_tokens" in srv.calls[0]["body"] and "max_tokens" not in srv.calls[0]["body"]
+    with pytest.raises(RuntimeError, match="token_param"):
+        eng.OpenAIEngine(cfg({}), "x", {"engine": "openai", "no_key": True, "base_url": "http://l/v1", "token_param": "tokens"})
+
+
+def test_quality_comes_from_the_model_id():
+    """N9-04: an alias named sonnet that points to a Haiku model is not a strong planner."""
+    c = cfg({"sonnet": "claude-haiku-5-5"}, orchestrator="sonnet")
+    assert eng.quality_of(c, "sonnet") == "light"
+    with pytest.raises(RuntimeError, match="rated light"):
+        eng.check_orchestrator(c)
+
+
+def test_every_model_in_use_is_checked_at_start(monkeypatch):
+    """N9-02: a skill on a model that cannot be used stops the start with a list of what is wrong."""
+    monkeypatch.setenv("OPENAI_API_KEY", "k")
+    monkeypatch.delenv("MISSING_KEY", raising=False)
+    c = cfg({"planner": {"engine": "openai", "id": "gpt-x", "quality": "strong"},
+             "broken": {"engine": "openai", "base_url": "https://llm.example/v1", "api_key_env": "MISSING_KEY"},
+             "odd": {"engine": "watson"}})
+    r = eng.make(c)
+    with pytest.raises(RuntimeError) as x:
+        eng.check_models(c, r, {"planner": {"orchestrator"}, "broken": {"skill a"}, "odd": {"skill b", "guard classifier"}})
+    msg = str(x.value)
+    assert "broken (used by skill a)" in msg and "MISSING_KEY" in msg and "odd (used by guard classifier, skill b)" in msg
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False); monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
+    import anthropic
+    monkeypatch.setattr(anthropic, "Anthropic", lambda **kw: object())
+    c2 = cfg({"planner": {"engine": "openai", "id": "gpt-x", "quality": "strong"}})
+    w = eng.check_models(c2, eng.make(c2), {"planner": {"orchestrator"}, "haiku": {"skill c"}})
+    assert len(w) == 1 and "haiku (used by skill c)" in w[0] and "ANTHROPIC_API_KEY" in w[0]
+
+
+def test_cli_shows_start_refusal_without_traceback(monkeypatch, tmp_path, capsys):
+    """N9-09"""
+    from kora import cli
+    (tmp_path / "kora.yaml").write_text("engine: openai\norchestrator_model: planner\nmodels:\n  planner: {id: gpt-x-mini, quality: light}\n")
+    monkeypatch.setenv("KORA_HOME", str(tmp_path)); monkeypatch.setenv("OPENAI_API_KEY", "k")
+    with pytest.raises(SystemExit) as x:
+        cli.main(["check"])
+    assert str(x.value).startswith("kora check: orchestrator_model 'planner' is rated light")

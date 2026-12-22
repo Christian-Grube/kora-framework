@@ -21,7 +21,7 @@ model marked strong; KORA refuses to start otherwise. Claude Opus and Sonnet are
 model must be rated by the operator in `models:`.
 """
 from __future__ import annotations
-import json, os, random, re, time, urllib.error, urllib.parse, urllib.request
+import json, logging, os, random, re, threading, time, urllib.error, urllib.parse, urllib.request
 from dataclasses import dataclass
 
 
@@ -152,6 +152,18 @@ class EngineError(RuntimeError):
     """A model call failed. The message names the model and the HTTP status, never the request or the answer."""
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A key is meant for the server it is configured for. urllib would carry it along a 301/302/303 to any other
+    host, so KORA follows no redirect at all: the endpoint in kora.yaml must be the final address."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, "redirect refused", headers, fp)
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+log = logging.getLogger("kora.engine")
+
+
 class OpenAIEngine:
     """Chat completions with tool calling (OpenAI, Azure OpenAI, Mistral, Ollama, vLLM and other compatible servers).
 
@@ -187,8 +199,13 @@ class OpenAIEngine:
             if not self.key:
                 raise RuntimeError(f"model {alias!r} needs {key_env} in the environment (or no_key: true for a local server)")
         self.timeout = float(spec.get("timeout", 300))
+        self.retries = max(0, int(spec.get("retries", 2)))
+        self.token_param = spec.get("token_param", "max_tokens")   # max_completion_tokens for reasoning models
+        if self.token_param not in ("max_tokens", "max_completion_tokens"):
+            raise RuntimeError(f"model {alias!r}: token_param must be max_tokens or max_completion_tokens")
         self._post = post or self._http
         self._token = ("", 0.0)
+        self._token_lock = threading.Lock()
 
     def _url(self) -> str:
         if self.spec.get("url"):                        # a full address, for example a deployment behind an AI gateway
@@ -199,20 +216,30 @@ class OpenAIEngine:
         return f"{self.base}/chat/completions"
 
     def _bearer(self) -> str:
-        tok, until = self._token
-        if tok and time.time() < until - 60:
-            return tok
+        with self._token_lock:                          # parallel first calls share one token request
+            tok, until = self._token
+            if tok and time.time() < until:
+                return tok
+            return self._fetch_token()
+
+    def _fetch_token(self) -> str:
         data = urllib.parse.urlencode({"grant_type": "client_credentials", "client_id": os.environ[self.oauth["client_id_env"]],
                                        "client_secret": os.environ[self.oauth["client_secret_env"]]}).encode()
         req = urllib.request.Request(self.oauth["token_url"], data=data, method="POST",  # nosec B310 - scheme checked in __init__
                                      headers={"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"})
         try:
-            with urllib.request.urlopen(req, timeout=30) as r:  # nosec B310 - http(s) only, checked in __init__
+            with _OPENER.open(req, timeout=30) as r:  # nosec B310 - http(s) only, checked in __init__
                 d = json.load(r)
-        except (urllib.error.HTTPError, urllib.error.URLError) as e:
-            raise EngineError(f"model {self.alias}: token endpoint answered {getattr(e, 'code', 'nothing')}") from None
-        self._token = (d["access_token"], time.time() + float(d.get("expires_in", 3600)))
-        return self._token[0]
+            tok, life = d["access_token"], float(d.get("expires_in", 3600))
+        except urllib.error.HTTPError as e:
+            raise EngineError(f"model {self.alias}: token endpoint answered HTTP {e.code}") from None
+        except (urllib.error.URLError, TimeoutError, OSError):
+            raise EngineError(f"model {self.alias}: token endpoint not reachable") from None
+        except (ValueError, KeyError, TypeError):
+            raise EngineError(f"model {self.alias}: token endpoint gave no usable token") from None
+        # renew a little before the end: a tenth of the lifetime, at most a minute
+        self._token = (tok, time.time() + max(1.0, life - min(60.0, life / 10)))
+        return tok
 
     def _headers(self) -> dict:
         h = {"Content-Type": "application/json", **self.extra}
@@ -223,17 +250,37 @@ class OpenAIEngine:
         return h
 
     def _http(self, url: str, headers: dict, body: dict) -> dict:
-        req = urllib.request.Request(url, data=json.dumps(body).encode(), headers=headers, method="POST")
+        """One POST, retried on 429 and 5xx. Errors name the model and the status, never the request or the answer."""
+        data = json.dumps(body).encode()
+        for attempt in range(self.retries + 1):
+            req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+            try:
+                with _OPENER.open(req, timeout=self.timeout) as r:  # nosec B310 - http(s) only, checked in __init__
+                    raw = r.read()
+            except urllib.error.HTTPError as e:
+                if (e.code == 429 or e.code >= 500) and attempt < self.retries:
+                    time.sleep(self._wait(e, attempt)); continue
+                raise EngineError(f"model {self.alias}: HTTP {e.code}") from None
+            except (urllib.error.URLError, TimeoutError, OSError):
+                if attempt < self.retries:
+                    time.sleep(self._wait(None, attempt)); continue
+                raise EngineError(f"model {self.alias}: endpoint not reachable or no answer in time") from None
+            try:
+                return json.loads(raw)
+            except ValueError:
+                raise EngineError(f"model {self.alias}: answer is not JSON") from None
+        raise EngineError(f"model {self.alias}: no answer")
+
+    @staticmethod
+    def _wait(err, attempt: int) -> float:
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as r:  # nosec B310 - http(s) only, checked in __init__
-                return json.load(r)
-        except urllib.error.HTTPError as e:
-            raise EngineError(f"model {self.alias}: HTTP {e.code}") from None
-        except urllib.error.URLError as e:
-            raise EngineError(f"model {self.alias}: endpoint not reachable") from None
+            after = float(err.headers.get("Retry-After")) if err is not None and err.headers else None
+        except (TypeError, ValueError):
+            after = None
+        return min(30.0, after if after is not None else 2.0 * (2 ** attempt) + random.random())  # nosec B311 - jitter
 
     def _call(self, messages: list[dict], max_tokens: int, tools: list[dict] | None = None) -> dict:
-        body = {"messages": messages, "max_tokens": max_tokens}
+        body = {"messages": messages, self.token_param: max_tokens}
         if not self.azure and self.spec.get("send_model", True):
             body["model"] = self.id
         if tools:
@@ -241,37 +288,57 @@ class OpenAIEngine:
                                                                "parameters": t.get("input_schema") or {"type": "object", "properties": {}}}}
                              for t in tools]
         r = self._post(self._url(), self._headers(), body)
-        if not r.get("choices"):
-            raise EngineError(f"model {self.alias}: answer without choices")
-        return r
+        try:
+            msg = r["choices"][0]["message"]
+            if not isinstance(msg, dict):
+                raise TypeError
+        except (KeyError, IndexError, TypeError):
+            raise EngineError(f"model {self.alias}: answer without a message") from None
+        return msg, r
 
     @staticmethod
-    def _usage(r: dict) -> tuple[int, int]:
-        u = r.get("usage") or {}
-        return int(u.get("prompt_tokens") or 0), int(u.get("completion_tokens") or 0)
+    def _int(v) -> int:
+        try:
+            return max(0, int(v or 0))
+        except (TypeError, ValueError):
+            return 0
+
+    def _usage(self, r) -> tuple[int, int]:
+        u = r.get("usage") if isinstance(r, dict) else None
+        u = u if isinstance(u, dict) else {}
+        return self._int(u.get("prompt_tokens")), self._int(u.get("completion_tokens"))
+
+    @staticmethod
+    def _content(msg: dict) -> str:
+        c = msg.get("content")
+        return c if isinstance(c, str) else _text_of(c) if isinstance(c, list) else ""
 
     def complete(self, system: str, messages: list[dict], model: str, max_tokens: int = 2000) -> Result:
         msgs = [{"role": "system", "content": system}] + [{"role": m["role"], "content": _text_of(m["content"])} for m in messages]
-        r = self._call(msgs, max_tokens)
+        msg, r = self._call(msgs, max_tokens)
         tin, tout = self._usage(r)
-        return Result(r["choices"][0]["message"].get("content") or "", tin, tout)
+        return Result(self._content(msg), tin, tout)
 
     def work(self, system: str, task: str, tools: list[dict], call_tool, model: str, max_steps: int = 12) -> Result:
         messages = [{"role": "system", "content": system}, {"role": "user", "content": task}]
         tin = tout = 0
         for _ in range(max_steps):
-            r = self._call(messages, 4000, tools)
+            msg, r = self._call(messages, 4000, tools)
             a, b = self._usage(r); tin += a; tout += b
-            msg = r["choices"][0]["message"]
             calls = msg.get("tool_calls") or []
+            if not isinstance(calls, list) or not all(isinstance(c, dict) for c in calls):
+                raise EngineError(f"model {self.alias}: malformed tool calls")
             if not calls:
-                return Result(msg.get("content") or "", tin, tout)
+                return Result(self._content(msg), tin, tout)
             messages.append({"role": "assistant", "content": msg.get("content"), "tool_calls": calls})
             for c in calls:
-                fn = c.get("function") or {}
+                fn = c.get("function") if isinstance(c.get("function"), dict) else {}
                 try:
-                    args = json.loads(fn.get("arguments") or "{}")
-                    out = call_tool(fn.get("name", ""), args if isinstance(args, dict) else {})
+                    raw = fn.get("arguments")
+                    args = raw if isinstance(raw, dict) else json.loads(raw or "{}")
+                    if not isinstance(args, dict):  # null or a list would run the tool with made-up defaults
+                        raise ValueError("arguments must be a JSON object")
+                    out = call_tool(str(fn.get("name", "")), args)
                 except Exception as e:          # the model sees the refusal and can explain it
                     out = f"ERROR: {e}"
                 messages.append({"role": "tool", "tool_call_id": c.get("id", ""),
@@ -298,9 +365,9 @@ def quality_of(cfg, alias: str) -> str | None:
             raise ValueError(f"model {alias!r}: quality {q!r} is not one of {', '.join(QUALITIES)}")
         return q
     if spec.get("engine", cfg.engine) in PLATFORMS:
-        mid = (spec.get("id") or alias).lower()
+        mid = (spec.get("id") or alias).lower()     # the model id decides, not the alias name someone chose
         for part, qual in KNOWN_QUALITY:
-            if part in mid or part in alias.lower():
+            if part in mid:
                 return qual
     return None
 
@@ -344,6 +411,26 @@ class Router:
 
     def work(self, system: str, task: str, tools: list[dict], call_tool, model: str, max_steps: int = 12) -> Result:
         return self.engine_for(model).work(system, task, tools, call_tool, model, max_steps)
+
+
+def check_models(cfg, engine, aliases) -> list[str]:
+    """Every model KORA will use must be reachable as configured: checked at start, not at the first request.
+    Returns warnings that do not stop the start (Claude API without a key in the environment)."""
+    problems, warnings = [], []
+    for alias, used_by in sorted(aliases.items()):
+        try:
+            quality_of(cfg, alias)
+            e = engine.engine_for(alias)
+        except (RuntimeError, ValueError) as x:
+            problems.append(f"{alias} (used by {', '.join(sorted(used_by))}): {x}")
+            continue
+        if isinstance(e, AnthropicEngine) and e.platform == "anthropic" and not (
+                os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
+            warnings.append(f"{alias} (used by {', '.join(sorted(used_by))}) runs on the Claude API, but ANTHROPIC_API_KEY "
+                            f"is not set; fine after `ant auth login`, otherwise give it a model you have in kora.yaml")
+    if problems:
+        raise RuntimeError("models in kora.yaml that cannot be used:\n  " + "\n  ".join(problems))
+    return warnings
 
 
 def make(cfg):

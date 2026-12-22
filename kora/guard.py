@@ -31,7 +31,7 @@ README (kora eval guard). The classifier catches rephrased attacks the rules mis
 and of being a model itself. Neither replaces the approval gate.
 """
 from __future__ import annotations
-import hashlib, re
+import hashlib, logging, re, time
 import unicodedata
 from dataclasses import dataclass, field
 
@@ -151,6 +151,8 @@ class Guard:
         """classify: optional function text -> bool (True = manipulated), usually a small model."""
         conf = conf or {}
         self.classify = classify
+        self.classifier_errors = 0
+        self._last_warn = 0.0
         self.classifier_when = (conf.get("classifier") or {}).get("when", "uncertain")
         self._cache: dict[str, bool] = {}
         self.mode = conf.get("mode", "warn")
@@ -187,8 +189,14 @@ class Guard:
                 if key not in self._cache:
                     try:
                         self._cache[key] = bool(self.classify(text))
-                    except Exception:            # a failing classifier must never block work; the rules still apply
+                    except Exception as e:       # a failing classifier must never block work; the rules still apply
                         self._cache[key] = False
+                        self.classifier_errors += 1
+                        if time.time() - self._last_warn > 300:   # visible, but not once per text
+                            self._last_warn = time.time()
+                            logging.getLogger("kora.guard").warning(
+                                "guard classifier failed (%s); only the rules check text until it works again "
+                                "(%d failures so far)", type(e).__name__, self.classifier_errors)
                 if self._cache[key]:
                     v.findings.append(Finding("classifier", 2, text[:120]))
                     break
