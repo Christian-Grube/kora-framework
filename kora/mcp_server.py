@@ -104,16 +104,26 @@ def main():
     for line in sys.stdin:
         if not line.strip():
             continue
-        msg = json.loads(line)
+        try:                                  # a line that is no JSON-RPC message must not end the server
+            msg = json.loads(line)
+        except ValueError:
+            out.write(json.dumps({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}}) + "\n"); out.flush()
+            continue
+        if not isinstance(msg, dict):
+            out.write(json.dumps({"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "invalid request"}}) + "\n"); out.flush()
+            continue
         mid, method = msg.get("id"), msg.get("method")
+        params = msg.get("params") if isinstance(msg.get("params"), dict) else {}
         if method == "initialize":
-            res = {"protocolVersion": msg["params"].get("protocolVersion", "2025-06-18"),
+            res = {"protocolVersion": params.get("protocolVersion", "2025-06-18"),
                    "capabilities": {"tools": {}}, "serverInfo": {"name": "kora", "version": __version__}}
         elif method == "tools/list":
             res = {"tools": TOOLS}
         elif method == "tools/call":
-            p = msg["params"]
+            p = params
             try:
+                if not isinstance(p.get("name"), str):
+                    raise ValueError("tools/call needs the name of a tool")
                 res = {"content": [{"type": "text", "text": call(p["name"], p.get("arguments") or {})}]}
             except Refused as e:
                 res = {"content": [{"type": "text", "text": f"KORA refused: {e}"}], "isError": True}

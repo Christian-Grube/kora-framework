@@ -356,3 +356,14 @@ def test_pages_and_answers_carry_protective_headers(app):
     assert "frame-ancestors 'none'" in page.headers["content-security-policy"]
     api = c.get("/v1/health")
     assert api.headers["x-content-type-options"] == "nosniff" and api.headers["x-frame-options"] == "DENY"
+
+
+def test_mcp_server_survives_lines_that_are_no_messages(monkeypatch, capsys):
+    import io, sys
+    from kora import mcp_server
+    monkeypatch.setattr(sys, "stdin", io.StringIO('not json\n[1]\n{"jsonrpc":"2.0","id":1,"method":"tools/call"}\n'
+                                                  '{"jsonrpc":"2.0","id":2,"method":"tools/list"}\n'))
+    mcp_server.main()
+    lines = [json.loads(l) for l in capsys.readouterr().out.splitlines()]
+    assert [l.get("error", {}).get("code") for l in lines[:2]] == [-32700, -32600]
+    assert lines[2]["result"]["isError"] and len(lines[3]["result"]["tools"]) == len(mcp_server.TOOLS)
