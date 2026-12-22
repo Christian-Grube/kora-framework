@@ -20,14 +20,14 @@
 
 <main class="doc">
 <section class="cover print-only">
-  <div class="cover-top"><span>KORA FRAMEWORK</span><span>CONCEPT PAPER · VERSION 1.9.4</span></div>
+  <div class="cover-top"><span>KORA FRAMEWORK</span><span>CONCEPT PAPER · VERSION 1.9.5</span></div>
   <div class="cover-title">
     <div class="cover-kicker">Knowledge-Orchestrated Runtime for Agents</div>
     <h1>Run AI agents like a well&#8209;run company.</h1>
     <p>An open framework for putting AI agents to productive work in real organisations: one orchestrator, an elastic pool of workers, skills with their own model and permissions, and a human approval gate.</p>
   </div>
   <img class="cover-img" src="assets/hero.webp" alt="">
-  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>22 December 2026</b><br>Version 1.9.4</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
+  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>22 December 2026</b><br>Version 1.9.5</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
 </section>
 
 <section class="toc print-only">
@@ -47,7 +47,7 @@
   </div>
 </section>
 <header class="screen-only">
-<div class="eyebrow">Concept · version 1.9.4 · 22 December 2026</div>
+<div class="eyebrow">Concept · version 1.9.5 · 22 December 2026</div>
 <h1>KORA: Knowledge-Orchestrated Runtime for Agents</h1>
 <p class="lead">An open framework for running AI agents in real companies. Author: Christian Grube.</p>
 </header>
@@ -55,7 +55,7 @@
 <h2>1. Summary</h2>
 <p>KORA is an architecture for putting AI agents to productive work in an organisation. It separates the conversation from the work: one orchestrator talks to people and splits requests into jobs; an elastic pool of short-lived workers executes them in parallel. Every worker is started for exactly one skill, and that skill declares the model it runs on and the permission profile it runs with. Permissions are enforced by a separate gateway service and the platform, not by instructions in a prompt. A shared, versioned knowledge base gives every worker the rules it needs, and nothing that affects the outside world happens unless the skill's profile allows it; drafts wait for a person to approve them.</p>
 <p>KORA is a pattern first and an implementation second. The building blocks are well known: queues, worker pools, scheduling, least privilege, gateways and approvals. What is new is that they work together in one open, vendor-neutral framework that a company can run itself. The pattern runs in the daily operations of a small online retailer.</p>
-<p>The open source version 1.9.4 is licensed under Apache 2.0. It contains the orchestrator with chains of steps that build on each other's results, worker pool, scheduler, roles from the company directory, a separate gateway service, an approval API, admin tools, a connections view with a skill library and a rights matrix, detection of manipulated text and a fictional demo company. It connects MCP servers and agents of other vendors over A2A, answers other agents as an A2A server itself, and runs as several instances on one PostgreSQL or SAP HANA Cloud database. By default it keeps no questions, answers or results in its database or logs (section 9.9), and where a system supports it, the gateway signs in as the person who asks (section 9.6). The containers run in your own data centre or on any cloud that runs containers, such as SAP BTP, Azure, AWS or Google Cloud. The model is chosen per skill and can come from any vendor: Claude through the Anthropic API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry, or any model behind the OpenAI chat completions interface, such as OpenAI, Azure OpenAI, Mistral, local models or an AI gateway like the SAP Generative AI Hub. So a company uses the model contract it already has. The orchestrator runs only on a model rated strong. Runs against real endpoints of these vendors and ready-made Kubernetes manifests are still open (section 11). Section 10 openly names its limits.</p>
+<p>The open source version 1.9.5 is licensed under Apache 2.0. It contains the orchestrator with chains of steps that build on each other's results, worker pool, scheduler, roles from the company directory, a separate gateway service, an approval API, admin tools, a connections view with a skill library and a rights matrix, detection of manipulated text and a fictional demo company. It connects MCP servers and agents of other vendors over A2A, answers other agents as an A2A server itself, and runs as several instances on one PostgreSQL or SAP HANA Cloud database. By default it keeps no questions, answers or results in its database or logs (section 9.9), and where a system supports it, the gateway signs in as the person who asks (section 9.6). The containers run in your own data centre or on any cloud that runs containers, such as SAP BTP, Azure, AWS or Google Cloud. The model is chosen per skill and can come from any vendor: Claude through the Anthropic API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry, or any model behind the OpenAI chat completions interface, such as OpenAI, Azure OpenAI, Mistral, local models or an AI gateway like the SAP Generative AI Hub. So a company uses the model contract it already has. The orchestrator runs only on a model rated strong. Runs against real endpoints of these vendors and ready-made Kubernetes manifests are still open (section 11). Section 10 openly names its limits.</p>
 
 <h2>2. The problem</h2>
 <p>Most organisations start with one agent, and it works. Then the next team builds its own, and the next. By agent number ten the same three problems show up everywhere:</p>
@@ -474,7 +474,7 @@ mapping:
 </ul>
 
 <h2>11. Roadmap</h2>
-<p><b>Done</b> (versions 1.0 to 1.9.4):</p>
+<p><b>Done</b> (versions 1.0 to 1.9.5):</p>
 <ul>
   <li>Open source release with a fictional demo company (shop, warehouse, books, mailbox) and a live demo in the browser.</li>
   <li>REST API with OpenAPI description, MCP server and command line.</li>
@@ -497,6 +497,7 @@ mapping:
   <li>1.9.2: a model name that is neither defined nor a Claude ID stops the start; retries stay within one timeout.</li>
   <li>1.9.3: fixes from a full audit. Roles and scope come from the current sign-in on every request, also in a continued conversation; an approval whose answer got lost becomes applied on the next try, an interrupted one is pending again with a warning; the guard also scans error texts of systems; approvers and admins no longer read what colleagues asked; requests per identity and minute are limited; the time limit of a job is enforced; with several instances only the instance that holds a request gathers it; an A2A agent card cannot send credentials to another host.</li>
   <li>1.9.4: fixes from running everything the documentation says. An unknown key in a configuration file stops the start and names the nearest known key, so a typo no longer switches a safeguard off; commands that can change something must state their level; loose ends between the files (roles, skills, groups, knowledge, schedule) are listed together; setup mistakes get one line instead of a traceback; the container runs as its own user with a health check.</li>
+  <li>1.9.5: fixes from a container test. The gateway service knows a draft by a fingerprint of its number, creation time, command and content, and tells "being carried out" from "carried out"; a draft whose answer got lost says so and cannot be filed as rejected when it was carried out; roles and scope travel with each request, and steps after an approval run with the roles the person has then; admins without a business role read neither results of scheduled jobs nor other people's drafts or questions; the guard also reads the summary of a draft; wrong input gets an answer that does not repeat it.</li>
 </ul>
 <p><b>Open:</b></p>
 <ul>

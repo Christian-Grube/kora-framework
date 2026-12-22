@@ -113,6 +113,14 @@ class AlreadyApplied(GatewayError):
     """The gateway service carried this approval out on an earlier attempt (the answer got lost on the way)."""
 
 
+class ApplyRunning(GatewayError):
+    """The gateway service is carrying this draft out right now (an earlier try whose answer has not come yet)."""
+
+
+class ApplyInterrupted(GatewayError):
+    """The gateway service stopped while it carried this draft out; nobody knows how far it got."""
+
+
 class ApplyFailed(GatewayError):
     """The target system refused or failed to carry out an approved draft. Nothing was recorded as applied."""
 
@@ -260,7 +268,10 @@ class RemoteBackend:
             except ValueError:
                 detail = r.text[:300]
             if r.status_code == 409 and path == "/v1/apply":
-                raise AlreadyApplied(f"gateway service: {detail}")
+                # only the service's explicit word counts as proof that the draft was carried out
+                kind = {"applied": AlreadyApplied, "running": ApplyRunning,
+                        "interrupted": ApplyInterrupted}.get(r.headers.get("x-kora-apply", ""), GatewayError)
+                raise kind(f"gateway service: {detail}")
             raise GatewayError(f"gateway service: {detail}")
         return r.json()
 
@@ -295,12 +306,26 @@ class RemoteBackend:
         body = {"ticket": t, "command": full, "args": args, **({"assertion": assertion} if assertion else {})}
         return self._post("/v1/call", body)["result"]
 
-    def apply(self, full: str, payload: dict, approval: int, by: str, assertion: str | None = None) -> Any:
+    def apply(self, full: str, payload: dict, approval: int, by: str, assertion: str | None = None,
+              draft: str | None = None, created: float | None = None) -> Any:
         from .ticket import sign
         extra = {"assertion_sha256": assertion_hash(assertion)} if assertion else {}
-        t = sign({"kind": "apply", "command": full, "payload": payload, "approval": approval, "by": by, **extra},
-                 self.secret, 60)
+        t = sign({"kind": "apply", "command": full, "payload": payload, "approval": approval, "by": by,
+                  "draft": draft, "created": created, **extra}, self.secret, 60)
         return self._post("/v1/apply", {"ticket": t, **({"assertion": assertion} if assertion else {})})["result"]
+
+    def applied(self, approval: int, draft: str, created: float | None) -> str | None:
+        """What the gateway service knows about a draft: done, running, unknown or None."""
+        from .ticket import sign
+        t = sign({"kind": "applied", "approval": approval, "draft": draft, "created": created}, self.secret, 60)
+        return self._post("/v1/applied", {"ticket": t}).get("state")
+
+
+def fingerprint(a: dict) -> str:
+    """What makes a draft this draft and no other: its number, when it was created, the command and the content.
+    The gateway service remembers drafts by this value; the number alone would repeat in another database."""
+    return hashlib.sha256(json.dumps([a["id"], a["created"], a["gateway"], a["command"], a["payload"]],
+                                     sort_keys=True, default=str).encode()).hexdigest()
 
 
 def assertion_hash(assertion: str) -> str:
@@ -383,6 +408,15 @@ def invoke(store, skills: dict, job_id: int, full: str, args: dict | None = None
         if not isinstance(result, dict) or "summary" not in result:
             raise GatewayError(f"draft command {full} must return {{'summary': ..., 'payload': ...}}")
         gname, _, cname = full.partition(".")
+        shown = result["summary"]
+        verdict = guard.GUARD.scan(str(shown))  # the summary can quote the system (a mail's subject): the worker reads it
+        if verdict.suspect:
+            store.taint(job_id, {"command": full, "rules": verdict.rules, "evidence": verdict.explain()})
+            store.audit(user=job["user"], job=job_id, skill=skill.name, kind="guard.suspect", command=full,
+                        rules=verdict.rules, evidence=verdict.explain(), mode=guard.GUARD.mode)
+            job = store.job(job_id)
+            if guard.GUARD.mode == "block":     # the approver still sees it, with the warning
+                shown = "(not shown: the summary of this draft looks like manipulated text)"
         warning = None
         if job.get("flags"):
             warning = ("Created by a job that read content which looks manipulated: "
@@ -397,10 +431,10 @@ def invoke(store, skills: dict, job_id: int, full: str, args: dict | None = None
             return {"approval": same, "status": "already waiting for human approval (same draft as before, not created again)"
                     + ("; it was requested by someone else, so its outcome is not shown to you. Ask an approver if you "
                        "need to know whether it was carried out." if other else ""),
-                    "summary": result["summary"]}
+                    "summary": shown}
         aid = store.add_approval(job=job_id, user=job["user"], gateway=gname, command=cname,
                                  summary=result["summary"], payload=result.get("payload", {}), warning=warning)
-        result = {"approval": aid, "status": "waiting for human approval", "summary": result["summary"]}
+        result = {"approval": aid, "status": "waiting for human approval", "summary": shown}
         notify("approval.created", approval_view(store.approval(aid)))
     store.audit(user=job["user"], job=job_id, skill=skill.name, kind="gateway.call", command=full,
                 args=clean, scope=job["scope"], level=spec["level"], backend=BACKEND.kind)
@@ -461,6 +495,12 @@ def approval_view(a: dict) -> dict:
             "decided": a.get("decided"), "note": a.get("note"), "warning": a.get("warning")}
 
 
+NO_ANSWER = ("An earlier approval of this draft got no answer from the gateway service, so it may have been carried "
+             "out. Approve again to find out: it is carried out once only, and an earlier success is reported.")
+INTERRUPTED = ("An earlier approval of this draft was interrupted while it was being carried out. "
+               "Check the target system before approving again.")
+
+
 def decide(store, aid: int, decided_by: str, decision: str, note: str | None = None, *,
            self_approval: bool = False, via: str | None = None, assertion: str | None = None) -> dict:
     """The one place where a human decision on a draft is carried out. approve runs the gateway's
@@ -470,10 +510,54 @@ def decide(store, aid: int, decided_by: str, decision: str, note: str | None = N
     a = store.approval(aid)
     if not a or a["status"] != "pending":
         raise GatewayError(f"approval {aid} is not pending")
-    if decision == "approve" and a["user"] == decided_by and (not self_approval or a.get("warning")):
+    # a note about an earlier try is no doubt about the content: only the guard's warning ends self-approval
+    doubt = (a.get("warning") or "").replace(NO_ANSWER, "").replace(INTERRUPTED, "").strip()
+    if decision == "approve" and a["user"] == decided_by and (not self_approval or doubt):
         raise GatewayError("four-eyes principle: a draft from your own request needs another approver"
                            + (" (always, when the draft carries a warning)" if self_approval else ""))
+    remote = getattr(BACKEND, "kind", "") == "remote"
+    draft = {"draft": fingerprint(a), "created": a["created"]} if remote else {}
+    full = f"{a['gateway']}.{a['command']}"
+
+    def recovered() -> dict:
+        """An earlier approval reached the gateway service and its answer got lost: the action is done, so the draft
+        is recorded as applied (pending, it would be refused on every further try and finally expire)."""
+        result = {"status": "carried out on an earlier attempt; the answer of that attempt did not arrive"}
+        store.x("UPDATE approvals SET status='applied', decided_by=?, decided=?, result=?, note=? WHERE id=?",
+                (decided_by, time.time(), json.dumps(result), note, aid))
+        store.audit(user=decided_by, job=a["job"], skill=None, kind="approval.applied", approval=aid,
+                    command=full, note=note, via=via, recovered=True)
+        view = approval_view(store.approval(aid))
+        notify("approval.decided", view)
+        return {**view, "result": result}
+
+    def pending_again(warning: str | None = None):
+        store.x("UPDATE approvals SET status='pending', decided_by=NULL, decided=NULL WHERE id=? AND status='applying'", (aid,))
+        if warning and warning not in (a.get("warning") or ""):
+            store.x("UPDATE approvals SET warning=? WHERE id=?", (f"{a['warning']} {warning}" if a.get("warning") else warning, aid))
+
     if decision == "reject":
+        if remote:
+            # "rejected: nothing was changed" must be true. If an approval was tried before, ask the service first.
+            tried = any(n in (a.get("warning") or "") for n in (NO_ANSWER, INTERRUPTED))
+            try:
+                state = BACKEND.applied(aid, draft["draft"], a["created"])
+            except GatewayUnavailable as e:
+                if tried:
+                    raise GatewayUnavailable(f"{e}. An earlier approval of this draft may have been carried out, and "
+                                             "the gateway service cannot be asked right now, so the rejection was "
+                                             "not recorded. Try again when the service answers.") from e
+                state = None
+            if state == "done":
+                if not store.changed("UPDATE approvals SET status='applying', decided_by=?, decided=? WHERE id=? AND status='pending'",
+                                     (decided_by, time.time(), aid)):
+                    raise GatewayError(f"approval {aid} is not pending")
+                recovered()
+                raise AlreadyApplied("this draft was carried out on an earlier approval whose answer did not arrive, "
+                                     "so it cannot be rejected. It is now recorded as applied.")
+            if state == "running":
+                raise ApplyRunning("an earlier approval of this draft is being carried out right now. Wait until it "
+                                   "has ended, then decide again.")
         if not store.changed("UPDATE approvals SET status='rejected', decided_by=?, decided=?, note=? WHERE id=? AND status='pending'",
                              (decided_by, time.time(), note, aid)):
             raise GatewayError(f"approval {aid} is not pending")
@@ -485,23 +569,26 @@ def decide(store, aid: int, decided_by: str, decision: str, note: str | None = N
                              (decided_by, time.time(), aid)):
             raise GatewayError(f"approval {aid} is not pending")
         try:
-            result = BACKEND.apply(f"{a['gateway']}.{a['command']}", {**a["payload"], "approved_by": decided_by}, aid, decided_by,
-                                   **({"assertion": assertion} if assertion else {}))
+            result = BACKEND.apply(full, {**a["payload"], "approved_by": decided_by}, aid, decided_by,
+                                   **({"assertion": assertion} if assertion else {}), **draft)
         except AlreadyApplied:
-            # an earlier approval reached the gateway service and its answer got lost: the action is done, so the
-            # draft must not stay pending (it would be refused on every further try and finally expire)
-            result = {"status": "carried out on an earlier attempt; the answer of that attempt did not arrive"}
-            store.x("UPDATE approvals SET status='applied', decided_by=?, decided=?, result=?, note=? WHERE id=?",
-                    (decided_by, time.time(), json.dumps(result), note, aid))
-            store.audit(user=decided_by, job=a["job"], skill=None, kind="approval.applied", approval=aid,
-                        command=f"{a['gateway']}.{a['command']}", note=note, via=via, recovered=True)
-            view = approval_view(store.approval(aid))
-            notify("approval.decided", view)
-            return {**view, "result": result}
+            return recovered()
+        except ApplyRunning:
+            pending_again()
+            raise ApplyRunning("an earlier approval of this draft is still being carried out by the gateway service. "
+                               "Nothing was started a second time. Wait until it has ended, then decide again: the "
+                               "draft is then either applied or pending.") from None
+        except ApplyInterrupted:
+            pending_again(INTERRUPTED)
+            store.audit(user=decided_by, job=a["job"], skill=None, kind="approval.interrupted", approval=aid, command=full, via=via)
+            raise ApplyInterrupted("the gateway service stopped while it carried this draft out on an earlier approval; "
+                                   "it is not known how far it got. Check the target system. Approve again only if "
+                                   "nothing happened there; otherwise reject the draft with a note.") from None
         except Exception as e:
-            store.x("UPDATE approvals SET status='pending', decided_by=NULL, decided=NULL WHERE id=? AND status='applying'", (aid,))
+            # sent, but no answer: the draft says so to the next person who looks at it
+            pending_again(NO_ANSWER if isinstance(e, GatewayUnavailable) and "not known" in str(e) else None)
             store.audit(user=decided_by, job=a["job"], skill=None, kind="approval.failed", approval=aid,
-                        command=f"{a['gateway']}.{a['command']}", error=_short_error(e), via=via)
+                        command=full, error=_short_error(e), via=via)
             raise _apply_error(e) from e
         store.x("UPDATE approvals SET status='applied', decided_by=?, decided=?, result=?, note=? WHERE id=?",
                 (decided_by, time.time(), json.dumps(result, default=str), note, aid))

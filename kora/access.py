@@ -64,6 +64,14 @@ class Access:
                 scope[k] = v
         return Identity(user=user, groups=groups, roles=roles, scope=scope, approver=approver, admin=admin)
 
+    def person_now(self, user: str) -> Identity | None:
+        """The roles a person has now, where KORA can know them without a sign-in: dev users and people listed
+        under users:. None with OIDC alone, where roles come from the token and there is none at this moment."""
+        spec = (self.cfg.dev_users.get(user) if self.mode == "dev" else None) or (self.cfg.users or {}).get(user)
+        if spec is None:
+            return None
+        return self.identity(user, list(spec.get("groups", [])), spec)
+
     def scheduler_identity(self) -> Identity:
         s = self.cfg.scheduler_identity or {}
         ident = Identity(user=s.get("user", "kora-scheduler"), groups=[], roles=list(s.get("roles", [])))
@@ -96,8 +104,8 @@ class Access:
             groups = claims.get(a.get("groups_claim", "groups")) or []
             if isinstance(groups, str):
                 groups = [groups]
-            if not isinstance(groups, list):
-                raise AccessDenied("the groups claim of the token is not a list")
+            if not isinstance(groups, list) or not all(isinstance(g, str) for g in groups):
+                raise AccessDenied("the groups claim of the token is not a list of names")
             ident = self.identity(str(user), list(groups), claims)
             ident.assertion = authorization[7:]
             return ident
@@ -167,6 +175,8 @@ class Access:
                               options={"require": ["exp"]})
         except jwt.PyJWTError as e:
             raise AccessDenied(f"invalid token: {e}")
+        except (ValueError, TypeError, KeyError, AttributeError) as e:      # the key endpoint answered something else
+            raise AccessDenied(f"the token could not be checked: the key endpoint gave no usable keys ({type(e).__name__})")
 
     # --- admission -----------------------------------------------------------------
     def admit(self, ident: Identity, skill: str) -> None:

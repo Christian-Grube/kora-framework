@@ -39,7 +39,8 @@ TABLES: dict[str, list[tuple[str, str]]] = {
     "turns": [("id", "id"), ("conversation", "int"), ("question", "long"), ("status", "short"), ("answer", "long"),
               ("tokens", "int0"), ("created", "real"), ("finished", "real"),
               ("planner", "short"), ("planned", "real"),                       # 1.5: which instance plans the turn
-              ("home", "short"), ("context", "long")],                         # 1.8: instance holding its text; caller's context
+              ("home", "short"), ("context", "long"),                          # 1.8: instance holding its text; caller's context
+              ("roles", "long"), ("scope", "long")],                           # 1.9.5: roles and scope of the sign-in that asked
     "jobs": [("id", "id"), ("conversation", "int"), ("turn", "int"), ("skill", "short"), ("task", "long"),
              ("source", "short"), ("user", "short"), ("roles", "long"), ("scope", "long"), ("status", "short"),
              ("model", "short"), ("profile", "short"), ("result", "long"), ("error", "long"),
@@ -59,12 +60,15 @@ TABLES: dict[str, list[tuple[str, str]]] = {
                        ("last_job", "int")],
     "kora_leases": [("name", "key"), ("holder", "short"), ("expires", "real")],   # scheduler leader, live instances
     "kora_locks": [("name", "key")],                                             # rows locked to serialise claims
-    "gateway_applied": [("approval", "ikey"), ("at", "real")],                   # approvals a gateway has carried out
+    "gateway_applied": [("approval", "ikey"), ("at", "real")],                   # before 1.9.5: applied approvals by number
+    "gateway_drafts": [("draft", "key"), ("approval", "int"), ("at", "real"),    # 1.9.5: drafts a gateway carries out, by
+                       ("done", "real")],                                         # fingerprint; done is empty while it runs
     "turn_assertions": [("turn", "ikey"), ("sealed", "long"), ("expires", "real")],  # 1.7: sign-in for principal propagation
 }
 INDEXES = [("jobs_status", "jobs", "status"), ("jobs_turn", "jobs", "turn"), ("turns_status", "turns", "status"),
            ("messages_conversation", "messages", "conversation"), ("approvals_status", "approvals", "status")]
 LOCKS = ("claim",)
+APPLY_STALE = 900          # seconds after which a carry-out that never ended counts as interrupted
 PRIO = "CASE WHEN source='prompt' THEN 0 ELSE 1 END"   # prompt jobs before scheduled ones
 
 
@@ -595,13 +599,16 @@ class Store:
         return list(reversed(self.q("SELECT role,text FROM messages WHERE conversation=? ORDER BY id DESC LIMIT ?", (cid, n))))
 
     # ------------------------------------------------------------------ turns
-    def new_turn(self, cid: int, question: str, context: list | None = None) -> int:
+    def new_turn(self, cid: int, question: str, context: list | None = None, ident=None) -> int:
+        """ident: the sign-in that asked. Its roles and scope stay with this turn; the conversation's are those of
+        whoever asked last, and another request can change them before this turn is planned."""
+        who = (json.dumps(ident.roles), json.dumps(ident.scope)) if ident is not None else (None, None)
         if not self.private:
-            return self.x("INSERT INTO turns(conversation,question,status,created) VALUES(?,?,?,?)",
-                          (cid, question, "planning", time.time()))
+            return self.x("INSERT INTO turns(conversation,question,status,created,roles,scope) VALUES(?,?,?,?,?,?)",
+                          (cid, question, "planning", time.time(), *who))
         # only this instance has the question: it alone plans the turn (see claim_turn)
-        tid = self.x("INSERT INTO turns(conversation,status,created,home) VALUES(?,?,?,?)",
-                     (cid, "planning", time.time(), self.home))
+        tid = self.x("INSERT INTO turns(conversation,status,created,home,roles,scope) VALUES(?,?,?,?,?,?)",
+                     (cid, "planning", time.time(), self.home, *who))
         self.vault.put("turns", tid, question=question, context=context or [])
         return tid
 
@@ -842,16 +849,45 @@ class Store:
         self.upsert("schedule_state", "entry", entry, **cols)
 
     # ------------------------------------------------------------------ gateway: approvals carried out
-    def mark_applied(self, approval: int) -> bool:
-        """True for the first caller only, across all gateway instances sharing this database."""
+    # A draft is known to the gateway service by a fingerprint (number, creation time, command and content), not
+    # by its number alone: numbers start again at 1 when the core gets a new database, and two cores may share
+    # one gateway service. The row exists while the draft is being carried out and stays when it is done.
+    def begin_apply(self, draft: str, approval: int, created: float | None = None, stale: float = APPLY_STALE) -> str:
+        """new: this caller carries the draft out. done: it was carried out. running: another call is at it right
+        now. unknown: a call started long ago and never ended (the service stopped in between). The first caller
+        wins across all gateway instances sharing this database."""
+        now = time.time()
         try:
-            self.x("INSERT INTO gateway_applied(approval,at) VALUES(?,?)", (approval, time.time()))
-            return True
+            self.x("INSERT INTO gateway_drafts(draft,approval,at) VALUES(?,?,?)", (draft, approval, now))
         except self.b.integrity_errors:
-            return False
+            return self.apply_state(draft, approval, created, stale) or "running"
+        if self._applied_before_195(approval, created):
+            self.x("UPDATE gateway_drafts SET done=? WHERE draft=?", (now, draft))
+            return "done"
+        return "new"
 
-    def unmark_applied(self, approval: int):
-        self.changed("DELETE FROM gateway_applied WHERE approval=?", (approval,))
+    def apply_state(self, draft: str, approval: int, created: float | None = None, stale: float = APPLY_STALE) -> str | None:
+        """What the gateway service knows about a draft, without changing anything: None, done, running or unknown."""
+        r = self.one("SELECT at, done FROM gateway_drafts WHERE draft=?", (draft,))
+        if not r:
+            return "done" if self._applied_before_195(approval, created) else None
+        if r["done"]:
+            return "done"
+        return "running" if time.time() - r["at"] < stale else "unknown"
+
+    def end_apply(self, draft: str, ok: bool):
+        if ok:
+            self.x("UPDATE gateway_drafts SET done=? WHERE draft=?", (time.time(), draft))
+        else:                                   # nothing happened: a later approval may try again
+            self.changed("DELETE FROM gateway_drafts WHERE draft=?", (draft,))
+
+    def _applied_before_195(self, approval: int, created: float | None) -> bool:
+        """The list of a gateway service before 1.9.5 knew numbers only. Such an entry stands for this draft only
+        if it was made after the draft was created; an older entry belongs to another database."""
+        if created is None:
+            return False
+        old = self.one("SELECT at FROM gateway_applied WHERE approval=?", (approval,))
+        return bool(old and old["at"] >= created)
 
     # ------------------------------------------------------------------ sign-in tokens for principal propagation
     # Gateways that sign in as the person need the person's token when a job runs, possibly on another
@@ -973,8 +1009,7 @@ class Store:
         and it never expires. After 15 minutes (a carry-out takes two at most) it is pending again, with a warning,
         because KORA cannot know how far the first attempt got."""
         out = []
-        note = ("An earlier approval of this draft was interrupted while it was being carried out. "
-                "Check the target system before approving again.")
+        from .gateway import INTERRUPTED as note
         for r in self.q("SELECT id, warning FROM approvals WHERE status='applying' AND decided<?", (time.time() - older_than,)):
             warning = f"{r['warning']} {note}" if r["warning"] and note not in r["warning"] else (r["warning"] or note)
             if self.changed("UPDATE approvals SET status='pending', decided_by=NULL, decided=NULL, warning=? "

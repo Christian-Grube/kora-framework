@@ -67,8 +67,11 @@ def call(name: str, args: dict) -> str:
         elif name == "answer":
             r = c.get(f"/api/turns/{int(args['turn'])}")
         elif name == "status":
-            s = c.get("/api/status").json()
-            return json.dumps({k: s[k] for k in ("queue", "running", "approvals", "today")}, indent=1, default=str)
+            r = c.get("/api/status")
+            if r.status_code >= 400:
+                raise Refused(_detail(r))
+            s = r.json()
+            return json.dumps({k: s.get(k) for k in ("load", "queue", "running", "approvals", "today")}, indent=1, default=str)
         elif name == "approvals":
             r = c.get("/v1/approvals", params={"status": args.get("status", "pending")})
             if r.status_code >= 400:
@@ -76,6 +79,8 @@ def call(name: str, args: dict) -> str:
             rows = r.json()
             return "\n".join(f"#{a['id']} [{a['status']}] {a['action']} for {a['requested_by']}: {a['summary']}" for a in rows) or "nothing waiting"
         elif name == "decide":
+            if args.get("decision") not in ("approve", "reject"):      # it becomes part of the address: nothing else
+                raise Refused("decision must be approve or reject")
             r = c.post(f"/v1/approvals/{int(args['id'])}/{args['decision']}", json={"note": args.get("note")})
             if r.status_code >= 400:
                 raise Refused(_detail(r))
@@ -85,6 +90,8 @@ def call(name: str, args: dict) -> str:
             if act == "list":
                 r = c.get("/v1/admin/schedule")
             else:
+                if act not in ("pause", "resume", "run"):
+                    raise Refused("action must be list, pause, resume or run")
                 r = c.post(f"/v1/admin/schedule/{int(args['entry'])}/{act}")
             if r.status_code >= 400:
                 raise Refused(_detail(r))
@@ -106,7 +113,7 @@ def main():
             continue
         try:                                  # a line that is no JSON-RPC message must not end the server
             msg = json.loads(line)
-        except ValueError:
+        except (ValueError, RecursionError):
             out.write(json.dumps({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}}) + "\n"); out.flush()
             continue
         if not isinstance(msg, dict):
@@ -114,7 +121,11 @@ def main():
             continue
         mid, method = msg.get("id"), msg.get("method")
         params = msg.get("params") if isinstance(msg.get("params"), dict) else {}
-        if method == "initialize":
+        if "id" not in msg:
+            continue                          # a notification is never answered, whatever its method
+        if method == "ping":
+            res = {}
+        elif method == "initialize":
             res = {"protocolVersion": params.get("protocolVersion", "2025-06-18"),
                    "capabilities": {"tools": {}}, "serverInfo": {"name": "kora", "version": __version__}}
         elif method == "tools/list":
@@ -129,8 +140,6 @@ def main():
                 res = {"content": [{"type": "text", "text": f"KORA refused: {e}"}], "isError": True}
             except Exception as e:
                 res = {"content": [{"type": "text", "text": f"KORA error: {e}"}], "isError": True}
-        elif mid is None:
-            continue                          # notifications
         else:
             out.write(json.dumps({"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": "method not found"}}) + "\n"); out.flush()
             continue

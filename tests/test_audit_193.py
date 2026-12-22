@@ -157,7 +157,7 @@ def test_remote_backend_tells_connect_errors_from_lost_answers():
 
     def handler(req):
         if req.url.path == "/v1/apply":
-            return httpx.Response(409, json={"detail": "this approval was already applied"})
+            return httpx.Response(409, json={"detail": "this approval was already applied"}, headers={"X-KORA-Apply": "applied"})
         raise httpx.ReadTimeout("slow", request=req)
     b = gateway.RemoteBackend("http://gw", b"s" * 32, client=httpx.Client(base_url="http://gw", transport=httpx.MockTransport(handler)))
     with pytest.raises(gateway.AlreadyApplied):

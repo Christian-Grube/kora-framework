@@ -116,10 +116,13 @@ def test_jobs_of_a_stopped_instance_are_failed(target):
 
 def test_gateway_applied_is_shared(target):
     a, b = Store(target), Store(target)
-    assert a.mark_applied(7)
-    assert not b.mark_applied(7)                          # a replay against the second gateway instance
-    b.unmark_applied(7)                                   # apply failed: may be tried again
-    assert b.mark_applied(7)
+    assert a.begin_apply("d7", 7) == "new"
+    assert b.begin_apply("d7", 7) == "running"            # a second try while the first is still at it
+    b.end_apply("d7", False)                              # apply failed: may be tried again
+    assert b.begin_apply("d7", 7) == "new"
+    b.end_apply("d7", True)
+    assert a.begin_apply("d7", 7) == "done"               # a replay against the other gateway instance
+    assert a.begin_apply("other-draft-with-number-7", 7) == "new"   # the number alone says nothing
     a.close(); b.close()
 
 

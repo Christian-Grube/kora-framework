@@ -199,7 +199,7 @@ class Kora:
         else:
             conversation = self.store.new_conversation(ident)
         self.store.add_message(conversation, "user", text)
-        tid = self.store.new_turn(conversation, text, context) if self.store.private else self.store.new_turn(conversation, text)
+        tid = self.store.new_turn(conversation, text, context if self.store.private else None, ident=ident)
         if context and not self.store.private:
             self.store.set_turn(tid, context=json.dumps(context))
         if ident.assertion:                         # for gateways that sign in as the person; encrypted, per turn
@@ -274,7 +274,10 @@ class Kora:
     def _plan(self, tid: int):
         turn = self.store.turn(tid)
         conv = self.store.conversation(turn["conversation"])
-        ident = access_mod.Identity(user=conv["user"], roles=conv["roles"], scope=conv["scope"])
+        # roles and scope of the sign-in that asked this very question, not of whoever used the conversation last
+        roles = json.loads(turn["roles"]) if turn.get("roles") else conv["roles"]
+        scope = json.loads(turn["scope"]) if turn.get("scope") else conv["scope"]
+        ident = access_mod.Identity(user=conv["user"], roles=roles, scope=scope)
         catalog = self._catalog(ident)
         if isinstance(self.engine, engine_mod.OfflineEngine):
             plan, tokens = self.engine.plan(turn["question"], catalog), 0
@@ -420,9 +423,12 @@ class Kora:
         if not draft_job or not fu.get("steps"):
             return None
         ident = access_mod.Identity(user=draft_job["user"], roles=draft_job["roles"], scope=draft_job["scope"])
+        try:                                        # days can lie between draft and approval: a role taken away since
+            ident = self.access.person_now(ident.user) or ident   # then must not run the steps that waited
+        except access_mod.AccessDenied:
+            ident = access_mod.Identity(user=ident.user, roles=[], scope={})
         conv = draft_job.get("conversation") or self.store.new_conversation(ident)
-        tid = self.store.new_turn(conv, f"Follow-up of approval #{a['id']}") if not self.store.private else \
-            self.store.new_turn(conv, f"Follow-up of approval #{a['id']}", [])
+        tid = self.store.new_turn(conv, f"Follow-up of approval #{a['id']}", [] if self.store.private else None, ident=ident)
         self.store.set_turn(tid, status="running", answer="")
         if self.store.private:
             self.store.vault.put("turns", tid, follow_up_of=a["id"])
@@ -711,8 +717,10 @@ class Kora:
         self.store.release("scheduler", self.instance)
 
     # ------------------------------------------------------------------ status for the monitor
-    def status(self) -> dict:
-        st = self._status_rows()
+    def status(self, only: str | None = None) -> dict:
+        """only: a person's name. The lists then hold that person's rows only, chosen before they are cut to the
+        newest; the counts under load and today stay those of everyone (numbers, no names, no text)."""
+        st = self._status_rows(only)
         st["private"] = self.store.private
         return self._without_text(st) if self.store.private else st
 
@@ -725,9 +733,11 @@ class Kora:
                     r[f] = ""
         return st
 
-    def _status_rows(self) -> dict:
+    def _status_rows(self, only: str | None = None) -> dict:
         day = time.time() - 86400
         q = self.store.q
+        mine, who = (" AND user=?", (only,)) if only else ("", ())
+        own_turns = " WHERE conversation IN (SELECT id FROM conversations WHERE user=?)" if only else ""
         return {
             "company": self.cfg.company, "engine": self.cfg.engine,
             "pool": {"max_workers": self.cfg.max_workers, "max_per_model": self.cfg.max_per_model,
@@ -735,11 +745,14 @@ class Kora:
             "store": {"kind": self.store.kind, "instance": self.instance,
                       "instances": sorted(self.store.live_instances()),
                       "planning": q("SELECT count(*) n FROM turns WHERE status='planning'")[0]["n"]},
-            "queue": q(f"SELECT id,skill,model,profile,source,user,task FROM jobs WHERE status='waiting' ORDER BY {PRIO}, id"),
-            "running": q("SELECT id,skill,model,profile,source,user,task,started FROM jobs WHERE status='running' ORDER BY id"),
-            "recent": q("SELECT id,skill,model,status,source,user,substr(coalesce(result,error,''),1,240) AS text,tokens_in+tokens_out AS tokens,finished FROM jobs WHERE status NOT IN ('waiting','running') ORDER BY id DESC LIMIT 30"),
-            "turns": q("SELECT id,conversation,status,question,substr(coalesce(answer,''),1,400) AS answer FROM turns ORDER BY id DESC LIMIT 8"),
-            "approvals": q("SELECT id,job,user,gateway,command,summary,created,warning FROM approvals WHERE status='pending' ORDER BY id"),
+            "load": {"running": q("SELECT count(*) n FROM jobs WHERE status='running'")[0]["n"],
+                     "waiting": q("SELECT count(*) n FROM jobs WHERE status='waiting'")[0]["n"]},
+            "queue": q(f"SELECT id,skill,model,profile,source,user,task FROM jobs WHERE status='waiting'{mine} ORDER BY {PRIO}, id", who),
+            "running": q(f"SELECT id,skill,model,profile,source,user,task,started FROM jobs WHERE status='running'{mine} ORDER BY id", who),
+            "recent": q("SELECT id,skill,model,status,source,user,substr(coalesce(result,error,''),1,240) AS text,tokens_in+tokens_out AS tokens,finished "
+                        f"FROM jobs WHERE status NOT IN ('waiting','running'){mine} ORDER BY id DESC LIMIT 30", who),
+            "turns": q(f"SELECT id,conversation,status,question,substr(coalesce(answer,''),1,400) AS answer FROM turns{own_turns} ORDER BY id DESC LIMIT 8", who),
+            "approvals": q(f"SELECT id,job,user,gateway,command,summary,created,warning FROM approvals WHERE status='pending'{mine} ORDER BY id", who),
             "guard": {"mode": guard_mod.GUARD.mode, "classifier_errors": guard_mod.GUARD.classifier_errors,
                       "flagged_today": q("SELECT count(*) n FROM jobs WHERE created>? AND flags IS NOT NULL", (day,))[0]["n"]},
             "overlaps": [o.text() for o in self.overlaps],

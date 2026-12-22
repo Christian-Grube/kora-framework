@@ -12,12 +12,14 @@ from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request, Secu
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import APIKeyHeader, HTTPBearer
 from pydantic import BaseModel, Field
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from . import config, gateway
 from .access import AccessDenied, Identity
 from .runtime import Kora
+from .store import scrub
 from . import __version__ as VERSION
 
 MONITOR = Path(__file__).parent / "monitor" / "index.html"
@@ -145,6 +147,23 @@ class ScheduleOut(BaseModel):
     last_status: str | None = Field(None, description="Status of the last job: done, empty (pre-check found nothing), failed ...")
 
 
+log = logging.getLogger("kora.server")
+
+
+class _NoMessages(logging.Filter):
+    """Privacy mode: an unexpected error is logged with its kind and the code path, without its message. The
+    message of an exception can quote what somebody asked."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        from .vault import private_mode
+        if record.exc_info and record.exc_info[0] is not None and private_mode():
+            import traceback
+            kind, _, tb = record.exc_info
+            record.msg = f"{record.getMessage()}\n{''.join(traceback.format_tb(tb))}{kind.__name__} (message not logged: privacy mode)"
+            record.args, record.exc_info, record.exc_text = None, None, None
+        return True
+
+
 def _decide_status(e: Exception) -> int:
     """HTTP status for a decision that could not be carried out. In every case the draft stays as it was."""
     if isinstance(e, gateway.GatewayUnavailable):
@@ -171,6 +190,8 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
         app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST"],
                            allow_headers=["Authorization", "X-API-Key", "X-KORA-On-Behalf-Of", "Content-Type"])
     app.state.kora = kora
+    if not any(isinstance(f, _NoMessages) for f in logging.getLogger("uvicorn.error").filters):
+        logging.getLogger("uvicorn.error").addFilter(_NoMessages())
 
     @app.middleware("http")
     async def body_limit(request: Request, call_next):
@@ -218,6 +239,30 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
     @app.exception_handler(OverflowError)
     async def too_big_number(request: Request, exc: OverflowError):
         return JSONResponse({"detail": "not found"}, status_code=404)   # an id no database can hold does not exist
+
+    @app.exception_handler(RequestValidationError)
+    async def not_valid(request: Request, exc: RequestValidationError):
+        """Where a request is wrong and why, never what it said: the usual answer repeats the input, which is
+        content (and cannot be written as JSON at all when it holds a number like 1e400)."""
+        errors = [{"type": str(e.get("type", "")), "loc": [x if isinstance(x, (str, int)) else str(x) for x in e.get("loc", ())],
+                   "msg": str(e.get("msg", ""))} for e in exc.errors()]
+        return JSONResponse({"detail": errors}, status_code=422)
+
+    @app.exception_handler(RecursionError)
+    async def too_deep(request: Request, exc: RecursionError):
+        return JSONResponse({"detail": "the request is nested too deeply"}, status_code=400)
+
+    @app.exception_handler(Exception)
+    async def unexpected(request: Request, exc: Exception):
+        """The last resort. It answers outside the middleware above, so it sets the headers itself; the log gets the
+        kind of error and the place, not the message, which can quote what was asked."""
+        tb = exc.__traceback__
+        while tb and tb.tb_next:
+            tb = tb.tb_next
+        where = f"{Path(tb.tb_frame.f_code.co_filename).name}:{tb.tb_lineno}" if tb else "?"
+        log.error("unexpected %s in %s %s at %s", type(exc).__name__, request.method, request.url.path, where)
+        return JSONResponse({"detail": "internal error"}, status_code=500,
+                            headers={"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer"})
     if start:
         kora.start()
 
@@ -351,6 +396,8 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
                                self_approval=bool(kora.cfg.approvals.get("self_approval")), via=me.via,
                                assertion=me.assertion)
         except gateway.GatewayError as e:
+            if isinstance(e, gateway.AlreadyApplied):       # recorded as applied after all: what waits behind it goes on
+                kora.after_decision(approval_id, me.assertion)
             raise HTTPException(_decide_status(e), str(e))
         kora.after_decision(approval_id, me.assertion)
         return approval_out(kora.store.approval(approval_id), d["result"])
@@ -403,8 +450,8 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
     @app.get("/v1/admin/status", operation_id="getStatus", tags=["admin"],
              summary="Queue, running workers, pool limits, pending approvals and today's numbers")
     def v1_status(me: Identity = Depends(admin)):
-        s = kora.status()
-        return {k: s[k] for k in ("company", "engine", "pool", "queue", "running", "approvals", "today", "skills")}
+        s = status_for(me)                          # the same view as the monitor: load of everyone, own text only
+        return {k: s[k] for k in ("company", "engine", "pool", "load", "queue", "running", "approvals", "today", "skills")}
 
     @app.get("/v1/admin/connections", operation_id="getConnections", tags=["admin"],
              summary="Everything KORA is connected to: entry points, gateways with health and numbers, rights matrix",
@@ -422,10 +469,32 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
         j = kora.store.job(job_id)
         if not j:
             raise HTTPException(404, "no such job")
-        if kora.store.private and j.get("turn"):     # an admin sees how a request went, not what it said
-            for f in ("task", "result", "error"):
+        own = j.get("user") == me.user
+        if kora.store.private and j.get("turn") and not own:
+            for f in ("task", "result", "error"):  # privacy mode: an admin sees how a request went, not what it said
                 j[f] = None
+        elif not own and not may_read(me, j.get("skill")):
+            # running KORA is not a business role: the result of a job (a scheduled report as well) is shown to
+            # admins whose roles include its skill; everyone else sees status, times, tokens and the kind of error
+            j["task"] = j["result"] = None
+            j["error"] = scrub({"error": j["error"]}).get("error") if j.get("error") else None
+            j["withheld"] = "task and result are shown to roles that include this skill"
         return j
+
+    def may_read(me: Identity, skill: str | None) -> bool:
+        try:
+            kora.access.admit(me, skill or "")
+            return True
+        except Exception:
+            return False
+
+    def audit_rows(rows: list[dict], me: Identity) -> list[dict]:
+        """The audit says who did what and when. What other people asked, found or wrote is not shown here, also
+        where KORA keeps it (KORA_KEEP_CONTENT=1): it stays in the database for a formal review."""
+        for r in rows:
+            d = json.loads(r["detail"] or "{}") if isinstance(r.get("detail"), str) or r.get("detail") is None else r["detail"]
+            r["detail"] = d if r.get("user") == me.user else scrub(d)
+        return rows
 
     @app.get("/v1/admin/audit", operation_id="getAudit", tags=["admin"],
              summary="Audit log, newest first: asks, gateway calls, refusals, decisions, scheduler actions")
@@ -436,10 +505,7 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
         if user:
             where.append("user=?"); args.append(user)
         sql = "SELECT * FROM audit" + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY id DESC LIMIT ?"
-        rows = kora.store.q(sql, (*args, min(max(limit, 1), 1000)))
-        for r in rows:
-            r["detail"] = json.loads(r["detail"] or "{}")
-        return rows
+        return audit_rows(kora.store.q(sql, (*args, min(max(limit, 1), 1000))), me)
 
     # ------------------------------------------------------------------ /api: monitor, CLI, MCP
     @app.get("/v1/me", operation_id="whoAmI", tags=["v1"], summary="Who KORA thinks the caller is")
@@ -486,13 +552,14 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
 
     @app.get("/api/status", include_in_schema=False)
     def status(me: Identity = Depends(ident)):
+        return status_for(me)
+
+    def status_for(me: Identity) -> dict:
+        """What this person may see of the status. Used by the monitor and by /v1/admin/status alike."""
+        if not (me.admin or me.approver):
+            return kora.status(only=me.user)        # own rows, chosen before the lists are cut to the newest
         s = kora.status()
         mine = kora.store.conversations_of(me.user)
-        if not (me.admin or me.approver):
-            for k in ("queue", "running", "recent", "approvals"):
-                s[k] = [r for r in s[k] if r.get("user") == me.user]
-            s["turns"] = [t for t in s["turns"] if t["conversation"] in mine]
-            return s
         # approvers and admins see the load of everyone, but only the text of their own requests: running KORA or
         # deciding drafts needs no view into what colleagues asked. Approvers read the drafts they decide on.
         for k, fields in (("queue", ("task",)), ("running", ("task",)), ("recent", ("text",))):
@@ -525,6 +592,8 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
                                self_approval=bool(kora.cfg.approvals.get("self_approval")), via=me.via,
                                assertion=me.assertion)
         except gateway.GatewayError as e:
+            if isinstance(e, gateway.AlreadyApplied):
+                kora.after_decision(aid, me.assertion)
             raise HTTPException(_decide_status(e), str(e))
         kora.after_decision(aid, me.assertion)
         return {"applied": d["result"]} if decision == "approve" else {"rejected": aid}
@@ -533,7 +602,7 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
     def audit(limit: int = 100, me: Identity = Depends(ident)):
         if not me.admin:                           # as /v1/admin/audit: the log names what everyone did
             raise HTTPException(403, "the audit log is for roles with admin: true")
-        return kora.store.q("SELECT * FROM audit ORDER BY id DESC LIMIT ?", (min(max(limit, 1), 1000),))
+        return audit_rows(kora.store.q("SELECT * FROM audit ORDER BY id DESC LIMIT ?", (min(max(limit, 1), 1000),)), me)
 
     @app.get("/api/dev-users", include_in_schema=False)
     def dev_users():
@@ -567,7 +636,7 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
             raise HTTPException(413, "request too large")
         try:
             msg = json.loads(raw)
-        except ValueError:
+        except (ValueError, RecursionError):
             return rpc_error(None, -32700, "parse error")
         if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0" or not isinstance(msg.get("method"), str):
             return rpc_error(msg.get("id") if isinstance(msg, dict) else None, -32600, "invalid request")
@@ -585,7 +654,7 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
             if len(text) > a2a.MAX_TEXT:
                 return rpc_error(mid, -32602, f"message longer than {a2a.MAX_TEXT} characters")
             ctx = m.get("contextId")
-            conv = int(ctx) if isinstance(ctx, str) and ctx.isdigit() else (ctx if isinstance(ctx, int) else None)
+            conv = int(ctx) if isinstance(ctx, str) and ctx.isascii() and ctx.isdigit() else (ctx if isinstance(ctx, int) else None)
             if conv is not None and not 1 <= conv <= MAX_ID:
                 return rpc_error(mid, -32001, "task not found")
             if A2A_PER_MINUTE > 0:
@@ -603,8 +672,8 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
             return {"jsonrpc": "2.0", "id": mid, "result": await run_in_threadpool(a2a_task, ref["turn"], me)}
         if method in ("tasks/get", "GetTask", "tasks/cancel", "CancelTask"):
             tid = str(params.get("id", ""))
-            try:
-                task = a2a_task(int(tid), me) if tid.isdigit() and int(tid) <= MAX_ID else None
+            try:                                    # "²" is a digit for str.isdigit and no number for int
+                task = a2a_task(int(tid), me) if tid.isascii() and tid.isdigit() and int(tid) <= MAX_ID else None
             except LookupError:
                 task = None
             if task is None:
