@@ -48,9 +48,9 @@ slides:
         - {id: c, skill: margin-check, model: strong, rights: read, text: "Marge der Renner mit wenig Bestand, aus den Ergebnissen von a und b"}
     voice: "Viele Aufgaben bestehen aus Schritten, die aufeinander aufbauen. Erst den Bestand lesen und den Umsatz, dann mit beidem die Marge prüfen. KORA plant das als Kette. Die ersten beiden Schritte laufen parallel, der dritte startet, sobald beide fertig sind. Jeder Schritt behält seinen eigenen Skill, sein eigenes Modell und seine eigenen Rechte. Kein Worker braucht Zugriff auf alle Systeme. Und erzeugt ein Schritt einen Entwurf, wartet die Kette, bis ein Mensch entschieden hat."
   - title: "Wer was darf, entscheidet das System."
-    lead: "Verzeichnisgruppe, dann KORA-Rolle, dann Skills. Abgelehnt wird, bevor ein Worker startet."
+    lead: "Gruppe im Identity Management, dann KORA-Rolle, dann Skills. Abgelehnt wird, bevor ein Worker startet."
     visual: {type: roles}
-    voice: "Wer was darf, entscheidet nicht der Prompt, sondern das System. Gruppen aus Ihrem Verzeichnis, zum Beispiel Entra ID, werden auf KORA-Rollen abgebildet und Rollen auf Skills. Fragt jemand ohne Finanzrolle nach Umsatzzahlen, lehnt KORA ab, bevor überhaupt ein Worker startet. Und wer nur die Region West sehen darf, bekommt auch nur West."
+    voice: "Wer was darf, entscheidet nicht der Prompt, sondern das System. Gruppen aus dem Identity Management Ihres Unternehmens, zum Beispiel Entra ID, werden auf KORA-Rollen abgebildet und Rollen auf Skills. Fragt jemand ohne Finanzrolle nach Umsatzzahlen, lehnt KORA ab, bevor überhaupt ein Worker startet. Und wer nur die Region West sehen darf, bekommt auch nur West."
   - title: "Nichts verlässt das Haus ohne einen Menschen."
     lead: "Angebote, Mails und Bestellungen sind Entwürfe. Sie warten am Approval Gate. Jeder Zugriff steht im Audit-Protokoll."
     visual: {type: video, src: "{shots}/demo-de.mp4", start: 30}
@@ -64,7 +64,7 @@ slides:
     visual: {type: shot, src: "{shots}/openapi.png", crop: "205 40 1460 620"}
     voice: "Fragen lässt sich KORA aus jedem Assistenten, den Ihre Leute ohnehin nutzen, ob Claude, ChatGPT, Gemini oder Microsoft Copilot. Dafür gibt es MCP und eine einfache REST-Schnittstelle für jedes System, das nur eine API aufrufen kann. Agenten anderer Hersteller sprechen KORA über A2A an. Die Anmeldung läuft über Ihr Single Sign-on. Systeme wie SAP erreicht KORA über Gateways, auf Wunsch im Namen der angemeldeten Person."
   - title: "Jedes System anbinden. Sicher."
-    lead: "Gateways verbinden KORA mit SAP, Salesforce, ServiceNow, Microsoft 365 oder Ihrer eigenen Datenbank. Geschützt durch das Identity Management Ihres Unternehmens: Wer was sieht, entscheidet Ihr Verzeichnis."
+    lead: "Gateways verbinden KORA mit SAP, Salesforce, ServiceNow, Microsoft 365 oder Ihrer eigenen Datenbank. Geschützt durch das Identity Management Ihres Unternehmens: Es entscheidet, wer was sieht."
     visual: {type: connect}
     voice: "Und das Wichtigste für Ihre IT: KORA lässt sich an jedes Drittsystem anbinden, ob SAP, Salesforce, ServiceNow, Microsoft dreihundertfünfundsechzig oder Ihre eigene Datenbank. Dafür gibt es Gateways. Ihre Daten bleiben dabei durch das Identity Management Ihres Unternehmens geschützt. Das Gateway kennt die Person hinter jedem Job. Bei Systemen mit Single Sign-on prüft das Zielsystem selbst, was diese Person sehen darf. Bei technischen Zugängen filtert das Gateway nach ihrer Rolle. Und kein Worker sieht jemals ein Passwort."
   - title: "Was KORA besonders macht."
@@ -76,9 +76,9 @@ slides:
         - {h: "Ein Mensch gibt frei", d: "Was nach außen geht, wartet als Entwurf am Approval Gate."}
         - {h: "Parallel und getrennt", d: "Worker pro Job. Der Orchestrator sieht keine Unternehmensdaten."}
         - {h: "Kosten im Griff", d: "Passendes Modell je Skill. Pre-Checks ohne KI: nichts zu tun, null Tokens."}
-        - {h: "Ihr Verzeichnis entscheidet", d: "Entra ID, SAP Cloud Identity, Okta. KORA speichert keine Inhalte."}
+        - {h: "Identity Management entscheidet", d: "Entra ID, SAP Cloud Identity, Okta. KORA speichert keine Inhalte."}
         - {h: "Offen", d: "Apache 2.0, jedes Modell, vom kleinen Server bis Kubernetes, mit MCP und A2A."}
-    voice: "Was KORA besonders macht, auf einen Blick. Die Rechte stehen im System, nicht im Prompt. Was nach außen geht, gibt ein Mensch frei. Viele Worker arbeiten parallel, und der Orchestrator sieht keine Unternehmensdaten. Jeder Skill nutzt das passende Modell, und geplante Aufgaben prüfen erst ohne KI, ob überhaupt etwas zu tun ist. Ist nichts zu tun, kostet das keinen einzigen Token. Ihr Verzeichnis entscheidet, wer was sieht. Und KORA ist offen: für Modelle jedes Herstellers, vom kleinen Server bis Kubernetes, mit MCP und A2A auch für Agenten anderer Hersteller."
+    voice: "Was KORA besonders macht, auf einen Blick. Die Rechte stehen im System, nicht im Prompt. Was nach außen geht, gibt ein Mensch frei. Viele Worker arbeiten parallel, und der Orchestrator sieht keine Unternehmensdaten. Jeder Skill nutzt das passende Modell, und geplante Aufgaben prüfen erst ohne KI, ob überhaupt etwas zu tun ist. Ist nichts zu tun, kostet das keinen einzigen Token. Das Identity Management Ihres Unternehmens entscheidet, wer was sieht. Und KORA ist offen: für Modelle jedes Herstellers, vom kleinen Server bis Kubernetes, mit MCP und A2A auch für Agenten anderer Hersteller."
   - title: "In fünf Minuten ausprobiert."
     lead: "Auch ohne API-Schlüssel: Die Offline-Engine zeigt jeden Teil des Systems."
     visual: {type: terminal, lines: ["git clone https://github.com/Christian-Grube/kora-framework", "cd kora-framework && cp .env.example .env", "docker compose up --build", "# Monitor: http://localhost:8080"]}

@@ -48,9 +48,9 @@ slides:
         - {id: c, skill: margin-check, model: strong, rights: read, text: "Margins of best sellers running low, from the results of a and b"}
     voice: "Many tasks are steps that build on each other. First read the stock and the sales, then use both to check the margins. KORA plans this as a chain. The first two steps run in parallel, the third starts as soon as both are done. Every step keeps its own skill, its own model and its own rights. No worker needs access to every system. And if a step creates a draft, the chain waits until a human has decided."
   - title: "The system decides who may do what."
-    lead: "Directory group, then KORA role, then skills. Refused before any worker starts."
+    lead: "Group in your identity management, then KORA role, then skills. Refused before any worker starts."
     visual: {type: roles}
-    voice: "Who may do what is decided by the system, not by the prompt. Groups from your directory, for example Entra ID, map to KORA roles, and roles map to skills. If someone without a finance role asks for sales figures, KORA refuses before a single worker starts. And whoever may only see region west gets only west."
+    voice: "Who may do what is decided by the system, not by the prompt. Groups from your company's identity management, for example Entra ID, map to KORA roles, and roles map to skills. If someone without a finance role asks for sales figures, KORA refuses before a single worker starts. And whoever may only see region west gets only west."
   - title: "Nothing leaves without a human."
     lead: "Quotes, mails and orders are drafts. They wait at the approval gate. Every access is in the audit log."
     visual: {type: video, src: "{shots}/demo-en.mp4", start: 30}
@@ -64,7 +64,7 @@ slides:
     visual: {type: shot, src: "{shots}/openapi.png", crop: "205 40 1460 620"}
     voice: "Your people can ask KORA from whatever assistant they already use, whether Claude, ChatGPT, Gemini or Microsoft Copilot. That is what MCP is for, plus a simple REST interface for any system that can only call an API. Agents from other vendors talk to KORA over A2A. Sign-in runs through your single sign-on. Systems like SAP are reached through gateways, if you like on behalf of the signed-in person."
   - title: "Connect any system. Securely."
-    lead: "Gateways connect KORA to SAP, Salesforce, ServiceNow, Microsoft 365 or your own database. Protected by your company's identity management: your directory decides who sees what."
+    lead: "Gateways connect KORA to SAP, Salesforce, ServiceNow, Microsoft 365 or your own database. Protected by your company's identity management: it decides who sees what."
     visual: {type: connect}
     voice: "And the most important part for your IT team: KORA can connect to any third-party system, whether SAP, Salesforce, ServiceNow, Microsoft three sixty-five or your own database. That is what gateways are for. Your data stays protected by your company's identity management. The gateway knows the person behind every job. For systems with single sign-on, the target system itself checks what that person may see. For technical accounts, the gateway filters by the person's role. And no worker ever sees a password."
   - title: "What makes KORA different."
@@ -76,9 +76,9 @@ slides:
         - {h: "A human approves", d: "Anything that leaves waits as a draft at the approval gate."}
         - {h: "Parallel and separated", d: "One worker per job. The orchestrator sees no company data."}
         - {h: "Costs under control", d: "The right model per skill. Pre-checks without AI: nothing to do, zero tokens."}
-        - {h: "Your directory decides", d: "Entra ID, SAP Cloud Identity, Okta. KORA keeps no content."}
+        - {h: "Identity management decides", d: "Entra ID, SAP Cloud Identity, Okta. KORA keeps no content."}
         - {h: "Open", d: "Apache 2.0, any model, from a small server to Kubernetes, with MCP and A2A."}
-    voice: "What makes KORA different, at a glance. Rights live in the system, not in the prompt. Anything that leaves the company is approved by a human. Many workers run in parallel, and the orchestrator sees no company data. Every skill uses the right model, and scheduled tasks first check without AI whether there is anything to do. If there is nothing to do, it costs not a single token. Your directory decides who sees what. And KORA is open: for models from any vendor, from a small server to Kubernetes, with MCP and A2A for agents from other vendors too."
+    voice: "What makes KORA different, at a glance. Rights live in the system, not in the prompt. Anything that leaves the company is approved by a human. Many workers run in parallel, and the orchestrator sees no company data. Every skill uses the right model, and scheduled tasks first check without AI whether there is anything to do. If there is nothing to do, it costs not a single token. Your company's identity management decides who sees what. And KORA is open: for models from any vendor, from a small server to Kubernetes, with MCP and A2A for agents from other vendors too."
   - title: "Try it in five minutes."
     lead: "Even without an API key: the offline engine shows every part of the system."
     visual: {type: terminal, lines: ["git clone https://github.com/Christian-Grube/kora-framework", "cd kora-framework && cp .env.example .env", "docker compose up --build", "# monitor: http://localhost:8080"]}
