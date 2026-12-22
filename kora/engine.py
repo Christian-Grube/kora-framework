@@ -7,10 +7,16 @@
     foundry     Claude on Microsoft Foundry (Azure) ANTHROPIC_FOUNDRY_API_KEY, KORA_FOUNDRY_RESOURCE
   The model names in kora.yaml (`models:`) are mapped to each platform's IDs: Bedrock gets the
   "anthropic." prefix, Vertex uses the plain IDs, Foundry uses your deployment names (set them in `models:`).
+- OpenAIEngine (`engine: openai`): any model behind the OpenAI-compatible chat completions API with
+  function calling: OpenAI, Azure OpenAI, Gemini (its OpenAI-compatible endpoint), Mistral, or a model in
+  your own data centre behind vLLM or Ollama. KORA_OPENAI_BASE_URL (default https://api.openai.com/v1),
+  key in KORA_OPENAI_API_KEY or OPENAI_API_KEY (optional for a local server). Map the aliases in `models:`
+  to the provider's model or deployment names. Rights, gateways, approvals and the guard do not depend on
+  the model; how well a model follows the skills does, so test your skills with `kora lint` first.
 - OfflineEngine: no model at all. Plans by keywords and calls the skill's commands with defaults.
   It exists so that the demo runs without any key and so that tests are deterministic.
 
-Engines for other model families (Azure OpenAI, SAP Generative AI Hub) implement the same three methods.
+Further engines (for example SAP Generative AI Hub) implement the same two methods, complete and work.
 """
 from __future__ import annotations
 import json, os, random, re, time
@@ -46,7 +52,7 @@ def make_client(platform: str):
                                          region=os.environ.get("KORA_VERTEX_REGION", "global"))
     if platform == "foundry":
         return anthropic.AnthropicFoundry(api_key=_need("ANTHROPIC_FOUNDRY_API_KEY"), resource=_need("KORA_FOUNDRY_RESOURCE"))
-    raise ValueError(f"unknown engine {platform!r}; use one of {', '.join(PLATFORMS)} or offline")
+    raise ValueError(f"unknown engine {platform!r}; use one of {', '.join(PLATFORMS)}, openai or offline")
 
 
 def platform_model(platform: str, model_id: str) -> str:
@@ -89,6 +95,95 @@ class AnthropicEngine:
                     results.append({"type": "tool_result", "tool_use_id": b.id,
                                     "content": out if isinstance(out, str) else json.dumps(out, default=str), "is_error": err})
             messages.append({"role": "user", "content": results})
+        return Result("Stopped after too many tool steps.", tin, tout)
+
+
+class OpenAIEngine:
+    """Models behind the OpenAI-compatible chat completions API, with function calling.
+
+    Plain HTTP (httpx), no extra SDK. The same tool loop as AnthropicEngine: KORA's tools become functions,
+    every call goes through call_tool (and so through the gateway, its rights and its audit)."""
+
+    MIN_TOKENS = 1024     # reasoning models spend tokens before the answer; a tiny limit would return nothing
+
+    def __init__(self, cfg, client=None):
+        import httpx
+        self.cfg = cfg
+        self.base = os.environ.get("KORA_OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
+        key = os.environ.get("KORA_OPENAI_API_KEY") or os.environ.get("OPENAI_API_KEY") or ""
+        azure = ".openai.azure.com" in self.base or ".cognitiveservices.azure.com" in self.base
+        headers = {"Content-Type": "application/json"}
+        if key:
+            headers.update({"api-key": key} if azure else {"Authorization": f"Bearer {key}"})
+        if not key and self.base.startswith("https://api.openai.com"):
+            raise RuntimeError("engine needs KORA_OPENAI_API_KEY or OPENAI_API_KEY in the environment")
+        # OpenAI and Azure want max_completion_tokens; most other compatible servers still read max_tokens
+        self.limit_field = os.environ.get("KORA_OPENAI_LIMIT_FIELD") or (
+            "max_completion_tokens" if azure or self.base.startswith("https://api.openai.com") else "max_tokens")
+        self.http = client or httpx.Client(headers=headers, timeout=float(os.environ.get("KORA_OPENAI_TIMEOUT", "180")))
+
+    def model(self, alias: str) -> str:
+        return self.cfg.model_id(alias)
+
+    def _post(self, body: dict) -> dict:
+        for attempt in range(4):
+            r = self.http.post(f"{self.base}/chat/completions", json=body)
+            if r.status_code in (429, 500, 502, 503, 504) and attempt < 3:
+                time.sleep(min(float(r.headers.get("retry-after") or 2 ** attempt), 30))
+                continue
+            if r.status_code >= 400:
+                raise RuntimeError(f"model API {r.status_code}: {r.text[:300]}")
+            return r.json()
+        raise RuntimeError("model API: no answer after retries")
+
+    def _create(self, system: str, messages: list[dict], model: str, max_tokens: int, tools=None) -> dict:
+        body = {"model": self.model(model), "messages": [{"role": "system", "content": system}, *messages],
+                self.limit_field: max(max_tokens, self.MIN_TOKENS)}
+        if tools:
+            body["tools"] = [{"type": "function", "function": {"name": t["name"], "description": t.get("description", ""),
+                                                               "parameters": t.get("input_schema") or {"type": "object", "properties": {}}}}
+                             for t in tools]
+        return self._post(body)
+
+    @staticmethod
+    def _usage(r: dict) -> tuple[int, int]:
+        u = r.get("usage") or {}
+        return u.get("prompt_tokens", 0) or 0, u.get("completion_tokens", 0) or 0
+
+    @staticmethod
+    def _text(content) -> str:
+        if isinstance(content, list):                 # content blocks from KORA's own messages
+            return "".join(b.get("text", "") for b in content if isinstance(b, dict))
+        return content or ""
+
+    def complete(self, system: str, messages: list[dict], model: str, max_tokens: int = 2000) -> Result:
+        msgs = [{"role": m["role"], "content": self._text(m["content"])} for m in messages]
+        r = self._create(system, msgs, model, max_tokens)
+        tin, tout = self._usage(r)
+        return Result(self._text(r["choices"][0]["message"].get("content")), tin, tout)
+
+    def work(self, system: str, task: str, tools: list[dict], call_tool, model: str, max_steps: int = 12) -> Result:
+        messages = [{"role": "user", "content": task}]
+        tin = tout = 0
+        for _ in range(max_steps):
+            r = self._create(system, messages, model, 4000, tools)
+            a, b = self._usage(r); tin += a; tout += b
+            msg = r["choices"][0]["message"]
+            calls = msg.get("tool_calls") or []
+            if not calls:
+                return Result(self._text(msg.get("content")), tin, tout)
+            messages.append({"role": "assistant", "content": msg.get("content"), "tool_calls": calls})
+            for c in calls:
+                fn = c.get("function") or {}
+                try:
+                    args = json.loads(fn.get("arguments") or "{}")
+                    if not isinstance(args, dict):
+                        raise ValueError("arguments must be a JSON object")
+                    out = call_tool(fn.get("name", ""), args)
+                except Exception as e:              # the model sees the refusal and can explain it
+                    out = f"ERROR: {e}"
+                messages.append({"role": "tool", "tool_call_id": c.get("id", ""),
+                                 "content": out if isinstance(out, str) else json.dumps(out, default=str)})
         return Result("Stopped after too many tool steps.", tin, tout)
 
 
@@ -141,4 +236,8 @@ def _flat(x) -> str:
 
 
 def make(cfg):
-    return OfflineEngine(cfg) if cfg.engine == "offline" else AnthropicEngine(cfg)
+    if cfg.engine == "offline":
+        return OfflineEngine(cfg)
+    if cfg.engine == "openai":
+        return OpenAIEngine(cfg)
+    return AnthropicEngine(cfg)

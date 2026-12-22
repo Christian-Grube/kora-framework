@@ -256,14 +256,14 @@ You are the customer mail worker. …</pre>
   <p class="lead">KORA needs three things: a model API with tool calling, a place to run containers, and a way for a human to approve. The worker engine is replaceable.</p>
   <table>
     <tr><th>Building block</th><th>Small business today</th><th>Enterprise on SAP BTP</th><th>Other clouds</th></tr>
-    <tr><td>Worker engine</td><td>Claude Code CLI, headless (reference deployment), or Claude through the API</td><td>own agent loop via the Generative AI Hub</td><td>Claude on Bedrock, Vertex AI or Foundry; Azure OpenAI on the roadmap</td></tr>
+    <tr><td>Worker engine</td><td>Claude Code CLI, headless (reference deployment), or Claude through the API</td><td>own agent loop via the Generative AI Hub</td><td>Claude on Bedrock, Vertex AI or Foundry; Azure OpenAI through the OpenAI-compatible engine</td></tr>
     <tr><td>Containers &amp; scaling</td><td>Docker on one server</td><td>Kyma (Kubernetes)</td><td>AKS, EKS, GKE</td></tr>
     <tr><td>Queue</td><td>SQLite</td><td>SAP HANA Cloud or PostgreSQL</td><td>PostgreSQL</td></tr>
     <tr><td>Permissions</td><td>gateway service + OS users</td><td>service accounts, Destination service</td><td>workload identities</td></tr>
     <tr><td>Approval</td><td>web page and phone</td><td>Build Process Automation, Teams</td><td>Teams, Slack, email</td></tr>
     <tr><td>Front end</td><td>any MCP client, REST, A2A agents</td><td>Joule, internal chat, Teams, A2A agents</td><td>any MCP client, A2A agents</td></tr>
   </table>
-  <p class="note">Status: the small-business setup is in daily production. The open-source release 1.8 keeps no questions, answers or results in its database, signs in to systems as the person where they support it, plans chains of steps that build on each other, uses Claude through the Anthropic API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry and runs with several instances on PostgreSQL or SAP HANA Cloud. Engines for other model families are on the roadmap. Use the <a href="feasibility-check.html">feasibility check</a> to see what your platform already offers.</p>
+  <p class="note">Status: the small-business setup is in daily production. The open-source release 1.8 keeps no questions, answers or results in its database, signs in to systems as the person where they support it, plans chains of steps that build on each other, uses Claude through the Anthropic API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry, and since 1.9 any model behind an OpenAI-compatible API, and runs with several instances on PostgreSQL or SAP HANA Cloud. Use the <a href="feasibility-check.html">feasibility check</a> to see what your platform already offers.</p>
 </div></section>
 
 <section id="field"><div class="wrap">

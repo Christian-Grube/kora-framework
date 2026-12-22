@@ -20,11 +20,21 @@ slides:
   - title: "Ein Gehirn, viele Hände."
     lead: "Orchestrator plant, Worker arbeiten parallel, gemeinsame Knowledge Base. ERP, Mail und Shop nur über Gateways."
     visual: {type: image, src: "{docs}/assets/architecture-de.svg", bg: light}
-    voice: "So funktioniert es. Der Orchestrator ist Ihr einziger Ansprechpartner. Er hat keinen Zugriff auf Daten, er plant nur und zerlegt jede Anfrage in Jobs. Ein elastischer Pool von Workern arbeitet diese Jobs parallel ab. Jeder Skill bringt sein eigenes Modell und seine eigenen Rechte mit: das günstige Modell für einfache Aufgaben, das starke für schwierige. Die eigentliche Arbeit passiert in Ihren angeschlossenen Systemen: im ERP, zum Beispiel SAP, im Mailsystem wie Exchange oder Microsoft 365, im Shop, im CRM oder in der Buchhaltung. Ein Worker liest dort Bestände, Umsätze oder neue Kundenmails und bereitet Antworten oder Bestellungen vor. Er erreicht diese Systeme nie direkt, sondern nur über Gateways und nur mit den Rechten seines Skills. Und alle Worker greifen auf eine gemeinsame Knowledge Base zu: Firmenwissen, Regeln, Preise und Tonalität, versioniert an einem Ort. Ändern Sie dort eine Regel, gilt sie sofort für jeden Skill."
+    voice: "So funktioniert es. Der Orchestrator ist Ihr einziger Ansprechpartner. Er hat keinen Zugriff auf Daten, er plant nur und zerlegt jede Anfrage in Jobs. Ein elastischer Pool von Workern arbeitet diese Jobs parallel ab. Ein Worker entsteht für genau einen Job, mit genau dem Skill, den dieser Job braucht. Ist die Arbeit erledigt, ist er wieder weg. Jeder Skill bringt sein eigenes Modell und seine eigenen Rechte mit: das günstige Modell für einfache Aufgaben, das starke für schwierige. Die eigentliche Arbeit passiert in Ihren angeschlossenen Systemen: im ERP, zum Beispiel SAP, im Mailsystem wie Exchange oder Microsoft dreihundertfünfundsechzig, im Shop, im CRM oder in der Buchhaltung. Ein Worker liest dort Bestände, Umsätze oder neue Kundenmails und bereitet Antworten oder Bestellungen vor. Er erreicht diese Systeme nie direkt, sondern nur über Gateways und nur mit den Rechten seines Skills. Und alle Worker greifen auf eine gemeinsame Knowledge Base zu: Firmenwissen, Regeln, Preise und Tonalität, versioniert an einem Ort. Ändern Sie dort eine Regel, gilt sie sofort für jeden Skill."
   - title: "Eine Frage, vier Worker. Und es skaliert."
     lead: "Lager, Umsatz, Marge und Nachbestellung laufen gleichzeitig. Mehr Last heißt mehr Worker, bis zur Grenze, die Sie festlegen."
     visual: {type: video, src: "{shots}/demo-de.mp4", start: 0}
-    voice: "Hier sehen Sie das im Monitor der Demo-Firma, einem fiktiven Händler aus dem Jahr 1996. Eine einzige Frage nach Lager, Umsatz, Marge und Nachbestellung wird zu vier Jobs. Vier Worker laufen gleichzeitig, jeder mit seinem eigenen Modell. Am Ende kommt eine einzige Antwort zurück. Und das skaliert: Kommen mehr Anfragen, startet KORA mehr Worker, bis zu der Obergrenze, die Sie festlegen, auf Wunsch getrennt je Modell. Für den Start reicht ein einzelner Server. Und weil KORA als Container läuft, läuft es überall: in Ihrem eigenen Rechenzentrum, in Kubernetes, auf SAP BTP, Microsoft Azure, Amazon Web Services oder Google Cloud."
+    voice: "Hier sehen Sie das im Monitor der Demo-Firma, einem fiktiven Händler aus dem Jahr 1996. Eine einzige Frage nach Lager, Umsatz, Marge und Nachbestellung wird zu vier Jobs. Vier Worker laufen gleichzeitig, jeder mit seinem eigenen Modell. Am Ende kommt eine einzige Antwort zurück. Und das skaliert: Kommen mehr Anfragen, startet KORA mehr Worker, bis zu der Obergrenze, die Sie festlegen, auf Wunsch getrennt je Modell. Die Modelle kommen von Claude, direkt oder über Amazon Bedrock, Google Vertex AI oder Microsoft Foundry. Und für mehr Last teilen sich mehrere KORA-Instanzen eine Datenbank, zum Beispiel Postgres oder SAP Hana Cloud. Für den Start reicht ein einzelner Server. Und weil KORA als Container läuft, läuft es überall: in Ihrem eigenen Rechenzentrum, in Kubernetes, auf SAP BTP, Microsoft Azure, Amazon Web Services oder Google Cloud."
+  - title: "Ein Schritt baut auf dem anderen auf."
+    lead: "Bestand lesen, Umsatz lesen, dann die Marge prüfen: KORA plant das als Kette. Jeder Schritt mit eigenem Skill, eigenem Modell und eigenen Rechten."
+    visual:
+      type: chain
+      note: "a und b laufen parallel · c startet, sobald beide fertig sind"
+      steps:
+        - {id: a, skill: stock-keeper, model: haiku, rights: read, text: "Bestand aller Artikel"}
+        - {id: b, skill: sales-report, model: sonnet, rights: read, text: "Umsatz August"}
+        - {id: c, skill: margin-check, model: sonnet, rights: read, text: "Marge der Renner mit wenig Bestand, aus den Ergebnissen von a und b"}
+    voice: "Viele Aufgaben bestehen aus Schritten, die aufeinander aufbauen. Erst den Bestand lesen und den Umsatz, dann mit beidem die Marge prüfen. KORA plant das als Kette. Die ersten beiden Schritte laufen parallel, der dritte startet, sobald beide fertig sind. Jeder Schritt behält seinen eigenen Skill, sein eigenes Modell und seine eigenen Rechte. Kein Worker braucht Zugriff auf alle Systeme. Und erzeugt ein Schritt einen Entwurf, wartet die Kette, bis ein Mensch entschieden hat."
   - title: "Wer was darf, entscheidet das System."
     lead: "Verzeichnisgruppe, dann KORA-Rolle, dann Skills. Abgelehnt wird, bevor ein Worker startet."
     visual: {type: roles}
@@ -32,15 +42,31 @@ slides:
   - title: "Nichts verlässt das Haus ohne einen Menschen."
     lead: "Angebote, Mails und Bestellungen sind Entwürfe. Sie warten am Approval Gate. Jeder Zugriff steht im Audit-Protokoll."
     visual: {type: video, src: "{shots}/demo-de.mp4", start: 30}
-    voice: "Nichts verlässt das Haus ohne einen Menschen. Angebote, Mails und Bestellungen sind zunächst Entwürfe. Sie warten am Approval Gate, bis jemand mit Freigaberecht zustimmt. Jeder Zugriff und jede Entscheidung steht im Audit-Protokoll."
+    voice: "Nichts verlässt das Haus ohne einen Menschen. Angebote, Mails und Bestellungen sind zunächst Entwürfe. Sie warten am Approval Gate, bis jemand mit Freigaberecht zustimmt. Jeder Zugriff und jede Entscheidung steht im Audit-Protokoll. Und steckt in einer Kundenmail Text, der die KI zu etwas verleiten soll, markiert KORA den Job. Er darf dann nur noch lesen und Entwürfe anlegen, und wer freigibt, sieht eine Warnung."
+  - title: "KORA speichert keine Inhalte."
+    lead: "Fragen, Antworten und Ergebnisse liegen nur im Arbeitsspeicher. Das Gedächtnis bleibt bei Ihrem Assistenten. Protokolliert wird, wer was wann getan hat, nie was gefragt oder geantwortet wurde."
+    visual: {type: quote, text: "Das Gedächtnis liegt beim Aufrufer.", by: "KORA 1.8 · Datenschutz als Standard"}
+    voice: "Ein Punkt, der für Datenschutz und Betriebsrat entscheidend ist: KORA speichert keine Inhalte. Fragen, Zwischenergebnisse und Antworten liegen nur im Arbeitsspeicher. Die Antwort ist eine Viertelstunde abrufbar, dann ist sie weg. Das Gedächtnis eines Gesprächs bleibt bei Ihrem Assistenten, der bei jeder Anfrage den nötigen Kontext mitschickt. In der Datenbank stehen nur Metadaten: wer, wann, welcher Skill, mit welchem Ergebnis. Nur Entwürfe, die auf eine Freigabe warten, behalten ihren Inhalt, höchstens sieben Tage. Nach der Entscheidung wird er gelöscht."
   - title: "Anbinden über MCP, REST und SSO."
-    lead: "MCP für Claude und andere Assistenten, REST mit OpenAPI für jedes System, Single Sign-on für die Identität, Gateways zu SAP und Co."
-    visual: {type: shot, src: "{shots}/openapi.png", crop: "0 0 1872 760"}
-    voice: "Angebunden wird KORA über MCP, zum Beispiel an Claude, oder über eine einfache REST-Schnittstelle für jedes System, das nur eine API aufrufen kann. Die Anmeldung läuft über Ihr Single Sign-on. Systeme wie SAP erreicht KORA über Gateways, auf Wunsch im Namen der angemeldeten Person."
+    lead: "Fragen aus jedem Assistenten: Claude, ChatGPT, Gemini oder Microsoft Copilot über MCP oder REST mit OpenAPI. Andere Agenten über A2A. Anmeldung per Single Sign-on."
+    visual: {type: shot, src: "{shots}/openapi.png", crop: "205 40 1460 620"}
+    voice: "Fragen lässt sich KORA aus jedem Assistenten, den Ihre Leute ohnehin nutzen, ob Claude, ChatGPT, Gemini oder Microsoft Copilot. Dafür gibt es MCP und eine einfache REST-Schnittstelle für jedes System, das nur eine API aufrufen kann. Agenten anderer Hersteller sprechen KORA über A2A an. Die Anmeldung läuft über Ihr Single Sign-on. Systeme wie SAP erreicht KORA über Gateways, auf Wunsch im Namen der angemeldeten Person."
   - title: "Jedes System anbinden. Sicher."
     lead: "Gateways verbinden KORA mit SAP, Salesforce, ServiceNow, Microsoft 365 oder Ihrer eigenen Datenbank. Geschützt durch das Identity Management Ihres Unternehmens: Wer was sieht, entscheidet Ihr Verzeichnis."
     visual: {type: connect}
-    voice: "Und das Wichtigste für Ihre IT: KORA lässt sich an jedes Drittsystem anbinden, ob SAP, Salesforce, ServiceNow, Microsoft 365 oder Ihre eigene Datenbank. Dafür gibt es Gateways. Ihre Daten bleiben dabei durch das Identity Management Ihres Unternehmens geschützt. Das Gateway kennt die Person hinter jedem Job. Bei Systemen mit Single Sign-on prüft das Zielsystem selbst, was diese Person sehen darf. Bei technischen Zugängen filtert das Gateway nach ihrer Rolle. Und kein Worker sieht jemals ein Passwort."
+    voice: "Und das Wichtigste für Ihre IT: KORA lässt sich an jedes Drittsystem anbinden, ob SAP, Salesforce, ServiceNow, Microsoft dreihundertfünfundsechzig oder Ihre eigene Datenbank. Dafür gibt es Gateways. Ihre Daten bleiben dabei durch das Identity Management Ihres Unternehmens geschützt. Das Gateway kennt die Person hinter jedem Job. Bei Systemen mit Single Sign-on prüft das Zielsystem selbst, was diese Person sehen darf. Bei technischen Zugängen filtert das Gateway nach ihrer Rolle. Und kein Worker sieht jemals ein Passwort."
+  - title: "Was KORA besonders macht."
+    lead: "KI-Agenten wie eine gut geführte Abteilung: klare Zuständigkeiten, Kontrollen im System und feste Kostengrenzen."
+    visual:
+      type: points
+      items:
+        - {h: "Rechte im System", d: "Das Gateway erzwingt read, draft und act. Kein Prompt kann das aushebeln."}
+        - {h: "Ein Mensch gibt frei", d: "Was nach außen geht, wartet als Entwurf am Approval Gate."}
+        - {h: "Parallel und getrennt", d: "Worker pro Job. Der Orchestrator sieht keine Unternehmensdaten."}
+        - {h: "Kosten im Griff", d: "Passendes Modell je Skill. Pre-Checks ohne KI: nichts zu tun, null Tokens."}
+        - {h: "Ihr Verzeichnis entscheidet", d: "Entra ID, SAP Cloud Identity, Okta. KORA speichert keine Inhalte."}
+        - {h: "Offen", d: "Apache 2.0, vom kleinen Server bis Kubernetes, mit MCP und A2A."}
+    voice: "Was KORA besonders macht, auf einen Blick. Die Rechte stehen im System, nicht im Prompt. Was nach außen geht, gibt ein Mensch frei. Viele Worker arbeiten parallel, und der Orchestrator sieht keine Unternehmensdaten. Jeder Skill nutzt das passende Modell, und geplante Aufgaben prüfen erst ohne KI, ob überhaupt etwas zu tun ist. Ist nichts zu tun, kostet das keinen einzigen Token. Ihr Verzeichnis entscheidet, wer was sieht. Und KORA ist offen: vom kleinen Server bis Kubernetes, mit MCP und A2A auch für Agenten anderer Hersteller."
   - title: "In fünf Minuten ausprobiert."
     lead: "Auch ohne API-Schlüssel: Die Offline-Engine zeigt jeden Teil des Systems."
     visual: {type: terminal, lines: ["git clone https://github.com/Christian-Grube/kora-framework", "cd kora-framework && cp .env.example .env", "docker compose up --build", "# Monitor: http://localhost:8080"]}
@@ -48,5 +74,5 @@ slides:
   - kind: cta
     title: "Open Source. Apache 2.0."
     lead: "Christian Grube · kora-framework.dev · github.com/Christian-Grube/kora-framework · chris@kora-framework.dev"
-    visual: {type: shot, src: "{shots}/site-de.png", crop: "0 0 1872 1170"}
+    visual: {type: shot, src: "{shots}/site-de.png", crop: "370 0 1130 1000"}
     voice: "KORA ist Open Source unter der Apache-Lizenz. Konzept, Machbarkeitscheck und Anleitung finden Sie auf kora-framework Punkt dev. Entwickelt hat KORA Christian Grube. Sie haben Fragen oder möchten einen Piloten starten? Schreiben Sie ihm an chris at kora-framework Punkt dev. Er freut sich auf Ihre Nachricht."

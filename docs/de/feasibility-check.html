@@ -35,7 +35,7 @@
 <p><b>Prüfen:</b> API-Dokumentation der internen KI-Plattform; ein Testaufruf mit einer Tool-Definition, der eine Antwort vom Typ <code>tool_use</code> oder <code>function_call</code> zurückgibt.</p>
 <p><b>Beispiele:</b> SAP Generative AI Hub (SAP AI Core), Azure OpenAI, Amazon Bedrock, Google Vertex AI, Anthropic API.</p>
 <p><b>Falls nicht vorhanden:</b> KORA kann keine Worker betreiben. Ein reiner Chat-Assistent ohne API kann trotzdem als Frontend dienen (siehe C8) oder das Konzept prüfen, aber keine Jobs ausführen.</p>
-<p class="today"><b>KORA 1.8 heute:</b> Claude mit Tool Calling über die Anthropic API, Amazon Bedrock, Google Cloud Vertex AI oder Microsoft Foundry (<code>engine:</code> in <code>kora.yaml</code>). Engines für andere Modellfamilien, etwa Modelle über Azure OpenAI oder den SAP Generative AI Hub, gibt es noch nicht.</p>
+<p class="today"><b>KORA 1.8 heute:</b> Claude mit Tool Calling über die Anthropic API, Amazon Bedrock, Google Cloud Vertex AI oder Microsoft Foundry (<code>engine:</code> in <code>kora.yaml</code>). Seit 1.9 auch jedes Modell hinter einer OpenAI-kompatiblen API (<code>engine: openai</code>): OpenAI, Azure OpenAI, Gemini, Mistral, vLLM oder Ollama. Eine Engine für den SAP Generative AI Hub ist noch nicht gebaut.</p>
 
 <h3>C2 · Container-Laufzeit mit Zeitsteuerung (erforderlich)</h3>
 <p><b>Frage:</b> Gibt es eine verwaltete Umgebung, in der Container laufen können, kurzlebige Jobs bei Bedarf gestartet und Jobs nach Zeitplan ausgeführt werden können?</p>

@@ -256,14 +256,14 @@ Du bist der Worker für Kundenmails. …</pre>
   <p class="lead">KORA braucht drei Dinge: eine Modell-API mit Tool Calling, eine Umgebung für Container und einen Weg, auf dem ein Mensch freigeben kann. Die Worker-Engine ist austauschbar.</p>
   <table>
     <tr><th>Baustein</th><th>Kleinunternehmen heute</th><th>Konzern auf SAP BTP</th><th>Andere Clouds</th></tr>
-    <tr><td>Worker-Engine</td><td>Claude Code CLI, headless (Referenzinstallation), oder Claude über die API</td><td>eigene Agentenschleife über den Generative AI Hub</td><td>Claude auf Bedrock, Vertex AI oder Foundry; Azure OpenAI auf der Roadmap</td></tr>
+    <tr><td>Worker-Engine</td><td>Claude Code CLI, headless (Referenzinstallation), oder Claude über die API</td><td>eigene Agentenschleife über den Generative AI Hub</td><td>Claude auf Bedrock, Vertex AI oder Foundry; Azure OpenAI über die OpenAI-kompatible Engine</td></tr>
     <tr><td>Container &amp; Skalierung</td><td>Docker auf einem Server</td><td>Kyma (Kubernetes)</td><td>AKS, EKS, GKE</td></tr>
     <tr><td>Queue</td><td>SQLite</td><td>SAP HANA Cloud oder PostgreSQL</td><td>PostgreSQL</td></tr>
     <tr><td>Berechtigungen</td><td>Gateway-Dienst + Betriebssystembenutzer</td><td>Service-Accounts, Destination Service</td><td>Workload Identities</td></tr>
     <tr><td>Freigabe</td><td>Webseite und Handy</td><td>Build Process Automation, Teams</td><td>Teams, Slack, E-Mail</td></tr>
     <tr><td>Frontend</td><td>beliebiger MCP-Client, REST, A2A-Agenten</td><td>Joule, interner Chat, Teams, A2A-Agenten</td><td>beliebiger MCP-Client, A2A-Agenten</td></tr>
   </table>
-  <p class="note">Stand: Die Variante für Kleinunternehmen ist täglich im Produktivbetrieb. Die Open-Source-Fassung 1.8 speichert keine Fragen, Antworten oder Ergebnisse in ihrer Datenbank, meldet sich bei Systemen als die Person an, wo diese das unterstützen, plant Ketten aus Schritten, die aufeinander aufbauen, nutzt Claude über die Anthropic API, Amazon Bedrock, Google Cloud Vertex AI oder Microsoft Foundry und läuft mit mehreren Instanzen auf PostgreSQL oder SAP HANA Cloud. Engines für andere Modellfamilien stehen auf der Roadmap. Mit dem <a href="feasibility-check.html">Machbarkeitscheck</a> sehen Sie, was Ihre Plattform bereits mitbringt.</p>
+  <p class="note">Stand: Die Variante für Kleinunternehmen ist täglich im Produktivbetrieb. Die Open-Source-Fassung 1.8 speichert keine Fragen, Antworten oder Ergebnisse in ihrer Datenbank, meldet sich bei Systemen als die Person an, wo diese das unterstützen, plant Ketten aus Schritten, die aufeinander aufbauen, nutzt Claude über die Anthropic API, Amazon Bedrock, Google Cloud Vertex AI oder Microsoft Foundry, seit 1.9 auch jedes Modell hinter einer OpenAI-kompatiblen API, und läuft mit mehreren Instanzen auf PostgreSQL oder SAP HANA Cloud. Mit dem <a href="feasibility-check.html">Machbarkeitscheck</a> sehen Sie, was Ihre Plattform bereits mitbringt.</p>
 </div></section>
 
 <section id="field"><div class="wrap">
