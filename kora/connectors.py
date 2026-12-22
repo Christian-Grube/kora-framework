@@ -351,7 +351,8 @@ class RestConnector:
             if a.get("scope"):
                 data["scope"] = a["scope"]
             r = self._http().post(a["token_url"], data=data)
-            r.raise_for_status()
+            if r.status_code >= 400:
+                raise RuntimeError(f"{self.spec['gateway']}: OAuth token refused ({r.status_code})")
             d = r.json()
             self._token = (d["access_token"], time.time() + float(d.get("expires_in", 300)))
             return self._token[0]

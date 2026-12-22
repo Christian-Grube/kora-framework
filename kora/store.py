@@ -570,6 +570,11 @@ class Store:
         return self.x("INSERT INTO conversations(user,roles,scope,created) VALUES(?,?,?,?)",
                       (ident.user, json.dumps(ident.roles), json.dumps(ident.scope), time.time()))
 
+    def set_conversation_identity(self, cid: int, ident) -> None:
+        """A conversation that is continued takes the roles and data scope of the current sign-in: a role that
+        was taken away must not live on in a conversation that began before."""
+        self.x("UPDATE conversations SET roles=?, scope=? WHERE id=?", (json.dumps(ident.roles), json.dumps(ident.scope), cid))
+
     def conversation(self, cid: int) -> dict | None:
         c = self.one("SELECT * FROM conversations WHERE id=?", (cid,))
         if c:
@@ -762,10 +767,11 @@ class Store:
             running = {r["model"]: r["n"] for r in
                        self.q("SELECT model, count(*) n FROM jobs WHERE status='running' GROUP BY model")}
             mine, args = ("AND (home=? OR home IS NULL) ", (self.home,)) if self.private else ("", ())
+            full = sorted(m for m, lim in max_per_model.items() if lim is not None and running.get(m, 0) >= lim)
+            if full:                                # left out in the query: waiting jobs of a full model must not
+                mine += f"AND model NOT IN ({','.join('?' * len(full))}) "     # hide the jobs behind them
+                args = (*args, *full)
             for j in self.q(f"SELECT id, model FROM jobs WHERE status='waiting' {mine}ORDER BY {PRIO}, id LIMIT 200", args):
-                lim = max_per_model.get(j["model"])
-                if lim is not None and running.get(j["model"], 0) >= lim:
-                    continue
                 if self.changed("UPDATE jobs SET status='running', started=?, worker=? WHERE id=? AND status='waiting'",
                                 (time.time(), worker, j["id"])):
                     return self.job(j["id"])
@@ -959,6 +965,21 @@ class Store:
                 self.x("UPDATE approvals SET payload='{}', summary='(content removed)', result=NULL, note=NULL, warning=NULL, follow_up=NULL "
                        "WHERE id=?", (r["id"],))
                 self.audit(user=None, job=None, skill=None, kind="approval.expired", approval=r["id"])
+                out.append(r["id"])
+        return out
+
+    def recover_applying(self, older_than: float = 900) -> list[int]:
+        """An approval that was being carried out when its instance stopped stays 'applying': nobody can decide it
+        and it never expires. After 15 minutes (a carry-out takes two at most) it is pending again, with a warning,
+        because KORA cannot know how far the first attempt got."""
+        out = []
+        note = ("An earlier approval of this draft was interrupted while it was being carried out. "
+                "Check the target system before approving again.")
+        for r in self.q("SELECT id, warning FROM approvals WHERE status='applying' AND decided<?", (time.time() - older_than,)):
+            warning = f"{r['warning']} {note}" if r["warning"] and note not in r["warning"] else (r["warning"] or note)
+            if self.changed("UPDATE approvals SET status='pending', decided_by=NULL, decided=NULL, warning=? "
+                            "WHERE id=? AND status='applying'", (warning, r["id"])):
+                self.audit(user=None, job=None, skill=None, kind="approval.interrupted", approval=r["id"])
                 out.append(r["id"])
         return out
 

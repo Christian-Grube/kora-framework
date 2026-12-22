@@ -9,6 +9,7 @@ task to end. Its answer is untrusted text and goes through the guard like any to
     description: The travel agency's booking agent
     agent_card_url: https://agents.example.com/travel/.well-known/agent-card.json   # or agent_card_url_env
     auth: { type: oauth2, token_url: https://login.example.com/token, client_id_env: TRAVEL_ID, client_secret_env: TRAVEL_SECRET }
+    allowed_hosts: [api.example.com]      # only if the card's endpoint is on another host than the card itself
     forward_user: true                    # send the requester (and on approval the approver) as message metadata
     timeout: 120                          # how long to wait for the remote task
     commands:
@@ -95,6 +96,15 @@ class A2AClient:
             card = r.json()
             if not card.get("url"):
                 raise A2AError(f"{self.spec['gateway']}: agent card has no url")
+            # the card decides where messages and KORA's credentials for this agent go: only to the host the card
+            # itself came from, unless kora's own configuration names the other host (allowed_hosts)
+            from urllib.parse import urlsplit
+            there, here = urlsplit(str(card["url"])), urlsplit(card_url)
+            allowed = {here.netloc.lower(), *(str(h).lower() for h in self.spec.get("allowed_hosts") or [])}
+            if there.scheme not in ("https", "http") or there.netloc.lower() not in allowed or \
+                    (here.scheme == "https" and there.scheme != "https"):
+                raise A2AError(f"{self.spec['gateway']}: the agent card points to {there.scheme}://{there.netloc}, not to "
+                               f"the host it came from ({here.netloc}). Name that host under allowed_hosts if it is right.")
             self._endpoint = card["url"]
         return self._endpoint
 

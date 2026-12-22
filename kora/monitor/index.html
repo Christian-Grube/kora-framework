@@ -61,10 +61,10 @@ button.ghost{background:#121a33;border:1px solid var(--line)}button.no{backgroun
   </div>
 </main>
 <script>
-const $=s=>document.querySelector(s), esc=t=>String(t??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const $=s=>document.querySelector(s), esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const H=()=>({'Content-Type':'application/json','X-KORA-User':$('#user').value});
 async function users(){const u=await (await fetch('/api/dev-users')).json(); if(!u.length){$('#userrow').style.display='none';return}
-  $('#user').innerHTML=u.map(n=>`<option>${n}</option>`).join(''); const q=new URLSearchParams(location.search).get('user'); if(q&&u.includes(q))$('#user').value=q; $('#user').onchange=()=>{$('#conn').href='/connections?user='+encodeURIComponent($('#user').value); me()}; $('#conn').href='/connections?user='+encodeURIComponent($('#user').value); me();}
+  $('#user').innerHTML=u.map(n=>`<option>${esc(n)}</option>`).join(''); const q=new URLSearchParams(location.search).get('user'); if(q&&u.includes(q))$('#user').value=q; $('#user').onchange=()=>{$('#conn').href='/connections?user='+encodeURIComponent($('#user').value); me()}; $('#conn').href='/connections?user='+encodeURIComponent($('#user').value); me();}
 async function me(){const r=await fetch('/api/whoami',{headers:H()}); if(!r.ok)return; const d=await r.json();
   $('#roles').textContent='roles: '+(d.roles.join(', ')||'none')+(d.scope.region?' · region '+d.scope.region:'')+(d.approver?' · approver':'')+(d.admin?' · admin':''); ADMIN=d.admin; sched();}
 let ADMIN=false;
@@ -73,7 +73,7 @@ async function sched(){ if(!ADMIN){$('#sched').textContent='admins only'; $('#s-
   const r=await fetch('/v1/admin/schedule',{headers:H()}); if(!r.ok)return; const e=await r.json();
   $('#s-n').textContent=e.filter(x=>!x.paused).length+'/'+e.length+' active';
   $('#sched').innerHTML=e.map(x=>`<div class="e"><span class="r">${x.paused?'paused':'next '+hm(x.next_run)}</span><b>${esc(x.skill)}</b><span class="chip">${esc(x.cron)}</span>`+
-    `<small>last ${hm(x.last_run)}${x.last_status?' · '+x.last_status:''}${x.paused_by?' · paused by '+esc(x.paused_by):''}</small>`+
+    `<small>last ${hm(x.last_run)}${x.last_status?' · '+esc(x.last_status):''}${x.paused_by?' · paused by '+esc(x.paused_by):''}</small>`+
     `<div class="row"><button onclick="act(${x.entry},'run')">Run now</button><button class="no" onclick="act(${x.entry},'${x.paused?'resume':'pause'}')">${x.paused?'Resume':'Pause'}</button></div></div>`).join('')||'no entries';}
 async function act(n,a){const r=await fetch(`/v1/admin/schedule/${n}/${a}`,{method:'POST',headers:H()}); if(!r.ok)alert((await r.json()).detail); sched();}
 // KORA keeps no conversation (privacy mode): this page keeps it, in memory only, and sends it along.
@@ -82,7 +82,7 @@ $('#send').onclick=async()=>{const text=$('#q').value.trim()||$('#q').placeholde
   let r=await (await fetch('/api/ask',{method:'POST',headers:H(),body:JSON.stringify({text,context:HIST.slice(-20)})})).json();
   if(r.detail){$('#state').textContent=typeof r.detail==='string'?r.detail:'request refused'; return}
   for(let i=0;i<600&&!['answered','failed'].includes(r.status);i++){await new Promise(s=>setTimeout(s,700));
-    r=await (await fetch('/api/turns/'+r.turn,{headers:H()})).json(); $('#state').textContent=r.jobs.map(j=>`#${j.id} ${j.skill}: ${j.status}`).join(' · ')||r.status;}
+    r=await (await fetch('/api/turns/'+r.turn,{headers:H()})).json(); $('#state').textContent=r.jobs.map(j=>`#${j.id} ${j.skill}: ${esc(j.status)}`).join(' · ')||r.status;}
   $('#answer').textContent=r.answer||''; HIST.push({role:'user',text:text.slice(0,20000)},{role:'kora',text:(r.answer||'').slice(0,20000)}); HIST=HIST.slice(-20); };
 async function decide(id,d){let note=null; if(d==='reject'){note=prompt('Reason for the rejection (optional)'); if(note===null)return}
   const r=await fetch(`/v1/approvals/${id}/${d}`,{method:'POST',headers:H(),body:JSON.stringify({note})}); if(!r.ok)alert((await r.json()).detail);}
@@ -91,13 +91,13 @@ async function tick(){
   $('#co').textContent=s.company; $('#eng').textContent='engine: '+s.engine;
   $('#k-jobs').textContent=s.today.jobs; $('#k-empty').textContent=s.today.empty; $('#k-rej').textContent=s.today.rejected; $('#k-tok').textContent=s.today.tokens.toLocaleString('en');
   const n=s.pool.max_workers, run=s.running; let h='';
-  for(let i=0;i<n;i++){const j=run[i]; h+=j?`<div class="slot on m-${j.model}">#${j.id} ${esc(j.skill)}<br>${j.model} · ${j.profile}<br><span class="muted">${esc(j.user)}</span></div>`:'<div class="slot">idle</div>';}
+  for(let i=0;i<n;i++){const j=run[i]; h+=j?`<div class="slot on m-${esc(j.model)}">#${j.id} ${esc(j.skill)}<br>${esc(j.model)} · ${esc(j.profile)}<br><span class="muted">${esc(j.user)}</span></div>`:'<div class="slot">idle</div>';}
   $('#slots').innerHTML=h; $('#pool-n').textContent=`${run.length}/${n}`; $('#par').textContent=run.length>1?`${run.length} running in parallel`:'';
-  $('#q-n').textContent=s.queue.length; $('#queue').innerHTML=s.queue.map(j=>`<div class="e"><b>#${j.id} ${esc(j.skill)}</b><span class="chip m-${j.model}">${j.model}</span><span class="chip">${j.source}</span><small>${esc(j.task)}</small></div>`).join('')||'empty';
-  $('#log').innerHTML=s.recent.map(j=>`<div class="e"><span class="r">${j.tokens||0} tok</span><b>#${j.id} ${esc(j.skill)}</b><span class="chip m-${j.model}">${j.model}</span><span class="chip">${esc(j.user)}</span><small class="st-${j.status}">${j.status}: ${esc(j.text)}</small></div>`).join('');
+  $('#q-n').textContent=s.queue.length; $('#queue').innerHTML=s.queue.map(j=>`<div class="e"><b>#${j.id} ${esc(j.skill)}</b><span class="chip m-${esc(j.model)}">${esc(j.model)}</span><span class="chip">${esc(j.source)}</span><small>${esc(j.task)}</small></div>`).join('')||'empty';
+  $('#log').innerHTML=s.recent.map(j=>`<div class="e"><span class="r">${j.tokens||0} tok</span><b>#${j.id} ${esc(j.skill)}</b><span class="chip m-${esc(j.model)}">${esc(j.model)}</span><span class="chip">${esc(j.user)}</span><small class="st-${esc(j.status)}">${esc(j.status)}: ${esc(j.text)}</small></div>`).join('');
   $('#g-n').textContent=s.approvals.length; $('#gate').innerHTML=s.approvals.map(a=>`<div class="e"><b>#${a.id} ${esc(a.gateway)}.${esc(a.command)}</b><span class="chip">${esc(a.user)}</span><small>${esc(a.summary)}</small>${a.warning?`<small style="color:#ff9f43;display:block;margin-top:4px">&#9888; ${esc(a.warning)}</small>`:''}<div class="row"><button onclick="decide(${a.id},'approve')">Approve</button><button class="no" onclick="decide(${a.id},'reject')">Reject</button></div></div>`).join('')||'nothing waiting';
-  $('#turns').innerHTML=s.turns.map(t=>`<div class="e"><span class="r">${t.status}</span><b>${s.private?'#'+t.id+' · content not kept':esc(t.question)}</b><small>${esc(t.answer)}</small></div>`).join('');
-  $('#skills').innerHTML=s.skills.map(k=>`<div class="e"><b>${esc(k.name)}</b><span class="chip m-${k.model}">${k.model}</span><span class="chip">${k.permission}</span></div>`).join('');
+  $('#turns').innerHTML=s.turns.map(t=>`<div class="e"><span class="r">${esc(t.status)}</span><b>${s.private?'#'+t.id+' · content not kept':esc(t.question)}</b><small>${esc(t.answer)}</small></div>`).join('');
+  $('#skills').innerHTML=s.skills.map(k=>`<div class="e"><b>${esc(k.name)}</b><span class="chip m-${esc(k.model)}">${esc(k.model)}</span><span class="chip">${esc(k.permission)}</span></div>`).join('');
 }
 users(); tick(); setInterval(tick,1000); setInterval(sched,5000);
 </script>

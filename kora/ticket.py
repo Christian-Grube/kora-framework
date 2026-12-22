@@ -38,10 +38,11 @@ def sign(claims: dict, secret: bytes, ttl: int) -> str:
 def verify(token: str, secret: bytes, kind: str) -> dict:
     try:
         body, sig = token.split(".")
+        body.encode("ascii")
     except (AttributeError, ValueError):
         raise TicketError("malformed ticket")
     want = _b64(hmac.new(secret, body.encode(), hashlib.sha256).digest())
-    if not hmac.compare_digest(sig, want):
+    if not hmac.compare_digest(sig.encode("utf-8", "replace"), want.encode()):     # bytes: str raises on non-ASCII
         raise TicketError("bad ticket signature")
     try:
         claims = json.loads(_unb64(body))

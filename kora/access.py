@@ -90,9 +90,14 @@ class Access:
             claims = self._verify(authorization[7:])
             a = self.cfg.auth
             user = claims.get(a.get("user_claim", "preferred_username")) or claims.get("upn") or claims.get("sub")
+            if not user or not isinstance(user, str):       # never an identity called "None"
+                raise AccessDenied("the token names no user (claim "
+                                   f"{a.get('user_claim', 'preferred_username')!r}, upn or sub)")
             groups = claims.get(a.get("groups_claim", "groups")) or []
             if isinstance(groups, str):
                 groups = [groups]
+            if not isinstance(groups, list):
+                raise AccessDenied("the groups claim of the token is not a list")
             ident = self.identity(str(user), list(groups), claims)
             ident.assertion = authorization[7:]
             return ident
@@ -142,7 +147,13 @@ class Access:
                     rs = self.cfg.roles.get(r) or {}
                     ident.approver = ident.approver or bool(rs.get("approver"))
                     ident.admin = ident.admin or bool(rs.get("admin"))
-                    ident.scope.update({k: v for k, v in (rs.get("scope") or {}).items() if v != "from-directory"})
+                    for k, v in (rs.get("scope") or {}).items():
+                        if v == "from-directory":           # a missing scope would mean "no restriction": refuse instead
+                            if known.get(k) in (None, "", []):
+                                raise AccessDenied(f"role {r} takes {k!r} from the directory, but API key {name} has no "
+                                                   f"{k!r}. List {user} under users: with that attribute.")
+                            v = known[k]
+                        ident.scope[k] = v
         ident.via = name
         return ident
 
@@ -150,9 +161,10 @@ class Access:
         a = self.cfg.auth
         if self._jwks is None:
             self._jwks = jwt.PyJWKClient(a["jwks_url"])
-        key = self._jwks.get_signing_key_from_jwt(token)
-        try:
-            return jwt.decode(token, key.key, algorithms=["RS256", "ES256"], audience=a["audience"], issuer=a["issuer"])
+        try:                                                # also: not a JWT at all, unknown key id, JWKS not reachable
+            key = self._jwks.get_signing_key_from_jwt(token)
+            return jwt.decode(token, key.key, algorithms=["RS256", "ES256"], audience=a["audience"], issuer=a["issuer"],
+                              options={"require": ["exp"]})
         except jwt.PyJWTError as e:
             raise AccessDenied(f"invalid token: {e}")
 

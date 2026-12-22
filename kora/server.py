@@ -181,6 +181,40 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
         return await call_next(request)
     app.add_middleware(ChunkedLimit)               # bodies without a length are counted while they are read
 
+    @app.middleware("http")
+    async def response_headers(request: Request, call_next):
+        """No sniffing, no framing, no referrer; the monitor pages load nothing from other origins."""
+        r = await call_next(request)
+        r.headers.setdefault("X-Content-Type-Options", "nosniff")
+        r.headers.setdefault("X-Frame-Options", "DENY")
+        r.headers.setdefault("Referrer-Policy", "no-referrer")
+        if request.url.path in ("/", "/connections"):
+            r.headers.setdefault("Content-Security-Policy",
+                                 "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+                                 "img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+            r.headers.setdefault("Cache-Control", "no-store")
+        return r
+
+    # ------------------------------------------------------------------ requests per person and minute
+    ASKS_PER_MINUTE = int(os.environ.get("KORA_ASKS_PER_MINUTE", "60"))
+    asked: dict[str, list[float]] = {}
+
+    def count_ask(me: Identity, limit: int = 0, door: str = "ask") -> None:
+        """One person (or technical identity) may not fill the queue alone. Per instance, in memory.
+        KORA_ASKS_PER_MINUTE=0 switches it off."""
+        limit = limit or ASKS_PER_MINUTE
+        if limit <= 0:
+            return
+        now, key = time.time(), f"{door}:{me.user}"
+        recent = [t for t in asked.get(key, []) if t > now - 60]
+        if len(recent) >= limit:
+            asked[key] = recent
+            raise HTTPException(429, "too many requests, try again in a minute", headers={"Retry-After": "60"})
+        if len(asked) > 10_000:                              # forget people who have been quiet for a minute
+            for u in [u for u, ts in asked.items() if not ts or ts[-1] <= now - 60]:
+                del asked[u]
+        asked[key] = recent + [now]
+
     @app.exception_handler(OverflowError)
     async def too_big_number(request: Request, exc: OverflowError):
         return JSONResponse({"detail": "not found"}, status_code=404)   # an id no database can hold does not exist
@@ -246,6 +280,7 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
                           "returns one answer. Refused parts are named in the answer.")
     async def v1_ask(body: AskIn, me: Identity = Depends(ident)):
         question = check_question(body.question)
+        count_ask(me)
         try:
             ref = await run_in_threadpool(kora.ask, me, question, body.conversation_id, True,
                                           clean_context(body.context))
@@ -426,6 +461,7 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
         wait = body.get("wait", 0) or 0
         if isinstance(wait, bool) or not isinstance(wait, (int, float)):
             raise HTTPException(422, "wait must be a number of seconds")
+        count_ask(me)
         try:
             ref = await run_in_threadpool(kora.ask, me, text, conv, True,
                                           clean_context(body.get("context")))
@@ -451,12 +487,26 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
     @app.get("/api/status", tags=["internal"])
     def status(me: Identity = Depends(ident)):
         s = kora.status()
-        if me.admin or me.approver:
-            return s
         mine = kora.store.conversations_of(me.user)
-        for k in ("queue", "running", "recent", "approvals"):
-            s[k] = [r for r in s[k] if r.get("user") == me.user]
-        s["turns"] = [t for t in s["turns"] if t["conversation"] in mine]
+        if not (me.admin or me.approver):
+            for k in ("queue", "running", "recent", "approvals"):
+                s[k] = [r for r in s[k] if r.get("user") == me.user]
+            s["turns"] = [t for t in s["turns"] if t["conversation"] in mine]
+            return s
+        # approvers and admins see the load of everyone, but only the text of their own requests: running KORA or
+        # deciding drafts needs no view into what colleagues asked. Approvers read the drafts they decide on.
+        for k, fields in (("queue", ("task",)), ("running", ("task",)), ("recent", ("text",))):
+            for r in s[k]:
+                if r.get("user") != me.user:
+                    for f in fields:
+                        r[f] = ""
+        for t in s["turns"]:
+            if t["conversation"] not in mine:
+                t["question"], t["answer"] = f"#{t['id']} (another person's request)", ""
+        if not me.approver:
+            for a in s["approvals"]:
+                if a.get("user") != me.user:
+                    a["summary"], a["warning"] = "(shown to approvers)", None
         return s
 
     @app.get("/api/approvals", tags=["internal"])
@@ -481,8 +531,8 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
 
     @app.get("/api/audit", tags=["internal"])
     def audit(limit: int = 100, me: Identity = Depends(ident)):
-        if not me.approver:
-            raise HTTPException(403, "audit log is for approvers")
+        if not me.admin:                           # as /v1/admin/audit: the log names what everyone did
+            raise HTTPException(403, "the audit log is for roles with admin: true")
         return kora.store.q("SELECT * FROM audit ORDER BY id DESC LIMIT ?", (min(max(limit, 1), 1000),))
 
     @app.get("/api/dev-users", tags=["internal"])
@@ -491,7 +541,6 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
 
     # ------------------------------------------------------------------ A2A: KORA for other agents
     from . import a2a
-    a2a_rate: dict[str, list[float]] = {}
     A2A_PER_MINUTE = int(os.environ.get("KORA_A2A_PER_MINUTE", "30"))
     A2A_MAX_BODY = 64 * 1024
 
@@ -527,11 +576,6 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
             return rpc_error(mid, -32602, "params must be an object")
         from starlette.concurrency import run_in_threadpool
         if method in ("message/send", "SendMessage"):
-            now = time.time()
-            recent = [t for t in a2a_rate.get(me.user, []) if t > now - 60]
-            if len(recent) >= A2A_PER_MINUTE:
-                raise HTTPException(429, "too many requests, try again in a minute")
-            a2a_rate[me.user] = recent + [now]
             m = params.get("message") or {}
             if not isinstance(m, dict):
                 return rpc_error(mid, -32602, "message must be an object")
@@ -544,18 +588,19 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
             conv = int(ctx) if isinstance(ctx, str) and ctx.isdigit() else (ctx if isinstance(ctx, int) else None)
             if conv is not None and not 1 <= conv <= MAX_ID:
                 return rpc_error(mid, -32001, "task not found")
+            if A2A_PER_MINUTE > 0:
+                count_ask(me, A2A_PER_MINUTE, "a2a")
             try:
                 ref = await run_in_threadpool(kora.ask, me, text, conv)
             except AccessDenied as e:
                 return rpc_error(mid, -32001 if "conversation" in str(e) else -32602,
                                  "task not found" if "conversation" in str(e) else str(e))
-            kora.store.audit(user=me.user, job=None, skill=None, kind="a2a.message", turn=ref["turn"], via=me.via)
+            await run_in_threadpool(lambda: kora.store.audit(user=me.user, job=None, skill=None, kind="a2a.message",
+                                                             turn=ref["turn"], via=me.via))
             wait = min(float(os.environ.get("KORA_A2A_WAIT", "60")), 300)
             if (params.get("configuration") if isinstance(params.get("configuration"), dict) else {}).get("blocking", True):
-                end = time.time() + wait
-                while time.time() < end and kora.store.turn(ref["turn"])["status"] not in ("answered", "failed"):
-                    await asyncio.sleep(0.3)
-            return {"jsonrpc": "2.0", "id": mid, "result": a2a_task(ref["turn"], me)}
+                await wait_for_turn(ref["turn"], wait)       # sleeps in the event loop, reads in a thread
+            return {"jsonrpc": "2.0", "id": mid, "result": await run_in_threadpool(a2a_task, ref["turn"], me)}
         if method in ("tasks/get", "GetTask", "tasks/cancel", "CancelTask"):
             tid = str(params.get("id", ""))
             try:

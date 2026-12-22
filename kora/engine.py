@@ -63,6 +63,11 @@ def platform_model(platform: str, model_id: str) -> str:
     return model_id
 
 
+class Stop(Exception):
+    """The job must end now (its time limit is over). Unlike other errors of a tool call, the model does not
+    get to see this one and go on: it ends the work loop."""
+
+
 class AnthropicEngine:
     def __init__(self, cfg, client=None, platform: str | None = None):
         self.cfg = cfg
@@ -92,6 +97,8 @@ class AnthropicEngine:
                 if b.type == "tool_use":
                     try:
                         out, err = call_tool(b.name, b.input or {}), False
+                    except Stop:
+                        raise
                     except Exception as e:          # the model sees the refusal and can explain it
                         out, err = f"ERROR: {e}", True
                     results.append({"type": "tool_result", "tool_use_id": b.id,
@@ -125,6 +132,8 @@ class OfflineEngine:
             args = {k: v["default"] for k, v in t["input_schema"]["properties"].items() if "default" in v}
             try:
                 out = call_tool(t["name"], args)
+            except Stop:
+                raise
             except Exception as e:
                 out = f"ERROR: {e}"
             parts.append(_short(t["name"].split("__", 1)[-1], out))
@@ -357,6 +366,8 @@ class OpenAIEngine:
                     if not isinstance(args, dict):  # null or a list would run the tool with made-up defaults
                         raise ValueError("arguments must be a JSON object")
                     out = call_tool(str(fn.get("name", "")), args)
+                except Stop:
+                    raise
                 except Exception as e:          # the model sees the refusal and can explain it
                     out = f"ERROR: {e}"
                 messages.append({"role": "tool", "tool_call_id": c.get("id", ""),

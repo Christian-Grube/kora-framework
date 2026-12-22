@@ -187,6 +187,8 @@ class Kora:
             c = self.store.conversation(conversation)
             if not c or c["user"] != ident.user:
                 raise access_mod.AccessDenied("this conversation belongs to someone else")
+            if c["roles"] != ident.roles or c["scope"] != ident.scope:    # roles are those of this sign-in, never older ones
+                self.store.set_conversation_identity(conversation, ident)
         else:
             conversation = self.store.new_conversation(ident)
         self.store.add_message(conversation, "user", text)
@@ -474,7 +476,8 @@ class Kora:
                 answer = self.engine.summarize(turn["question"], parts).text
             else:
                 body = f"Question: {turn['question']}\n\n" + "\n\n".join(
-                    f"<worker_result skill=\"{s}\">\n{t}\n</worker_result>" for s, t in parts)
+                    f"<worker_result skill=\"{s}\">\n{t}\n</worker_result>"
+                    for s, t in ((s, (t or "").replace("</worker_result", "<\\/worker_result")) for s, t in parts))
                 r = self.engine.complete(SUMMARY.format(company=self.cfg.company), [{"role": "user", "content": body}],
                                          self.cfg.orchestrator_model)
                 answer = r.text
@@ -544,7 +547,12 @@ class Kora:
             tools = [gateway.tool_spec(c) for c in skill.gateway_commands]
             system = WORKER.format(company=self.cfg.company, skill=skill.name, user=job["user"],
                                    instruction=skill.instruction, knowledge=self.knowledge_for(skill))
-            call = lambda name, args: gateway.invoke(self.store, self.skills, jid, gateway.from_tool_name(name), args)
+            deadline = time.time() + self.cfg.worker_timeout
+
+            def call(name, args):                   # pool.worker_timeout: no further gateway call once it is over
+                if time.time() > deadline:
+                    raise engine_mod.Stop(f"stopped after {self.cfg.worker_timeout} s (pool.worker_timeout)")
+                return gateway.invoke(self.store, self.skills, jid, gateway.from_tool_name(name), args)
             r = self.engine.work(system, self._task_with_earlier(job), tools, call, skill.model)
             self.store.set_job(jid, status="done", result=r.text, tokens_in=r.tokens_in, tokens_out=r.tokens_out, finished=time.time())
             self.store.audit(user=job["user"], job=jid, skill=skill.name, kind="job.done", model=skill.model,
@@ -564,8 +572,10 @@ class Kora:
             return job["task"]
         blocks = []
         for d in earlier:
-            text = (d["result"] or "").replace("</earlier_result", "<\\/earlier_result")
-            _, verdict = guard_mod.GUARD.check(text)
+            text, verdict = guard_mod.GUARD.check(d["result"] or "")
+            if isinstance(text, dict):                      # warn: the note comes first; block: only the reason
+                text = (f"{text['kora_guard']}\n\n{text['data']}" if "kora_guard" in text else str(text.get("reason")))
+            text = text.replace("</earlier_result", "<\\/earlier_result")
             if verdict.suspect:
                 self.store.taint(job["id"], {"command": f"earlier step {d['plan_step'] or d['id']}", "rules": verdict.rules,
                                              "evidence": verdict.explain()})
@@ -642,6 +652,7 @@ class Kora:
                 if now - last_reap >= REAP_EVERY:
                     last_reap = now
                     self.store.drop_expired_assertions()
+                    self.store.recover_applying()
                     self.store.expire_approvals()
                     if now - self._last_purge >= 3600:
                         self._last_purge = now
