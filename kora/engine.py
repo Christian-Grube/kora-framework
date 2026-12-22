@@ -401,6 +401,34 @@ QUALITIES = ("strong", "standard", "light")
 KNOWN_QUALITY = (("opus", "strong"), ("sonnet", "strong"), ("haiku", "light"))
 
 
+PLATFORM_NAMES = {"anthropic": "Claude API", "bedrock": "Amazon Bedrock", "vertex": "Google Vertex AI", "foundry": "Microsoft Foundry",
+                  "offline": "offline, no model"}
+
+
+def where(cfg, alias: str | None) -> dict:
+    """Where a model alias runs, for people who read a skill: the platform in words, the model id and the quality.
+    No address and no key name. It tells what kora.yaml says, also while KORA_ENGINE=offline calls no model."""
+    if not alias:
+        return {"platform": None, "model_id": None, "quality": None}
+    try:
+        spec = cfg.model_spec(alias)
+    except ValueError:
+        spec = {}
+    kind = spec.get("engine") or cfg.engine_file or cfg.engine
+    if kind == "openai":
+        base = str(spec.get("base_url") or spec.get("url") or "")
+        host = base.split("//", 1)[-1].split("/", 1)[0].lower()
+        name = ("Azure OpenAI" if spec.get("api_version") or host.endswith(".openai.azure.com")
+                else "OpenAI API" if not base or host == "api.openai.com" else "OpenAI-compatible endpoint")
+    else:
+        name = PLATFORM_NAMES.get(kind, str(kind))
+    quality = spec.get("quality")
+    if quality not in QUALITIES:
+        mid = str(spec.get("id") or alias).lower()
+        quality = next((q for part, q in KNOWN_QUALITY if kind in PLATFORMS and part in mid), None)
+    return {"platform": name, "model_id": spec.get("id") or alias, "quality": quality}
+
+
 def quality_of(cfg, alias: str) -> str | None:
     spec = cfg.model_spec(alias)
     q = spec.get("quality")

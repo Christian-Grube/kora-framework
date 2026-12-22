@@ -18,11 +18,11 @@ window.KORA_API = async (method, path, body, headers) => {
   const now = Date.now() / 1000;
   const who = D.people.includes(headers['X-KORA-User']) ? headers['X-KORA-User'] : D.people[0];
   if (method !== 'GET') return answer({detail: READ_ONLY}, 403);
-  if (path === '/api/dev-users') return answer(D.people);
-  if (path === '/api/status') {
-    const n = Math.floor((now - started) / D.step) % D.times.length;
-    return answer(moved(D.states[D.frames[who][n]], now - D.times[n]));
-  }
+  if (path === '/api/dev-users') return answer(D.people.map(u => ({user: u, roles: ((D.still[u] || {})['/api/whoami'] || {}).roles || []})));
+  const n = Math.floor((now - started) / D.step) % D.times.length;
+  if (path === '/api/status') return answer(moved(D.states[D.frames[who][n]], now - D.times[n]));
+  const moving = ((D.moving || {})[who] || {})[path];             // lists that change while the recording plays
+  if (moving && D.extra[moving[n]] !== null) return answer(moved(D.extra[moving[n]], now - D.times[n]));
   const [base, query] = path.split('?');
   const still = D.still[who] || {};
   let data = still[path];

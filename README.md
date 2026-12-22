@@ -286,7 +286,7 @@ Not yet: streaming (`message/stream`), push notifications, the authenticated ext
 |---|---|---|
 | *(none)* | the own work: ask, own jobs, own requests, drafts from own requests, the skills the roles include | Overview, Approvals, Skills |
 | `approver: true` or `approver: [quote-writer]` | decide drafts, of every skill or of the skills named; read those drafts | Approvals |
-| `monitor: true` | the load of everyone: pool, queue, finished jobs, numbers. No names, no text | Monitor |
+| `monitor: true` | the load of everyone: pool, queue, finished jobs, numbers, and the same as a live flow. No names, no text | Monitor, Live |
 | `skill_library: view` · `manage` · `edit` | read every skill · also pause and resume · also propose, release, reject and remove | Skills |
 | `admin: true` | steer KORA: scheduler, connections, audit log, the monitoring with names. Includes `monitor` and `skill_library: view`; no business data by itself | Schedule, Connections, Audit log |
 
@@ -475,6 +475,8 @@ KORA_TEST_DB_URL=postgresql://kora@127.0.0.1:5432/kora_test pytest    # the same
 GitHub Actions runs the tests on Python 3.11 to 3.13 and starts both containers as described above for every push and pull request.
 
 ## Status and roadmap
+
+Version 1.11.0: a live view, and the platform of every model. The page Live draws the work as a flow between people, orchestrator, queue, worker pool, gateways, approval gate and systems; every dot is a change in the status the monitor shows (nothing is simulated), so it needs `monitor: true` and shows no names and no text. Every skill now names the platform its model runs on (Claude API, Amazon Bedrock, Google Vertex AI, Microsoft Foundry, OpenAI API, Azure OpenAI or an OpenAI-compatible endpoint; never an address or a key name), in the skill library, in `GET /v1/library/skills` (`platform`, `model_id`, `quality`) and for the models in the connections view. In dev mode the person switch shows each demo user's roles (`GET /api/dev-users` returns `user` and `roles` instead of names). The demo company defines one more model alias, `gpt-mini`, to show a second vendor; no bundled skill uses it.
 
 Version 1.10.0: one dashboard with rights. The monitor and the connections page became one dashboard with pages for the own work, approvals, the skill library, monitoring, schedule, connections and the audit log. Three new rights in `roles.yaml` decide who sees what: `approver` can name the skills whose drafts a role decides, `monitor` shows the load of everyone without names and text, `skill_library` (view, manage, edit) opens the skill library. In the library people propose skills and changes, a second person releases them, every version is kept, a skill can be paused, and a new skill is usable by nobody until a role names it. The dashboard loads nothing from elsewhere and runs under a content security policy without inline script or style. **Changed:** an approver no longer sees everyone's load; that needs `monitor: true` or `admin: true`. The demo on the website is this dashboard with a recorded run.
 

@@ -94,12 +94,12 @@
 <section id="demo"><div class="wrap wide">
   <div class="eyebrow">See it run</div>
   <h2>A day at Totally Rad Trading Co.</h2>
-  <p class="lead"><b>This is the dashboard that ships with KORA, replaying a recorded run: questions come in, the pool works them in parallel, each job with its own model and rights, and drafts wait for a decision.</b> A fictional 1996 retailer with lava lamps, slap bracelets, floppy disks and see-through pagers in stock. Switch the person at the top right and the dashboard changes with the rights: <b>robin</b> runs KORA and approves, <b>pat</b> approves quotes and nothing else, <b>lee</b> sees the monitoring without names, <b>kim</b> writes skills that a second person releases, <b>alex</b> sees the own work. As in privacy mode, the monitoring shows jobs, models, status and tokens, not what was asked or found.</p>
-  <p class="demo-link"><a class="btn primary" href="demo.html">▶ Open the live demo</a></p>
+  <p class="lead"><b>This is the dashboard that ships with KORA, replaying a recorded run: questions come in, the pool works them in parallel, each job with its own model and rights, and drafts wait for a decision.</b> The page <b>Live</b> draws that run as a flow: every dot is a request, a job, a call to a system or a draft on its way to the approval gate. A fictional 1996 retailer with lava lamps, slap bracelets, floppy disks and see-through pagers in stock. Switch the person at the top right and the dashboard changes with the rights: <b>robin</b> runs KORA and approves, <b>pat</b> approves quotes and nothing else, <b>lee</b> sees the monitoring without names, <b>kim</b> writes skills that a second person releases, <b>alex</b> sees the own work. As in privacy mode, the monitoring shows jobs, models, status and tokens, not what was asked or found.</p>
+  <p class="demo-link"><a class="btn primary" href="demo.html#/live">▶ Open the live demo</a></p>
   <div class="demo-frame" style="margin-top:32px;border-radius:20px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 80px rgba(139,92,246,.15)">
-    <iframe src="demo.html?theme=dark#/monitor" title="KORA live demo: the dashboard with a recorded run" loading="lazy" style="display:block;width:100%;height:820px;border:0;background:#0b101b"></iframe>
+    <iframe src="demo.html?theme=dark#/live" title="KORA live demo: the dashboard with a recorded run" loading="lazy" style="display:block;width:100%;height:820px;border:0;background:#0b101b"></iframe>
   </div>
-  <p class="muted" style="margin-top:12px;font-size:14px">The real dashboard with recorded data of a fictional company; nothing can be changed here. <a href="demo.html">Open full screen</a>.</p>
+  <p class="muted" style="margin-top:12px;font-size:14px">The real dashboard with recorded data of a fictional company; nothing can be changed here. <a href="demo.html#/live">Open full screen</a>.</p>
 </div></section>
 
 <section id="how"><div class="wrap">
@@ -275,7 +275,7 @@ You are the customer mail worker. …</pre>
     <tr><td data-th="Building block">Approval</td><td data-th="Small business today">web page and phone</td><td data-th="Enterprise on SAP BTP">Build Process Automation, Teams</td><td data-th="Other clouds">Teams, Slack, email</td></tr>
     <tr><td data-th="Building block">Front end</td><td data-th="Small business today">any MCP client, REST, A2A agents</td><td data-th="Enterprise on SAP BTP">Joule, internal chat, Teams, A2A agents</td><td data-th="Other clouds">any MCP client, A2A agents</td></tr>
   </table>
-  <p class="note">Status: the small-business setup is in daily production. The open-source release 1.10.0 keeps no questions, answers or results in its database, signs in to systems as the person where they support it, plans chains of steps that build on each other, chooses the model per skill from any vendor (Claude on four platforms, or any model behind the OpenAI interface: OpenAI, Azure OpenAI, Mistral, local models), lets the orchestrator plan only on a model rated strong, and runs with several instances on PostgreSQL or SAP HANA Cloud. SAP HANA Cloud and the model platforms other than the Anthropic API are tested with simulated endpoints so far. Use the <a href="feasibility-check.html">feasibility check</a> to see what your platform already offers.</p>
+  <p class="note">Status: the small-business setup is in daily production. The open-source release 1.11.0 keeps no questions, answers or results in its database, signs in to systems as the person where they support it, plans chains of steps that build on each other, chooses the model per skill from any vendor (Claude on four platforms, or any model behind the OpenAI interface: OpenAI, Azure OpenAI, Mistral, local models), lets the orchestrator plan only on a model rated strong, and runs with several instances on PostgreSQL or SAP HANA Cloud. SAP HANA Cloud and the model platforms other than the Anthropic API are tested with simulated endpoints so far. Use the <a href="feasibility-check.html">feasibility check</a> to see what your platform already offers.</p>
 </div></section>
 
 <section id="field"><div class="wrap">
@@ -288,7 +288,7 @@ You are the customer mail worker. …</pre>
 <section id="start"><div class="wrap">
   <div class="eyebrow">Get involved</div>
   <h2>Open source, early, and looking for practitioners.</h2>
-  <p class="lead">Concept, code and demo company are on GitHub under the Apache 2.0 licence. The current version is 1.10.0 of 22 December 2026. Start the demo in five minutes; no API key needed with the offline engine. If you run agents in a real organisation, your experience is the most valuable contribution.</p>
+  <p class="lead">Concept, code and demo company are on GitHub under the Apache 2.0 licence. The current version is 1.11.0 of 22 December 2026. Start the demo in five minutes; no API key needed with the offline engine. If you run agents in a real organisation, your experience is the most valuable contribution.</p>
   <pre class="code" style="margin-top:20px">git clone https://github.com/Christian-Grube/kora-framework
 cd kora-framework
 cp .env.example .env &amp;&amp; cp .env.gateway.example .env.gateway

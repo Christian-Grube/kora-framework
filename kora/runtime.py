@@ -885,6 +885,7 @@ class Kora:
 
         models = q("SELECT model, count(*) jobs, coalesce(sum(tokens_in+tokens_out),0) tokens FROM jobs WHERE created>? "
                    "GROUP BY model ORDER BY model", (day,))
+        models = [{**m, **engine_mod.where(self.cfg, m["model"])} for m in models]
         # --- skill library: what each skill does, may do, who may use it and how much it ran
         levels = {full: spec["level"] for full, spec in catalog.items()}
         usage = {u["skill"]: u for u in q(

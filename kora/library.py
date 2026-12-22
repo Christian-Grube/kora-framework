@@ -16,7 +16,7 @@ Every step is in the audit log with the person, the skill and the version; the t
 from __future__ import annotations
 import logging, re, time
 
-from . import gateway, lint, schema, skills as skills_mod
+from . import engine as engine_mod, gateway, lint, schema, skills as skills_mod
 from .access import AccessDenied, Identity
 
 log = logging.getLogger("kora.library")
@@ -262,7 +262,7 @@ class Library:
                 continue
             st = state.get(s.name) or {}
             row = {"name": s.name, "description": s.description, "model": s.model, "permission": s.permission,
-                   "paused": bool(st.get("paused")), "mine": s.name in own}
+                   "paused": bool(st.get("paused")), "mine": s.name in own, **engine_mod.where(self.cfg, s.model)}
             if full:
                 roles = sorted(r for r, spec in self.cfg.roles.items() if s.name in ((spec or {}).get("skills") or []))
                 a = active.get(s.name) if s.name not in self.broken else None

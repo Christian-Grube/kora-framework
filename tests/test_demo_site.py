@@ -35,6 +35,7 @@ def test_the_recording_holds_only_the_example_company():
     data = json.loads(text[text.index("{"):text.rindex(";")])
     assert data["people"] == demo_site.PEOPLE and set(data["frames"]) == set(data["still"]) == set(data["people"])
     assert all(len(f) == len(data["times"]) for f in data["frames"].values())
+    assert all(len(f) == len(data["times"]) for lists in data["moving"].values() for f in lists.values())
     known = {"alex", "sam", "robin", "jo", "kim", "lee", "pat", "kora-scheduler", "", None}
     people = set()
 

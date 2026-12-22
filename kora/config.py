@@ -13,6 +13,7 @@ class Config:
     home: Path
     company: str = "My company"
     engine: str = "anthropic"                      # default for models: anthropic | bedrock | vertex | foundry | openai | offline
+    engine_file: str = ""                          # what kora.yaml says; KORA_ENGINE can run all of it offline
     models: dict = field(default_factory=lambda: dict(DEFAULT_MODELS))
     orchestrator_model: str = "sonnet"
     max_workers: int = 3
@@ -85,6 +86,7 @@ def load(home: str | os.PathLike | None = None) -> Config:
         home=home,
         company=raw.get("company", "My company"),
         engine=os.environ.get("KORA_ENGINE") or raw.get("engine", "anthropic"),
+        engine_file=raw.get("engine", "anthropic"),
         models={**DEFAULT_MODELS, **(raw.get("models") or {})},
         orchestrator_model=raw.get("orchestrator_model", "sonnet"),
         max_workers=_number("KORA_MAX_WORKERS / pool.max_workers", os.environ.get("KORA_MAX_WORKERS") or pool.get("max_workers"), 3),

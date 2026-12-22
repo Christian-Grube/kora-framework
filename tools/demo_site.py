@@ -107,7 +107,7 @@ PRICE_LIST = """---
 name: price-list
 description: List prices of products, for staff who answer customers on the phone.
 not_for: quotes with a discount (quote-writer) and margins (margin-check).
-model: haiku
+model: gpt-mini
 permission: read
 gateways:
   warehouse: [stock.list]
@@ -138,7 +138,6 @@ def seed(c: Client) -> None:
     decide("robin", "reject", "Please add the school discount first.")
     ask("alex", "check the customer mail")
     ask("robin", "Which products need a reorder?")
-    ask("sam", "make a quote for Bayside High")
     print("  propose", c.call("POST", "/v1/library/proposals", "kim",
                               {"name": "price-list", "content": PRICE_LIST, "note": "The service desk is asked for prices every day."})[0])
     mine = [p for p in c.get("lee", "/v1/library/proposals") or [] if p["name"] == "price-list"]
@@ -152,16 +151,23 @@ def seed(c: Client) -> None:
                               {"name": "stock-keeper", "content": wider, "note": "Let the stock keeper draft the reorder itself."})[0])
 
 
-WAVES = [   # second, person, question: questions that only read, so the number of drafts stays the same while it plays
+QUOTE = "make a quote for Bayside High"
+WAVES = [   # second, person, question. The run ends as it began (two drafts wait), so it can repeat without a jump.
     (1, "robin", "Show me the stock and the sales figures for August 1996 and the margins of the top products"),
-    (7, "alex", "How many lava lamps are left?"), (9, "jo", "sales figures for August 1996"),
-    (11, "sam", "What is the margin on slap bracelets?"), (12, "alex", "stock of floppy disks"),
-    (20, "robin", "sales figures for August 1996"), (20, "sam", "How many see-through pagers are left?"),
-    (21, "jo", "sales figures for July 1996"), (21, "alex", "How many neon windbreakers are left?"),
-    (22, "robin", "margins of the top products"), (22, "sam", "stock of lava lamps"), (23, "alex", "what is low in stock?"),
-    (38, "robin", "Show me the stock and the sales figures for August 1996"), (41, "sam", "What is the margin on lava lamps?"),
-    (47, "alex", "sales figures"), (50, "jo", "sales figures for August 1996"), (52, "alex", "stock of slap bracelets"),
+    (6, "alex", "How many lava lamps are left?"), (7, "jo", "sales figures for August 1996"),
+    (10, "sam", QUOTE),                                           # a draft arrives at the approval gate
+    (14, "robin", ("run", 1)),                                    # the scheduler entry for customer mail, run now
+    (18, "sam", "What is the margin on slap bracelets?"), (19, "alex", "stock of floppy disks"),
+    (24, "robin", "sales figures for August 1996"), (24, "sam", "How many see-through pagers are left?"),
+    (25, "jo", "sales figures for July 1996"), (25, "alex", "How many neon windbreakers are left?"),
+    (26, "robin", "margins of the top products"), (26, "sam", "stock of lava lamps"), (27, "alex", "what is low in stock?"),
+    (34, "alex", "sales figures"),                                # refused: staff may not use the sales report
+    (37, "pat", ("approve", "Fine, send it.")),                   # a person decides; the gateway carries the quote out
+    (41, "robin", "Show me the stock and the sales figures for August 1996"), (43, "sam", "What is the margin on lava lamps?"),
+    (47, "robin", ("run", 2)),                                    # the scheduler entry for the reorder check
+    (51, "jo", "sales figures for August 1996"), (52, "alex", "stock of slap bracelets"), (55, "robin", "margins of the top products"),
 ]
+MOVING = ["/v1/approvals?status=pending&limit=200", "/v1/approvals?status=all&limit=200"]     # lists that change while it plays
 
 
 STEP = 2    # seconds between two recorded states; the dashboard asks every two seconds
@@ -175,9 +181,20 @@ def record(url: str, seconds: int) -> None:
     seed(c)
     time.sleep(2)
     states, index, frames, times = [], {}, {u: [] for u in PEOPLE}, []
+    extra, extra_index, moving = [], {}, {u: {p: [] for p in MOVING} for u in PEOPLE}
+
+    def act(user, what):
+        if isinstance(what, str):
+            return c.ask(user, what)
+        if what[0] == "run":
+            return print("  run", c.call("POST", f"/v1/admin/schedule/{what[1]}/run", user)[0])
+        waiting = [a for a in c.get(user, MOVING[0]) or [] if a["action"] == "shop.quote.draft"]
+        if waiting:
+            print("  " + what[0], c.call("POST", f"/v1/approvals/{waiting[0]['id']}/{what[0]}", user, {"note": what[1]})[0])
+
     t0 = time.time()
-    for at, user, q in WAVES:
-        threading.Timer(at, c.ask, (user, q)).start()
+    for at, user, what in WAVES:
+        threading.Timer(at, act, (user, what)).start()
     print("recording", seconds, "seconds")
     for n in range(0, seconds, STEP):
         time.sleep(max(0, t0 + n - time.time()))
@@ -188,6 +205,12 @@ def record(url: str, seconds: int) -> None:
                 index[text] = len(states)
                 states.append(json.loads(text))
             frames[u].append(index[text])
+            for path in MOVING:
+                text = json.dumps(c.get(u, path), sort_keys=True, separators=(",", ":"))
+                if text not in extra_index:
+                    extra_index[text] = len(extra)
+                    extra.append(json.loads(text))
+                moving[u][path].append(extra_index[text])
     time.sleep(3)
     still, taken = {}, time.time()
     for u in PEOPLE:
@@ -202,7 +225,8 @@ def record(url: str, seconds: int) -> None:
             one = c.get(u, "/v1/library/skills/" + urllib.parse.quote(s["name"]))
             if one is not None:
                 mine["/v1/library/skills/" + s["name"]] = one
-    data = {"people": PEOPLE, "step": STEP, "times": times, "frames": frames, "states": states, "still": still, "taken": taken}
+    data = {"people": PEOPLE, "step": STEP, "times": times, "frames": frames, "states": states, "still": still, "taken": taken,
+            "moving": moving, "extra": extra}
     text = json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "demo-data.js").write_text("/* Recorded with tools/demo_site.py from the bundled example company. Do not edit by hand. */\n"

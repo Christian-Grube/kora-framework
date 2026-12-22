@@ -699,7 +699,10 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
 
     @app.get("/api/dev-users", include_in_schema=False)
     def dev_users():
-        return list(kora.cfg.dev_users) if kora.access.mode == "dev" else []
+        if kora.access.mode != "dev":
+            return []
+        return [{"user": name, "roles": kora.access.identity(name, list((spec or {}).get("groups", [])), spec or {}).roles}
+                for name, spec in kora.cfg.dev_users.items()]
 
     # ------------------------------------------------------------------ A2A: KORA for other agents
     from . import a2a

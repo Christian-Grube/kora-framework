@@ -7,6 +7,7 @@ models:                      # aliases used in SKILL.md -> model ids; any vendor
   haiku: claude-haiku-5-5
   sonnet: claude-sonnet-5-5
   opus: claude-opus-5-5
+  gpt-mini: { engine: openai, id: gpt-4.1-mini, quality: light }   # another vendor, per skill; needs OPENAI_API_KEY once a skill uses it
 
 pool:
   max_workers: 4             # ceiling set by a human

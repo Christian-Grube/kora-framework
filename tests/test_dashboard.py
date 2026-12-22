@@ -66,3 +66,44 @@ def test_status_marks_drafts_the_person_may_not_read(app):
     assert lee and all(a["hidden"] and a["summary"] == "(shown to approvers)" and a["user"] == "" for a in lee)
     robin = c.get("/api/status", headers=H("robin")).json()["approvals"]
     assert robin and not any(a.get("hidden") for a in robin)
+
+
+# ---- 1.11: the live view, the platform of every model, the roles of the demo users
+def test_the_live_view_needs_the_monitor_right_like_the_monitor():
+    js = (UI / "kora.js").read_text()
+    assert "{id: 'live', label: 'Live', icon: 'live', show: can.monitor}" in js
+    assert "V.live = {" in js and "tick(s)" in js.split("V.live = {")[1].split("V.approvals = {")[0]     # fed by the status, like the monitor
+
+
+def test_the_demo_users_come_with_their_roles(app):
+    c, _ = app
+    people = {p["user"]: p["roles"] for p in c.get("/api/dev-users").json()}
+    assert people["pat"] == ["sales", "sales-lead"] and people["alex"] == ["staff"] and "kora-admin" in people["robin"]
+
+
+def test_every_skill_says_on_which_platform_its_model_runs(app):
+    c, _ = app
+    rows = {s["name"]: s for s in c.get("/v1/library/skills", headers=H("kim")).json()}
+    keeper = rows["stock-keeper"]
+    assert (keeper["model"], keeper["platform"], keeper["model_id"], keeper["quality"]) == ("haiku", "Claude API", "claude-haiku-5-5", "light")
+    own = c.get("/v1/library/skills", headers=H("alex")).json()            # without a library right: the own skills, with the platform
+    assert own and all(s["platform"] == "Claude API" for s in own)
+    models = c.get("/v1/admin/connections", headers=H("robin")).json()["models"]
+    assert all("platform" in m and "model_id" in m for m in models)
+
+
+def test_the_platform_is_named_without_address_and_without_key_name():
+    from kora import engine
+    from kora.config import Config
+    cfg = Config(home=Path("."), engine="offline", engine_file="anthropic", models={
+        "fast": "claude-haiku-5-5",
+        "house": {"engine": "openai", "id": "house-model", "base_url": "https://llm.intranet.example/v1", "api_key_env": "HOUSE_KEY", "quality": "standard"},
+        "azure": {"engine": "openai", "id": "deployment-1", "base_url": "https://acme.openai.azure.com", "api_version": "2024-10-21", "quality": "strong"},
+        "gpt": {"engine": "openai", "id": "gpt-4.1", "quality": "strong"},
+        "cloud": {"engine": "bedrock", "id": "claude-sonnet-5-5"}})
+    assert engine.where(cfg, "fast") == {"platform": "Claude API", "model_id": "claude-haiku-5-5", "quality": "light"}   # what kora.yaml says, also offline
+    assert engine.where(cfg, "house") == {"platform": "OpenAI-compatible endpoint", "model_id": "house-model", "quality": "standard"}
+    assert engine.where(cfg, "azure")["platform"] == "Azure OpenAI" and engine.where(cfg, "gpt")["platform"] == "OpenAI API"
+    assert engine.where(cfg, "cloud") == {"platform": "Amazon Bedrock", "model_id": "claude-sonnet-5-5", "quality": "strong"}
+    assert "intranet" not in str(engine.where(cfg, "house")) and "HOUSE_KEY" not in str(engine.where(cfg, "house"))
+    assert engine.where(cfg, None)["platform"] is None

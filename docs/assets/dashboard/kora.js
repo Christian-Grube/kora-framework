@@ -49,6 +49,7 @@ const I = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   pause: '<path d="M8.5 5.5v13M15.5 5.5v13"/>',
   play: '<path d="M8 5.5v13l10.5-6.5z"/>',
+  live: '<circle cx="12" cy="12" r="8.5"/><path d="M10 8.4v7.2l6-3.6z"/>',
 };
 const icon = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
 const num = n => Number(n || 0).toLocaleString('en');
@@ -120,6 +121,7 @@ const NAV = [
   {id: 'skills', label: 'Skills', icon: 'book', show: () => true, count: () => S.proposals || 0, hot: true},
   {group: 'Operations', show: () => can.monitor() || can.admin()},
   {id: 'monitor', label: 'Monitor', icon: 'pulse', show: can.monitor},
+  {id: 'live', label: 'Live', icon: 'live', show: can.monitor},
   {id: 'schedule', label: 'Schedule', icon: 'clock', show: can.admin},
   {id: 'connections', label: 'Connections', icon: 'link', show: can.admin},
   {id: 'audit', label: 'Audit log', icon: 'list', show: can.admin},
@@ -240,6 +242,240 @@ V.monitor = {
   },
 };
 
+// ---- live: the status as a flow. Nothing is simulated: every dot is a change between two polls of the status the
+// monitor shows, so the same rule holds (skills and numbers, no names, no text). The view needs the monitor right.
+const FLOW = {
+  w: 1160, h: 520,
+  at: {people: [68, 250], orch: [258, 250], sched: [450, 66], queue: [450, 250], pool: [667, 250], gw: [897, 250], gate: [1072, 96], sys: [1072, 412], skills: [258, 450], kb: [548, 458]},
+  wide: {people: 134, orch: 160, sched: 196, queue: 124, pool: 210, gw: 168, gate: 150, sys: 150, skills: 226, kb: 150},
+  edges: {in: ['people', 'orch'], plan: ['orch', 'queue'], timer: ['sched', 'queue'], start: ['queue', 'pool'], call: ['pool', 'gw'], reach: ['gw', 'sys'],
+    draft: ['gw', 'gate'], apply: ['gate', 'sys'], catalog: ['skills', 'orch'], skill: ['skills', 'pool'], know: ['kb', 'pool'], result: ['pool', 'orch']},
+  soft: ['catalog', 'skill', 'know', 'result'],                 // context and the way back are dashed
+};
+const OPEN = ['planning', 'running', 'gathering'];
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const clock = t => new Date(t).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'});
+V.live = {
+  enter() {
+    const node = (id, title, sub, href, pre, more) => `<${href ? `a href="${href}"` : 'div'} class="fnode" id="f-${id}">${pre || ''}<b>${title}</b>${more || ''}<small id="f-${id}-s">${sub}</small></${href ? 'a' : 'div'}>`;
+    const adm = can.admin();
+    $('#view').innerHTML = head('Live', 'The work as it moves through KORA. Every dot is a change in the status the monitor shows: a request, a job, a call, a draft. Skills and numbers, without names and without text.') +
+      `<div class="tiles" id="live-kpis"></div>
+      <section class="card"><header><h2>Flow</h2><div class="sp"></div><small id="live-n"></small></header>
+        <div class="stage" id="stage"><div class="canvas" id="canvas">
+          <svg id="flow" viewBox="0 0 ${FLOW.w} ${FLOW.h}" aria-hidden="true"></svg>
+          ${node('people', 'People', 'chat · MCP · REST')}
+          ${node('orch', 'Orchestrator', 'ready', '', '<i class="ring"></i>')}
+          ${node('sched', 'Scheduler', 'timed jobs, pre-check first', adm ? '#/schedule' : '')}
+          ${node('queue', 'Job queue', 'empty', '#/monitor')}
+          ${node('pool', 'Worker pool', '', '#/monitor', '', '<span class="fslots" id="f-slots"></span>')}
+          ${node('gw', 'Gateways', 'check every command', adm ? '#/connections' : '')}
+          ${node('gate', 'Approval gate', 'wait for a person', '#/approvals', '', '<span class="big" id="f-gate-n">0</span>')}
+          ${node('sys', 'Systems', 'only through gateways', adm ? '#/connections' : '')}
+          ${node('skills', 'Skills', 'own model, own rights', '#/skills')}
+          ${node('kb', 'Knowledge', 'shared, versioned')}
+        </div></div>
+        <div class="legend"><span><i class="pip"></i>request, job, call</span><span><i class="pip ok"></i>skill loaded, result</span><span><i class="pip violet"></i>knowledge, answer</span>
+          <span><i class="pip warn"></i>draft that waits for a person</span><span><i class="pip bad"></i>refused or failed</span></div>
+      </section>
+      <div class="grid g2 section">
+        <section class="card"><header><h2>What just happened</h2><div class="sp"></div><small>newest first</small></header><div class="body flush list" id="live-log"></div></section>
+        <section class="card"><header><h2>How to read it</h2></header><div class="body"><ol class="steps">
+          <li><b>A person asks.</b> The orchestrator plans the request and splits it into jobs, one per skill the person's roles include.</li>
+          <li><b>Workers run the jobs in parallel.</b> Each worker loads one skill with its own model and its own rights, plus the shared knowledge.</li>
+          <li><b>Gateways check every command.</b> Reading goes through. What changes something becomes a draft.</li>
+          <li><b>Drafts wait at the approval gate.</b> A person decides; only then the gateway carries the command out.</li>
+          <li><b>The scheduler adds timed jobs.</b> A pre-check runs first: nothing to do means no job and no tokens.</li></ol></div></section>
+      </div>`;
+    const svg = $('#flow');
+    svg.innerHTML = Object.entries(FLOW.edges).map(([k, [a, b]]) => {
+      let [x1, y1] = FLOW.at[a], [x2, y2] = FLOW.at[b];
+      if (y1 === y2) { x1 += FLOW.wide[a] / 2; x2 -= FLOW.wide[b] / 2; }       // side by side: from border to border, so the dot is seen all the way
+      const d = k === 'result' ? `M${x1} ${y1} C${x1} 100, ${x2} 100, ${x2} ${y2}` : `M${x1} ${y1} L${x2} ${y2}`;
+      return `<path id="fe-${k}" d="${d}" class="${FLOW.soft.includes(k) ? 'soft' : ''}"/>`;
+    }).join('');
+    for (const [id, [x, y]] of Object.entries(FLOW.at)) { const el = $('#f-' + id); el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.width = FLOW.wide[id] + 'px'; }
+    const fit = () => {
+      const st = $('#stage'), c = $('#canvas');
+      if (!st || !c) return;
+      const k = Math.min(1.3, Math.max(.62, st.clientWidth / FLOW.w));
+      c.style.transform = `scale(${k})`;
+      c.style.marginLeft = Math.max(0, (st.clientWidth - FLOW.w * k) / 2) + 'px';
+      st.style.height = Math.round(FLOW.h * k) + 'px';
+    };
+    if (this.ro) this.ro.disconnect();
+    if (window.ResizeObserver) { this.ro = new ResizeObserver(fit); this.ro.observe($('#stage')); }
+    fit();
+    this.L = {ready: false, top: 0, turnTop: 0, jobs: new Map(), slots: new Map(), turns: new Map(), drafts: new Set(), chain: new Map(), busy: new Map(),
+      log: [], asked: Promise.resolve(), flagged: 0, on: {}, still: matchMedia('(prefers-reduced-motion: reduce)').matches};
+  },
+  // one dot along one edge; resolves when it arrived
+  pulse(edge, tone, ms = 620, back = false) {
+    const L = this.L, p = $('#fe-' + edge);
+    if (!p || L.still) return Promise.resolve();
+    $('#flow').insertAdjacentHTML('beforeend', `<circle r="5" class="${tone || ''}"/>`);
+    const c = $('#flow').lastElementChild, len = p.getTotalLength(), t0 = performance.now();
+    p.classList.add('hot');
+    return new Promise(res => {
+      const end = () => { c.remove(); if (!$('#flow circle')) p.classList.remove('hot'); else setTimeout(() => p.classList.remove('hot'), 400); res(); };
+      const late = setTimeout(end, ms + 600);                      // a tab in the background draws no frames
+      const step = t => {
+        if (!c.isConnected) return res();
+        const k = Math.min(1, (t - t0) / ms), at = p.getPointAtLength(len * (back ? 1 - k : k));
+        c.setAttribute('cx', at.x); c.setAttribute('cy', at.y);
+        if (k < 1) requestAnimationFrame(step); else { clearTimeout(late); end(); }
+      };
+      step(t0);
+    });
+  },
+  flash(id, tone, ms = 1400) {
+    const el = $('#f-' + id), L = this.L;
+    if (!el) return;
+    clearTimeout(L.on[id]);
+    el.className = 'fnode on ' + (tone || '') + (el.classList.contains('busy') ? ' busy' : '') + (el.classList.contains('has') ? ' has' : '');
+    L.on[id] = setTimeout(() => el.classList.remove('on', 'ok', 'warn', 'bad', 'violet'), ms);
+  },
+  say(html, tone) {
+    const L = this.L;
+    L.log.unshift({t: Date.now(), tone: tone || '', html});
+    L.log.length = Math.min(L.log.length, 9);
+    if ($('#live-log')) $('#live-log').innerHTML = L.log.map(e => `<div><span class="r faint mono">${clock(e.t)}</span><i class="pip ${e.tone}"></i>${e.html}</div>`).join('');
+  },
+  // what happens to one job happens in order, also when two polls bring several steps at once
+  then(id, fn) {
+    const L = this.L, p = (L.chain.get(id) || Promise.resolve()).then(() => L === this.L && fn()).catch(() => {});
+    L.chain.set(id, p); L.busy.set(id, (L.busy.get(id) || 0) + 1);
+    p.then(() => { const n = L.busy.get(id) - 1; if (n) L.busy.set(id, n); else { L.busy.delete(id); L.chain.delete(id); } });
+    return p;
+  },
+  slots() {
+    const s = S.status;
+    if (!s || !$('#f-slots')) return;
+    const max = s.pool.max_workers, show = Math.min(max, 6), jobs = [...this.L.slots.values()];
+    let h = '';
+    for (let i = 0; i < show; i++) {
+      const j = jobs[i];
+      h += j ? `<span class="fslot on ${j.profile === 'draft' || j.profile === 'act' ? 'warn' : ''}"><b>#${j.id} ${esc(j.skill)}</b><small>${esc(j.model)}</small></span>` : '<span class="fslot">idle</span>';
+    }
+    $('#f-slots').innerHTML = h;
+    const busy = Math.max(jobs.length, Math.min(max, s.load ? s.load.running : 0));
+    $('#f-pool-s').textContent = `${busy} of ${max} busy` + (busy > 1 ? ` · ${busy} in parallel` : '') + (max > show ? ` · ${show} shown` : '');
+    $('#f-pool').classList.toggle('busy', busy > 0);
+  },
+  queued(j) {
+    if (j.source === 'schedule') {
+      this.flash('sched', 'ok');
+      this.say(`<b>#${j.id} ${esc(j.skill)}</b> queued by the schedule`, 'ok');
+      return this.then(j.id, () => this.pulse('timer', 'ok'));
+    }
+    const asked = this.L.asked;
+    return this.then(j.id, () => asked.then(() => this.pulse('plan', '', 480)));
+  },
+  started(j, fresh, quiet) {
+    const timed = j.source === 'schedule';
+    if (!quiet) this.say(`<b>#${j.id} ${esc(j.skill)}</b> started on ${esc(j.model)}, right: ${esc(j.profile)}` + (fresh && timed ? ' · by the schedule' : ''), timed ? 'ok' : '');
+    const load = () => { this.L.slots.set(j.id, j); this.slots(); this.pulse('skill', 'ok', 640); this.pulse('know', 'violet', 760); };
+    if (!fresh) return this.then(j.id, () => this.pulse('start', '', 480).then(load));
+    load();                                                      // first seen while it runs: the slot is taken, the way there follows
+    if (timed) this.flash('sched', 'ok');
+    (timed ? this.pulse('timer', 'ok', 420) : this.pulse('plan', '', 420)).then(() => this.pulse('start', '', 420));
+  },
+  finished(j, fresh) {
+    if (j.status === 'rejected') {                               // refused before any worker saw it
+      this.flash('orch', 'bad');
+      this.say(`<b>#${j.id} ${esc(j.skill)}</b> refused: the person's roles do not include this skill`, 'bad');
+      return this.then(j.id, () => this.pulse('in', 'bad', 520, true));
+    }
+    if (j.status === 'empty') {
+      this.flash('sched', '');
+      this.say(`<b>#${j.id} ${esc(j.skill)}</b> skipped: the pre-check found nothing to do, no tokens used`, 'muted');
+      return;
+    }
+    if (fresh) this.started(j, true, true);
+    const bad = j.status !== 'done';
+    this.say(`<b>#${j.id} ${esc(j.skill)}</b> ${bad ? esc(j.status) : 'done'} · ${num(j.tokens)} tokens`, bad ? 'bad' : 'ok');
+    return this.then(j.id, async () => {
+      if (fresh) await wait(1000);
+      this.L.slots.delete(j.id); this.slots();
+      await this.pulse('result', bad ? 'bad' : 'ok', 820);
+    });
+  },
+  async decided(id) {
+    const all = S.me.approver ? await get('/v1/approvals?status=all&limit=200') : null, a = (all || []).find(x => x.id === id);
+    if (a && a.status === 'applied') {
+      this.say(`Draft <b>#${id} ${esc(a.action)}</b> was approved and carried out`, 'ok');
+      this.flash('gate', 'ok'); await this.pulse('apply', 'ok', 760); this.flash('sys', 'ok');
+    } else {
+      this.say(a ? `Draft <b>#${id} ${esc(a.action)}</b>: ${esc(a.status)}` : `Draft <b>#${id}</b> was decided by a person`, a ? 'muted' : 'ok');
+      this.flash('gate', a ? '' : 'ok');
+    }
+  },
+  tick(s) {
+    if (!$('#stage') || !this.L) return;
+    const L = this.L, max = s.pool.max_workers;
+    const run = new Map(s.running.map(j => [j.id, j])), turnTop = Math.max(0, ...s.turns.map(t => t.id));
+    const top = Math.max(0, ...s.queue.map(j => j.id), ...run.keys(), ...s.recent.map(j => j.id));
+    const steps = [];
+    if (L.ready && top >= L.top && turnTop >= L.turnTop) {
+      for (const t of [...s.turns].reverse()) {
+        const was = L.turns.get(t.id), open = OPEN.includes(t.status);
+        if (was === undefined && t.id > L.turnTop) steps.push(['asked', t]);
+        if ((was === undefined ? t.id > L.turnTop : was) && !open) steps.push(['answered', t]);
+        L.turns.set(t.id, open);
+      }
+      for (const j of s.queue) if (!L.jobs.has(j.id)) { L.jobs.set(j.id, 'q'); steps.push(['queued', j]); }
+      for (const j of s.running) { const was = L.jobs.get(j.id); if (was !== 'r') { L.jobs.set(j.id, 'r'); steps.push(['started', j, !was]); } }
+      for (const j of [...s.recent].reverse()) {
+        const was = L.jobs.get(j.id), to = j.status === 'blocked' ? 'q' : 'd';     // blocked: waits for an earlier job of its chain
+        if (was === to || (!was && j.id <= L.top)) { L.jobs.set(j.id, to); continue; }
+        L.jobs.set(j.id, to);
+        steps.push(to === 'q' ? ['queued', j] : ['finished', j, !was]);
+      }
+      for (const a of s.approvals) if (!L.drafts.has(a.id)) steps.push(['draft', a]);
+      for (const id of L.drafts) if (!s.approvals.some(a => a.id === id)) steps.push(['decided', id]);
+    }
+    if (!L.ready || steps.length > 16 || top < L.top || turnTop < L.turnTop) {     // the first status, a long pause, or the numbers start again
+      L.jobs = new Map([...s.queue.map(j => [j.id, 'q']), ...s.running.map(j => [j.id, 'r']), ...s.recent.map(j => [j.id, j.status === 'blocked' ? 'q' : 'd'])]);
+      L.turns = new Map(s.turns.map(t => [t.id, OPEN.includes(t.status)]));
+      L.slots = new Map(run); L.chain = new Map(); L.busy = new Map(); L.ready = true;
+    } else {
+      for (const [what, x, fresh] of steps) {
+        if (what === 'asked') { this.flash('people'); L.asked = this.pulse('in', '', 560); this.say('A request came in'); }
+        else if (what === 'answered') { this.say(`Request #${x.id} answered`, 'violet'); this.flash('people', 'violet'); this.pulse('in', 'violet', 700, true); }
+        else if (what === 'draft') {
+          this.say(`Draft <b>#${x.id} ${esc(x.gateway)}.${esc(x.command)}</b> waits for a person`, 'warn');
+          this.pulse('call', 'warn', 480).then(() => this.pulse('draft', 'warn', 640)).then(() => this.flash('gate', 'warn', 2200));
+        }
+        else if (what === 'decided') this.decided(x);
+        else this[what](x, fresh);
+      }
+      for (const id of [...L.slots.keys()]) if (!run.has(id) && !L.busy.get(id)) L.slots.delete(id);      // a job that left without being seen
+      for (const [id, j] of run) if (!L.slots.has(id) && !L.busy.get(id)) L.slots.set(id, j);
+      [...L.slots.keys()].slice(0, 4).forEach((id, i) => run.has(id) && wait(i * 260).then(() => this.pulse('call', '', 460)).then(() => this.pulse('reach', '', 460)));
+    }
+    const flagged = (s.guard || {}).flagged_today || 0;
+    if (L.seen && flagged > L.flagged) { this.flash('gw', 'warn'); this.say('The guard flagged text that looks manipulated', 'warn'); }
+    L.flagged = flagged; L.seen = true; L.top = top; L.turnTop = turnTop; L.drafts = new Set(s.approvals.map(a => a.id));
+
+    const open = s.turns.filter(t => OPEN.includes(t.status)).length, planning = (s.store || {}).planning || 0;
+    const busy = Math.max(s.load ? s.load.running : 0, s.running.length), waiting = Math.max(s.load ? s.load.waiting : 0, s.queue.length);
+    $('#live-kpis').innerHTML = [['Open requests', num(open), 'being planned or worked on'], ['Jobs running', `${num(busy)} of ${num(max)}`, 'workers in the pool'], ['Waiting in the queue', num(waiting), ''],
+      ['Jobs today', num(s.today.jobs), `${num(s.today.tokens)} tokens`], ['Drafts waiting', num(s.approvals.length), 'for a human decision', s.approvals.length ? 'warn' : '']]
+      .map(([l, v, e, c]) => `<div class="tile ${c || ''}"><small>${l}</small><b>${v}</b><em>${e}</em></div>`).join('');
+    $('#live-n').textContent = busy || waiting || open ? 'working' : 'idle, waiting for a request';
+    $('#f-people-s').textContent = open ? `${open} open request${open > 1 ? 's' : ''}` : 'chat · MCP · REST';
+    $('#f-orch-s').textContent = planning ? `planning ${planning} request${planning > 1 ? 's' : ''}` : open ? 'waits for the workers' : 'ready';
+    $('#f-orch').classList.toggle('busy', planning > 0);
+    $('#f-queue-s').textContent = waiting ? `${waiting} waiting` : 'empty';
+    $('#f-queue').classList.toggle('busy', waiting > 0);
+    $('#f-gate-n').textContent = num(s.approvals.length);
+    $('#f-gate').classList.toggle('has', s.approvals.length > 0);
+    $('#f-skills-s').textContent = `${(s.skills || []).length} skills · own model, own rights`;
+    this.slots();
+    if (!L.log.length && !$('#live-log').innerHTML) $('#live-log').innerHTML = empty('Nothing happened yet', 'Ask something on the overview page and watch it move.');
+  },
+};
+
 // ---- approvals
 V.approvals = {
   async enter() {
@@ -316,18 +552,18 @@ V.skills = {
     if ($('#sk-n')) { $('#sk-n').textContent = S.skills.filter(s => s.source !== 'proposal').length; $('#pr-n').textContent = S.props.length; }
     if ($('#sk-tools')) $('#sk-tools').hidden = S.tab.skills !== 'library';
     if (!lib) {
-      $('#sk').innerHTML = S.skills.length ? `<div class="grid gauto">${S.skills.map(s => `<div class="card skill-card"><div class="skill-name"><span class="skill-ic ${s.paused ? 'paused' : ''}">${esc(s.name[0])}</span><div><b>${esc(s.name)}</b><br>${level(s.permission)} ${s.paused ? '<span class="badge warn dot">paused</span>' : ''}</div></div><p>${esc(s.description)}</p><span class="chip">${esc(s.model)}</span></div>`).join('')}</div>`
+      $('#sk').innerHTML = S.skills.length ? `<div class="grid gauto">${S.skills.map(s => `<div class="card skill-card"><div class="skill-name"><span class="skill-ic ${s.paused ? 'paused' : ''}">${esc(s.name[0])}</span><div><b>${esc(s.name)}</b><br>${level(s.permission)} ${s.paused ? '<span class="badge warn dot">paused</span>' : ''}</div></div><p>${esc(s.description)}</p><span class="chip">${esc(s.model)}</span> <span class="muted">${esc(s.platform || '')}</span></div>`).join('')}</div>`
         : `<section class="card">${empty('Your roles include no skill', 'Skills are granted through roles in roles.yaml.')}</section>`;
       return;
     }
     if (S.tab.skills === 'proposals') return this.drawProposals();
     const q = ($('#sk-q').value || '').toLowerCase(), f = $('#sk-f').value;
-    const rows = S.skills.filter(s => s.source !== 'proposal').filter(s => !q || JSON.stringify([s.name, s.description, s.roles, (s.commands || []).map(c => c.command), s.model]).toLowerCase().includes(q))
+    const rows = S.skills.filter(s => s.source !== 'proposal').filter(s => !q || JSON.stringify([s.name, s.description, s.roles, (s.commands || []).map(c => c.command), s.model, s.platform]).toLowerCase().includes(q))
       .filter(s => !f || (f === 'paused' && s.paused) || (f === 'library' && s.source === 'library') || (f === 'unused' && !(s.roles || []).length) || (f === 'act' && s.permission === 'act'));
     const max = Math.max(1, ...S.skills.map(s => (s.usage || {}).jobs_30d || 0));
     $('#sk').innerHTML = `<section class="card"><div class="body flush scroll">` + (rows.length ? `<table><thead><tr><th>Skill</th><th>May</th><th>Model</th><th>Usable by</th><th>Source</th><th>Jobs, 30 days</th><th>Status</th></tr></thead><tbody>` +
       rows.map(s => { const u = s.usage || {}; return `<tr class="click" data-act="skill" data-name="${esc(s.name)}"><td><div class="skill-name"><span class="skill-ic ${s.paused ? 'paused' : ''}">${esc(s.name[0])}</span><div><b>${esc(s.name)}</b><small>${esc(s.description)}</small></div></div></td>` +
-        `<td>${level(s.permission)}<small class="nw">${(s.commands || []).length} command${(s.commands || []).length === 1 ? '' : 's'}</small></td><td>${esc(s.model)}</td>` +
+        `<td>${level(s.permission)}<small class="nw">${(s.commands || []).length} command${(s.commands || []).length === 1 ? '' : 's'}</small></td><td>${esc(s.model)}<small class="nw">${esc(s.platform || '')}</small></td>` +
         `<td>${(s.roles || []).length ? s.roles.map(r => `<span class="chip">${esc(r)}</span>`).join('') : '<span class="badge warn">no role yet</span>'}</td>` +
         `<td>${s.source === 'library' ? `<span class="badge violet">library v${s.version}</span>` : '<span class="badge">file</span>'}${s.broken ? '<small class="st-failed">library version not used</small>' : ''}</td>` +
         `<td>${bar(u.jobs_30d, max, u.failed_30d)}${num(u.jobs_30d)}<small>${u.failed_30d ? num(u.failed_30d) + ' failed · ' : ''}last ${ago(u.last)}</small></td>` +
@@ -370,7 +606,7 @@ V.skills = {
           <div class="tile ${u.refused_30d ? 'warn' : ''}"><small>Refused</small><b>${num(u.refused_30d)}</b><em>asked without the right</em></div>
           <div class="tile"><small>Last run</small><b>${ago(u.last)}</b></div></div>
         <div class="split"><div>
-          <h4>What it may do</h4><dl class="kv"><dt>Permission</dt><dd>${level(s.permission)} ${esc(MAY[s.permission] || '')}</dd><dt>Model</dt><dd><span class="chip">${esc(s.model)}</span></dd>
+          <h4>What it may do</h4><dl class="kv"><dt>Permission</dt><dd>${level(s.permission)} ${esc(MAY[s.permission] || '')}</dd><dt>Model</dt><dd><span class="chip">${esc(s.model)}</span> ${esc(s.platform || '')}<small>${esc(s.model_id || '')}${s.quality ? ' · quality ' + esc(s.quality) : ''}</small>${S.status && S.status.engine === 'offline' ? '<small>This installation runs offline: no model is called.</small>' : ''}</dd>
             <dt>Commands</dt><dd>${(s.commands || []).map(c => `<div><span class="mono">${esc(c.command)}</span> ${level(c.level)}</div>`).join('') || '<span class="muted">none</span>'}</dd>
             ${s.precheck ? `<dt>Pre-check</dt><dd><span class="mono">${esc(s.precheck)}</span> <span class="muted">runs first; no model call when it finds nothing</span></dd>` : ''}
             ${(s.knowledge || []).length ? `<dt>Knowledge</dt><dd>${s.knowledge.map(k => `<span class="chip">${esc(k)}</span>`).join('')}</dd>` : ''}
@@ -503,7 +739,7 @@ V.connections = {
       <div class="grid gauto">${gws.map(g => `<div class="card gw" data-act="gw" data-name="${esc(g.name)}"><h3><span class="health ${g.health === 'error' ? 'error' : g.health === 'config' ? 'config' : g.calls ? 'ok' : ''}"></span>${esc(g.name)}<span class="sp"></span></h3><p>${esc(g.description || g.kind)}</p>${spark(g)}<div class="nums"><span><b>${num(g.calls)}</b> calls</span><span><b>${num(g.errors)}</b> errors</span><span><b>${num(g.pending)}</b> waiting</span><span class="chip">${esc(g.kind)}</span></div></div>`).join('')}</div>
       <div class="grid g2 section"><section class="card"><header><h2>Who comes in</h2><div class="sp"></div><small>last 24 hours</small></header><div class="body flush list">${(d.inbound || []).map(i => `<div><span class="r">${num(i.requests)} request(s)</span><b>${esc(i.name)}</b><small>${i.people ? i.people + ' people · ' : ''}last ${ago(i.last)}</small></div>`).join('') || empty('No requests in the last 24 hours', '')}</div></section>
       <section class="card"><header><h2>Models and instances</h2></header><div class="body"><dl class="kv"><dt>Engine</dt><dd>${esc(d.engine)}</dd><dt>Database</dt><dd>${esc(d.instances.store)}</dd><dt>Instances</dt><dd>${(d.instances.live || []).map(x => `<span class="chip">${esc(x)}${x === d.instances.this ? ' (this)' : ''}</span>`).join('')}</dd><dt>Scheduler runs on</dt><dd>${esc(d.instances.scheduler || '–')}</dd>
-        ${(d.models || []).map(m => `<dt>${esc(m.model)}</dt><dd>${num(m.jobs)} job(s), ${num(m.tokens)} tokens</dd>`).join('')}</dl></div></section></div>
+        ${(d.models || []).map(m => `<dt>${esc(m.model)}</dt><dd>${num(m.jobs)} job(s), ${num(m.tokens)} tokens<small>${esc(m.platform || '')}${m.model_id ? ' · ' + esc(m.model_id) : ''}</small></dd>`).join('')}</dl></div></section></div>
       <section class="card section"><header><h2>What each skill may do where</h2><div class="sp"></div><small><span class="lv read">R</span> read <span class="lv draft">D</span> draft, needs approval <span class="lv act">A</span> act <span class="lv no">R</span> listed, but above the skill's permission</small></header>
         <div class="body flush scroll"><table class="matrix"><thead><tr><th>Skill</th>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${(d.skills || []).map(s => `<tr><td><b>${esc(s.name)}</b></td>${cols.map(c => `<td>${(s.rights || []).filter(r => r.command.split('.')[0] === c).map(r => `<span class="lv ${r.allowed ? esc(r.level) : 'no'}" title="${esc(r.command)}: ${esc(r.level)}${r.allowed ? '' : ' (not allowed by the permission of the skill)'}">${esc((r.level || '?')[0].toUpperCase())}</span>`).join('') || '<span class="faint">·</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`;
   },
@@ -640,11 +876,11 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) poll
 (async function start() {
   theme(false);
   $('#theme').innerHTML = icon('sun'); $('.menu-btn').innerHTML = icon('menu');
-  S.devUsers = await get('/api/dev-users') || [];
+  S.devUsers = (await get('/api/dev-users') || []).map(p => typeof p === 'string' ? {user: p, roles: []} : p);
   if (S.devUsers.length) {
     const sel = $('#user'), want = new URLSearchParams(location.search).get('user') || sessionStorage.getItem('kora-user');
-    sel.innerHTML = S.devUsers.map(n => `<option>${esc(n)}</option>`).join('');
-    if (want && S.devUsers.includes(want)) sel.value = want;
+    sel.innerHTML = S.devUsers.map(p => `<option value="${esc(p.user)}">${esc(p.user)}${p.roles && p.roles.length ? ' · ' + esc(p.roles.join(', ')) : ''}</option>`).join('');
+    if (want && S.devUsers.some(p => p.user === want)) sel.value = want;
     S.user = sel.value; $('#devuser').hidden = false;
     sel.onchange = () => { S.user = sel.value; sessionStorage.setItem('kora-user', S.user); closeDialog(); signIn(); };
   }
