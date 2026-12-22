@@ -87,6 +87,32 @@ img.frame{display:block;object-fit:contain}
 .connect ul{margin-top:26px;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:12px 26px}
 .connect li{font:500 20px/1.4 Inter;color:#e6e9f5;padding-left:28px;position:relative}
 .connect li:before{content:"✓";position:absolute;left:0;color:#4ade80;font-weight:700}
+.chain{width:100%;padding:40px 44px;display:grid;grid-template-columns:1fr 90px 1fr;grid-template-rows:auto auto;gap:22px 0;align-items:center}
+.st{border-radius:18px;padding:22px 24px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);display:flex;flex-direction:column;gap:10px}
+.st .hd{display:flex;align-items:center;gap:14px}.st .id{font:700 30px 'Space Grotesk';color:#38e8ff;width:44px;height:44px;border-radius:12px;
+ border:1px solid rgba(56,232,255,.5);display:flex;align-items:center;justify-content:center}
+.st b{font:600 26px 'JetBrains Mono';color:#e6e9f5}.st p{font:500 23px/1.4 Inter;color:#c9cfe6}
+.st .tags{display:flex;gap:10px}.st .tags span{font:600 15px 'JetBrains Mono';letter-spacing:.08em;padding:4px 10px;border-radius:8px;
+ background:rgba(139,92,246,.18);color:#c4b5fd}.st .tags span+span{background:rgba(74,222,128,.14);color:#86efac}
+.st.last{grid-column:3;grid-row:1/3;border-color:rgba(255,181,71,.55);background:rgba(255,181,71,.06)}.st.last .id{color:#ffb547;border-color:rgba(255,181,71,.6)}
+.join{grid-column:2;grid-row:1/3;align-self:stretch;position:relative}
+.join:before{content:"";position:absolute;left:0;right:46px;top:25%;bottom:25%;border:2px solid #6b7697;border-left:0;border-radius:0 18px 18px 0}
+.join:after{content:"→";position:absolute;right:4px;top:50%;transform:translateY(-54%);font:700 40px 'Space Grotesk';color:#ffb547}
+.chain .note{grid-column:1/4;margin-top:16px;font:500 20px 'JetBrains Mono';color:#9aa3c2;text-align:center}
+.points{width:100%;padding:34px 38px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px}
+.pt{border-radius:16px;padding:22px 22px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);display:flex;flex-direction:column;gap:10px}
+.pt h4{font:700 25px/1.2 'Space Grotesk';color:#e6e9f5;display:flex;gap:12px;align-items:baseline}.pt h4 i{font-style:normal;color:#38e8ff;font:600 18px 'JetBrains Mono'}
+.pt p{font:500 19px/1.45 Inter;color:#b8c0dd}
+.models{width:100%;padding:34px 38px;display:flex;flex-direction:column;gap:16px}
+.mrow{display:grid;grid-template-columns:1.15fr 1fr 1.1fr .8fr;gap:14px;align-items:center;padding:18px 22px;border-radius:16px;
+ background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);font:500 21px Inter;color:#c9cfe6}
+.mrow b{font:600 22px 'JetBrains Mono';color:#e6e9f5}.mrow code{font:500 20px 'JetBrains Mono';color:#38e8ff}
+.mrow small{display:block;font:500 15px 'JetBrains Mono';color:#ffb547;margin-top:4px}
+.mrow.lead{border-color:rgba(255,181,71,.55);background:rgba(255,181,71,.06)}
+.q{justify-self:start;font:600 16px 'JetBrains Mono';letter-spacing:.08em;padding:5px 12px;border-radius:8px}
+.q.strong{background:rgba(74,222,128,.15);color:#86efac}.q.light{background:rgba(139,92,246,.18);color:#c4b5fd}.q.standard{background:rgba(56,232,255,.14);color:#67e8f9}
+.mhead{display:grid;grid-template-columns:1.15fr 1fr 1.1fr .8fr;gap:14px;padding:0 22px;font:600 15px 'JetBrains Mono';letter-spacing:.18em;color:#6b7697;text-transform:uppercase}
+.models .note{margin-top:8px;font:500 19px 'JetBrains Mono';color:#f87171;text-align:center}
 .disc{position:absolute;bottom:108px;left:96px;font:400 17px Inter;color:#6b7697}
 """
 
@@ -139,6 +165,26 @@ def visual_html(v: dict, lang: str, work: Path, n: int) -> tuple[str, bool]:
                 + col("KORA", ["Rollen · Skills" if de else "Roles · skills", "Gateways"], "kora") + '<div class="arr">→</div>'
                 + col("Drittsysteme" if de else "Third-party systems", systems, "sys")
                 + '</div><ul>' + "".join(f"<li>{html.escape(r)}</li>" for r in rules) + '</ul></div>'), False
+    if t == "chain":
+        def box(st, cls=""):
+            return (f'<div class="st {cls}"><div class="hd"><span class="id">{st["id"]}</span><b>{html.escape(st["skill"])}</b></div>'
+                    f'<p>{html.escape(st["text"])}</p><div class="tags"><span>{st["model"]}</span><span>{st["rights"]}</span></div></div>')
+        *first, last = v["steps"]
+        return ('<div class="frame chain">' + "".join(box(st) for st in first) + '<div class="join"></div>' + box(last, "last")
+                + f'<div class="note">{html.escape(v["note"])}</div></div>'), False
+    if t == "points":
+        cards = "".join(f'<div class="pt"><h4><i>{n:02d}</i>{html.escape(x["h"])}</h4><p>{html.escape(x["d"])}</p></div>'
+                        for n, x in enumerate(v["items"], 1))
+        return f'<div class="frame points">{cards}</div>', True
+    if t == "models":
+        def row(r):
+            task, model, prov, q, *extra = r
+            sub = f"<small>★ {html.escape(extra[0])}</small>" if extra else ""
+            return (f'<div class="mrow{" lead" if extra else ""}"><div><b>{html.escape(task)}</b>{sub}</div><code>{html.escape(model)}</code>'
+                    f'<span>{html.escape(prov)}</span><span class="q {q}">{q}</span></div>')
+        head = "".join(f"<div>{html.escape(h)}</div>" for h in v["head"])
+        return (f'<div class="frame models"><div class="mhead">{head}</div>' + "".join(row(r) for r in v["rows"])
+                + f'<div class="note">{html.escape(v["note"])}</div></div>'), False
     raise ValueError(t)
 
 
