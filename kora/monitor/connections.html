@@ -152,7 +152,7 @@ function map(){
 function cards(){
   $('#g-n').textContent=D.gateways.length+' systems';
   $('#cards').innerHTML=D.gateways.map(x=>`<button class="card" data-g="${esc(x.name)}"><div class="top"><span class="dot d-${x.health}"></span><b>${esc(x.name)}</b><span class="kind k-${esc(x.kind)}">${esc(x.kind)}</span></div>`+
-    `<small>${esc(x.description||'')}</small><small>${esc(x.target||(x.kind==='python'?'in-process code':'–'))} · ${esc(HEALTH[x.health])}</small>`+
+    `<small>${esc(x.description||'')}</small><small>${esc(x.target||(x.kind==='python'?(D.backend==='remote'?'code in the gateway service':'in-process code'):'–'))} · ${esc(HEALTH[x.health])}</small>`+
     spark(x,'spark',28)+
     `<div class="nums"><span><b>${x.calls}</b>calls</span><span><b>${x.drafts}</b>drafts</span><span><b>${x.pending}</b>waiting</span><span><b class="${x.errors?'err':''}">${x.errors}</b>errors</span><span><b>${x.commands.length}</b>commands</span></div></button>`).join('')||'<span class="muted">no gateways loaded</span>';
   $('#cards').querySelectorAll('.card').forEach(c=>c.onclick=()=>open(c.dataset.g));}
@@ -180,7 +180,7 @@ function open(name){OPEN=name; const x=D.gateways.find(g=>g.name===name); if(!x)
   const sec=Object.entries(x.secrets||{});
   const users=[...new Set(x.commands.flatMap(c=>c.skills.map(k=>k.skill)))];
   $('#dlg-body').innerHTML=`<div class="dh"><span class="dot d-${x.health}" style="width:14px;height:14px"></span><div><h3 id="dlg-title">${esc(x.name)} <span class="kind k-${esc(x.kind)}">${esc(KIND[x.kind]||x.kind)}</span></h3>`+
-    `<div class="muted">${esc(x.description||'')}</div><div class="muted" style="font:12px var(--mono)">${esc(x.target||(x.kind==='python'?'in-process code':''))} · ${esc(HEALTH[x.health])} · last call ${ago(x.last)}</div></div>`+
+    `<div class="muted">${esc(x.description||'')}</div><div class="muted" style="font:12px var(--mono)">${esc(x.target||(x.kind==='python'?(D.backend==='remote'?'code in the gateway service':'in-process code'):''))} · ${esc(HEALTH[x.health])} · last call ${ago(x.last)}</div></div>`+
     `<div class="big">${x.calls+x.errors}<small>requests in 24 h</small></div><button class="close" onclick="$('#dlg').close()" aria-label="Close">✕</button></div>`+
     `<div class="db">${spark(x,'bigspark',70)}<div class="axis"><span>24 h ago</span><span>12 h</span><span>now</span></div>`+
     `<div class="tiles"><div class="tile"><b>${x.drafts}</b><span>drafts created</span></div><div class="tile warn"><b>${x.pending}</b><span>waiting for approval</span></div>`+
