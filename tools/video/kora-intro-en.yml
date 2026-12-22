@@ -20,11 +20,33 @@ slides:
   - title: "One brain, many hands."
     lead: "The orchestrator plans, workers run in parallel, one shared knowledge base. ERP, mail and shop only through gateways."
     visual: {type: image, src: "{docs}/assets/architecture-en.svg", bg: light}
-    voice: "Here is how it works. The orchestrator is your single point of contact. It has no access to data; it only plans and splits every request into jobs. An elastic pool of workers runs those jobs in parallel. Every skill brings its own model and its own permissions: the inexpensive model for simple tasks, the strong one for hard ones. The real work happens in your connected systems: in the ERP, SAP for example, in the mail system such as Exchange or Microsoft 365, in the shop, the CRM or accounting. A worker reads stock, sales or new customer emails there and prepares replies or orders. It never reaches these systems directly, only through gateways and only with the rights of its skill. And every worker draws on one shared knowledge base: company knowledge, rules, prices and tone of voice, versioned in one place. Change a rule there, and it applies to every skill at once."
+    voice: "Here is how it works. The orchestrator is your single point of contact. It has no access to data; it only plans and splits every request into jobs. An elastic pool of workers runs those jobs in parallel. A worker is created for exactly one job, with exactly the skill that job needs. When the work is done, it is gone. Every skill brings its own model and its own permissions: the inexpensive model for simple tasks, the strong one for hard ones. The real work happens in your connected systems: in the ERP, SAP for example, in the mail system such as Exchange or Microsoft three sixty-five, in the shop, the CRM or accounting. A worker reads stock, sales or new customer emails there and prepares replies or orders. It never reaches these systems directly, only through gateways and only with the rights of its skill. And every worker draws on one shared knowledge base: company knowledge, rules, prices and tone of voice, versioned in one place. Change a rule there, and it applies to every skill at once."
   - title: "One question, four workers. And it scales."
     lead: "Stock, sales, margin and reordering run at the same time. More load means more workers, up to the limit you set."
     visual: {type: video, src: "{shots}/demo-en.mp4", start: 0}
-    voice: "Here it is in the monitor of the demo company, a fictional retailer from 1996. A single question about stock, sales, margin and reordering becomes four jobs. Four workers run at the same time, each with its own model. At the end, one answer comes back. And it scales: when more requests come in, KORA starts more workers, up to the ceiling you set, separately per model if you like. A single server is enough to start. And because KORA runs as a container, it runs anywhere: in your own data centre, on Kubernetes, on SAP BTP, Microsoft Azure, Amazon Web Services or Google Cloud."
+    voice: "Here it is in the monitor of the demo company, a fictional retailer from 1996. A single question about stock, sales, margin and reordering becomes four jobs. Four workers run at the same time, each with its own model. At the end, one answer comes back. And it scales: when more requests come in, KORA starts more workers, up to the ceiling you set, separately per model if you like. And for more load, several KORA instances share one database, for example Postgres or SAP Hana Cloud. A single server is enough to start. And because KORA runs as a container, it runs anywhere: in your own data centre, on Kubernetes, on SAP BTP, Microsoft Azure, Amazon Web Services or Google Cloud."
+  - title: "The model is replaceable."
+    lead: "Every skill picks its model, from any vendor: Claude, GPT through OpenAI or Azure, Mistral, a local model or the SAP Generative AI Hub. Only the orchestrator needs a strong one."
+    visual:
+      type: models
+      head: [Task, Model, Provider, Rating]
+      rows:
+        - [orchestrator, gpt, Azure OpenAI, strong, plans for all]
+        - [quote-writer, claude-sonnet, Claude API, strong]
+        - [stock-keeper, llama, "local · Ollama", light]
+        - [guard, gpt-mini, Azure OpenAI, light]
+      note: "kora check: orchestrator on “light” → start refused"
+    voice: "KORA is not tied to any vendor. Every skill picks its own model: Claude, GPT through OpenAI or Azure, Mistral, a local model in your own data centre, or the models in the SAP Generative AI Hub. You can mix them: a strong model where wording and judgement matter, a small and cheap one for simple lookups. One rule is fixed: the orchestrator plans for everyone, so it only runs on a model rated strong. If it is not, KORA refuses to start. And if all you have is GPT, KORA runs entirely on it."
+  - title: "One step builds on another."
+    lead: "Read stock, read sales, then check the margin: KORA plans it as a chain. Every step with its own skill, model and rights."
+    visual:
+      type: chain
+      note: "a and b run in parallel · c starts as soon as both are done"
+      steps:
+        - {id: a, skill: stock-keeper, model: light, rights: read, text: "Stock of all items"}
+        - {id: b, skill: sales-report, model: strong, rights: read, text: "Sales of August"}
+        - {id: c, skill: margin-check, model: strong, rights: read, text: "Margins of best sellers running low, from the results of a and b"}
+    voice: "Many tasks are steps that build on each other. First read the stock and the sales, then use both to check the margins. KORA plans this as a chain. The first two steps run in parallel, the third starts as soon as both are done. Every step keeps its own skill, its own model and its own rights. No worker needs access to every system. And if a step creates a draft, the chain waits until a human has decided."
   - title: "The system decides who may do what."
     lead: "Directory group, then KORA role, then skills. Refused before any worker starts."
     visual: {type: roles}
@@ -32,15 +54,31 @@ slides:
   - title: "Nothing leaves without a human."
     lead: "Quotes, mails and orders are drafts. They wait at the approval gate. Every access is in the audit log."
     visual: {type: video, src: "{shots}/demo-en.mp4", start: 30}
-    voice: "Nothing leaves the company without a human. Quotes, mails and orders start as drafts. They wait at the approval gate until someone with approval rights agrees. Every access and every decision is written to the audit log."
+    voice: "Nothing leaves the company without a human. Quotes, mails and orders start as drafts. They wait at the approval gate until someone with approval rights agrees. Every access and every decision is written to the audit log. And if a customer mail contains text meant to trick the AI, KORA flags the job. It may then only read and draft, and the approver sees a warning."
+  - title: "KORA keeps no content."
+    lead: "Questions, answers and results live in memory only. The memory of a conversation stays with your assistant. The audit says who did what and when, never what was asked or answered."
+    visual: {type: quote, text: "The memory lives with the caller.", by: "KORA 1.8 · privacy by default"}
+    voice: "One point that matters for data protection and works councils: KORA keeps no content. Questions, intermediate results and answers live in memory only. The answer can be fetched for fifteen minutes, then it is gone. The memory of a conversation stays with your assistant, which sends the context it needs with each request. The database holds metadata only: who, when, which skill, with what outcome. Only drafts waiting for approval keep their content, for at most seven days. Once decided, it is deleted."
   - title: "Connect through MCP, REST and SSO."
-    lead: "MCP for Claude and other assistants, REST with OpenAPI for any system, single sign-on for identity, gateways to SAP and more."
-    visual: {type: shot, src: "{shots}/openapi.png", crop: "0 0 1872 760"}
-    voice: "You connect KORA through MCP, for example to Claude, or through a simple REST interface for any system that can only call an API. Sign-in runs through your single sign-on. Systems like SAP are reached through gateways, if you like on behalf of the signed-in person."
+    lead: "Ask from any assistant: Claude, ChatGPT, Gemini or Microsoft Copilot over MCP or REST with OpenAPI. Other agents over A2A. Sign-in through single sign-on."
+    visual: {type: shot, src: "{shots}/openapi.png", crop: "205 40 1460 620"}
+    voice: "Your people can ask KORA from whatever assistant they already use, whether Claude, ChatGPT, Gemini or Microsoft Copilot. That is what MCP is for, plus a simple REST interface for any system that can only call an API. Agents from other vendors talk to KORA over A2A. Sign-in runs through your single sign-on. Systems like SAP are reached through gateways, if you like on behalf of the signed-in person."
   - title: "Connect any system. Securely."
     lead: "Gateways connect KORA to SAP, Salesforce, ServiceNow, Microsoft 365 or your own database. Protected by your company's identity management: your directory decides who sees what."
     visual: {type: connect}
-    voice: "And the most important part for your IT team: KORA can connect to any third-party system, whether SAP, Salesforce, ServiceNow, Microsoft 365 or your own database. That is what gateways are for. Your data stays protected by your company's identity management. The gateway knows the person behind every job. For systems with single sign-on, the target system itself checks what that person may see. For technical accounts, the gateway filters by the person's role. And no worker ever sees a password."
+    voice: "And the most important part for your IT team: KORA can connect to any third-party system, whether SAP, Salesforce, ServiceNow, Microsoft three sixty-five or your own database. That is what gateways are for. Your data stays protected by your company's identity management. The gateway knows the person behind every job. For systems with single sign-on, the target system itself checks what that person may see. For technical accounts, the gateway filters by the person's role. And no worker ever sees a password."
+  - title: "What makes KORA different."
+    lead: "AI agents run like a well-run department: clear responsibilities, controls in the system and firm cost limits."
+    visual:
+      type: points
+      items:
+        - {h: "Rights in the system", d: "The gateway enforces read, draft and act. No prompt can get around it."}
+        - {h: "A human approves", d: "Anything that leaves waits as a draft at the approval gate."}
+        - {h: "Parallel and separated", d: "One worker per job. The orchestrator sees no company data."}
+        - {h: "Costs under control", d: "The right model per skill. Pre-checks without AI: nothing to do, zero tokens."}
+        - {h: "Your directory decides", d: "Entra ID, SAP Cloud Identity, Okta. KORA keeps no content."}
+        - {h: "Open", d: "Apache 2.0, any model, from a small server to Kubernetes, with MCP and A2A."}
+    voice: "What makes KORA different, at a glance. Rights live in the system, not in the prompt. Anything that leaves the company is approved by a human. Many workers run in parallel, and the orchestrator sees no company data. Every skill uses the right model, and scheduled tasks first check without AI whether there is anything to do. If there is nothing to do, it costs not a single token. Your directory decides who sees what. And KORA is open: for models from any vendor, from a small server to Kubernetes, with MCP and A2A for agents from other vendors too."
   - title: "Try it in five minutes."
     lead: "Even without an API key: the offline engine shows every part of the system."
     visual: {type: terminal, lines: ["git clone https://github.com/Christian-Grube/kora-framework", "cd kora-framework && cp .env.example .env", "docker compose up --build", "# monitor: http://localhost:8080"]}
@@ -48,5 +86,5 @@ slides:
   - kind: cta
     title: "Open source. Apache 2.0."
     lead: "Christian Grube · kora-framework.dev · github.com/Christian-Grube/kora-framework · chris@kora-framework.dev"
-    visual: {type: shot, src: "{shots}/site-en.png", crop: "0 0 1872 1170"}
+    visual: {type: shot, src: "{shots}/site-en.png", crop: "370 0 1130 1000"}
     voice: "KORA is open source under the Apache licence. You will find the concept, the feasibility check and the guide at kora-framework dot dev. KORA was created by Christian Grube. Questions, or want to run a pilot? Write to him at chris at kora-framework dot dev. He looks forward to hearing from you."
