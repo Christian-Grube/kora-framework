@@ -32,7 +32,7 @@ cp .env.gateway.example .env.gateway
 docker compose up --build         # two containers: kora and gateway. Then open http://localhost:8080
 ```
 
-The containers run as their own user without root rights. If you used an image before 1.9.4, the data volumes still belong to root: remove them once with `docker compose down -v` (the demo data is recreated). Another port or address: `KORA_PORT` (default 8080) and `KORA_HOST` (default 127.0.0.1) for the server, `KORA_GATEWAY_PORT` (8710) and `KORA_GATEWAY_HOST` for the gateway service; clients find the server through `KORA_URL`.
+The containers run as their own user without root rights. If you used an image before 1.9.4, the data volumes still belong to root and the start ends with "attempt to write a readonly database". To keep the data, hand the volumes over once: `docker compose run --rm --no-deps --user root --entrypoint chown kora -R kora /app/demo/data`, and the same with `gateway` in place of the first `kora`. For the demo you can also remove them with `docker compose down -v` (the demo data is recreated). Another port or address: `KORA_PORT` (default 8080) and `KORA_HOST` (default 127.0.0.1) for the server, `KORA_GATEWAY_PORT` (8710) and `KORA_GATEWAY_HOST` for the gateway service; clients find the server through `KORA_URL`.
 
 Without Docker:
 
