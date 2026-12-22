@@ -2,7 +2,8 @@
 company: Totally Rad Trading Co. (a fictional 1996 retailer)
 engine: anthropic            # anthropic | offline (no model, no key; set KORA_ENGINE=offline)
 orchestrator_model: sonnet
-models:                      # aliases used in SKILL.md -> model ids
+models:                      # aliases used in SKILL.md -> model ids; any vendor, see README "Models"
+                             # e.g.  planner: {engine: openai, id: gpt-4.1, quality: strong}
   haiku: claude-haiku-5-5
   sonnet: claude-sonnet-5-5
   opus: claude-opus-5-5

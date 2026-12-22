@@ -27,7 +27,7 @@
     <p>An open framework for putting AI agents to productive work in real organisations: one orchestrator, an elastic pool of workers, skills with their own model and permissions, and a human approval gate.</p>
   </div>
   <img class="cover-img" src="assets/hero.webp" alt="">
-  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>21 December 2026</b><br>Version 1.8</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
+  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>22 December 2026</b><br>Version 1.9</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
 </section>
 
 <section class="toc print-only">
@@ -47,7 +47,7 @@
   </div>
 </section>
 <header class="screen-only">
-<div class="eyebrow">Concept · version 1.8 · 21 December 2026</div>
+<div class="eyebrow">Concept · version 1.9 · 22 December 2026</div>
 <h1>KORA: Knowledge-Orchestrated Runtime for Agents</h1>
 <p class="lead">An open framework for running AI agents in real companies. Author: Christian Grube.</p>
 </header>
@@ -55,7 +55,7 @@
 <h2>1. Summary</h2>
 <p>KORA is an architecture for putting AI agents to productive work in an organisation. It separates the conversation from the work: one orchestrator talks to people and splits requests into jobs; an elastic pool of short-lived workers executes them in parallel. Every worker is started for exactly one skill, and that skill declares the model it runs on and the permission profile it runs with. Permissions are enforced by a separate gateway service and the platform, not by instructions in a prompt. A shared, versioned knowledge base gives every worker the rules it needs, and nothing that affects the outside world happens unless the skill's profile allows it; drafts wait for a person to approve them.</p>
 <p>KORA is a pattern first and an implementation second. The building blocks are well known: queues, worker pools, scheduling, least privilege, gateways and approvals. What is new is that they work together in one open, vendor-neutral framework that a company can run itself. The pattern runs in the daily operations of a small online retailer.</p>
-<p>The open source version 1.8 is licensed under Apache 2.0. It contains the orchestrator with chains of steps that build on each other's results, worker pool, scheduler, roles from the company directory, a separate gateway service, an approval API, admin tools, a connections view with a skill library, detection of manipulated text and a fictional demo company. It connects MCP servers and agents of other vendors over A2A, answers other agents as an A2A server itself, and runs as several instances on one PostgreSQL or SAP HANA Cloud database. By default it keeps no questions, answers or results in its database or logs (section 9.9), and where a system supports it, the gateway signs in as the person who asks (section 9.6). The containers run in your own data centre or on any cloud that runs containers, such as SAP BTP, Azure, AWS or Google Cloud. As its model it uses Claude, through the Anthropic API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry, so through the cloud contract a company already has. Engines for other model families such as Azure OpenAI and the SAP Generative AI Hub, and ready-made Kubernetes manifests, are still open (section 11). Section 10 openly names its limits.</p>
+<p>The open source version 1.9 is licensed under Apache 2.0. It contains the orchestrator with chains of steps that build on each other's results, worker pool, scheduler, roles from the company directory, a separate gateway service, an approval API, admin tools, a connections view with a skill library, detection of manipulated text and a fictional demo company. It connects MCP servers and agents of other vendors over A2A, answers other agents as an A2A server itself, and runs as several instances on one PostgreSQL or SAP HANA Cloud database. By default it keeps no questions, answers or results in its database or logs (section 9.9), and where a system supports it, the gateway signs in as the person who asks (section 9.6). The containers run in your own data centre or on any cloud that runs containers, such as SAP BTP, Azure, AWS or Google Cloud. As its model it uses Claude, through the Anthropic API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry, so through the cloud contract a company already has. Engines for other model families such as Azure OpenAI and the SAP Generative AI Hub, and ready-made Kubernetes manifests, are still open (section 11). Section 10 openly names its limits.</p>
 
 <h2>2. The problem</h2>
 <p>Most organisations start with one agent, and it works. Then the next team builds its own, and the next. By agent number ten the same three problems show up everywhere:</p>
@@ -203,7 +203,7 @@
   <li><b>Approval:</b> SAP Build Process Automation or Microsoft Teams.</li>
   <li><b>Front end:</b> Joule, an internal chat assistant, or Teams, connected through MCP or a small API.</li>
 </ul>
-<p>The only new component compared with the open source version is an engine for the Generative AI Hub: a short agent loop that calls the model API, executes requested tools and returns the result, as the existing engine does for Claude.</p>
+<p>Since 1.9 no new component is needed: the OpenAI-compatible engine reaches models in the Generative AI Hub with the client credentials of a service key (<code>oauth:</code>), the resource group as a header and the deployment URL. A run against a real AI Core tenant is still open.</p>
 <h3>8.3 Several instances</h3>
 <p>For load or availability, run two or more KORA instances against one PostgreSQL or SAP HANA Cloud database, for example as several Cloud Foundry app instances on SAP BTP with a bound database service. <code>kora db init</code> creates the tables, <code>kora db copy</code> moves an existing SQLite file into the shared database. Keep the gateway service on a private network; it listens on <code>127.0.0.1</code> by default.</p>
 
@@ -456,7 +456,7 @@ mapping:
 <ul>
   <li>Open source release with a fictional demo company (shop, warehouse, books, mailbox) and a live demo in the browser.</li>
   <li>REST API with OpenAPI description, MCP server and command line.</li>
-  <li>Engine for Claude with tool calling, through the Anthropic API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry.</li>
+  <li>Engine for Claude with tool calling, through the Anthropic API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry; since 1.9 also any model behind the OpenAI interface.</li>
   <li>Separate gateway service with signed tickets; REST and OData connectors in YAML.</li>
   <li>Approval API for your own applications, with webhook and four-eyes principle; admin tools for schedule, status and audit.</li>
   <li>Guard against manipulated text, check for similar skills and routing tests.</li>
@@ -470,12 +470,13 @@ mapping:
   <li>1.7: principal propagation in YAML gateways: token exchange on behalf of the person, and the SAP BTP destination service, connectivity service and Cloud Connector; approved drafts run with the approver's sign-in.</li>
   <li>1.8: privacy mode as the default: no questions, answers or results in the database or the logs; the caller keeps the conversation and sends context; drafts with a validity period and a follow-up after approval; retention of metadata.</li>
   <li>1.8: fixes from an independent container test: no duplicate drafts, applied drafts survive a gateway restart, size limits, clean 4xx errors, gateway on an internal network, on-behalf-of keys only for listed users in OIDC mode.</li>
+  <li>1.9: the model is chosen per skill from any vendor: Claude on four platforms, or any model behind the OpenAI chat completions interface (OpenAI, Azure OpenAI, Mistral, local models through Ollama or vLLM, AI gateways with client credentials such as SAP Generative AI Hub). Every model has a quality; the orchestrator runs only on a model rated strong.</li>
 </ul>
 <p><b>Open:</b></p>
 <ul>
   <li>A run against a real SAP HANA Cloud instance.</li>
   <li>A2A streaming and push notifications.</li>
-  <li>Engines for other model families (Azure OpenAI, SAP Generative AI Hub).</li>
+  <li>Runs against real endpoints of OpenAI, Azure OpenAI, SAP Generative AI Hub and a local model; routing measured with <code>kora eval routing</code> per planning model.</li>
   <li>Kubernetes manifests and an autoscaling example.</li>
   <li>Pre-filtering the skill catalog for large skill sets.</li>
   <li>Refresh tokens in the gateway.</li>

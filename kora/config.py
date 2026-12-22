@@ -12,7 +12,7 @@ DEFAULT_MODELS = {"haiku": "claude-haiku-5-5", "sonnet": "claude-sonnet-5-5", "o
 class Config:
     home: Path
     company: str = "My company"
-    engine: str = "anthropic"                      # anthropic | bedrock | vertex | foundry | offline
+    engine: str = "anthropic"                      # default for models: anthropic | bedrock | vertex | foundry | offline
     models: dict = field(default_factory=lambda: dict(DEFAULT_MODELS))
     orchestrator_model: str = "sonnet"
     max_workers: int = 3
@@ -39,8 +39,13 @@ class Config:
     @property
     def gateways_dir(self) -> Path: return self.home / "gateways"
 
+    def model_spec(self, alias: str) -> dict:
+        """The entry of a model alias in `models:` as a dict: a plain string is the model id on the default engine."""
+        v = self.models.get(alias, alias)
+        return dict(v) if isinstance(v, dict) else {"id": v}
+
     def model_id(self, alias: str) -> str:
-        return self.models.get(alias, alias)
+        return self.model_spec(alias).get("id") or alias
 
 
 def load(home: str | os.PathLike | None = None) -> Config:

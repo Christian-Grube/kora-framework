@@ -40,10 +40,11 @@ def test_platform_client_and_model_id(monkeypatch, engine, cls, env, expect_mode
     for k, v in env.items():
         monkeypatch.setenv(k, v)
     monkeypatch.setattr(anthropic, cls, FakeClient)
-    e = eng.make(cfg(engine))
+    r = eng.make(cfg(engine))
+    e = r.engine_for("haiku")
     assert isinstance(e.client, FakeClient) and e.client.kw == expect_kw
-    assert e.complete("sys", [{"role": "user", "content": "hi"}], "haiku").text == "ok"
-    assert e.client.messages.calls[0]["model"] == expect_model
+    assert r.complete("sys", [{"role": "user", "content": "hi"}], "haiku").text == "ok"
+    assert e.client.messages.calls[-1]["model"] == expect_model
 
 
 def test_missing_platform_settings_are_named(monkeypatch):
@@ -52,7 +53,7 @@ def test_missing_platform_settings_are_named(monkeypatch):
     with pytest.raises(RuntimeError, match="KORA_AWS_REGION or AWS_REGION"):
         eng.make(cfg("bedrock"))
     with pytest.raises(ValueError, match="unknown engine"):
-        eng.make(cfg("openai"))
+        eng.make(cfg("watson"))
 
 
 def test_bedrock_keeps_explicit_ids():

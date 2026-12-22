@@ -211,10 +211,12 @@ def test_expired_draft_stops_the_chain_instead_of_letting_it_go_on(app):
     k.store.set_turn(tid, status="running")
     a = k.store.add_job(conversation=cid, turn=tid, skill="quote-writer", task="a", source="prompt", ident=ident,
                         model="sonnet", profile="draft", status="done", step="a")
-    b = k.store.add_job(conversation=cid, turn=tid, skill="stock-keeper", task="b", source="prompt", ident=ident,
-                        model="haiku", profile="read", status="blocked", step="b", waits_for=[a])
+    # the draft exists (and has expired) before the step that waits for it, so the background sweep, should it run in
+    # between, decides the same way as the call below
     aid = k.store.add_approval(job=a, user="sam", gateway="erp", command="quote.draft", summary="s", payload={})
     k.store.x("UPDATE approvals SET status='expired' WHERE id=?", (aid,))
+    b = k.store.add_job(conversation=cid, turn=tid, skill="stock-keeper", task="b", source="prompt", ident=ident,
+                        model="haiku", profile="read", status="blocked", step="b", waits_for=[a])
     k.store.release_blocked(tid)
     j = k.store.job(b)
     assert j["status"] == "failed" and "expired" in j["error"]
