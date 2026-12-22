@@ -58,6 +58,12 @@ TABLES: dict[str, list[tuple[str, str]]] = {
               ("detail", "long")],
     "schedule_state": [("entry", "ikey"), ("paused", "int0"), ("paused_by", "short"), ("last_run", "real"),
                        ("last_job", "int")],
+    # 1.10: skill library. A version is the full SKILL.md text; status proposed, active, replaced, rejected,
+    # withdrawn or removed. skill_state holds what is paused.
+    "skill_versions": [("id", "id"), ("name", "short"), ("version", "int"), ("action", "short"), ("content", "long"),
+                       ("status", "short"), ("proposed_by", "short"), ("proposed", "real"), ("decided_by", "short"),
+                       ("decided", "real"), ("note", "long"), ("reason", "long")],
+    "skill_state": [("name", "key"), ("paused", "int0"), ("paused_by", "short"), ("at", "real"), ("note", "long")],
     "kora_leases": [("name", "key"), ("holder", "short"), ("expires", "real")],   # scheduler leader, live instances
     "kora_locks": [("name", "key")],                                             # rows locked to serialise claims
     "gateway_applied": [("approval", "ikey"), ("at", "real")],                   # before 1.9.5: applied approvals by number
@@ -977,6 +983,8 @@ class Store:
     def approval(self, aid: int) -> dict | None:
         a = self.one("SELECT * FROM approvals WHERE id=?", (aid,))
         if a:
+            j = self.one("SELECT skill FROM jobs WHERE id=?", (a["job"],)) if a.get("job") else None
+            a["skill"] = j["skill"] if j else None      # whose drafts an approver may decide is set per skill
             a["payload"] = json.loads(a["payload"] or "{}")
             a["follow_up"] = json.loads(a["follow_up"]) if a.get("follow_up") else None
         return a

@@ -20,14 +20,14 @@
 
 <main class="doc">
 <section class="cover print-only">
-  <div class="cover-top"><span>KORA FRAMEWORK</span><span>CONCEPT PAPER · VERSION 1.9.5</span></div>
+  <div class="cover-top"><span>KORA FRAMEWORK</span><span>CONCEPT PAPER · VERSION 1.10.0</span></div>
   <div class="cover-title">
     <div class="cover-kicker">Knowledge-Orchestrated Runtime for Agents</div>
     <h1>Run AI agents like a well&#8209;run company.</h1>
     <p>An open framework for putting AI agents to productive work in real organisations: one orchestrator, an elastic pool of workers, skills with their own model and permissions, and a human approval gate.</p>
   </div>
   <img class="cover-img" src="assets/hero.webp" alt="">
-  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>22 December 2026</b><br>Version 1.9.5</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
+  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>22 December 2026</b><br>Version 1.10.0</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
 </section>
 
 <section class="toc print-only">
@@ -47,7 +47,7 @@
   </div>
 </section>
 <header class="screen-only">
-<div class="eyebrow">Concept · version 1.9.5 · 22 December 2026</div>
+<div class="eyebrow">Concept · version 1.10.0 · 22 December 2026</div>
 <h1>KORA: Knowledge-Orchestrated Runtime for Agents</h1>
 <p class="lead">An open framework for running AI agents in real companies. Author: Christian Grube.</p>
 </header>
@@ -55,7 +55,7 @@
 <h2>1. Summary</h2>
 <p>KORA is an architecture for putting AI agents to productive work in an organisation. It separates the conversation from the work: one orchestrator talks to people and splits requests into jobs; an elastic pool of short-lived workers executes them in parallel. Every worker is started for exactly one skill, and that skill declares the model it runs on and the permission profile it runs with. Permissions are enforced by a separate gateway service and the platform, not by instructions in a prompt. A shared, versioned knowledge base gives every worker the rules it needs, and nothing that affects the outside world happens unless the skill's profile allows it; drafts wait for a person to approve them.</p>
 <p>KORA is a pattern first and an implementation second. The building blocks are well known: queues, worker pools, scheduling, least privilege, gateways and approvals. What is new is that they work together in one open, vendor-neutral framework that a company can run itself. The pattern runs in the daily operations of a small online retailer.</p>
-<p>The open source version 1.9.5 is licensed under Apache 2.0. It contains the orchestrator with chains of steps that build on each other's results, worker pool, scheduler, roles from the company directory, a separate gateway service, an approval API, admin tools, a connections view with a skill library and a rights matrix, detection of manipulated text and a fictional demo company. It connects MCP servers and agents of other vendors over A2A, answers other agents as an A2A server itself, and runs as several instances on one PostgreSQL or SAP HANA Cloud database. By default it keeps no questions, answers or results in its database or logs (section 9.9), and where a system supports it, the gateway signs in as the person who asks (section 9.6). The containers run in your own data centre or on any cloud that runs containers, such as SAP BTP, Azure, AWS or Google Cloud. The model is chosen per skill and can come from any vendor: Claude through the Anthropic API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry, or any model behind the OpenAI chat completions interface, such as OpenAI, Azure OpenAI, Mistral, local models or an AI gateway like the SAP Generative AI Hub. So a company uses the model contract it already has. The orchestrator runs only on a model rated strong. Runs against real endpoints of these vendors and ready-made Kubernetes manifests are still open (section 11). Section 10 openly names its limits.</p>
+<p>The open source version 1.10.0 is licensed under Apache 2.0. It contains the orchestrator with chains of steps that build on each other's results, worker pool, scheduler, roles from the company directory, a separate gateway service, an approval API, admin tools, a dashboard whose pages follow the rights of the person (approvals, monitoring, skill library, connections, audit log), detection of manipulated text and a fictional demo company. It connects MCP servers and agents of other vendors over A2A, answers other agents as an A2A server itself, and runs as several instances on one PostgreSQL or SAP HANA Cloud database. By default it keeps no questions, answers or results in its database or logs (section 9.9), and where a system supports it, the gateway signs in as the person who asks (section 9.6). The containers run in your own data centre or on any cloud that runs containers, such as SAP BTP, Azure, AWS or Google Cloud. The model is chosen per skill and can come from any vendor: Claude through the Anthropic API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry, or any model behind the OpenAI chat completions interface, such as OpenAI, Azure OpenAI, Mistral, local models or an AI gateway like the SAP Generative AI Hub. So a company uses the model contract it already has. The orchestrator runs only on a model rated strong. Runs against real endpoints of these vendors and ready-made Kubernetes manifests are still open (section 11). Section 10 openly names its limits.</p>
 
 <h2>2. The problem</h2>
 <p>Most organisations start with one agent, and it works. Then the next team builds its own, and the next. By agent number ten the same three problems show up everywhere:</p>
@@ -105,7 +105,7 @@
   <tr><td><code>activity</code></td><td>a short label shown while the worker runs</td></tr>
   <tr><td><code>not_for</code></td><td>what the skill does not do; helps the orchestrator choose between similar skills</td></tr>
 </table>
-<p>In the pattern, skills move through a lifecycle: <b>proposed</b> (someone found a gap), <b>draft</b> (written, runs only on request), <b>tested</b> (verified on real cases), <b>trusted</b> (may run on a schedule). The open source version does not track this status yet (section 11).</p>
+<p>In the pattern, skills move through a lifecycle: <b>proposed</b> (someone found a gap), <b>draft</b> (written, runs only on request), <b>tested</b> (verified on real cases), <b>trusted</b> (may run on a schedule). Since 1.10 the open source version covers the first and the last step: a skill is proposed and released by a second person in the skill library, with every version kept (section 4.11). Testing a proposal against recorded cases is still open (section 11).</p>
 <h3>4.6 Permission profiles</h3>
 <table>
   <tr><th>Profile</th><th>Allowed</th><th>Never</th></tr>
@@ -130,16 +130,25 @@
   <li><b>A2A agent</b> of another vendor (<code>type: a2a</code>). Its answers are untrusted text and go through the guard. <code>read</code> means the agent may only answer. A message with level <code>draft</code> is sent only after a person approves it.</li>
 </ul>
 <p>The same holds for all four: the skill's profile, the data scope, audit, the guard on results, signed tickets with the separate gateway service, and approval for drafts.</p>
-<h3>4.11 Connections view and skill library</h3>
-<p>At <code>/connections</code> admins see in one place what KORA is connected to, over the last 24 hours:</p>
+<h3>4.11 Dashboard and skill library</h3>
+<p>KORA has one dashboard. It asks the API as the signed-in person, so the server decides what a page contains; the navigation only mirrors the rights (section 9.2). The pages:</p>
 <ul>
-  <li><b>Map:</b> entry points (people over chat, MCP and REST, API keys, A2A agents, the scheduler) → KORA → every connected system, with its health.</li>
-  <li><b>Card per system:</b> calls, drafts, waiting and granted approvals, errors, guard hits and the names of its credentials, set or missing. Values of credentials never appear.</li>
-  <li><b>Skill library:</b> what each skill may do per system, which roles and directory groups may use it, schedule, pre-check, knowledge and usage. Searchable.</li>
-  <li><b>Rights matrix:</b> skill × system with the highest level the skill may use.</li>
-  <li><b>Models and instances:</b> jobs and tokens per model, the live instances and which one holds the scheduler.</li>
+  <li><b>Overview:</b> ask KORA, the own running jobs and requests, drafts that wait for a decision, the own skills.</li>
+  <li><b>Approvals:</b> waiting and decided drafts, each with the draft as the system receives it, the warning of the guard and the note of the decision.</li>
+  <li><b>Skills:</b> the skill library, see below.</li>
+  <li><b>Monitor:</b> worker pool, queue and finished jobs with model, status and tokens, without names and without text.</li>
+  <li><b>Schedule:</b> the entries of the scheduler with next and last run; run now, pause.</li>
+  <li><b>Connections:</b> a card per connected system with calls, drafts, errors and the names of its credentials, set or missing (values never appear); who comes in; jobs and tokens per model; the live instances; and the matrix skill × system with the highest level each skill may use. The same data is available at <code>GET /v1/admin/connections</code>.</li>
+  <li><b>Audit log:</b> who did what and when.</li>
 </ul>
-<p>The same data is available at <code>GET /v1/admin/connections</code>. Failed gateway calls are audited as <code>gateway.error</code>.</p>
+<p>The dashboard is plain HTML, CSS and JavaScript without a framework. It loads nothing from elsewhere and is served with a content security policy that allows no inline script and no inline style.</p>
+<p><b>Skill library.</b> Skills start as files, versioned in Git (section 4.2). With the right to edit the library, people write and change skills in the dashboard instead:</p>
+<ol>
+  <li><b>Propose.</b> A new skill or a change is a proposal. KORA checks the text while it is written and shows what would change: commands added or removed, a wider permission, another model.</li>
+  <li><b>Release.</b> A second person with the same right releases or rejects the proposal (four-eyes principle). Every instance uses the released version within seconds, without a restart. Every version is kept with the person who proposed and the person who decided.</li>
+  <li><b>Pause.</b> A paused skill takes no new jobs, from people or from the scheduler, until someone resumes it.</li>
+</ol>
+<p>The library changes what a skill does, never who may use it: a new skill is usable by nobody until a role names it, and that happens in <code>roles.yaml</code>, under the usual review. A change that widens what a skill may do says so before the release, because every role that names the skill gets the wider reach. A released version that no longer fits the installation is not used; the file is.</p>
 <h3>4.12 Chains: steps that build on each other</h3>
 <p>Some requests are not independent questions: read A and B, compare them, ask C with the outcome and give the person one answer. The orchestrator plans such a request as a chain. Every job gets a short <code>id</code>; a job that needs the results of others lists them in <code>after</code>. In the demo company: read the stock and the August sales, then check the margins of the items that sell well but run low.</p>
 <pre class="code">{"jobs": [
@@ -261,6 +270,15 @@ mapping:
   <li>Access governance stays where it is: roles are requested, approved and checked for segregation of duties in the existing tool. KORA publishes its roles and the skills they contain.</li>
   <li>The file is versioned in Git with the rest of the configuration; changes go through the usual review. "Who may do what" is answered by one file.</li>
 </ul>
+<p><b>Rights beside the skills.</b> A role can carry four rights. Each is its own decision: an approver does not see the monitoring, the monitoring shows no drafts, and the skill library grants no use of a skill.</p>
+<table>
+  <tr><th>Key in a role</th><th>The person may</th></tr>
+  <tr><td><code>approver: true</code> or <code>approver: [quotes]</code></td><td>decide drafts, of every skill or only of the skills named, and read those drafts</td></tr>
+  <tr><td><code>monitor: true</code></td><td>see the load of everyone: pool, queue, finished jobs and numbers, without names and without text</td></tr>
+  <tr><td><code>skill_library: view</code>, <code>manage</code> or <code>edit</code></td><td>read every skill; also pause and resume; also propose, release and reject</td></tr>
+  <tr><td><code>admin: true</code></td><td>steer KORA: scheduler, connections, audit log, the monitoring with names. No business data by itself</td></tr>
+</table>
+<p>Without any of these a person sees the own work: the own jobs and requests, the drafts from the own requests and the skills the roles include.</p>
 
 <h3>9.3 Walkthrough: from the chat window to the data</h3>
 <p>An employee opens the company's internal chat assistant and types "Get my finance figures". How does KORA know who is asking, where do the data come from, and how is everything linked?</p>
@@ -396,7 +414,7 @@ mapping:
   <li><b>Audit and logs</b> say who did what, when and how it went, never what was asked, found or answered: gateway arguments keep their names only, errors keep their kind, guard marks keep the rules that matched, not the text.</li>
   <li><b>Drafts are the one thing kept with content,</b> because a person decides on them later: the command, its arguments, a short summary and the guard warning, never the question, the chain or the answer. A pending draft is valid for <code>KORA_APPROVAL_TTL</code> seconds (default 7 days) and then expires. Once decided or expired, its arguments, summary, result, note and warning are deleted; who asked, who decided, the command, the outcome and the times stay.</li>
   <li><b>Chains that wait for a draft.</b> If the draft is decided within <code>KORA_APPROVAL_WAIT</code> seconds (default 900), the chain goes on in memory. Otherwise the person gets an answer saying that the draft waits, and the remaining steps travel with the draft as a follow-up: only their tasks and the earlier results they build on, not the whole chain. Once approved, the action is carried out and the follow-up runs as a new request for the person who asked, with the result of the action; the answer goes to the calling system by webhook (<code>follow_up.answered</code>). Rejected or expired: the follow-up is deleted with the draft.</li>
-  <li><b>A new chat cannot reach old drafts.</b> No skill and no gateway command reads drafts; they are seen only through the approval API and the monitor, by approvers and by the person who asked.</li>
+  <li><b>A new chat cannot reach old drafts.</b> No skill and no gateway command reads drafts; they are seen only through the approval API and the dashboard, by the people who may decide them and by the person who asked.</li>
   <li><b>Retention.</b> Metadata older than <code>KORA_KEEP_DAYS</code> (default 90) is deleted: decided drafts, audit entries, answered requests and their jobs.</li>
 </ul>
 <p><b>What it costs.</b> A request that was running when its instance stopped is lost; the caller asks again. With several instances, a request stays on the instance that took it (section 6.1). Questions are limited to 20,000 characters and request bodies to 1 MB (<code>KORA_MAX_BODY</code>); larger requests get 413.</p>
@@ -474,7 +492,7 @@ mapping:
 </ul>
 
 <h2>11. Roadmap</h2>
-<p><b>Done</b> (versions 1.0 to 1.9.5):</p>
+<p><b>Done</b> (versions 1.0 to 1.10.0):</p>
 <ul>
   <li>Open source release with a fictional demo company (shop, warehouse, books, mailbox) and a live demo in the browser.</li>
   <li>REST API with OpenAPI description, MCP server and command line.</li>
@@ -498,6 +516,7 @@ mapping:
   <li>1.9.3: fixes from a full audit. Roles and scope come from the current sign-in on every request, also in a continued conversation; an approval whose answer got lost becomes applied on the next try, an interrupted one is pending again with a warning; the guard also scans error texts of systems; approvers and admins no longer read what colleagues asked; requests per identity and minute are limited; the time limit of a job is enforced; with several instances only the instance that holds a request gathers it; an A2A agent card cannot send credentials to another host.</li>
   <li>1.9.4: fixes from running everything the documentation says. An unknown key in a configuration file stops the start and names the nearest known key, so a typo no longer switches a safeguard off; commands that can change something must state their level; loose ends between the files (roles, skills, groups, knowledge, schedule) are listed together; setup mistakes get one line instead of a traceback; the container runs as its own user with a health check.</li>
   <li>1.9.5: fixes from a container test. The gateway service knows a draft by a fingerprint of its number, creation time, command and content, and tells "being carried out" from "carried out"; a draft whose answer got lost says so and cannot be filed as rejected when it was carried out; roles and scope travel with each request, and steps after an approval run with the roles the person has then; admins without a business role read neither results of scheduled jobs nor other people's drafts or questions; the guard also reads the summary of a draft; wrong input gets an answer that does not repeat it.</li>
+  <li>1.10.0: one dashboard with rights. Monitor and connections page became one dashboard; the rights <code>approver</code> (also per skill), <code>monitor</code> and <code>skill_library</code> decide who sees approvals, monitoring and the skill library; skills are proposed, released by a second person, versioned and paused in the dashboard. An approver no longer sees everyone's load without the right <code>monitor</code>.</li>
 </ul>
 <p><b>Open:</b></p>
 <ul>
@@ -510,7 +529,7 @@ mapping:
   <li>Refresh tokens in the gateway.</li>
   <li>A run of principal propagation against a real SAP BTP subaccount with Cloud Connector.</li>
   <li>File attachments in the chat as input for a chain.</li>
-  <li>Skill lifecycle tooling: propose, test against recorded cases, promote.</li>
+  <li>Testing a proposed skill against recorded cases before its release.</li>
   <li>An external security test.</li>
 </ul>
 

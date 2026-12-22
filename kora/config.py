@@ -29,6 +29,7 @@ class Config:
     mapping: dict = field(default_factory=dict)
     gateway_url: str | None = None                 # set: gateways run in their own service (kora gateway)
     approvals: dict = field(default_factory=lambda: {"self_approval": False})
+    skill_library: dict = field(default_factory=lambda: {"four_eyes": True})
     guard: dict = field(default_factory=lambda: {"mode": "warn"})
     database: Path | str | None = None             # SQLite file, or postgresql://..., hana://..., vcap:postgresql, vcap:hana
 
@@ -100,6 +101,7 @@ def load(home: str | os.PathLike | None = None) -> Config:
         mapping=(roles or {}).get("mapping") or {},
         gateway_url=os.environ.get("KORA_GATEWAY_URL") or (raw.get("gateway") or {}).get("url"),
         approvals={"self_approval": False, **(raw.get("approvals") or {})},
+        skill_library={"four_eyes": True, **(raw.get("skill_library") or {})},
         guard={"mode": "warn", **(raw.get("guard") or {})},
     )
     db = str(os.environ.get("KORA_DB_URL") or os.environ.get("KORA_DB") or raw.get("database") or "data/kora.db")

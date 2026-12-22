@@ -1,6 +1,6 @@
 [project]
 name = "kora-framework"
-version = "1.9.5"
+version = "1.10.0"
 description = "KORA: an open framework for running AI agents in real companies. Orchestrator, job queue, elastic worker pool, skills with model and permissions, roles, gateways, approval gate."
 readme = "README.md"
 license = "Apache-2.0"

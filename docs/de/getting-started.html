@@ -41,14 +41,14 @@ cp .env.gateway.example .env.gateway
 # denselben Zufallswert (mindestens 32 Zeichen) als
 # KORA_GATEWAY_SECRET in .env und .env.gateway eintragen:
 #   python -c "import secrets; print(secrets.token_urlsafe(48))"
-# zwei Container, kora und gateway. Monitor: http://localhost:8080
+# zwei Container, kora und gateway. Dashboard: http://localhost:8080
 docker compose up --build</pre>
 <p>Oder ohne Docker:</p>
 <pre class="code">python -m venv .venv &amp;&amp; . .venv/bin/activate
 pip install -e .
 KORA_HOME=demo KORA_ENGINE=offline kora serve
 KORA_USER=robin kora ask "Show me the stock and the sales figures for August 1996"</pre>
-<p>Der Monitor zeigt denselben Ablauf wie die <a href="demo.html">Live-Demo</a>, mit den Daten des Demo-Unternehmens: Fragen Sie als verschiedene Personen, sehen Sie die Worker parallel laufen und geben Sie Entwürfe am Approval Gate frei.</p>
+<p>Das Dashboard ist dasselbe wie in der <a href="demo.html">Live-Demo</a>, mit den Daten des Demo-Unternehmens und jetzt mit Ihren eigenen Fragen: Fragen Sie als verschiedene Personen, sehen Sie die Worker parallel laufen, geben Sie Entwürfe am Approval Gate frei und sehen Sie, wie sich die Seiten mit der Person ändern. <code>alex</code> sieht die eigene Arbeit, <code>pat</code> gibt Angebote frei und sonst nichts, <code>lee</code> sieht das Monitoring, <code>kim</code> schreibt Skills, die <code>lee</code> freigibt, <code>robin</code> betreibt KORA.</p>
 <table>
   <tr><th>Ausprobieren als</th><th>Rollen</th><th>Was Sie sehen</th></tr>
   <tr><td><code>alex</code></td><td>staff</td><td>Lagerbestand geht, Umsatzzahlen werden abgelehnt, bevor ein Worker startet</td></tr>
@@ -159,13 +159,31 @@ Berichte Umsatz und Aufträge für den angefragten Monat. Nenne die drei stärks
     skills: [sales-report]
     scope: { region: from-directory }
   manager:
-    approver: true
+    approver: true                  # entscheidet die Entwürfe aller Skills
     skills: [reorder-check]
+  sales-lead:
+    approver: [quote-writer]        # entscheidet Angebote und sonst nichts
+    skills: []
+  operations:
+    monitor: true                   # sieht die Last aller, ohne Namen und Text
+    skills: []
+  skill-editor:
+    skill_library: edit             # view: alle Skills lesen, manage: auch pausieren, edit: auch vorschlagen und freigeben
+    skills: []
+  kora-admin:
+    admin: true                     # Scheduler, Verbindungen, Audit-Protokoll; für sich allein keine Geschäftsdaten
+    skills: []
 
 mapping:
   ENTRA-Finanz-Controlling: [finance-basic]
   ENTRA-Finanz-West:        [finance-west]
-  ENTRA-Fuehrungskraefte:   [manager]</pre>
+  ENTRA-Fuehrungskraefte:   [manager]
+  ENTRA-Vertriebsleitung:   [sales-lead]
+  ENTRA-IT-Betrieb:         [operations]
+  ENTRA-KORA-Skill-Pflege:  [skill-editor]
+  ENTRA-KORA-Admins:        [kora-admin]</pre>
+<p>Skills legen fest, wonach eine Person fragen darf. Die vier Rechte legen fest, was eine Person im Dashboard sieht: ohne eines davon die eigene Arbeit, mit <code>approver</code> die Entwürfe, über die sie entscheidet, mit <code>monitor</code> die Last aller, mit <code>skill_library</code> die Skill-Bibliothek, mit <code>admin</code> die Seiten, mit denen KORA gesteuert wird. Jedes Recht ist eine eigene Entscheidung: Wer freigibt, sieht nicht das Monitoring, und wer die Bibliothek bearbeitet, darf deshalb noch keinen Skill nutzen.</p>
+<p>In der Skill-Bibliothek schreiben und ändern Personen mit <code>skill_library: edit</code> Skills im Dashboard. Eine Änderung ist ein Vorschlag, den eine zweite Person freigibt; jede Fassung bleibt erhalten. Ein neuer Skill ist für niemanden nutzbar, bis eine Rolle in dieser Datei ihn nennt.</p>
 
 <h2>6. Single Sign-on einschalten</h2>
 <pre class="code">auth:
@@ -184,7 +202,7 @@ mapping:
   <li><b>Jedes System, das REST aufrufen kann:</b> <code>/openapi.json</code> als Tool oder Aktion importieren und <code>POST /v1/ask</code> mit einem API-Schlüssel aufrufen (Header <code>X-API-Key</code>). Ein vertrauenswürdiges System darf die Person in <code>X-KORA-On-Behalf-Of</code> nennen; KORA wendet dann deren Rollen an. Schlüssel stehen unter <code>api_keys</code> in <code>kora.yaml</code>, die Geheimnisse selbst in Umgebungsvariablen.</li>
   <li><b>Kommandozeile:</b> <code>kora ask</code>, <code>kora approvals</code>, <code>kora approve 12</code>.</li>
   <li><b>Agenten anderer Hersteller (A2A):</b> KORA ist ein A2A-Server. Die Agent Card liegt unter <code>/.well-known/agent-card.json</code>, der JSON-RPC-Endpunkt unter <code>/a2a</code> (<code>message/send</code>, <code>tasks/get</code>, <code>tasks/cancel</code>). Agenten melden sich an wie jedes Frontend, mit OIDC-Token oder API-Schlüssel, und arbeiten mit den Rollen dieser Identität. Sie dürfen fragen, aber nie freigeben. <code>KORA_A2A_PER_MINUTE</code> begrenzt die Nachrichten je Aufrufer (Standard 30).</li>
-  <li><b>Monitor:</b> <code>http://&lt;host&gt;:8080</code> zeigt Queue, Worker, Freigaben und Protokoll.</li>
+  <li><b>Dashboard:</b> <code>http://&lt;host&gt;:8080</code> für die eigene Arbeit, Freigaben, die Skill-Bibliothek, Monitoring, Zeitplan, Verbindungen und das Audit-Protokoll, jede Seite für die Personen, deren Rolle das Recht trägt.</li>
 </ul>
 <p><b>KORA speichert keine Inhalte.</b> Standardmäßig landen Fragen, Antworten, die Aufgaben der Worker und ihre Ergebnisse weder in der Datenbank noch in den Logs. Den Gesprächsverlauf hält der Aufrufer und schickt die wichtigen Nachrichten mit jeder Anfrage in <code>context</code> mit, die älteste zuerst, höchstens 20; KORA plant mit den letzten zehn:</p>
 <pre class="code">curl -s http://localhost:8080/v1/ask \
@@ -194,7 +212,7 @@ mapping:
        "context": [{"role": "user", "text": "Welche Artikel werden knapp?"},
                    {"role": "kora", "text": "Lavalampen und durchsichtige Pager."}]}'</pre>
 <p>Eine Antwort lässt sich 15 Minuten lang abholen (<code>KORA_ANSWER_TTL</code>). Entwürfe sind der einzige Inhalt, den KORA aufbewahrt, gültig für 7 Tage (<code>KORA_APPROVAL_TTL</code>); nach der Entscheidung oder dem Ablauf wird ihr Inhalt gelöscht. Eine Kette, die länger als 15 Minuten auf einen Entwurf wartet, läuft nach der Freigabe als Folgeauftrag weiter, und ihre Antwort kommt per Webhook (<code>follow_up.answered</code>). Metadaten bleiben 90 Tage (<code>KORA_KEEP_DAYS</code>). <code>KORA_KEEP_CONTENT=1</code> speichert Inhalte wie vor 1.8, für Demos und Fehlersuche. Fragen sind auf 20.000 Zeichen begrenzt, Request-Bodys auf 1 MB. Siehe <a href="concept.html#privacy">Konzept, Abschnitt 9.9</a>.</p>
-<p>Was angebunden ist, sehen Sie unter <code>/connections</code> (Link „connections“ im Monitor, für Rollen mit <code>admin: true</code>). Die Seite zeigt eine Landkarte von den Eingängen über KORA zu jedem System mit dessen Zustand, eine Karte je System mit Aufrufen, Entwürfen, Freigaben, Fehlern und der Angabe, ob die Zugangsdaten gesetzt sind (nur die Namen), die Skill-Bibliothek mit dem, was jeder Skill je System darf und wer ihn nutzen darf, und eine Rechte-Matrix Skill × System. Dieselben Daten liefert <code>GET /v1/admin/connections</code>.</p>
+<p>Was angebunden ist, sehen Sie im Dashboard unter <b>Connections</b> (Rollen mit <code>admin: true</code>). Die Seite zeigt eine Karte je System mit Aufrufen, Entwürfen, Fehlern und der Angabe, ob die Zugangsdaten gesetzt sind (nur die Namen), wer hereinkommt, Jobs und Tokens je Modell, die laufenden Instanzen und eine Rechte-Matrix Skill × System. Dieselben Daten liefert <code>GET /v1/admin/connections</code>.</p>
 
 <h2>8. Mehrere Instanzen betreiben</h2>
 <p>Für eine Instanz reicht SQLite. Für mehr Last oder Ausfallsicherheit zeigen alle Instanzen auf dieselbe PostgreSQL- oder SAP-HANA-Cloud-Datenbank:</p>
@@ -217,6 +235,8 @@ kora serve                       # auf jeder Instanz</pre>
   <tr><th>Frage</th><th>Wo es entschieden wird</th></tr>
   <tr><td>Welches Modell nutzt eine Aufgabe?</td><td><code>model</code> im Skill, Modell-IDs in <code>kora.yaml</code></td></tr>
   <tr><td>Wer darf einen Skill nutzen?</td><td>KORA-Rollen in <code>roles.yaml</code>, abgebildet auf Verzeichnisgruppen</td></tr>
+  <tr><td>Wer sieht Freigaben, Monitoring und Skill-Bibliothek?</td><td><code>approver</code>, <code>monitor</code>, <code>skill_library</code> und <code>admin</code> in einer Rolle</td></tr>
+  <tr><td>Wer darf ändern, was ein Skill tut?</td><td>in Git oder in der Skill-Bibliothek: vorgeschlagen von einer Person mit <code>skill_library: edit</code>, freigegeben von einer zweiten</td></tr>
   <tr><td>Was darf ein Skill ändern?</td><td><code>permission</code> im Skill und die Stufe jedes Gateway-Befehls</td></tr>
   <tr><td>Welche Daten sieht eine Person?</td><td>das System selbst, wenn sich das Gateway als die Person anmeldet, sonst <code>scope</code> in der Rolle und der Filter im Gateway</td></tr>
   <tr><td>Was braucht einen Menschen?</td><td>jeder <code>draft</code>-Befehl, je Skill; die Änderung läuft in <code>on_approve</code>. <code>act</code>-Befehle laufen direkt, wo das Profil es erlaubt</td></tr>

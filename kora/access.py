@@ -20,11 +20,17 @@ class Identity:
     groups: list = field(default_factory=list)
     roles: list = field(default_factory=list)       # KORA roles after mapping
     scope: dict = field(default_factory=dict)       # data scope for gateways, e.g. {"region": "west"}
-    approver: bool = False
+    approver: bool = False                          # may decide drafts ...
+    approves: list | None = None                    # ... of these skills only; None: of every skill
     admin: bool = False                             # may see and steer the scheduler, queue and audit
+    monitor: bool = False                           # may see the load of everyone (no names, no text); admins too
+    library: str | None = None                      # skill library: view, manage (pause) or edit (propose, release)
     via: str | None = None                          # API key name, if the request came with one
     assertion: str | None = field(default=None, repr=False, compare=False)   # the person's sign-in token (OIDC),
     # kept only for gateways that sign in as the person (principal propagation); never logged or stored in clear
+
+
+LIBRARY = ("view", "manage", "edit")                # each includes the ones before it
 
 
 class Access:
@@ -32,6 +38,33 @@ class Access:
         self.cfg = cfg
         self.mode = (cfg.auth or {}).get("mode", "dev")
         self._jwks = None
+        self.paused: dict[str, str] = {}            # skill -> who paused it (skill library); kept current by the runtime
+
+    def grant(self, ident: Identity, roles: list[str]) -> Identity:
+        """What these roles allow besides skills: deciding drafts, seeing the load, running KORA, the skill library."""
+        for r in roles:
+            spec = self.cfg.roles.get(r) or {}
+            a = spec.get("approver")
+            if a is True:
+                ident.approver, ident.approves = True, None
+            elif isinstance(a, list) and a and not (ident.approver and ident.approves is None):
+                ident.approver, ident.approves = True, sorted(set(ident.approves or []) | {str(x) for x in a})
+            ident.admin = ident.admin or bool(spec.get("admin"))
+            ident.monitor = ident.monitor or bool(spec.get("monitor")) or bool(spec.get("admin"))
+            lib = spec.get("skill_library")
+            if lib in LIBRARY and (ident.library is None or LIBRARY.index(lib) > LIBRARY.index(ident.library)):
+                ident.library = lib
+        if ident.admin and ident.library is None:   # who runs KORA sees what the skills are, and changes none of them
+            ident.library = "view"
+        return ident
+
+    @staticmethod
+    def may_decide(ident: Identity, skill: str | None) -> bool:
+        return ident.approver and (ident.approves is None or (skill is not None and skill in ident.approves))
+
+    @staticmethod
+    def library(ident: Identity, need: str) -> bool:
+        return ident.library is not None and LIBRARY.index(ident.library) >= LIBRARY.index(need)
 
     # --- mapping -------------------------------------------------------------------
     def roles_for_groups(self, groups: list[str]) -> list[str]:
@@ -50,11 +83,9 @@ class Access:
 
     def identity(self, user: str, groups: list[str], claims: dict | None = None) -> Identity:
         roles = self.roles_for_groups(groups)
-        scope, approver, admin = {}, False, False
+        scope = {}
         for r in roles:
             spec = self.cfg.roles.get(r) or {}
-            approver = approver or bool(spec.get("approver"))
-            admin = admin or bool(spec.get("admin"))
             for k, v in (spec.get("scope") or {}).items():
                 if v == "from-directory":
                     if (claims or {}).get(k) in (None, "", []):
@@ -62,7 +93,7 @@ class Access:
                                            f"{k!r} attribute. Ask the directory team to set it.")
                     v = claims[k]
                 scope[k] = v
-        return Identity(user=user, groups=groups, roles=roles, scope=scope, approver=approver, admin=admin)
+        return self.grant(Identity(user=user, groups=groups, roles=roles, scope=scope), roles)
 
     def person_now(self, user: str) -> Identity | None:
         """The roles a person has now, where KORA can know them without a sign-in: dev users and people listed
@@ -151,10 +182,9 @@ class Access:
             ident = self.identity(user, groups, known)
             ident.roles += [r for r in spec.get("roles", []) if r not in ident.roles]
             if spec.get("roles"):
+                self.grant(ident, spec["roles"])
                 for r in spec["roles"]:
                     rs = self.cfg.roles.get(r) or {}
-                    ident.approver = ident.approver or bool(rs.get("approver"))
-                    ident.admin = ident.admin or bool(rs.get("admin"))
                     for k, v in (rs.get("scope") or {}).items():
                         if v == "from-directory":           # a missing scope would mean "no restriction": refuse instead
                             if known.get(k) in (None, "", []):
@@ -180,6 +210,8 @@ class Access:
 
     # --- admission -----------------------------------------------------------------
     def admit(self, ident: Identity, skill: str) -> None:
+        if skill in self.paused:
+            raise AccessDenied(f"the skill {skill} is paused in the skill library; it starts no jobs until it is resumed")
         if skill not in self.skills_for_roles(ident.roles):
             needed = [r for r, spec in self.cfg.roles.items() if skill in (spec or {}).get("skills", [])]
             raise AccessDenied(f"{ident.user} may not use {skill}" + (f" (needs role: {', '.join(needed)})" if needed else ""))

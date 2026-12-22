@@ -151,6 +151,9 @@ class Kora:
                     if clf and not isinstance(self.engine, engine_mod.OfflineEngine) else None)
         guard_mod.use(guard_mod.Guard(cfg.guard, classify))
         self.overlaps = lint.overlaps(self.skills)  # skills the orchestrator could confuse; shown by kora check
+        from .library import Library
+        self.library = Library(self)                # skills released in the dashboard, and what is paused
+        self.library.refresh(force=True)
         self.instance = os.environ.get("KORA_INSTANCE") or f"{os.uname().nodename}-{os.getpid()}-{uuid.uuid4().hex[:6]}"
         self.store.home = self.instance             # privacy mode: the turns whose text this instance holds
         self._busy: dict[str, int] = {}
@@ -262,9 +265,9 @@ class Kora:
             self.store.drop_text(tid)               # question and context go; the short answer expires like any other
 
     def _catalog(self, ident) -> list[dict]:
-        allowed = self.access.skills_for_roles(ident.roles)
+        allowed = self.access.skills_for_roles(ident.roles) - set(self.access.paused)
         return [{"name": s.name, "description": s.description, "not_for": s.not_for, "allowed": s.name in allowed,
-                 "keywords": s.keywords} for s in self.skills.values()]
+                 "keywords": s.keywords} for s in list(self.skills.values())]
 
     @staticmethod
     def catalog_text(catalog: list[dict]) -> str:
@@ -552,8 +555,11 @@ class Kora:
             self.advance(job["turn"])
 
     def execute(self, job: dict):
-        skill = self.skills[job["skill"]]
-        jid = job["id"]
+        skill, jid = self.skills.get(job["skill"]), job["id"]
+        if skill is None or job["skill"] in self.access.paused:      # changed in the skill library while the job waited
+            self.store.set_job(jid, status="failed", finished=time.time(),
+                               error=f"the skill {job['skill']} " + ("is paused" if skill else "no longer exists"))
+            return
         try:
             if skill.precheck:
                 n = gateway.invoke(self.store, self.skills, jid, skill.precheck, {})
@@ -678,6 +684,7 @@ class Kora:
             if now - self._last_sweep >= REAP_EVERY:     # every instance: its own chains and its own memory
                 self._last_sweep = now
                 self.sweep_own()
+                self.library.refresh()               # skills released or paused on another instance
             # Every instance advances its clock, leader or not: a new leader does not repeat what the old one ran.
             for n, it in its.items():
                 while now >= self._next[n]:
@@ -724,6 +731,10 @@ class Kora:
         st["private"] = self.store.private
         return self._without_text(st) if self.store.private else st
 
+    def pending_approvals(self) -> list[dict]:
+        return self.store.q("SELECT id,job,user,gateway,command,summary,created,warning,(SELECT skill FROM jobs WHERE jobs.id=approvals.job) AS skill "
+                            "FROM approvals WHERE status='pending' ORDER BY id")
+
     @staticmethod
     def _without_text(st: dict) -> dict:
         """Privacy mode: the monitor shows load, status and times, never what was asked or answered."""
@@ -752,7 +763,8 @@ class Kora:
             "recent": q("SELECT id,skill,model,status,source,user,substr(coalesce(result,error,''),1,240) AS text,tokens_in+tokens_out AS tokens,finished "
                         f"FROM jobs WHERE status NOT IN ('waiting','running'){mine} ORDER BY id DESC LIMIT 30", who),
             "turns": q(f"SELECT id,conversation,status,question,substr(coalesce(answer,''),1,400) AS answer FROM turns{own_turns} ORDER BY id DESC LIMIT 8", who),
-            "approvals": q(f"SELECT id,job,user,gateway,command,summary,created,warning FROM approvals WHERE status='pending'{mine} ORDER BY id", who),
+            "approvals": q("SELECT id,job,user,gateway,command,summary,created,warning,(SELECT skill FROM jobs WHERE jobs.id=approvals.job) AS skill "
+                           f"FROM approvals WHERE status='pending'{mine} ORDER BY id", who),
             "guard": {"mode": guard_mod.GUARD.mode, "classifier_errors": guard_mod.GUARD.classifier_errors,
                       "flagged_today": q("SELECT count(*) n FROM jobs WHERE created>? AND flags IS NOT NULL", (day,))[0]["n"]},
             "overlaps": [o.text() for o in self.overlaps],

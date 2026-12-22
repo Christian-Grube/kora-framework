@@ -7,7 +7,8 @@ KORA is a framework for running AI agents in companies: orchestrator, job queue,
 
 ## Map
 - `kora/runtime.py`: orchestrator (plan, gather), worker pool, scheduler, status. Start here.
-- `kora/access.py`: identity (dev users, OIDC), group → role → skill mapping, admission.
+- `kora/access.py`: identity (dev users, OIDC), group → role → skill mapping, admission, and the rights of a role (`approver`, `monitor`, `skill_library`, `admin`).
+- `kora/library.py`: the skill library: proposals, release by a second person, versions, pause. Released versions lie over the files in `skills/`.
 - `kora/gateway.py`: gateway framework, permission levels, approvals, audit.
 - `kora/engine.py`: the tool-use loops: AnthropicEngine (Claude on four platforms), OpenAIEngine (chat completions), OfflineEngine (no model); Router picks the engine per model alias.
 - `kora/store.py`: schema and queue claiming for SQLite, PostgreSQL and SAP HANA Cloud; several instances share one database.
@@ -18,7 +19,8 @@ KORA is a framework for running AI agents in companies: orchestrator, job queue,
 - `kora/guard.py`: detection of manipulated text in gateway results.
 - `kora/lint.py`, `kora/contracts.py`, `kora/bench.py`: similar skills and routing tests, contract tests against OpenAPI, load measurement.
 - `kora/server.py`: `/v1` REST API for API-only systems (API keys, OpenAPI) and the internal `/api`.
-- `kora/cli.py`, `kora/mcp_server.py`, `kora/monitor/index.html`: front ends.
+- `kora/cli.py`, `kora/mcp_server.py`, `kora/monitor/` (the dashboard: `index.html`, `kora.css`, `kora.js`; no framework, no build step, no inline script or style): front ends.
+- `tools/demo_site.py`: copies the dashboard to `docs/assets/dashboard/` and records the run the website demo replays. Run `python tools/demo_site.py build` after every change in `kora/monitor/`; a test fails otherwise.
 - `demo/`: a complete example project (kora.yaml, roles.yaml, skills, gateways, knowledge).
 - `docs/`: the website (GitHub Pages), concept and feasibility check, in English and German (`docs/de/`).
 - `tests/`: end-to-end tests with the offline engine.

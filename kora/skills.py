@@ -5,6 +5,7 @@ from pathlib import Path
 import yaml
 
 PROFILES = {"read": {"read"}, "draft": {"read", "draft"}, "act": {"read", "draft", "act"}}
+RANK = {"read": 0, "draft": 1, "act": 2}
 
 
 @dataclass
@@ -21,17 +22,20 @@ class Skill:
     activity: str = ""
     keywords: list = field(default_factory=list)              # used by the offline engine only
     path: Path | None = None
+    version: int | None = None                                # set for a skill released in the skill library
 
     def allows(self, level: str) -> bool:
         return level in PROFILES.get(self.permission, set())
 
 
 def parse(path: Path) -> Skill:
-    text = path.read_text()
+    return parse_text(path.read_text(), f"skill {path.parent.name} (SKILL.md)", path)
+
+
+def parse_text(text: str, where: str, path: Path | None = None) -> Skill:
     if not text.startswith("---"):
-        raise ValueError(f"{path}: SKILL.md must start with YAML front matter")
+        raise ValueError(f"{path or where}: SKILL.md must start with YAML front matter")
     from . import schema
-    where = f"skill {path.parent.name} (SKILL.md)"
     try:
         _, head, body = text.split("---", 2)
         meta = yaml.safe_load(head)
@@ -46,11 +50,14 @@ def parse(path: Path) -> Skill:
     for k in ("knowledge", "keywords"):
         if meta.get(k) is not None and not isinstance(meta[k], list):
             raise ValueError(f"{where}: {k} must be a list")
+    for k in ("name", "description", "not_for", "model", "permission", "precheck", "activity"):
+        if meta.get(k) is not None and not isinstance(meta[k], str):
+            raise ValueError(f"{where}: {k} must be text")
     return Skill(
-        name=meta["name"], description=meta.get("description", ""), instruction=body.strip(), not_for=meta.get("not_for", ""),
-        model=meta.get("model", "sonnet"), permission=meta.get("permission", "read"),
+        name=meta["name"], description=meta.get("description") or "", instruction=body.strip(), not_for=meta.get("not_for") or "",
+        model=meta.get("model") or "sonnet", permission=meta.get("permission") or "read",
         gateway_commands=cmds, knowledge=meta.get("knowledge", []) or [], precheck=meta.get("precheck"),
-        activity=meta.get("activity", ""), keywords=meta.get("keywords", []) or [], path=path,
+        activity=meta.get("activity") or "", keywords=meta.get("keywords", []) or [], path=path,
     )
 
 

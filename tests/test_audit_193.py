@@ -263,7 +263,10 @@ def test_approvers_and_admins_do_not_read_what_colleagues_asked(tmp_path, monkey
         for who in ("pat", "kim", "robin"):
             s = c.get("/api/status", headers={"X-KORA-User": who}).json()
             assert "ZQSECRET" not in json.dumps(s), who
-            assert s["turns"] and s["recent"]                           # the load is still there
+            if who == "pat":                                            # since 1.10: deciding drafts shows drafts, not the load
+                assert s["view"] == "own" and not s["turns"] and not s["recent"] and s["load"]
+            else:
+                assert s["turns"] and s["recent"]                       # the load is still there
         assert "Bayside" in json.dumps(c.get("/api/status", headers={"X-KORA-User": "pat"}).json()["approvals"])
         assert "Bayside" not in json.dumps(c.get("/api/status", headers={"X-KORA-User": "kim"}).json()["approvals"])
         assert "ZQSECRET" in json.dumps(c.get("/api/status", headers={"X-KORA-User": "alex"}).json())

@@ -1,0 +1,221 @@
+"""The demo on the website is the real dashboard, replaying a recorded run.
+
+    python tools/demo_site.py build                      copy the dashboard files and write docs/demo.html, docs/de/demo.html
+    python tools/demo_site.py record --url http://127.0.0.1:8080
+                                                         drive a running demo installation and record what the dashboard would be sent
+
+The recording holds only what the server answered to the demo people of the bundled example company. Start the
+installation for it with KORA_ENGINE=offline, KORA_OFFLINE_DELAY=3 and KORA_INSTANCE=kora-1 on a fresh database.
+"""
+import argparse
+import json
+import sys
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+UI, DOCS = ROOT / "kora" / "monitor", ROOT / "docs"
+OUT = DOCS / "assets" / "dashboard"
+PEOPLE = ["robin", "lee", "kim", "pat", "sam", "alex"]
+
+BAR = {
+    "en": ('<div class="demo-bar"><b>Demo</b><span>The real dashboard, replaying a recorded run of the example company. '
+           'Nothing is sent anywhere and nothing can be changed.</span><span class="sp"></span>'
+           '<a href="./" target="_top">kora-framework.dev</a><a href="/impressum.html" target="_top">Legal notice</a>'
+           '<a href="/privacy.html" target="_top">Privacy</a></div>'),
+    "de": ('<div class="demo-bar" lang="de"><b>Demo</b><span>Das echte Dashboard mit einem aufgezeichneten Lauf der Beispielfirma. '
+           'Es wird nichts gesendet und nichts verändert. Die Oberfläche ist englisch.</span><span class="sp"></span>'
+           '<a href="./" target="_top">kora-framework.dev</a><a href="/impressum.html" target="_top">Impressum</a>'
+           '<a href="/privacy.html" target="_top">Datenschutz</a></div>'),
+}
+HEAD = {
+    "en": ("KORA live demo · the dashboard with a recorded run",
+           "The KORA dashboard as it ships, replaying a recorded run of a fictional 1996 retailer: worker pool, queue, approvals, "
+           "skill library, connections and audit log, each as the chosen person may see it."),
+    "de": ("KORA Live-Demo · das Dashboard mit einem aufgezeichneten Lauf",
+           "Das KORA-Dashboard, wie es ausgeliefert wird, mit einem aufgezeichneten Lauf eines fiktiven Händlers von 1996: Worker-Pool, "
+           "Warteschlange, Freigaben, Skill-Bibliothek, Verbindungen und Audit-Protokoll, jeweils so, wie die gewählte Person sie sehen darf."),
+}
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; "
+       "base-uri 'none'; form-action 'none'")
+
+
+def page(lang: str) -> str:
+    """The shell of the dashboard with the files of the website in place of the ones the server serves."""
+    up = "" if lang == "en" else "../"
+    s = (UI / "index.html").read_text()
+
+    def swap(old: str, new: str) -> None:
+        nonlocal s
+        assert s.count(old) == 1, old
+        s = s.replace(old, new)
+
+    title, about = HEAD[lang]
+    other = {"en": "", "de": "de/"}
+    swap("<title>KORA</title>", f"<title>{title}</title>\n"
+         f'<meta name="description" content="{about}">\n'
+         f'<meta http-equiv="Content-Security-Policy" content="{CSP}">\n'
+         f'<link rel="canonical" href="https://kora-framework.dev/{other[lang]}demo.html">\n'
+         '<link rel="alternate" hreflang="en" href="https://kora-framework.dev/demo.html">\n'
+         '<link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/demo.html">\n'
+         '<link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/demo.html">')
+    swap('<link rel="stylesheet" href="/assets/kora.css">',
+         f'<link rel="stylesheet" href="{up}assets/dashboard/kora.css">\n<link rel="stylesheet" href="{up}assets/dashboard/demo.css">')
+    swap("<body>", f'<body class="demo">\n{BAR[lang]}')
+    swap('<script src="/assets/kora.js"></script>',
+         f'<script src="{up}assets/dashboard/demo-data.js"></script>\n<script src="{up}assets/dashboard/demo-api.js"></script>\n'
+         f'<script src="{up}assets/dashboard/kora.js"></script>')
+    return s
+
+
+def build() -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    for name in ("kora.css", "kora.js"):
+        (OUT / name).write_bytes((UI / name).read_bytes())
+    (DOCS / "demo.html").write_text(page("en"))
+    (DOCS / "de" / "demo.html").write_text(page("de"))
+    print("built docs/demo.html, docs/de/demo.html and docs/assets/dashboard/")
+
+
+# ---------------------------------------------------------------------------------------------------- recording
+class Client:
+    def __init__(self, base: str):
+        self.base = base.rstrip("/")
+
+    def call(self, method: str, path: str, user: str, body=None, timeout: int = 120):
+        req = urllib.request.Request(self.base + path, method=method, data=None if body is None else json.dumps(body).encode(),
+                                     headers={"X-KORA-User": user, "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:   # nosec B310: the address is the installation named on the command line
+                return r.status, json.loads(r.read() or b"null")
+        except urllib.error.HTTPError as e:
+            return e.code, None
+
+    def ask(self, user: str, question: str):
+        return self.call("POST", "/v1/ask", user, {"question": question, "timeout_seconds": 90})
+
+    def get(self, user: str, path: str):
+        status, data = self.call("GET", path, user)
+        return data if status == 200 else None
+
+
+PRICE_LIST = """---
+name: price-list
+description: List prices of products, for staff who answer customers on the phone.
+not_for: quotes with a discount (quote-writer) and margins (margin-check).
+model: haiku
+permission: read
+gateways:
+  warehouse: [stock.list]
+activity: looking up prices
+---
+List the products asked for with their list price. Say so when a product is not in the assortment.
+"""
+
+
+def seed(c: Client) -> None:
+    """What happened before the recording starts: some history, decided and waiting drafts, a released skill, an open proposal."""
+    def ask(user, q):
+        status, d = c.ask(user, q)
+        print("  seed", user, status, (d or {}).get("status"), [j["status"] for j in (d or {}).get("jobs", [])])
+
+    def decide(user, what, note):
+        waiting = [a for a in c.get(user, "/v1/approvals?status=pending") or [] if a["action"] == "shop.quote.draft"]
+        if waiting:
+            print("  " + what, c.call("POST", f"/v1/approvals/{waiting[0]['id']}/{what}", user, {"note": note})[0])
+
+    ask("alex", "How many neon windbreakers are left?")
+    ask("jo", "sales figures for August 1996")
+    ask("sam", "make a quote for Bayside High")
+    decide("pat", "approve", "Fine, send it.")
+    ask("robin", "margins of the top products")
+    ask("alex", "sales figures")                                  # refused: staff may not use the sales report
+    ask("sam", "make a quote for Bayside High")
+    decide("robin", "reject", "Please add the school discount first.")
+    ask("alex", "check the customer mail")
+    ask("robin", "Which products need a reorder?")
+    ask("sam", "make a quote for Bayside High")
+    print("  propose", c.call("POST", "/v1/library/proposals", "kim",
+                              {"name": "price-list", "content": PRICE_LIST, "note": "The service desk is asked for prices every day."})[0])
+    mine = [p for p in c.get("lee", "/v1/library/proposals") or [] if p["name"] == "price-list"]
+    if mine:
+        print("  release", c.call("POST", f"/v1/library/proposals/{mine[0]['id']}/approve", "lee", {"note": "Reads only, fine."})[0])
+    now = c.get("kim", "/v1/library/skills/stock-keeper")
+    wider = (now["content"].replace("permission: read", "permission: draft")
+             .replace("warehouse: [stock.list, stock.get]", "warehouse: [stock.list, stock.get]\n  purchasing: [po.draft]")
+             .replace("Point out anything below its minimum.", "Point out anything below its minimum and draft a purchase order for it."))
+    print("  propose", c.call("POST", "/v1/library/proposals", "lee",
+                              {"name": "stock-keeper", "content": wider, "note": "Let the stock keeper draft the reorder itself."})[0])
+
+
+WAVES = [   # second, person, question: questions that only read, so the number of drafts stays the same while it plays
+    (1, "robin", "Show me the stock and the sales figures for August 1996 and the margins of the top products"),
+    (7, "alex", "How many lava lamps are left?"), (9, "jo", "sales figures for August 1996"),
+    (11, "sam", "What is the margin on slap bracelets?"), (12, "alex", "stock of floppy disks"),
+    (20, "robin", "sales figures for August 1996"), (20, "sam", "How many see-through pagers are left?"),
+    (21, "jo", "sales figures for July 1996"), (21, "alex", "How many neon windbreakers are left?"),
+    (22, "robin", "margins of the top products"), (22, "sam", "stock of lava lamps"), (23, "alex", "what is low in stock?"),
+    (38, "robin", "Show me the stock and the sales figures for August 1996"), (41, "sam", "What is the margin on lava lamps?"),
+    (47, "alex", "sales figures"), (50, "jo", "sales figures for August 1996"), (52, "alex", "stock of slap bracelets"),
+]
+
+
+STEP = 2    # seconds between two recorded states; the dashboard asks every two seconds
+
+
+def record(url: str, seconds: int) -> None:
+    c = Client(url)
+    if (c.get("robin", "/api/status") or {}).get("recent"):
+        sys.exit("The installation already has jobs. Record on a fresh database.")
+    print("seeding")
+    seed(c)
+    time.sleep(2)
+    states, index, frames, times = [], {}, {u: [] for u in PEOPLE}, []
+    t0 = time.time()
+    for at, user, q in WAVES:
+        threading.Timer(at, c.ask, (user, q)).start()
+    print("recording", seconds, "seconds")
+    for n in range(0, seconds, STEP):
+        time.sleep(max(0, t0 + n - time.time()))
+        times.append(time.time())
+        for u in PEOPLE:
+            text = json.dumps(c.get(u, "/api/status"), sort_keys=True, separators=(",", ":"))
+            if text not in index:
+                index[text] = len(states)
+                states.append(json.loads(text))
+            frames[u].append(index[text])
+    time.sleep(3)
+    still, taken = {}, time.time()
+    for u in PEOPLE:
+        mine = still[u] = {"/api/whoami": c.get(u, "/api/whoami")}
+        paths = ["/v1/approvals?status=pending&limit=200", "/v1/approvals?status=all&limit=200", "/v1/library/skills", "/v1/library/proposals",
+                 "/v1/admin/schedule", "/v1/admin/connections", "/v1/admin/audit?limit=200"]
+        for path in paths:
+            data = c.get(u, path)
+            if data is not None:
+                mine[path] = data
+        for s in mine.get("/v1/library/skills") or []:
+            one = c.get(u, "/v1/library/skills/" + urllib.parse.quote(s["name"]))
+            if one is not None:
+                mine["/v1/library/skills/" + s["name"]] = one
+    data = {"people": PEOPLE, "step": STEP, "times": times, "frames": frames, "states": states, "still": still, "taken": taken}
+    text = json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "demo-data.js").write_text("/* Recorded with tools/demo_site.py from the bundled example company. Do not edit by hand. */\n"
+                                      "window.KORA_DEMO = " + text + ";\n")
+    print(f"recorded {len(states)} different states, {len(text) // 1024} KB")
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    sub = ap.add_subparsers(dest="what", required=True)
+    sub.add_parser("build")
+    rec = sub.add_parser("record")
+    rec.add_argument("--url", required=True)
+    rec.add_argument("--seconds", type=int, default=64)
+    a = ap.parse_args()
+    record(a.url, a.seconds) if a.what == "record" else build()

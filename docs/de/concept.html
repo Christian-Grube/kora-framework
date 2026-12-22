@@ -20,14 +20,14 @@
 
 <main class="doc">
 <section class="cover print-only">
-  <div class="cover-top"><span>KORA FRAMEWORK</span><span>KONZEPTPAPIER · VERSION 1.9.5</span></div>
+  <div class="cover-top"><span>KORA FRAMEWORK</span><span>KONZEPTPAPIER · VERSION 1.10.0</span></div>
   <div class="cover-title">
     <div class="cover-kicker">Knowledge-Orchestrated Runtime for Agents</div>
     <h1>KI&#8209;Agenten führen wie ein gut geführtes Unternehmen.</h1>
     <p>Ein offenes Framework, mit dem KI-Agenten in echten Organisationen produktiv arbeiten: ein Orchestrator, ein elastischer Pool von Workern, Skills mit eigenem Modell und eigenen Rechten und eine menschliche Freigabe.</p>
   </div>
   <img class="cover-img" src="../assets/hero.webp" alt="">
-  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>22. Dezember 2026</b><br>Version 1.9.5</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
+  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>22. Dezember 2026</b><br>Version 1.10.0</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
 </section>
 
 <section class="toc print-only">
@@ -47,7 +47,7 @@
   </div>
 </section>
 <header class="screen-only">
-<div class="eyebrow">Konzept · Version 1.9.5 · 22. Dezember 2026</div>
+<div class="eyebrow">Konzept · Version 1.10.0 · 22. Dezember 2026</div>
 <h1>KORA: Knowledge-Orchestrated Runtime for Agents</h1>
 <p class="lead">Ein offenes Framework für den Betrieb von KI-Agenten in echten Unternehmen. Autor: Christian Grube.</p>
 </header>
@@ -55,7 +55,7 @@
 <h2>1. Zusammenfassung</h2>
 <p>KORA ist eine Architektur, mit der KI-Agenten in einer Organisation produktiv arbeiten. Sie trennt das Gespräch von der Arbeit. Ein Orchestrator spricht mit den Menschen und zerlegt Anfragen in Jobs, ein elastischer Pool kurzlebiger Worker führt sie parallel aus. Jeder Worker wird für genau einen Skill gestartet, und dieser Skill legt fest, auf welchem Modell und mit welchem Rechteprofil er läuft. Die Rechte setzen ein eigener Gateway-Dienst und die Plattform durch, nicht eine Anweisung im Prompt. Eine gemeinsame, versionierte Knowledge Base gibt jedem Worker die Regeln, die er braucht. Nichts mit Wirkung nach außen passiert, wenn das Profil des Skills es nicht erlaubt, und Entwürfe warten auf eine menschliche Freigabe.</p>
 <p>KORA ist zuerst ein Muster und erst dann eine Implementierung. Die Bausteine sind bekannt: Queue, Worker-Pool, Zeitplanung, minimale Rechte, Gateways und Freigaben. Neu ist, dass sie in einem offenen, herstellerunabhängigen Rahmen zusammenarbeiten, den ein Unternehmen selbst betreiben kann. Das Muster läuft im täglichen Betrieb eines kleinen Onlinehändlers.</p>
-<p>Die Open-Source-Fassung 1.9.5 steht unter der Apache-Lizenz 2.0. Sie enthält den Orchestrator mit Ketten aus Schritten, die auf den Ergebnissen anderer aufbauen, Worker-Pool, Scheduler, Rollen aus dem Firmenverzeichnis, einen eigenen Gateway-Dienst, eine Freigabe-API, Admin-Werkzeuge, eine Connections-Ansicht mit Skill-Bibliothek und Rechte-Matrix, eine Erkennung manipulierter Texte und eine erfundene Demo-Firma. Sie bindet MCP-Server und Agenten anderer Hersteller über A2A an, antwortet anderen Agenten selbst als A2A-Server und läuft mit mehreren Instanzen auf einer gemeinsamen PostgreSQL- oder SAP-HANA-Cloud-Datenbank. Standardmäßig speichert sie keine Fragen, Antworten oder Ergebnisse in der Datenbank oder in Logs (Abschnitt 9.9), und wo ein System es unterstützt, meldet sich das Gateway als die fragende Person an (Abschnitt 9.6). Die Container laufen im eigenen Rechenzentrum oder in jeder Cloud, die Container betreibt, etwa SAP BTP, Azure, AWS oder Google Cloud. Das Modell wird je Skill gewählt und kann von jedem Anbieter kommen: Claude über die Anthropic API, Amazon Bedrock, Google Cloud Vertex AI oder Microsoft Foundry, oder jedes Modell mit OpenAI-Schnittstelle (Chat Completions), etwa OpenAI, Azure OpenAI, Mistral, lokale Modelle oder ein KI-Gateway wie der SAP Generative AI Hub. Eine Firma nutzt also den Modellvertrag, den sie ohnehin hat. Der Orchestrator läuft nur auf einem Modell der Qualität strong. Läufe gegen echte Endpunkte dieser Anbieter und fertige Kubernetes-Manifeste sind noch offen (Abschnitt 11). Abschnitt 10 nennt offen, wo die Grenzen liegen.</p>
+<p>Die Open-Source-Fassung 1.10.0 steht unter der Apache-Lizenz 2.0. Sie enthält den Orchestrator mit Ketten aus Schritten, die auf den Ergebnissen anderer aufbauen, Worker-Pool, Scheduler, Rollen aus dem Firmenverzeichnis, einen eigenen Gateway-Dienst, eine Freigabe-API, Admin-Werkzeuge, ein Dashboard, dessen Seiten den Rechten der Person folgen (Freigaben, Monitoring, Skill-Bibliothek, Verbindungen, Audit-Protokoll), eine Erkennung manipulierter Texte und eine erfundene Demo-Firma. Sie bindet MCP-Server und Agenten anderer Hersteller über A2A an, antwortet anderen Agenten selbst als A2A-Server und läuft mit mehreren Instanzen auf einer gemeinsamen PostgreSQL- oder SAP-HANA-Cloud-Datenbank. Standardmäßig speichert sie keine Fragen, Antworten oder Ergebnisse in der Datenbank oder in Logs (Abschnitt 9.9), und wo ein System es unterstützt, meldet sich das Gateway als die fragende Person an (Abschnitt 9.6). Die Container laufen im eigenen Rechenzentrum oder in jeder Cloud, die Container betreibt, etwa SAP BTP, Azure, AWS oder Google Cloud. Das Modell wird je Skill gewählt und kann von jedem Anbieter kommen: Claude über die Anthropic API, Amazon Bedrock, Google Cloud Vertex AI oder Microsoft Foundry, oder jedes Modell mit OpenAI-Schnittstelle (Chat Completions), etwa OpenAI, Azure OpenAI, Mistral, lokale Modelle oder ein KI-Gateway wie der SAP Generative AI Hub. Eine Firma nutzt also den Modellvertrag, den sie ohnehin hat. Der Orchestrator läuft nur auf einem Modell der Qualität strong. Läufe gegen echte Endpunkte dieser Anbieter und fertige Kubernetes-Manifeste sind noch offen (Abschnitt 11). Abschnitt 10 nennt offen, wo die Grenzen liegen.</p>
 
 <h2>2. Das Problem</h2>
 <p>Die meisten Unternehmen beginnen mit einem Agenten, und er funktioniert. Dann baut das nächste Team einen eigenen, und das übernächste auch. Spätestens beim zehnten Agenten zeigen sich überall dieselben drei Probleme:</p>
@@ -105,7 +105,7 @@
   <tr><td><code>activity</code></td><td>kurze Bezeichnung, die angezeigt wird, solange der Worker läuft</td></tr>
   <tr><td><code>not_for</code></td><td>was der Skill nicht macht; hilft dem Orchestrator bei ähnlichen Skills</td></tr>
 </table>
-<p>Im Muster durchlaufen Skills einen Lebenszyklus: <b>vorgeschlagen</b> (jemand hat eine Lücke erkannt), <b>Entwurf</b> (geschrieben, läuft nur auf Anfrage), <b>getestet</b> (an echten Fällen geprüft), <b>vertrauenswürdig</b> (darf nach Zeitplan laufen). Die Open-Source-Fassung führt diesen Status noch nicht (Abschnitt 11).</p>
+<p>Im Muster durchlaufen Skills einen Lebenszyklus: <b>vorgeschlagen</b> (jemand hat eine Lücke erkannt), <b>Entwurf</b> (geschrieben, läuft nur auf Anfrage), <b>getestet</b> (an echten Fällen geprüft), <b>vertrauenswürdig</b> (darf nach Zeitplan laufen). Seit 1.10 deckt die Open-Source-Fassung den ersten und den letzten Schritt ab: Ein Skill wird in der Skill-Bibliothek vorgeschlagen und von einer zweiten Person freigegeben, jede Fassung bleibt erhalten (Abschnitt 4.11). Einen Vorschlag an aufgezeichneten Fällen zu testen, ist noch offen (Abschnitt 11).</p>
 <h3>4.6 Rechteprofile</h3>
 <table>
   <tr><th>Profil</th><th>Erlaubt</th><th>Niemals</th></tr>
@@ -130,16 +130,25 @@
   <li><b>A2A-Agent</b> eines anderen Herstellers (<code>type: a2a</code>). Seine Antworten sind fremder Text und laufen durch den Guard. <code>read</code> heißt, der Agent darf nur antworten. Eine Nachricht mit Stufe <code>draft</code> wird erst gesendet, wenn ein Mensch sie freigibt.</li>
 </ul>
 <p>Für alle vier gilt dasselbe: Profil des Skills, Datenumfang, Audit, Guard auf Ergebnisse, signierte Tickets beim eigenen Gateway-Dienst und Freigabe für Entwürfe.</p>
-<h3>4.11 Connections-Ansicht und Skill-Bibliothek</h3>
-<p>Unter <code>/connections</code> sehen Admins an einem Ort, womit KORA verbunden ist, über die letzten 24 Stunden:</p>
+<h3>4.11 Dashboard und Skill-Bibliothek</h3>
+<p>KORA hat ein Dashboard. Es fragt die API als die angemeldete Person, also entscheidet der Server, was eine Seite enthält; die Navigation bildet die Rechte nur ab (Abschnitt 9.2). Die Seiten:</p>
 <ul>
-  <li><b>Landkarte:</b> Eingänge (Menschen über Chat, MCP und REST, API-Schlüssel, A2A-Agenten, Scheduler) → KORA → jedes angebundene System, mit Zustand.</li>
-  <li><b>Karte je System:</b> Aufrufe, Entwürfe, offene und erteilte Freigaben, Fehler, Guard-Treffer und die Namen der Zugangsdaten, ob gesetzt oder fehlend. Werte von Zugangsdaten erscheinen nie.</li>
-  <li><b>Skill-Bibliothek:</b> was jeder Skill je System darf, welche Rollen und Verzeichnisgruppen ihn nutzen dürfen, Zeitplan, Pre-Check, Wissen und Nutzung. Durchsuchbar.</li>
-  <li><b>Rechte-Matrix:</b> Skill × System mit der höchsten Stufe, die der Skill nutzen darf.</li>
-  <li><b>Modelle und Instanzen:</b> Jobs und Tokens je Modell, laufende Instanzen und welche den Scheduler hält.</li>
+  <li><b>Overview:</b> KORA fragen, die eigenen laufenden Jobs und Anfragen, Entwürfe, die auf eine Entscheidung warten, die eigenen Skills.</li>
+  <li><b>Approvals:</b> offene und entschiedene Entwürfe, jeweils mit dem Entwurf, wie ihn das System erhält, der Warnung des Guards und der Notiz zur Entscheidung.</li>
+  <li><b>Skills:</b> die Skill-Bibliothek, siehe unten.</li>
+  <li><b>Monitor:</b> Worker-Pool, Warteschlange und abgeschlossene Jobs mit Modell, Status und Tokens, ohne Namen und ohne Text.</li>
+  <li><b>Schedule:</b> die Einträge des Schedulers mit nächstem und letztem Lauf; jetzt ausführen, pausieren.</li>
+  <li><b>Connections:</b> eine Karte je angebundenem System mit Aufrufen, Entwürfen, Fehlern und den Namen der Zugangsdaten, ob gesetzt oder fehlend (Werte erscheinen nie); wer hereinkommt; Jobs und Tokens je Modell; die laufenden Instanzen; und die Matrix Skill × System mit der höchsten Stufe, die jeder Skill nutzen darf. Dieselben Daten liefert <code>GET /v1/admin/connections</code>.</li>
+  <li><b>Audit log:</b> wer was wann getan hat.</li>
 </ul>
-<p>Dieselben Daten liefert <code>GET /v1/admin/connections</code>. Fehlgeschlagene Gateway-Aufrufe stehen als <code>gateway.error</code> im Audit.</p>
+<p>Das Dashboard besteht aus HTML, CSS und JavaScript ohne Framework. Es lädt nichts von anderen Servern und wird mit einer Content Security Policy ausgeliefert, die kein eingebettetes Skript und keinen eingebetteten Stil zulässt.</p>
+<p><b>Skill-Bibliothek.</b> Skills beginnen als Dateien, versioniert in Git (Abschnitt 4.2). Mit dem Recht, die Bibliothek zu bearbeiten, schreiben und ändern Menschen Skills stattdessen im Dashboard:</p>
+<ol>
+  <li><b>Vorschlagen.</b> Ein neuer Skill oder eine Änderung ist ein Vorschlag. KORA prüft den Text beim Schreiben und zeigt, was sich ändern würde: neue oder entfallende Befehle, ein weiteres Berechtigungsprofil, ein anderes Modell.</li>
+  <li><b>Freigeben.</b> Eine zweite Person mit demselben Recht gibt den Vorschlag frei oder lehnt ihn ab (Vier-Augen-Prinzip). Jede Instanz nutzt die freigegebene Fassung nach wenigen Sekunden, ohne Neustart. Jede Fassung bleibt erhalten, mit der Person, die sie vorgeschlagen, und der Person, die entschieden hat.</li>
+  <li><b>Pausieren.</b> Ein pausierter Skill nimmt keine neuen Jobs an, weder von Menschen noch vom Scheduler, bis ihn jemand fortsetzt.</li>
+</ol>
+<p>Die Bibliothek ändert, was ein Skill tut, nie, wer ihn nutzen darf: Ein neuer Skill ist für niemanden nutzbar, bis eine Rolle ihn nennt, und das geschieht in <code>roles.yaml</code> im üblichen Review. Eine Änderung, die erweitert, was ein Skill darf, sagt das vor der Freigabe, denn jede Rolle, die den Skill nennt, erhält die größere Reichweite. Eine freigegebene Fassung, die nicht mehr zur Installation passt, wird nicht verwendet; es gilt die Datei.</p>
 <h3>4.12 Ketten: Schritte, die aufeinander aufbauen</h3>
 <p>Manche Anfragen bestehen nicht aus unabhängigen Fragen: A und B lesen, vergleichen, mit dem Ergebnis C fragen und dem Menschen eine Antwort geben. Eine solche Anfrage plant der Orchestrator als Kette. Jeder Job bekommt eine kurze <code>id</code>; ein Job, der die Ergebnisse anderer braucht, nennt sie unter <code>after</code>. In der Demo-Firma: Bestand und Augustumsatz lesen, dann die Marge der Artikel prüfen, die gut laufen, aber knapp werden.</p>
 <pre class="code">{"jobs": [
@@ -261,6 +270,15 @@ mapping:
   <li>Die Zugriffssteuerung bleibt, wo sie ist: Rollen werden im vorhandenen Werkzeug beantragt, genehmigt und auf Funktionstrennung geprüft. KORA veröffentlicht seine Rollen mit den enthaltenen Skills.</li>
   <li>Die Datei liegt mit der übrigen Konfiguration in Git; Änderungen gehen durch das übliche Review. Die Frage „wer darf was“ beantwortet eine einzige Datei.</li>
 </ul>
+<p><b>Rechte neben den Skills.</b> Eine Rolle kann vier Rechte tragen. Jedes ist eine eigene Entscheidung: Wer freigibt, sieht nicht das Monitoring, das Monitoring zeigt keine Entwürfe, und die Skill-Bibliothek erlaubt nicht, einen Skill zu nutzen.</p>
+<table>
+  <tr><th>Schlüssel in einer Rolle</th><th>Die Person darf</th></tr>
+  <tr><td><code>approver: true</code> oder <code>approver: [quotes]</code></td><td>Entwürfe entscheiden, von allen Skills oder nur von den genannten, und diese Entwürfe lesen</td></tr>
+  <tr><td><code>monitor: true</code></td><td>die Last aller sehen: Pool, Warteschlange, abgeschlossene Jobs und Kennzahlen, ohne Namen und ohne Text</td></tr>
+  <tr><td><code>skill_library: view</code>, <code>manage</code> oder <code>edit</code></td><td>jeden Skill lesen; zusätzlich pausieren und fortsetzen; zusätzlich vorschlagen, freigeben und ablehnen</td></tr>
+  <tr><td><code>admin: true</code></td><td>KORA steuern: Scheduler, Verbindungen, Audit-Protokoll, das Monitoring mit Namen. Für sich allein keine Geschäftsdaten</td></tr>
+</table>
+<p>Ohne eines dieser Rechte sieht eine Person die eigene Arbeit: die eigenen Jobs und Anfragen, die Entwürfe aus den eigenen Anfragen und die Skills, die ihre Rollen enthalten.</p>
 
 <h3>9.3 Ablauf: vom Chatfenster zu den Daten</h3>
 <p>Ein Mitarbeiter öffnet den internen Chat-Assistenten des Unternehmens und schreibt „Hole meine Finanzdaten“. Woher weiß KORA, wer fragt, woher kommen die Daten, und wie hängt alles zusammen?</p>
@@ -396,7 +414,7 @@ mapping:
   <li><b>Audit und Logs</b> sagen, wer was wann getan hat und wie es ausging, nie, was gefragt, gefunden oder geantwortet wurde: Von Gateway-Argumenten bleiben nur die Namen, von Fehlern nur die Art, von Guard-Treffern nur die Regeln, die angeschlagen haben, nicht der Text.</li>
   <li><b>Entwürfe sind das Einzige, was mit Inhalt aufbewahrt wird,</b> weil ein Mensch später darüber entscheidet: der Befehl, seine Argumente, eine kurze Zusammenfassung und die Guard-Warnung, nie die Frage, die Kette oder die Antwort. Ein offener Entwurf gilt <code>KORA_APPROVAL_TTL</code> Sekunden (Standard 7 Tage) und läuft dann ab. Ist er entschieden oder abgelaufen, werden Argumente, Zusammenfassung, Ergebnis, Notiz und Warnung gelöscht; wer gefragt und wer entschieden hat, der Befehl, das Ergebnis der Entscheidung und die Zeiten bleiben.</li>
   <li><b>Ketten, die auf einen Entwurf warten.</b> Wird der Entwurf innerhalb von <code>KORA_APPROVAL_WAIT</code> Sekunden (Standard 900) entschieden, läuft die Kette im Arbeitsspeicher weiter. Sonst erhält die Person eine Antwort, dass der Entwurf wartet, und die restlichen Schritte reisen als Folgeauftrag mit dem Entwurf: nur ihre Aufgaben und die vorherigen Ergebnisse, auf denen sie aufbauen, nicht die ganze Kette. Nach der Freigabe wird die Aktion ausgeführt, und der Folgeauftrag läuft als neue Anfrage für die Person, die gefragt hat, mit dem Ergebnis der Aktion; die Antwort geht per Webhook an das aufrufende System (<code>follow_up.answered</code>). Abgelehnt oder abgelaufen: Der Folgeauftrag wird mit dem Entwurf gelöscht.</li>
-  <li><b>Ein neuer Chat erreicht keine alten Entwürfe.</b> Kein Skill und kein Gateway-Befehl liest Entwürfe; sichtbar sind sie nur über die Freigabe-API und den Monitor, für Freigebende und für die Person, die gefragt hat.</li>
+  <li><b>Ein neuer Chat erreicht keine alten Entwürfe.</b> Kein Skill und kein Gateway-Befehl liest Entwürfe; sichtbar sind sie nur über die Freigabe-API und das Dashboard, für die Personen, die über sie entscheiden dürfen, und für die Person, die gefragt hat.</li>
   <li><b>Aufbewahrung.</b> Metadaten, die älter als <code>KORA_KEEP_DAYS</code> Tage sind (Standard 90), werden gelöscht: entschiedene Entwürfe, Audit-Einträge, beantwortete Anfragen und ihre Jobs.</li>
 </ul>
 <p><b>Was das kostet.</b> Eine Anfrage, die lief, als ihre Instanz stoppte, ist verloren; der Aufrufer fragt neu. Bei mehreren Instanzen bleibt eine Anfrage auf der Instanz, die sie angenommen hat (Abschnitt 6.1). Fragen sind auf 20.000 Zeichen begrenzt, Request-Bodys auf 1 MB (<code>KORA_MAX_BODY</code>); größere Anfragen erhalten 413.</p>
@@ -474,7 +492,7 @@ mapping:
 </ul>
 
 <h2>11. Roadmap</h2>
-<p><b>Erledigt</b> (Versionen 1.0 bis 1.9.5):</p>
+<p><b>Erledigt</b> (Versionen 1.0 bis 1.10.0):</p>
 <ul>
   <li>Open-Source-Veröffentlichung mit einer erfundenen Demo-Firma (Shop, Lager, Buchhaltung, Postfach) und Live-Demo im Browser.</li>
   <li>REST-API mit OpenAPI-Beschreibung, MCP-Server und Kommandozeile.</li>
@@ -498,6 +516,7 @@ mapping:
   <li>1.9.3: Korrekturen aus einer vollständigen Prüfung. Rollen und Scope kommen bei jeder Anfrage aus der aktuellen Anmeldung, auch in einem fortgesetzten Gespräch; eine Freigabe, deren Antwort verloren ging, wird beim nächsten Versuch als ausgeführt erkannt, eine unterbrochene ist mit Warnhinweis wieder offen; der Guard prüft auch Fehlertexte der Systeme; Freigebende und Admins lesen nicht mehr, was Kollegen gefragt haben; Anfragen je Identität und Minute sind begrenzt; das Zeitlimit eines Jobs wird durchgesetzt; bei mehreren Instanzen sammelt nur die Instanz die Antwort ein, die die Anfrage hält; eine A2A-Agent-Card kann keine Zugangsdaten an einen anderen Host lenken.</li>
   <li>1.9.4: Korrekturen aus einem Test, der alles ausführt, was die Dokumentation beschreibt. Ein unbekannter Schlüssel in einer Konfigurationsdatei stoppt den Start und nennt den nächstliegenden bekannten Schlüssel, ein Tippfehler schaltet also keinen Schutz mehr ab; Befehle, die etwas ändern können, müssen ihre Stufe nennen; lose Enden zwischen den Dateien (Rollen, Skills, Gruppen, Wissen, Zeitplan) werden gemeinsam aufgelistet; Einrichtungsfehler ergeben eine Zeile statt eines Tracebacks; der Container läuft als eigener Benutzer mit Health-Check.</li>
   <li>1.9.5: Korrekturen aus einem Containertest. Der Gateway-Dienst erkennt einen Entwurf an einem Fingerabdruck aus Nummer, Erstellzeit, Befehl und Inhalt und unterscheidet „wird ausgeführt“ von „ausgeführt“; ein Entwurf, dessen Antwort verloren ging, trägt einen Hinweis und lässt sich nicht als abgelehnt ablegen, wenn er ausgeführt wurde; Rollen und Scope reisen mit jeder Anfrage, und Schritte nach einer Freigabe laufen mit den Rollen, die die Person dann hat; Admins ohne Fachrolle lesen weder Ergebnisse geplanter Jobs noch Entwürfe oder Fragen anderer; der Guard liest auch die Zusammenfassung eines Entwurfs; fehlerhafte Eingaben erhalten eine Antwort, die sie nicht wiederholt.</li>
+  <li>1.10.0: ein Dashboard mit Rechten. Monitor und Connections-Seite wurden zu einem Dashboard; die Rechte <code>approver</code> (auch je Skill), <code>monitor</code> und <code>skill_library</code> entscheiden, wer Freigaben, Monitoring und Skill-Bibliothek sieht; Skills werden im Dashboard vorgeschlagen, von einer zweiten Person freigegeben, versioniert und pausiert. Wer freigibt, sieht die Last aller nur noch mit dem Recht <code>monitor</code>.</li>
 </ul>
 <p><b>Offen:</b></p>
 <ul>
@@ -510,7 +529,7 @@ mapping:
   <li>Refresh-Tokens im Gateway.</li>
   <li>Ein Lauf der Principal Propagation gegen einen echten SAP-BTP-Subaccount mit Cloud Connector.</li>
   <li>Dateianhänge im Chat als Eingang für eine Kette.</li>
-  <li>Werkzeuge für den Lebenszyklus von Skills: vorschlagen, an aufgezeichneten Fällen testen, hochstufen.</li>
+  <li>Einen vorgeschlagenen Skill vor der Freigabe an aufgezeichneten Fällen testen.</li>
   <li>Ein externer Sicherheitstest.</li>
 </ul>
 

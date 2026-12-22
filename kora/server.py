@@ -26,7 +26,7 @@ MONITOR = Path(__file__).parent / "monitor" / "index.html"
 MAX_TEXT = 20_000                    # characters per question, as for A2A messages
 MAX_ID = 2**63 - 1                   # ids beyond this do not exist in any supported database
 MAX_BODY = int(os.environ.get("KORA_MAX_BODY", str(1024 * 1024)))  # bytes per request body (question plus context)
-CONNECTIONS = Path(__file__).parent / "monitor" / "connections.html"
+ASSETS = {"kora.css": "text/css; charset=utf-8", "kora.js": "text/javascript; charset=utf-8"}   # the dashboard's own files
 
 
 class ChunkedLimit:
@@ -130,6 +130,13 @@ class ApprovalOut(BaseModel):
     result: dict | list | str | None = Field(None, description="What the system returned when the draft was applied")
 
 
+class SkillTextIn(BaseModel):
+    name: str = Field(..., max_length=40, description="Name of the skill: lower case letters, digits and hyphens.")
+    content: str | None = Field(None, max_length=40_000, description="The full SKILL.md text: YAML front matter between two --- lines, then the instruction.")
+    note: str | None = Field(None, max_length=2000, description="Why: what the second person should know before releasing it.")
+    action: str = Field("save", description="save (new or changed skill) or remove (take the library version back)")
+
+
 class DecisionIn(BaseModel):
     note: str | None = Field(None, max_length=2000, description="Optional comment; for a rejection, the reason.")
 
@@ -209,10 +216,10 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
         r.headers.setdefault("X-Content-Type-Options", "nosniff")
         r.headers.setdefault("X-Frame-Options", "DENY")
         r.headers.setdefault("Referrer-Policy", "no-referrer")
-        if request.url.path in ("/", "/connections"):
+        if request.url.path in ("/", "/connections"):   # the dashboard: its own script and style files, nothing inline
             r.headers.setdefault("Content-Security-Policy",
-                                 "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
-                                 "img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+                                 "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+                                 "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
             r.headers.setdefault("Cache-Control", "no-store")
         return r
 
@@ -362,14 +369,24 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
                 pass
         return ApprovalOut(**v, details=a.get("payload"), result=result if result is not None else res)
 
+    def sees(me: Identity, a: dict) -> bool:
+        """Own drafts, and drafts this person may decide (approver: true, or approver: [skills] for those skills)."""
+        return a.get("user") == me.user or kora.access.may_decide(me, a.get("skill"))
+
     def visible(a: dict | None, me: Identity) -> dict:
-        if not a or not (me.approver or a["user"] == me.user):
+        if not a or not sees(me, a):
             raise HTTPException(404, "no such approval")
         return a
 
+    def may_decide(a: dict, me: Identity) -> None:
+        if not kora.access.may_decide(me, a.get("skill")):
+            raise HTTPException(403, "only roles with approver: true may decide" if not me.approver else
+                                f"your roles approve drafts of {', '.join(me.approves or [])} only")
+
     @app.get("/v1/approvals", response_model=list[ApprovalOut], operation_id="listApprovals", tags=["approvals"],
              summary="Drafts that wait for a human decision",
-             description="Approvers see every draft, everyone else only drafts from their own requests. "
+             description="Approvers see the drafts they may decide (all, or those of the skills their role names), "
+                         "everyone else only drafts from their own requests. "
                          "status=applied, rejected or expired lists decided or expired drafts; status=all returns "
                          "every draft (newest first, up to limit). In privacy mode decided and expired drafts keep "
                          "their metadata only.")
@@ -380,7 +397,7 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
         rows = kora.store.q(f"SELECT id FROM approvals {where} ORDER BY id {'ASC' if status == 'pending' else 'DESC'} LIMIT ?",
                             (*args, min(max(limit, 1), 1000)))
         out = [kora.store.approval(r["id"]) for r in rows]
-        return [approval_out(a) for a in out if me.approver or a["user"] == me.user]
+        return [approval_out(a) for a in out if sees(me, a)]
 
     @app.get("/v1/approvals/{approval_id}", response_model=ApprovalOut, operation_id="getApproval", tags=["approvals"],
              summary="One draft with all details")
@@ -388,9 +405,7 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
         return approval_out(visible(kora.store.approval(approval_id), me))
 
     def v1_decide(approval_id: int, decision: str, body: DecisionIn | None, me: Identity) -> ApprovalOut:
-        visible(kora.store.approval(approval_id), me)
-        if not me.approver:
-            raise HTTPException(403, "only roles with approver: true may decide")
+        may_decide(visible(kora.store.approval(approval_id), me), me)
         try:
             d = gateway.decide(kora.store, approval_id, me.user, decision, (body.note if body else None),
                                self_approval=bool(kora.cfg.approvals.get("self_approval")), via=me.via,
@@ -404,7 +419,7 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
 
     @app.post("/v1/approvals/{approval_id}/approve", response_model=ApprovalOut, operation_id="approveDraft",
               tags=["approvals"], summary="Approve a draft; the gateway applies it at once",
-              description="Needs a role with approver: true. Under the four-eyes principle nobody approves a draft "
+              description="Needs a role with approver: true, or approver: [skills] naming the draft's skill. Under the four-eyes principle nobody approves a draft "
                           "from their own request (kora.yaml approvals.self_approval).")
     def v1_approve(approval_id: int, body: DecisionIn | None = Body(None), me: Identity = Depends(ident)):
         return v1_decide(approval_id, "approve", body, me)
@@ -413,6 +428,69 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
               tags=["approvals"], summary="Reject a draft; nothing is changed in any system")
     def v1_reject(approval_id: int, body: DecisionIn | None = Body(None), me: Identity = Depends(ident)):
         return v1_decide(approval_id, "reject", body, me)
+
+    # ------------------------------------------------------------------ /v1 library: the skill library
+    from .library import LibraryError
+
+    def lib(need: str):
+        def check(me: Identity = Depends(ident)) -> Identity:
+            if not kora.access.library(me, need):
+                raise HTTPException(403, f"needs a role with skill_library: {need}")
+            return me
+        return check
+
+    def library_call(fn):
+        try:
+            return fn()
+        except LibraryError as e:
+            raise HTTPException(e.status, {"message": str(e), "problems": e.problems} if e.problems else str(e))
+
+    @app.get("/v1/library/skills", operation_id="listLibrary", tags=["library"],
+             summary="Skills: your own, or all of them with a skill_library role",
+             description="Everyone gets the skills their roles include (name, description, model, permission, paused). "
+                         "Roles with skill_library: view, manage or edit get every skill with commands and levels, the "
+                         "roles that include it, where it comes from (file or library version), usage and open proposals.")
+    def v1_library(me: Identity = Depends(ident)):
+        return kora.library.listing(me)
+
+    @app.get("/v1/library/proposals", operation_id="listSkillProposals", tags=["library"],
+             summary="Open proposals for new or changed skills, with what each would change")
+    def v1_proposals(me: Identity = Depends(lib("view"))):
+        return kora.library.proposals(me)
+
+    @app.post("/v1/library/proposals/check", operation_id="checkSkillText", tags=["library"],
+              summary="Check a skill text without proposing it: problems and what it would change")
+    def v1_check(body: SkillTextIn, me: Identity = Depends(lib("edit"))):
+        s, wrong = kora.library.check(body.name, body.content or "")
+        return {"problems": wrong, "changes": kora.library.changes(body.name, s) if s else None}
+
+    @app.post("/v1/library/proposals", status_code=201, operation_id="proposeSkill", tags=["library"],
+              summary="Propose a new skill, a changed skill or the removal of a library version",
+              description="Needs skill_library: edit. Nothing changes for workers until another person with that right "
+                          "releases the proposal. A new skill is usable only by roles that name it in roles.yaml.")
+    def v1_propose(body: SkillTextIn, me: Identity = Depends(lib("edit"))):
+        return library_call(lambda: kora.library.propose(me, body.name, body.content, body.note, body.action))
+
+    @app.post("/v1/library/proposals/{proposal_id}/{decision}", operation_id="decideSkillProposal", tags=["library"],
+              summary="approve (release), reject or withdraw a proposal",
+              description="approve and reject need skill_library: edit; under the four-eyes principle nobody releases "
+                          "their own proposal (kora.yaml skill_library.four_eyes). withdraw is for the proposer.")
+    def v1_decide_proposal(proposal_id: int, decision: str, body: DecisionIn | None = Body(None), me: Identity = Depends(lib("edit"))):
+        return library_call(lambda: kora.library.decide(me, proposal_id, decision, body.note if body else None))
+
+    @app.get("/v1/library/skills/{name}", operation_id="getSkill", tags=["library"],
+             summary="One skill; with a skill_library role also its text and its versions")
+    def v1_library_skill(name: str, me: Identity = Depends(ident)):
+        return library_call(lambda: kora.library.one(name, me))
+
+    @app.post("/v1/library/skills/{name}/pause", operation_id="pauseSkill", tags=["library"],
+              summary="Pause a skill: it starts no jobs until it is resumed (needs skill_library: manage)")
+    def v1_pause_skill(name: str, body: DecisionIn | None = Body(None), me: Identity = Depends(lib("manage"))):
+        return library_call(lambda: kora.library.pause(me, name, True, body.note if body else None))
+
+    @app.post("/v1/library/skills/{name}/resume", operation_id="resumeSkill", tags=["library"], summary="Resume a paused skill")
+    def v1_resume_skill(name: str, me: Identity = Depends(lib("manage"))):
+        return library_call(lambda: kora.library.pause(me, name, False))
 
     # ------------------------------------------------------------------ /v1 admin: running KORA
     def admin(me: Identity = Depends(ident)) -> Identity:
@@ -462,7 +540,13 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
 
     @app.get("/connections", include_in_schema=False)
     def connections_page():
-        return FileResponse(CONNECTIONS)
+        return FileResponse(MONITOR)                # one dashboard; the old address opens its connections view
+
+    @app.get("/assets/{name}", include_in_schema=False)
+    def asset(name: str):
+        if name not in ASSETS:
+            raise HTTPException(404, "not found")
+        return FileResponse(MONITOR.parent / name, media_type=ASSETS[name], headers={"Cache-Control": "no-cache"})
 
     @app.get("/v1/admin/jobs/{job_id}", operation_id="getJob", tags=["admin"], summary="One job with result or error")
     def v1_job(job_id: int, me: Identity = Depends(admin)):
@@ -512,7 +596,8 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
     @app.get("/api/whoami", include_in_schema=False)
     def whoami(me: Identity = Depends(ident)):
         return {"user": me.user, "groups": me.groups, "roles": me.roles, "scope": me.scope, "approver": me.approver,
-                "admin": me.admin, "via": me.via, "skills": sorted(kora.access.skills_for_roles(me.roles))}
+                "approves": me.approves, "admin": me.admin, "monitor": me.monitor, "skill_library": me.library,
+                "via": me.via, "skills": sorted(kora.access.skills_for_roles(me.roles))}
 
     @app.post("/api/ask", include_in_schema=False)
     async def ask(body: dict = Body(...), me: Identity = Depends(ident)):
@@ -556,37 +641,45 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
 
     def status_for(me: Identity) -> dict:
         """What this person may see of the status. Used by the monitor and by /v1/admin/status alike."""
-        if not (me.admin or me.approver):
-            return kora.status(only=me.user)        # own rows, chosen before the lists are cut to the newest
+        if not me.monitor:                          # (admins have monitor)
+            s = kora.status(only=me.user)           # own rows, chosen before the lists are cut to the newest
+            if me.approver:                         # deciding drafts shows those drafts, not the load of everyone
+                s["approvals"] = [a for a in kora.pending_approvals() if sees(me, a)]
+            s["view"] = "own"
+            return s
         s = kora.status()
         mine = kora.store.conversations_of(me.user)
-        # approvers and admins see the load of everyone, but only the text of their own requests: running KORA or
-        # deciding drafts needs no view into what colleagues asked. Approvers read the drafts they decide on.
+        # The load of everyone, but only the text of one's own requests: watching or running KORA needs no view into
+        # what colleagues asked. Names of people are for admins; the monitor right sees numbers and skills.
         for k, fields in (("queue", ("task",)), ("running", ("task",)), ("recent", ("text",))):
             for r in s[k]:
                 if r.get("user") != me.user:
                     for f in fields:
                         r[f] = ""
+                    if not me.admin:
+                        r["user"] = ""
         for t in s["turns"]:
             if t["conversation"] not in mine:
                 t["question"], t["answer"] = f"#{t['id']} (another person's request)", ""
-        if not me.approver:
-            for a in s["approvals"]:
-                if a.get("user") != me.user:
-                    a["summary"], a["warning"] = "(shown to approvers)", None
+        for a in s["approvals"]:                    # drafts are read by those who decide them
+            if not sees(me, a):
+                a["summary"], a["warning"], a["hidden"] = "(shown to approvers)", None, True
+                if not me.admin:
+                    a["user"] = ""
+        s["view"] = "all"
         return s
 
     @app.get("/api/approvals", include_in_schema=False)
     def approvals(me: Identity = Depends(ident)):
-        rows = kora.store.q("SELECT * FROM approvals WHERE status='pending' ORDER BY id")
+        rows = kora.store.q("SELECT approvals.*, (SELECT skill FROM jobs WHERE jobs.id=approvals.job) AS skill "
+                            "FROM approvals WHERE status='pending' ORDER BY id")
         for r in rows:                              # the follow-up is for KORA, not for the approver to read
             r.pop("follow_up", None)
-        return [r for r in rows if me.approver or r["user"] == me.user]
+        return [r for r in rows if sees(me, r)]
 
     @app.post("/api/approvals/{aid}/{decision}", include_in_schema=False)
     def decide(aid: int, decision: str, me: Identity = Depends(ident)):
-        if not me.approver:
-            raise HTTPException(403, "only roles with approver: true may decide")
+        may_decide(visible(kora.store.approval(aid), me), me)
         try:
             d = gateway.decide(kora.store, aid, me.user, decision,
                                self_approval=bool(kora.cfg.approvals.get("self_approval")), via=me.via,

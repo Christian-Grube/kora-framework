@@ -10,10 +10,19 @@ roles:
     skills: [sales-report]
     scope: { region: from-directory }     # taken from the user's directory attribute "region"
   manager:
-    approver: true
+    approver: true                        # decides drafts of every skill; approver: [quote-writer] limits it to those
     skills: [reorder-check]
+  sales-lead:                             # decides the quotes of the sales team and nothing else
+    approver: [quote-writer]
+    skills: []
   kora-admin:                             # runs KORA: scheduler, queue, audit. Sees no business data by itself.
     admin: true
+    skills: []
+  operations:                             # sees the load of everyone in the dashboard: numbers and skills, no names, no text
+    monitor: true
+    skills: []
+  skill-editor:                           # skill library: view (read all skills), manage (also pause), edit (also
+    skill_library: edit                   # propose and release skills; a release needs a second editor
     skills: []
   ops-scheduler:                          # technical identity of the scheduler
     skills: [customer-mail, reorder-check]
@@ -24,4 +33,7 @@ mapping:                                  # groups from Entra ID, SAP Cloud Iden
   TR-Finance:      [finance-basic]
   TR-Finance-West: [finance-west]
   TR-Managers:     [manager]
+  TR-Sales-Leads:  [sales-lead]
   TR-KORA-Admins:  [kora-admin]
+  TR-Operations:   [operations]
+  TR-Skill-Editors: [skill-editor]

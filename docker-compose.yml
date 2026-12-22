@@ -3,7 +3,7 @@
 #   cp .env.gateway.example .env.gateway  (system credentials; only the gateway container gets them)
 #   put the same long random value into KORA_GATEWAY_SECRET in both files, then:  docker compose up
 services:
-  kora:                       # orchestrator, workers, scheduler, REST/MCP, monitor. No system credential.
+  kora:                       # orchestrator, workers, scheduler, REST/MCP, dashboard. No system credential.
     build: .
     ports: ["127.0.0.1:8080:8080"]   # only this machine: the demo runs in auth mode dev
     env_file: [.env]

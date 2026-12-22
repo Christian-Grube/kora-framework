@@ -41,14 +41,14 @@ cp .env.gateway.example .env.gateway
 # put the same random value (at least 32 characters) into
 # KORA_GATEWAY_SECRET in .env and .env.gateway:
 #   python -c "import secrets; print(secrets.token_urlsafe(48))"
-# two containers, kora and gateway. Monitor: http://localhost:8080
+# two containers, kora and gateway. Dashboard: http://localhost:8080
 docker compose up --build</pre>
 <p>Or without Docker:</p>
 <pre class="code">python -m venv .venv &amp;&amp; . .venv/bin/activate
 pip install -e .
 KORA_HOME=demo KORA_ENGINE=offline kora serve
 KORA_USER=robin kora ask "Show me the stock and the sales figures for August 1996"</pre>
-<p>The monitor shows the same flow as the <a href="demo.html">live demo</a>, with the data of the demo company: ask as different people, watch the workers run in parallel, approve drafts at the gate.</p>
+<p>The dashboard is the one in the <a href="demo.html">live demo</a>, with the data of the demo company and now with your own questions: ask as different people, watch the workers run in parallel, approve drafts at the gate, and see how the pages change with the person. <code>alex</code> sees the own work, <code>pat</code> approves quotes and nothing else, <code>lee</code> sees the monitoring, <code>kim</code> writes skills that <code>lee</code> releases, <code>robin</code> runs KORA.</p>
 <table>
   <tr><th>Try as</th><th>Roles</th><th>What you will see</th></tr>
   <tr><td><code>alex</code></td><td>staff</td><td>stock works; sales figures are refused before any worker starts</td></tr>
@@ -159,13 +159,31 @@ Report revenue and orders for the requested month. Name the top three products.<
     skills: [sales-report]
     scope: { region: from-directory }
   manager:
-    approver: true
+    approver: true                  # decides the drafts of every skill
     skills: [reorder-check]
+  sales-lead:
+    approver: [quote-writer]        # decides quotes and nothing else
+    skills: []
+  operations:
+    monitor: true                   # sees the load of everyone, without names and text
+    skills: []
+  skill-editor:
+    skill_library: edit             # view: read all skills, manage: also pause, edit: also propose and release
+    skills: []
+  kora-admin:
+    admin: true                     # scheduler, connections, audit log; no business data by itself
+    skills: []
 
 mapping:
   ENTRA-Finance-Controlling: [finance-basic]
   ENTRA-Finance-West:        [finance-west]
-  ENTRA-Managers:            [manager]</pre>
+  ENTRA-Managers:            [manager]
+  ENTRA-Sales-Leads:         [sales-lead]
+  ENTRA-IT-Operations:       [operations]
+  ENTRA-KORA-Skill-Editors:  [skill-editor]
+  ENTRA-KORA-Admins:         [kora-admin]</pre>
+<p>Skills say what a person may ask for. The four rights say what a person sees in the dashboard: without any of them the own work, with <code>approver</code> the drafts to decide, with <code>monitor</code> the load of everyone, with <code>skill_library</code> the skill library, with <code>admin</code> the pages that steer KORA. Each right is its own decision; an approver does not see the monitoring, and editing the library grants no use of a skill.</p>
+<p>In the skill library, people with <code>skill_library: edit</code> write and change skills in the dashboard. A change is a proposal that a second person releases; every version is kept. A new skill is usable by nobody until a role in this file names it.</p>
 
 <h2>6. Switch on single sign-on</h2>
 <pre class="code">auth:
@@ -184,7 +202,7 @@ mapping:
   <li><b>Any system that can call REST:</b> import <code>/openapi.json</code> as a tool or action and call <code>POST /v1/ask</code> with an API key (header <code>X-API-Key</code>). A trusted system may name the person in <code>X-KORA-On-Behalf-Of</code>; KORA then applies that person's roles. Keys are declared under <code>api_keys</code> in <code>kora.yaml</code>, the secrets stay in environment variables.</li>
   <li><b>CLI:</b> <code>kora ask</code>, <code>kora approvals</code>, <code>kora approve 12</code>.</li>
   <li><b>Agents of other vendors (A2A):</b> KORA is an A2A server. The agent card is at <code>/.well-known/agent-card.json</code>, the JSON-RPC endpoint at <code>/a2a</code> (<code>message/send</code>, <code>tasks/get</code>, <code>tasks/cancel</code>). Remote agents sign in like any other front end, with an OIDC token or an API key, and run under that identity's roles. They can ask, never approve. <code>KORA_A2A_PER_MINUTE</code> limits messages per caller (default 30).</li>
-  <li><b>Monitor:</b> <code>http://&lt;host&gt;:8080</code> shows queue, workers, approvals and log.</li>
+  <li><b>Dashboard:</b> <code>http://&lt;host&gt;:8080</code> for the own work, approvals, the skill library, monitoring, schedule, connections and the audit log, each page for the people whose role carries the right.</li>
 </ul>
 <p><b>KORA keeps no content.</b> By default, questions, answers, the tasks of the workers and their results are never written to the database or the logs. The caller keeps the conversation and sends the messages that matter with each request in <code>context</code>, oldest first, at most 20 messages, of which KORA plans with the last ten:</p>
 <pre class="code">curl -s http://localhost:8080/v1/ask \
@@ -194,7 +212,7 @@ mapping:
        "context": [{"role": "user", "text": "Which items run low?"},
                    {"role": "kora", "text": "Lava lamps and see-through pagers."}]}'</pre>
 <p>An answer can be fetched for 15 minutes (<code>KORA_ANSWER_TTL</code>). Drafts are the only content KORA keeps, valid for 7 days (<code>KORA_APPROVAL_TTL</code>); their content is deleted once decided or expired. A chain that waits longer than 15 minutes for a draft continues after approval as a follow-up, and its answer arrives by webhook (<code>follow_up.answered</code>). Metadata is kept for 90 days (<code>KORA_KEEP_DAYS</code>). <code>KORA_KEEP_CONTENT=1</code> stores content as before 1.8, for demos and debugging. Questions are limited to 20,000 characters, request bodies to 1 MB. See <a href="concept.html#privacy">concept section 9.9</a>.</p>
-<p>To check what is connected, open <code>/connections</code> (link "connections" in the monitor, for roles with <code>admin: true</code>). It shows a map from entry points through KORA to every system with its health, a card per system with calls, drafts, approvals, errors and whether its credentials are set (names only), the skill library with what each skill may do per system and who may use it, and a rights matrix skill × system. The same data is at <code>GET /v1/admin/connections</code>.</p>
+<p>To check what is connected, open <b>Connections</b> in the dashboard (roles with <code>admin: true</code>). It shows a card per system with calls, drafts, errors and whether its credentials are set (names only), who comes in, jobs and tokens per model, the live instances and a rights matrix skill × system. The same data is at <code>GET /v1/admin/connections</code>.</p>
 
 <h2>8. Run several instances</h2>
 <p>SQLite is the default and enough for one instance. For load or availability, point several instances at the same PostgreSQL or SAP HANA Cloud database:</p>
@@ -217,6 +235,8 @@ kora serve                       # on every instance</pre>
   <tr><th>Question</th><th>Where it is decided</th></tr>
   <tr><td>Which model may a task use?</td><td><code>model</code> in the skill, ids in <code>kora.yaml</code></td></tr>
   <tr><td>Who may use a skill?</td><td>KORA roles in <code>roles.yaml</code>, mapped to directory groups</td></tr>
+  <tr><td>Who sees approvals, monitoring and the skill library?</td><td><code>approver</code>, <code>monitor</code>, <code>skill_library</code> and <code>admin</code> in a role</td></tr>
+  <tr><td>Who may change what a skill does?</td><td>in Git, or in the skill library: proposed by one person with <code>skill_library: edit</code>, released by another</td></tr>
   <tr><td>What may a skill change?</td><td><code>permission</code> in the skill and the level of each gateway command</td></tr>
   <tr><td>Which data does a person see?</td><td>the system itself where the gateway signs in as the person, otherwise <code>scope</code> in the role and the gateway filter</td></tr>
   <tr><td>What needs a human?</td><td>every <code>draft</code> command, per skill; the change runs in <code>on_approve</code>. <code>act</code> commands run directly where the profile allows it</td></tr>

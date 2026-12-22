@@ -16,8 +16,10 @@ Key facts:
 - Models (since 1.9): chosen per skill from any vendor: Claude through the Anthropic API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry, or any model behind the OpenAI chat completions interface (OpenAI, Azure OpenAI, Mistral, local models through Ollama or vLLM, AI gateways with client credentials such as SAP Generative AI Hub). Every model has a quality (strong, standard, light); the orchestrator runs only on a model rated strong. An offline engine without any model runs the demo and tests.
 - Front ends: REST API /v1 with OpenAPI and API keys for systems that can only call an API (on-behalf-of for trusted systems), MCP server (tools ask, answer, status, approvals, decide, schedule), A2A server for agents of other vendors (agent card at /.well-known/agent-card.json, JSON-RPC at /a2a; callers sign in like any front end and can ask, never approve), CLI, live monitor.
 - Databases: SQLite for one instance; PostgreSQL or SAP HANA Cloud (KORA_DB_URL) for several instances. Job claims, per-model ceilings, bounded planners and the scheduler lease are decided in the database. HANA is so far tested with a simulated driver only.
-- Connections view (/connections, admins; GET /v1/admin/connections): map of entry points, KORA and systems with health; per-system calls, drafts, approvals, errors, guard hits and credential names (never values); skill library with what each skill may do per system and who may use it; rights matrix skill x system; models and live instances.
-- Current version: 1.9.5, released 2026-12-22.
+- Dashboard and rights (since 1.10): one dashboard at / with pages for the own work, approvals, the skill library, monitoring, schedule, connections and the audit log. Four keys in a role decide who sees what: approver (true, or a list of skills whose drafts the role decides), monitor (the load of everyone without names and text), skill_library (view, manage, edit) and admin (scheduler, connections, audit log; no business data). The server filters every answer by these rights; the navigation only mirrors them. No framework, nothing loaded from elsewhere, content security policy without inline script or style.
+- Skill library (since 1.10): skills are files, or versions written in the dashboard: proposed by a person with skill_library: edit, released by a second one (four-eyes), every version kept, pause and resume with skill_library: manage. A new skill is usable by nobody until a role names it. REST under /v1/library.
+- Connections (admins; GET /v1/admin/connections): per-system calls, drafts, approvals, errors, guard hits and credential names (never values); who comes in; rights matrix skill x system; models and live instances.
+- Current version: 1.10.0, released 2026-12-22.
 - Demo company: Totally Rad Trading Co., a fictional 1996 retailer, with warehouse, shop, books, mailbox and purchasing.
 - Quick start: git clone https://github.com/Christian-Grube/kora-framework && cd kora-framework && cp .env.example .env && cp .env.gateway.example .env.gateway && (set the same KORA_GATEWAY_SECRET, 32+ characters, in both files; in .env add ANTHROPIC_API_KEY, or set KORA_ENGINE=offline to run without a model) && docker compose up --build
 
@@ -25,8 +27,8 @@ Key facts:
 - [Overview](https://kora-framework.dev/): what KORA is and why
 - [Get started](https://kora-framework.dev/getting-started.html): install, project layout, gateways (incl. MCP, A2A and principal propagation), skills, roles, single sign-on, front ends with privacy mode and context, several instances, pilot
 - [Concept](https://kora-framework.dev/concept.html): architecture, chains (4.12), lifecycle, identity and access (section 9), principal propagation (9.6), SAP via BTP (9.7), privacy mode (9.9), scaling and several instances, deployment, known limits (section 10)
-- [Feasibility check](https://kora-framework.dev/feasibility-check.html): nine capabilities, each with what KORA 1.9 offers today, governance questions, pilot plan, prompt for internal AI assistants
-- [Live demo](https://kora-framework.dev/demo.html): simulation in the browser, with the skills and systems of the demo company
+- [Feasibility check](https://kora-framework.dev/feasibility-check.html): nine capabilities, each with what KORA 1.10 offers today, governance questions, pilot plan, prompt for internal AI assistants
+- [Live demo](https://kora-framework.dev/demo.html): the dashboard as it ships, replaying a recorded run of the demo company; switch the person to see what each right shows
 - [Concept PDF](https://kora-framework.dev/kora-concept.pdf)
 - [German version](https://kora-framework.dev/de/)
 

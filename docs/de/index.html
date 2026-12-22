@@ -93,12 +93,12 @@
 <section id="demo"><div class="wrap wide">
   <div class="eyebrow">Live erleben</div>
   <h2>Ein Tag bei Totally Rad Trading Co.</h2>
-  <p class="lead"><b>Sehen Sie zu, wie KORA drei Dinge auf einmal erledigt: Lagerbestand, Umsatz im August und ein Kundenangebot. Vier Worker laufen parallel (für das Angebot braucht es auch eine Margenprüfung), jeder mit eigenem Modell und eigenen Rechten.</b> Ein fiktiver Händler aus dem Jahr 1996 mit Lavalampen, Schnapparmbändern, Disketten und durchsichtigen Pagern im Sortiment. Sehen Sie zu, wie der Orchestrator Fragen in Jobs zerlegt, der Pool sie parallel abarbeitet, geplante Jobs ohne einen einzigen Token enden und jeder Entwurf am Gate auf Freigabe wartet. Wie im Datenschutzmodus zeigt der Monitor Jobs, Modelle, Status und Tokens, aber nicht, was gefragt oder gefunden wurde; das Gespräch bleibt im Chat.</p>
+  <p class="lead"><b>Das ist das Dashboard, das mit KORA ausgeliefert wird, mit einem aufgezeichneten Lauf: Fragen kommen herein, der Pool arbeitet sie parallel ab, jeder Job mit eigenem Modell und eigenen Rechten, und Entwürfe warten auf eine Entscheidung.</b> Ein fiktiver Händler aus dem Jahr 1996 mit Lavalampen, Schnapparmbändern, Disketten und durchsichtigen Pagern im Sortiment. Wechseln Sie oben rechts die Person, und das Dashboard ändert sich mit den Rechten: <b>robin</b> betreibt KORA und gibt frei, <b>pat</b> gibt Angebote frei und sonst nichts, <b>lee</b> sieht das Monitoring ohne Namen, <b>kim</b> schreibt Skills, die eine zweite Person freigibt, <b>alex</b> sieht die eigene Arbeit. Wie im Datenschutzmodus zeigt das Monitoring Jobs, Modelle, Status und Tokens, aber nicht, was gefragt oder gefunden wurde. Die Oberfläche ist englisch.</p>
   <p class="demo-link"><a class="btn primary" href="demo.html">▶ Live-Demo öffnen</a></p>
   <div class="demo-frame" style="margin-top:32px;border-radius:20px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 80px rgba(139,92,246,.15)">
-    <iframe src="demo.html" title="KORA Live-Demo, simuliert" loading="lazy" style="display:block;width:100%;height:800px;border:0;background:#0b1020"></iframe>
+    <iframe src="demo.html?theme=dark#/monitor" title="KORA Live-Demo: das Dashboard mit einem aufgezeichneten Lauf" loading="lazy" style="display:block;width:100%;height:820px;border:0;background:#0b101b"></iframe>
   </div>
-  <p class="muted" style="margin-top:12px;font-size:14px">Simulation mit einem fiktiven Unternehmen. <a href="demo.html">Im Vollbild öffnen</a>.</p>
+  <p class="muted" style="margin-top:12px;font-size:14px">Das echte Dashboard mit aufgezeichneten Daten eines fiktiven Unternehmens; ändern lässt sich hier nichts. <a href="demo.html">Im Vollbild öffnen</a>.</p>
 </div></section>
 
 <section id="how"><div class="wrap">
@@ -223,7 +223,7 @@ Du bist der Worker für Kundenmails. …</pre>
   <h2>Wer fragt, und darf diese Person das sehen?</h2>
   <p class="lead">Jede Anfrage trägt die Identität der Person aus dem Single Sign-on (SSO) des Unternehmens. KORA prüft sie, bevor ein Worker startet, und jedes System antwortet nur im Rahmen der Rechte dieser Person.</p>
   <div class="cards">
-    <div class="card c1"><div class="ico">01</div><h3>Einmal anmelden</h3><p>Die Person meldet sich über Ihren Identity Provider an (Entra ID, SAP Cloud Identity Services, Okta oder Keycloak), egal über welches Frontend: MCP-Client, Ihr Chat oder der Web-Monitor. Die Identität wird an jeden Job geheftet.</p></div>
+    <div class="card c1"><div class="ico">01</div><h3>Einmal anmelden</h3><p>Die Person meldet sich über Ihren Identity Provider an (Entra ID, SAP Cloud Identity Services, Okta oder Keycloak), egal über welches Frontend: MCP-Client, Ihr Chat oder das Dashboard. Die Identität wird an jeden Job geheftet.</p></div>
     <div class="card c2"><div class="ico">02</div><h3>Rollen statt Listen</h3><p>Verzeichnisgruppen werden auf KORA-Rollen abgebildet, Rollen bündeln Skills. Ohne passende Rolle kommt eine höfliche Absage, bevor eine Zahl gelesen wird.</p></div>
     <div class="card c3"><div class="ico">03</div><h3>Eingrenzung am Gateway</h3><p>Wo ein System es unterstützt, meldet sich das Gateway als die Person an, per Token Exchange oder SAP-BTP-Principal-Propagation, und das System prüft deren eigene Rechte. Sonst über ein technisches Konto, dessen Zugangsdaten nur der Gateway-Dienst kennt, mit einem Filter je Person.</p></div>
     <div class="card c4"><div class="ico">04</div><h3>Audit ohne Inhalte</h3><p>Für jede Zahl: wer gefragt hat, welcher Skill, welches System, welche Rechte. Was gefragt und geantwortet wurde, wird nicht gespeichert; den Gesprächsverlauf hält der Aufrufer.</p></div>
@@ -274,7 +274,7 @@ Du bist der Worker für Kundenmails. …</pre>
     <tr><td data-th="Baustein">Freigabe</td><td data-th="Kleinunternehmen heute">Webseite und Handy</td><td data-th="Konzern auf SAP BTP">Build Process Automation, Teams</td><td data-th="Andere Clouds">Teams, Slack, E-Mail</td></tr>
     <tr><td data-th="Baustein">Frontend</td><td data-th="Kleinunternehmen heute">beliebiger MCP-Client, REST, A2A-Agenten</td><td data-th="Konzern auf SAP BTP">Joule, interner Chat, Teams, A2A-Agenten</td><td data-th="Andere Clouds">beliebiger MCP-Client, A2A-Agenten</td></tr>
   </table>
-  <p class="note">Stand: Die Variante für Kleinunternehmen ist täglich im Produktivbetrieb. Die Open-Source-Fassung 1.9.5 speichert keine Fragen, Antworten oder Ergebnisse in ihrer Datenbank, meldet sich bei Systemen als die Person an, wo diese das unterstützen, plant Ketten aus Schritten, die aufeinander aufbauen, wählt das Modell je Skill von jedem Hersteller (Claude auf vier Plattformen oder jedes Modell mit OpenAI-Schnittstelle: OpenAI, Azure OpenAI, Mistral, lokale Modelle), lässt den Orchestrator nur auf einem als stark eingestuften Modell planen und läuft mit mehreren Instanzen auf PostgreSQL oder SAP HANA Cloud. SAP HANA Cloud und die Modellplattformen außer der Anthropic API sind bisher nur gegen simulierte Endpunkte getestet. Mit dem <a href="feasibility-check.html">Machbarkeitscheck</a> sehen Sie, was Ihre Plattform bereits mitbringt.</p>
+  <p class="note">Stand: Die Variante für Kleinunternehmen ist täglich im Produktivbetrieb. Die Open-Source-Fassung 1.10.0 speichert keine Fragen, Antworten oder Ergebnisse in ihrer Datenbank, meldet sich bei Systemen als die Person an, wo diese das unterstützen, plant Ketten aus Schritten, die aufeinander aufbauen, wählt das Modell je Skill von jedem Hersteller (Claude auf vier Plattformen oder jedes Modell mit OpenAI-Schnittstelle: OpenAI, Azure OpenAI, Mistral, lokale Modelle), lässt den Orchestrator nur auf einem als stark eingestuften Modell planen und läuft mit mehreren Instanzen auf PostgreSQL oder SAP HANA Cloud. SAP HANA Cloud und die Modellplattformen außer der Anthropic API sind bisher nur gegen simulierte Endpunkte getestet. Mit dem <a href="feasibility-check.html">Machbarkeitscheck</a> sehen Sie, was Ihre Plattform bereits mitbringt.</p>
 </div></section>
 
 <section id="field"><div class="wrap">
@@ -287,7 +287,7 @@ Du bist der Worker für Kundenmails. …</pre>
 <section id="start"><div class="wrap">
   <div class="eyebrow">Mitmachen</div>
   <h2>Open Source, in einer frühen Phase und offen für Praktiker.</h2>
-  <p class="lead">Konzept, Code und Demo-Unternehmen liegen auf GitHub unter der Apache-2.0-Lizenz. Aktuell ist Version 1.9.5 vom 22. Dezember 2026. Die Demo läuft in fünf Minuten, mit der Offline-Engine sogar ohne API-Schlüssel. Wenn Sie Agenten in einer echten Organisation betreiben, ist Ihre Erfahrung der wertvollste Beitrag.</p>
+  <p class="lead">Konzept, Code und Demo-Unternehmen liegen auf GitHub unter der Apache-2.0-Lizenz. Aktuell ist Version 1.10.0 vom 22. Dezember 2026. Die Demo läuft in fünf Minuten, mit der Offline-Engine sogar ohne API-Schlüssel. Wenn Sie Agenten in einer echten Organisation betreiben, ist Ihre Erfahrung der wertvollste Beitrag.</p>
   <pre class="code" style="margin-top:20px">git clone https://github.com/Christian-Grube/kora-framework
 cd kora-framework
 cp .env.example .env &amp;&amp; cp .env.gateway.example .env.gateway
