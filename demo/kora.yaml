@@ -1,6 +1,6 @@
 # KORA configuration for the demo company. Copy this folder to start your own.
 company: Totally Rad Trading Co. (a fictional 1996 retailer)
-engine: anthropic            # anthropic | offline (no model, no key; set KORA_ENGINE=offline)
+engine: anthropic            # anthropic | bedrock | vertex | foundry | openai | offline (no model, no key; set KORA_ENGINE=offline)
 orchestrator_model: sonnet
 models:                      # aliases used in SKILL.md -> model ids; any vendor, see README "Models"
                              # e.g.  planner: {engine: openai, id: gpt-4.1, quality: strong}

@@ -12,7 +12,7 @@ DEFAULT_MODELS = {"haiku": "claude-haiku-5-5", "sonnet": "claude-sonnet-5-5", "o
 class Config:
     home: Path
     company: str = "My company"
-    engine: str = "anthropic"                      # default for models: anthropic | bedrock | vertex | foundry | offline
+    engine: str = "anthropic"                      # default for models: anthropic | bedrock | vertex | foundry | openai | offline
     models: dict = field(default_factory=lambda: dict(DEFAULT_MODELS))
     orchestrator_model: str = "sonnet"
     max_workers: int = 3
@@ -52,36 +52,62 @@ class Config:
         return self.model_spec(alias).get("id") or alias
 
 
+def _yaml(path: Path):
+    try:
+        return yaml.safe_load(path.read_text())
+    except yaml.YAMLError as e:
+        mark = getattr(e, "problem_mark", None)
+        where = f", line {mark.line + 1}" if mark else ""
+        raise ValueError(f"{path.name}{where}: not valid YAML ({getattr(e, 'problem', None) or 'syntax error'})") from None
+
+
+def _number(name: str, value, default):
+    """A number from the environment or the file; text that is no number is named, not silently replaced."""
+    try:
+        return int(value if value not in (None, "") else default)
+    except (TypeError, ValueError):
+        raise ValueError(f"{name} must be a whole number, not {value!r}") from None
+
+
 def load(home: str | os.PathLike | None = None) -> Config:
+    from . import schema
     home = Path(home or os.environ.get("KORA_HOME", ".")).resolve()
-    raw = yaml.safe_load((home / "kora.yaml").read_text()) or {}
+    if not (home / "kora.yaml").is_file():
+        raise ValueError(f"no kora.yaml in {home}. Start in the project folder or set KORA_HOME to it "
+                         f"(the demo company is in the folder demo)")
+    schema.environment(os.environ)
+    raw = schema.kora_yaml(_yaml(home / "kora.yaml"))
     roles_file = home / "roles.yaml"
-    roles = yaml.safe_load(roles_file.read_text()) if roles_file.exists() else {}
-    pool = raw.get("pool", {})
+    roles = schema.roles_yaml(_yaml(roles_file)) if roles_file.exists() else {}
+    pool = raw.get("pool") or {}
     cfg = Config(
         home=home,
         company=raw.get("company", "My company"),
         engine=os.environ.get("KORA_ENGINE") or raw.get("engine", "anthropic"),
         models={**DEFAULT_MODELS, **(raw.get("models") or {})},
         orchestrator_model=raw.get("orchestrator_model", "sonnet"),
-        max_workers=int(os.environ.get("KORA_MAX_WORKERS") or pool.get("max_workers", 3)),
+        max_workers=_number("KORA_MAX_WORKERS / pool.max_workers", os.environ.get("KORA_MAX_WORKERS") or pool.get("max_workers"), 3),
         max_per_model=pool.get("max_per_model", {"opus": 1}),
-        max_planners=int(os.environ.get("KORA_MAX_PLANNERS") or pool.get("max_planners", 4)),
-        worker_timeout=int(pool.get("worker_timeout", 600)),
-        auth=raw.get("auth", {"mode": "dev"}),
+        max_planners=_number("KORA_MAX_PLANNERS / pool.max_planners", os.environ.get("KORA_MAX_PLANNERS") or pool.get("max_planners"), 4),
+        worker_timeout=_number("pool.worker_timeout", pool.get("worker_timeout"), 600),
+        auth=raw.get("auth") or {"mode": "dev"},
         dev_users=raw.get("dev_users") or raw.get("users") or {},
         users=raw.get("users") or {},
-        api_keys=raw.get("api_keys", []),
-        scheduler_identity=raw.get("scheduler_identity", {"user": "kora-scheduler", "roles": []}),
-        schedule=raw.get("schedule", []),
-        roles=(roles or {}).get("roles", {}),
-        mapping=(roles or {}).get("mapping", {}),
+        api_keys=raw.get("api_keys") or [],
+        scheduler_identity=raw.get("scheduler_identity") or {"user": "kora-scheduler", "roles": []},
+        schedule=raw.get("schedule") or [],
+        roles=(roles or {}).get("roles") or {},
+        mapping=(roles or {}).get("mapping") or {},
         gateway_url=os.environ.get("KORA_GATEWAY_URL") or (raw.get("gateway") or {}).get("url"),
         approvals={"self_approval": False, **(raw.get("approvals") or {})},
         guard={"mode": "warn", **(raw.get("guard") or {})},
     )
     db = str(os.environ.get("KORA_DB_URL") or os.environ.get("KORA_DB") or raw.get("database") or "data/kora.db")
     if "://" in db or db.startswith("vcap:"):
+        scheme = db.split(":", 1)[0].lower()
+        if scheme not in ("postgresql", "postgres", "hana", "vcap", "sqlite"):
+            raise ValueError(f"database {scheme}://... is not supported; use a SQLite file, postgresql://, hana://, "
+                             f"vcap:postgresql or vcap:hana")
         cfg.database = db                          # a database server: several instances can share it
     else:
         cfg.database = (home / db) if not Path(db).is_absolute() else Path(db)

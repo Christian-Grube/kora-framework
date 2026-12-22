@@ -140,7 +140,8 @@ class A2AClient:
 
 def load_a2a(spec: dict, path: Path, client: httpx.Client | None = None) -> Gateway:
     from .connectors import render, _MISSING
-    commands = spec.get("commands") or {}
+    from . import schema
+    commands = schema.items(f"{path.name}: commands", spec.get("commands"), "commands")
     if not commands:
         raise ValueError(f"{path.name}: an A2A gateway needs commands")
     a2a = A2AClient(spec, client)
@@ -176,7 +177,10 @@ def load_a2a(spec: dict, path: Path, client: httpx.Client | None = None) -> Gate
             gw.on_approve(name)(lambda p: a2a.send(p["text"], p.get("context_id"), meta(p.get("user"), p.get("approved_by"))))
 
     for name, c in commands.items():
-        register(name, c or {})
+        where = f"{path.name}: command {name}"
+        c = schema.known(where, c, schema.A2A_COMMAND)
+        schema.level(where, c, explicit=True)         # a message to another agent: no default level
+        register(name, c)
     return gw
 
 

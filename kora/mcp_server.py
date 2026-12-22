@@ -24,7 +24,7 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {}}},
     {"name": "approvals", "description": "Drafts that wait for a human decision (quotes, mails, orders). Approvers see all, others their own.",
      "inputSchema": {"type": "object", "properties": {
-         "status": {"type": "string", "enum": ["pending", "applied", "rejected", "all"], "description": "Default pending."}}}},
+         "status": {"type": "string", "enum": ["pending", "applied", "rejected", "expired", "all"], "description": "Default pending."}}}},
     {"name": "decide", "description": "Approve or reject one draft. Only after the person has clearly said so; approving applies it in the target system.",
      "inputSchema": {"type": "object", "properties": {
          "id": {"type": "integer"}, "decision": {"type": "string", "enum": ["approve", "reject"]},

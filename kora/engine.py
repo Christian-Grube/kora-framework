@@ -77,8 +77,23 @@ class AnthropicEngine:
     def model(self, alias: str) -> str:
         return platform_model(self.platform, self.cfg.model_id(alias))
 
+    def _create(self, alias: str, **kw):
+        """messages.create with the two setup mistakes named: no credentials, or credentials the platform refuses."""
+        try:
+            return self.client.messages.create(model=self.model(alias), **kw)
+        except TypeError as e:                       # the SDK's way of saying that it found no key
+            if "auth" not in str(e).lower() and "api_key" not in str(e).lower():
+                raise
+            raise EngineError(f"model {alias}: no credentials for the Claude API. Set ANTHROPIC_API_KEY, give the "
+                              f"alias a model you have in kora.yaml, or run without a model with KORA_ENGINE=offline") from None
+        except Exception as e:
+            if type(e).__name__ in ("AuthenticationError", "PermissionDeniedError"):
+                raise EngineError(f"model {alias}: the platform refused the credentials "
+                                  f"(HTTP {getattr(e, 'status_code', '?')})") from None
+            raise
+
     def complete(self, system: str, messages: list[dict], model: str, max_tokens: int = 2000) -> Result:
-        r = self.client.messages.create(model=self.model(model), max_tokens=max_tokens, system=system, messages=messages)
+        r = self._create(model, max_tokens=max_tokens, system=system, messages=messages)
         text = "".join(b.text for b in r.content if b.type == "text")
         return Result(text, r.usage.input_tokens, r.usage.output_tokens)
 
@@ -87,7 +102,7 @@ class AnthropicEngine:
         tin = tout = 0
         for _ in range(max_steps):
             kw = {"tools": tools} if tools else {}
-            r = self.client.messages.create(model=self.model(model), max_tokens=4000, system=system, messages=messages, **kw)
+            r = self._create(model, max_tokens=4000, system=system, messages=messages, **kw)
             tin += r.usage.input_tokens; tout += r.usage.output_tokens
             if r.stop_reason != "tool_use":
                 return Result("".join(b.text for b in r.content if b.type == "text"), tin, tout)

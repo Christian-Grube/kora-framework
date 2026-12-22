@@ -14,7 +14,7 @@ import json, logging, os, re, threading, time, uuid
 from concurrent.futures import ThreadPoolExecutor
 from croniter import croniter
 
-from . import access as access_mod, engine as engine_mod, gateway, guard as guard_mod, lint, skills as skills_mod
+from . import access as access_mod, engine as engine_mod, gateway, guard as guard_mod, lint, schema, skills as skills_mod
 from .config import Config
 from .store import PRIO, Store
 from .vault import answer_ttl as vault_answer_ttl
@@ -125,9 +125,16 @@ class Kora:
         else:
             gateway.use(gateway.LocalBackend())
             gateway.load_gateways(cfg.gateways_dir)
+        wrong = schema.problems(cfg, self.skills)
         for s in self.skills.values():
             for c in s.gateway_commands + ([s.precheck] if s.precheck else []):
-                gateway.command_spec(c)             # fail early on typos
+                try:
+                    gateway.command_spec(c)         # fail early on typos
+                except KeyError:
+                    wrong.append(f"skill {s.name}: gateway command {c!r} does not exist"
+                                 + schema._near(c, gateway.BACKEND.catalog()))
+        if wrong:
+            raise RuntimeError("the configuration does not fit together:\n  " + "\n  ".join(wrong))
         self.engine = engine_mod.make(cfg)
         clf = cfg.guard.get("classifier")
         self.model_warnings: list[str] = []
@@ -249,7 +256,8 @@ class Kora:
                 log.error("planning of turn %s failed: %s", tid, type(e).__name__)
             else:
                 log.exception("planning failed")
-            self.store.set_turn(tid, status="failed", answer=f"Planning failed: {type(e).__name__}", finished=time.time())
+            why = str(e) if isinstance(e, engine_mod.EngineError) else type(e).__name__   # names model and status only
+            self.store.set_turn(tid, status="failed", answer=f"Planning failed: {why}", finished=time.time())
             self.store.drop_assertion(tid)
             self.store.drop_text(tid)               # question and context go; the short answer expires like any other
 

@@ -43,10 +43,54 @@ def main(argv=None):
     args = p.parse_args(argv)
     try:
         _run(args)
-    except (RuntimeError, ValueError) as e:
-        if args.cmd not in ("serve", "check", "eval", "bench", "mcp", "gateway"):
+    except Exception as e:
+        line = None if os.environ.get("KORA_DEBUG") else _explain(e)
+        if line is None:                              # not a mistake we know: show where it happened
             raise
-        raise SystemExit(f"kora {args.cmd}: {e}") from None
+        raise SystemExit(f"kora {args.cmd}: {line}") from None
+
+
+DRIVERS = {"psycopg": ("PostgreSQL", "postgres"), "hdbcli": ("SAP HANA", "hana"), "boto3": ("Amazon Bedrock", "bedrock"),
+           "botocore": ("Amazon Bedrock", "bedrock"), "google": ("Vertex AI", "vertex")}
+
+
+def _explain(e: Exception) -> str | None:
+    """One line for a mistake in the setup: what is wrong and what to do. None for anything else, which keeps
+    its traceback (set KORA_DEBUG=1 to see the traceback for every error)."""
+    import yaml
+    from .access import AccessDenied
+    from .gateway import GatewayError
+    from .ticket import TicketError
+    if isinstance(e, httpx.HTTPStatusError):
+        try:
+            detail = e.response.json().get("detail")
+        except Exception:
+            detail = e.response.text[:200]
+        hint = ""
+        if e.response.status_code in (401, 403) and not (os.environ.get("KORA_USER") or os.environ.get("KORA_TOKEN")):
+            hint = ". Set KORA_USER (dev mode) or KORA_TOKEN (sign-in token or API key)"
+        return f"the server answered {e.response.status_code}: {detail}{hint}"
+    if isinstance(e, (httpx.ConnectError, httpx.ConnectTimeout)):
+        return (f"no KORA server answers at {os.environ.get('KORA_URL', 'http://localhost:8080')}. Start one with "
+                f"`kora serve`, or set KORA_URL")
+    if isinstance(e, httpx.HTTPError):
+        return f"{type(e).__name__}: {e}"
+    if isinstance(e, ImportError):
+        what = DRIVERS.get((e.name or "").split(".")[0])
+        return (f'{what[0]} needs an extra package: pip install -e ".[{what[1]}]" in the source folder (in the Docker '
+                f'image: add the extra to the pip install line of the Dockerfile)') if what else None
+    if isinstance(e, yaml.YAMLError):
+        mark = getattr(e, "problem_mark", None)
+        return f"not valid YAML{f' in {mark.name}, line {mark.line + 1}' if mark else ''}: {getattr(e, 'problem', None) or e}"
+    if isinstance(e, OSError) and e.filename:
+        return f"{e.strerror}: {e.filename}"
+    if isinstance(e, KeyError) and e.args and isinstance(e.args[0], str) and " " in e.args[0]:
+        return e.args[0]                              # KORA's own KeyErrors are sentences ("secret X not configured")
+    if isinstance(e, (ValueError, RuntimeError, AccessDenied, GatewayError, TicketError)) and str(e):
+        return str(e)
+    if type(e).__module__.split(".")[0] in ("sqlite3", "psycopg", "hdbcli"):
+        return f"database: {str(e).strip().splitlines()[0] if str(e).strip() else type(e).__name__}"
+    return None
 
 
 def _run(args):
@@ -74,8 +118,7 @@ def _run(args):
               f"{cfg.max_planners} planners, {cfg.max_workers} workers")
         print(f"gateways: {g.BACKEND.kind}" + (f" ({cfg.gateway_url})" if cfg.gateway_url else "") + f", {len(g.BACKEND.catalog())} commands")
         for r, spec in cfg.roles.items():
-            missing = [s for s in spec.get("skills", []) if s not in k.skills]
-            print(f"role {r}: {spec.get('skills')}" + (f"  UNKNOWN: {missing}" if missing else ""))
+            print(f"role {r}: {(spec or {}).get('skills')}")
         for g, roles in cfg.mapping.items():
             print(f"group {g} -> {roles}")
         from . import guard as gd
@@ -125,6 +168,8 @@ def _run(args):
         from . import contracts, gateway as g
         if args.folder:
             folder = Path(args.folder)
+            if not folder.is_dir():
+                sys.exit(f"kora contracts: no folder {folder}")
         else:
             from . import config
             folder = config.load().gateways_dir
@@ -147,15 +192,19 @@ def _run(args):
             print(); print(d["answer"] or f"(still {d['status']}, turn {d['turn']})")
             print(f"\nconversation {d['conversation']}")
         elif args.cmd == "status":
-            print(json.dumps(c.get("/api/status").json(), indent=1, default=str))
+            r = c.get("/api/status"); r.raise_for_status()
+            print(json.dumps(r.json(), indent=1, default=str))
         elif args.cmd == "approvals":
             r = c.get("/api/approvals"); r.raise_for_status()
             for a in r.json():
                 print(f"#{a['id']}  job {a['job']}  {a['gateway']}.{a['command']}  for {a['user']}\n    {a['summary']}")
         elif args.cmd in ("approve", "reject"):
             r = c.post(f"/api/approvals/{args.id}/{args.cmd}"); print(r.status_code, r.text)
+            if r.status_code >= 400:
+                sys.exit(1)
         elif args.cmd == "whoami":
-            print(json.dumps(c.get("/api/whoami").json(), indent=1))
+            r = c.get("/api/whoami"); r.raise_for_status()
+            print(json.dumps(r.json(), indent=1))
 
 
 def _eval(what: str, file: str | None):

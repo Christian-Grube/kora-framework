@@ -1,0 +1,206 @@
+"""The keys KORA knows in its configuration files, and the checks that tie the files together.
+
+A mistyped key must never switch a safeguard off without a word: `levl: draft` would leave a command at the
+default level `read`, `aprover: true` would give nobody the right to approve. So an unknown key stops the start
+(`kora check`, `kora serve`, `kora gateway`) with the file, the key and the nearest known key.
+"""
+from __future__ import annotations
+import difflib
+
+KORA = {"company", "engine", "models", "orchestrator_model", "pool", "auth", "dev_users", "users", "api_keys",
+        "scheduler_identity", "schedule", "gateway", "approvals", "guard", "database"}
+POOL = {"max_workers", "max_per_model", "max_planners", "worker_timeout"}
+AUTH = {"mode", "issuer", "audience", "jwks_url", "user_claim", "groups_claim"}
+API_KEY = {"name", "key_env", "user", "groups", "roles", "scope", "on_behalf_of", "approver", "admin"}
+SCHEDULER_IDENTITY = {"user", "roles"}
+SCHEDULE = {"skill", "cron", "task"}
+GATEWAY_SERVICE = {"url"}
+APPROVALS = {"self_approval"}
+GUARD = {"mode", "classifier", "extra_patterns"}
+CLASSIFIER = {"model", "when"}
+ROLES_FILE = {"roles", "mapping"}
+ROLE = {"skills", "scope", "approver", "admin", "description"}
+# name, description, license, compatibility, metadata and allowed-tools are the keys of the Agent Skills format
+SKILL = {"name", "description", "not_for", "model", "permission", "gateways", "knowledge", "precheck", "activity",
+         "keywords", "license", "compatibility", "metadata", "allowed-tools"}
+MODEL = {"id", "engine", "quality", "base_url", "url", "api_key_env", "api_version", "no_key", "oauth", "headers",
+         "timeout", "retries", "token_param", "send_model"}
+MODEL_OAUTH = {"token_url", "client_id_env", "client_secret_env"}
+SYSTEM_AUTH = {"type", "token_url", "client_id_env", "client_secret_env", "scope", "audience", "grant",
+               "subject_token_type", "params", "user_env", "password_env", "token_env", "header", "key_env",
+               "destination", "service", "service_env", "connectivity", "connectivity_env", "principal_propagation",
+               "user_token"}
+AUTH_TYPES = {"none", "basic", "bearer", "api_key", "oauth2", "on_behalf_of", "btp_destination"}
+REST = {"gateway", "type", "description", "base_url", "base_url_env", "auth", "forward_user", "forward_approver",
+        "openapi", "timeout", "commands"}
+REST_COMMAND = {"level", "description", "summary", "params", "method", "path", "query", "body", "pick"}
+MCP = {"gateway", "type", "description", "transport", "url", "url_env", "command", "args", "env", "auth",
+       "forward_user", "timeout", "tools"}
+MCP_TOOL = {"level", "description", "summary", "tool", "fixed", "params"}
+A2A = {"gateway", "type", "description", "agent_card_url", "agent_card_url_env", "url", "allowed_hosts", "auth",
+       "forward_user", "timeout", "poll_seconds", "commands"}
+A2A_COMMAND = {"level", "description", "summary"}
+LEVELS = ("read", "draft", "act")
+
+
+def known(where: str, d, allowed: set, required: tuple = ()) -> dict:
+    """d must be a mapping with known keys only. Returns d (an empty dict for nothing)."""
+    if d is None:
+        d = {}
+    if not isinstance(d, dict):
+        raise ValueError(f"{where}: must be a mapping (key: value), not {type(d).__name__}")
+    bad = []
+    for k in d:
+        if k not in allowed:
+            near = difflib.get_close_matches(str(k), sorted(allowed), n=1)
+            bad.append(f"{k!r}" + (f" (did you mean {near[0]!r}?)" if near else ""))
+    if bad:
+        raise ValueError(f"{where}: unknown key {', '.join(bad)}. Known keys: {', '.join(sorted(allowed))}")
+    missing = [k for k in required if d.get(k) in (None, "")]
+    if missing:
+        raise ValueError(f"{where}: {', '.join(missing)} missing")
+    return d
+
+
+def items(where: str, d, what: str = "entries") -> dict:
+    if d is None:
+        return {}
+    if not isinstance(d, dict):
+        raise ValueError(f"{where}: {what} must be a mapping (name: ...), not {type(d).__name__}")
+    return d
+
+
+def level(where: str, c: dict, explicit: bool) -> str:
+    """The level of a gateway command. Where a wrong default would let a write run without approval
+    (anything but a GET, every MCP tool, every message to another agent) it has to be written out."""
+    if "level" not in c:
+        if explicit:
+            raise ValueError(f"{where}: level missing. Say read, draft or act; there is no default for a command "
+                             f"that can change something")
+        return "read"
+    if c["level"] not in LEVELS:
+        raise ValueError(f"{where}: unknown level {c['level']!r}; use read, draft or act")
+    return c["level"]
+
+
+def system_auth(where: str, a) -> None:
+    a = known(where, a, SYSTEM_AUTH)
+    if a and a.get("type", "none") not in AUTH_TYPES:
+        raise ValueError(f"{where}: unknown type {a.get('type')!r}; use one of {', '.join(sorted(AUTH_TYPES))}")
+    if a.get("user_token") is not None:
+        known(where + ".user_token", a["user_token"], SYSTEM_AUTH)
+
+
+def kora_yaml(raw, name: str = "kora.yaml") -> dict:
+    raw = known(name, raw, KORA)
+    known(f"{name}: pool", raw.get("pool"), POOL)
+    auth = known(f"{name}: auth", raw.get("auth"), AUTH)
+    mode = auth.get("mode", "dev")
+    if mode not in ("dev", "oidc"):
+        raise ValueError(f"{name}: auth.mode {mode!r} unknown; use dev or oidc")
+    if mode == "oidc":
+        known(f"{name}: auth (mode oidc)", auth, AUTH, required=("issuer", "audience", "jwks_url"))
+    known(f"{name}: scheduler_identity", raw.get("scheduler_identity"), SCHEDULER_IDENTITY)
+    known(f"{name}: gateway", raw.get("gateway"), GATEWAY_SERVICE)
+    known(f"{name}: approvals", raw.get("approvals"), APPROVALS)
+    guard = known(f"{name}: guard", raw.get("guard"), GUARD)
+    if guard.get("mode", "warn") not in ("warn", "block", "off"):
+        raise ValueError(f"{name}: guard.mode {guard.get('mode')!r} unknown; use warn, block or off")
+    if guard.get("classifier") is not None:
+        known(f"{name}: guard.classifier", guard["classifier"], CLASSIFIER)
+    for what, allowed in (("api_keys", API_KEY), ("schedule", SCHEDULE)):
+        entries = raw.get(what) or []
+        if not isinstance(entries, list):
+            raise ValueError(f"{name}: {what} must be a list")
+        for n, e in enumerate(entries, 1):
+            known(f"{name}: {what}, entry {n}", e, allowed, required=("skill", "cron") if what == "schedule" else ("key_env",))
+    for what in ("dev_users", "users"):
+        for user, attrs in items(f"{name}: {what}", raw.get(what)).items():
+            if attrs is not None and not isinstance(attrs, dict):
+                raise ValueError(f"{name}: {what}.{user} must be a mapping (groups and attributes)")
+    for alias, m in items(f"{name}: models", raw.get("models")).items():
+        if isinstance(m, dict):
+            known(f"{name}: models.{alias}", m, MODEL)
+            if m.get("oauth") is not None:
+                known(f"{name}: models.{alias}.oauth", m["oauth"], MODEL_OAUTH)
+    return raw
+
+
+def roles_yaml(raw, name: str = "roles.yaml") -> dict:
+    raw = known(name, raw, ROLES_FILE)
+    for r, spec in items(f"{name}: roles", raw.get("roles")).items():
+        spec = known(f"{name}: role {r}", spec, ROLE)
+        if not isinstance(spec.get("skills", []), list):
+            raise ValueError(f"{name}: role {r}: skills must be a list")
+    for g, rs in items(f"{name}: mapping", raw.get("mapping")).items():
+        if not isinstance(rs, list):
+            raise ValueError(f"{name}: mapping {g}: must be a list of roles")
+    return raw
+
+
+def problems(cfg, skills: dict) -> list[str]:
+    """What the files say about each other: a role that names a skill nobody wrote, a group mapped to a role that
+    does not exist, a schedule for an unknown skill. Each of them would otherwise show only as a refusal or an
+    error at the first request."""
+    out = []
+    for r, spec in cfg.roles.items():
+        for s in (spec or {}).get("skills", []) or []:
+            if s not in skills:
+                out.append(f"roles.yaml: role {r} names the skill {s!r}, which does not exist" + _near(s, skills))
+    for g, rs in cfg.mapping.items():
+        for r in rs or []:
+            if r not in cfg.roles:
+                out.append(f"roles.yaml: group {g} is mapped to the role {r!r}, which does not exist" + _near(r, cfg.roles))
+    for n, k in enumerate(cfg.api_keys or [], 1):
+        for r in k.get("roles") or []:
+            if r not in cfg.roles:
+                out.append(f"kora.yaml: API key {k.get('name') or n} has the role {r!r}, which does not exist" + _near(r, cfg.roles))
+    for r in (cfg.scheduler_identity or {}).get("roles") or []:
+        if r not in cfg.roles:
+            out.append(f"kora.yaml: scheduler_identity has the role {r!r}, which does not exist" + _near(r, cfg.roles))
+    from croniter import croniter
+    for n, e in enumerate(cfg.schedule or [], 1):
+        if e["skill"] not in skills:
+            out.append(f"kora.yaml: schedule entry {n} names the skill {e['skill']!r}, which does not exist" + _near(e["skill"], skills))
+        if not croniter.is_valid(str(e["cron"])):
+            out.append(f"kora.yaml: schedule entry {n}: {e['cron']!r} is not a cron expression")
+    for s in skills.values():
+        for f in s.knowledge:
+            if not (cfg.knowledge_dir / str(f)).is_file():
+                out.append(f"skill {s.name}: knowledge file {f!r} not found in {cfg.knowledge_dir.name}/")
+        if s.model not in cfg.models and "claude" not in str(s.model).lower():
+            out.append(f"skill {s.name}: model {s.model!r} is not defined in models: of kora.yaml" + _near(s.model, cfg.models))
+    if cfg.orchestrator_model not in cfg.models and "claude" not in str(cfg.orchestrator_model).lower():
+        out.append(f"kora.yaml: orchestrator_model {cfg.orchestrator_model!r} is not defined in models:" + _near(cfg.orchestrator_model, cfg.models))
+    return out
+
+
+NUMBERS = ("KORA_ANSWER_TTL", "KORA_APPROVAL_WAIT", "KORA_APPROVAL_TTL", "KORA_KEEP_DAYS", "KORA_ASKS_PER_MINUTE",
+           "KORA_A2A_PER_MINUTE", "KORA_A2A_WAIT", "KORA_MAX_BODY", "KORA_PORT", "KORA_GATEWAY_PORT", "KORA_GATEWAY_WAIT",
+           "KORA_DB_POOL", "KORA_MAX_WORKERS", "KORA_MAX_PLANNERS", "KORA_OFFLINE_DELAY")
+SWITCHES = ("KORA_KEEP_CONTENT",)
+
+
+def environment(env) -> None:
+    """Settings from the environment that are numbers or switches. A value such as `1   keep them` (a comment
+    that lost its #) would otherwise be ignored without a word, and privacy settings would not be what was meant."""
+    bad = []
+    for name in NUMBERS:
+        v = env.get(name)
+        if v not in (None, ""):
+            try:
+                if float(v) < 0:
+                    raise ValueError
+            except ValueError:
+                bad.append(f"{name} must be a number of 0 or more, not {v!r}")
+    for name in SWITCHES:
+        v = env.get(name)
+        if v not in (None, "") and v.strip().lower() not in ("1", "true", "yes", "on", "0", "false", "no", "off"):
+            bad.append(f"{name} must be 1 or 0, not {v!r}")
+    if bad:
+        raise ValueError("environment: " + "; ".join(bad))
+
+
+def _near(name, names) -> str:
+    near = difflib.get_close_matches(str(name), sorted(map(str, names)), n=1)
+    return f" (did you mean {near[0]!r}?)" if near else ""

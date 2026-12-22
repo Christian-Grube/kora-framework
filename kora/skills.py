@@ -30,11 +30,22 @@ def parse(path: Path) -> Skill:
     text = path.read_text()
     if not text.startswith("---"):
         raise ValueError(f"{path}: SKILL.md must start with YAML front matter")
-    _, head, body = text.split("---", 2)
-    meta = yaml.safe_load(head) or {}
+    from . import schema
+    where = f"skill {path.parent.name} (SKILL.md)"
+    try:
+        _, head, body = text.split("---", 2)
+        meta = yaml.safe_load(head)
+    except (ValueError, yaml.YAMLError):
+        raise ValueError(f"{where}: the front matter between the two --- lines is not valid YAML") from None
+    meta = schema.known(where, meta, schema.SKILL, required=("name",))
     cmds = []
-    for gw, names in (meta.get("gateways") or {}).items():
+    for gw, names in schema.items(f"{where}: gateways", meta.get("gateways"), "gateways").items():
+        if not isinstance(names, list):
+            raise ValueError(f"{where}: gateways.{gw} must be a list of commands")
         cmds += [f"{gw}.{n}" for n in names]
+    for k in ("knowledge", "keywords"):
+        if meta.get(k) is not None and not isinstance(meta[k], list):
+            raise ValueError(f"{where}: {k} must be a list")
     return Skill(
         name=meta["name"], description=meta.get("description", ""), instruction=body.strip(), not_for=meta.get("not_for", ""),
         model=meta.get("model", "sonnet"), permission=meta.get("permission", "read"),

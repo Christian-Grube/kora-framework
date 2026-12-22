@@ -27,7 +27,7 @@ Tools the server offers but the allowlist does not name are never shown to a wor
 Parameters come from the server's tools/list; declare `params` per tool to be independent of it.
 """
 from __future__ import annotations
-import itertools, json, logging, os, queue, subprocess, threading
+import itertools, json, logging, os, queue, subprocess, threading, time
 from pathlib import Path
 from typing import Any
 import httpx
@@ -40,6 +40,13 @@ PROTOCOL = "2025-06-18"
 
 class McpError(RuntimeError):
     pass
+
+
+class _TriedJustNow(McpError):
+    """The server did not answer a moment ago; it is not asked again for every tool of the allowlist."""
+
+
+RETRY_AFTER = 30          # seconds until an MCP server that gave no tool list is asked again
 
 
 def _env(name: str | None) -> str:
@@ -57,6 +64,7 @@ class _Session:
         self._lock = threading.RLock()
         self._ready = False
         self._tools: dict | None = None
+        self._retry_at = 0.0
 
     def _rpc(self, method: str, params: dict | None = None) -> Any:
         raise NotImplementedError
@@ -77,17 +85,24 @@ class _Session:
             self._ready = True
 
     def tools(self) -> dict:
-        if self._tools is None:
-            self._init()
-            out, cursor = {}, None
-            while True:
-                r = self._rpc("tools/list", {"cursor": cursor} if cursor else {})
-                out.update({t["name"]: t for t in r.get("tools", [])})
-                cursor = r.get("nextCursor")
-                if not cursor:
-                    break
-            self._tools = out
-        return self._tools
+        with self._lock:
+            if self._tools is None:
+                if time.time() < self._retry_at:
+                    raise _TriedJustNow(f"{self.spec['gateway']}: no tool list a moment ago")
+                try:
+                    self._init()
+                    out, cursor = {}, None
+                    while True:
+                        r = self._rpc("tools/list", {"cursor": cursor} if cursor else {})
+                        out.update({t["name"]: t for t in r.get("tools", [])})
+                        cursor = r.get("nextCursor")
+                        if not cursor:
+                            break
+                except Exception:
+                    self._retry_at = time.time() + RETRY_AFTER
+                    raise
+                self._tools = out
+            return self._tools
 
     def call(self, name: str, arguments: dict, meta: dict | None = None) -> Any:
         self._init()
@@ -267,7 +282,8 @@ def load_mcp(spec: dict, path: Path, client: httpx.Client | None = None) -> Gate
         session = StdioSession(spec)
     else:
         raise ValueError(f"{path.name}: unknown transport {transport}")
-    allow = spec.get("tools") or {}
+    from . import schema
+    allow = schema.items(f"{path.name}: tools", spec.get("tools"), "tools")
     if not allow:
         raise ValueError(f"{path.name}: an MCP gateway needs a tools allowlist")
     gw = Gateway(spec["gateway"], spec.get("description", ""))
@@ -284,7 +300,10 @@ def load_mcp(spec: dict, path: Path, client: httpx.Client | None = None) -> Gate
         return tools
 
     for name, c in allow.items():
-        _register(gw, session, spec, name, c or {}, remote_names[name], server_tools, warned)
+        where = f"{path.name}: tool {name}"
+        c = schema.known(where, c, schema.MCP_TOOL)
+        schema.level(where, c, explicit=True)         # an MCP tool can do anything: no default level
+        _register(gw, session, spec, name, c, remote_names[name], server_tools, warned)
     return gw
 
 
@@ -301,6 +320,8 @@ def _register(gw: Gateway, session: _Session, spec: dict, name: str, c: dict, re
         if params is None or desc is None:
             try:
                 t = server_tools().get(remote)
+            except _TriedJustNow:                             # already reported for another tool of this server
+                t = None
             except Exception as e:                            # server down: offer what the YAML says
                 log.warning("%s: tools/list failed: %s", gname, e)
                 t = None

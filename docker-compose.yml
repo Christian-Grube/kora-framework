@@ -14,7 +14,8 @@ services:
       KORA_GATEWAY_URL: http://gateway:8710
     volumes:
       - kora-data:/app/demo/data
-    depends_on: [gateway]
+    depends_on:
+      gateway: { condition: service_healthy }
     networks: [default, internal]
 
   gateway:                    # the only container that holds system credentials. Not published to the host.
@@ -24,6 +25,7 @@ services:
     environment:
       KORA_HOME: /app/demo
       KORA_GATEWAY_HOST: 0.0.0.0    # reachable inside the compose network only; the port is not published
+      KORA_HEALTH_PORT: "8710"      # the image's health check asks this port
     expose: ["8710"]
     volumes:
       - gateway-data:/app/demo/data     # also keeps the list of applied approvals across restarts

@@ -192,8 +192,10 @@ def test_manipulated_content_upstream_marks_the_steps_after_it(app):
     k.store.taint(a, {"command": "inventory.list", "rules": ["override"], "evidence": "x"})
     b = k.store.add_job(conversation=cid, turn=tid, skill="margin-check", task="b", source="prompt", ident=ident,
                         model="sonnet", profile="read", status="blocked", step="b", waits_for=[a])
-    assert k.store.release_blocked(tid) == (1, 0)
-    flags = k.store.job(b)["flags"]
+    k.store.release_blocked(tid)             # the running instance may have released it a moment earlier
+    job = k.store.job(b)
+    assert job["status"] != "blocked"
+    flags = job["flags"]
     assert flags and flags[0]["inherited"] and flags[0]["rules"] == ["override"]
 
 

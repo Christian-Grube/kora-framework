@@ -443,12 +443,12 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
 
     # ------------------------------------------------------------------ /api: monitor, CLI, MCP
     @app.get("/v1/me", operation_id="whoAmI", tags=["v1"], summary="Who KORA thinks the caller is")
-    @app.get("/api/whoami", tags=["internal"])
+    @app.get("/api/whoami", include_in_schema=False)
     def whoami(me: Identity = Depends(ident)):
         return {"user": me.user, "groups": me.groups, "roles": me.roles, "scope": me.scope, "approver": me.approver,
                 "admin": me.admin, "via": me.via, "skills": sorted(kora.access.skills_for_roles(me.roles))}
 
-    @app.post("/api/ask", tags=["internal"])
+    @app.post("/api/ask", include_in_schema=False)
     async def ask(body: dict = Body(...), me: Identity = Depends(ident)):
         if not isinstance(body, dict):
             raise HTTPException(422, "the body must be a JSON object")
@@ -480,11 +480,11 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
         jobs = [{k: j[k] for k in ("id", "skill", "model", "status", "error")} for j in kora.store.turn_jobs(tid)]
         return {"conversation": t["conversation"], "turn": tid, "status": t["status"], "answer": t["answer"], "jobs": jobs}
 
-    @app.get("/api/turns/{tid}", tags=["internal"])
+    @app.get("/api/turns/{tid}", include_in_schema=False)
     def turn(tid: int, me: Identity = Depends(ident)):
         return turn_view(tid, me)
 
-    @app.get("/api/status", tags=["internal"])
+    @app.get("/api/status", include_in_schema=False)
     def status(me: Identity = Depends(ident)):
         s = kora.status()
         mine = kora.store.conversations_of(me.user)
@@ -509,14 +509,14 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
                     a["summary"], a["warning"] = "(shown to approvers)", None
         return s
 
-    @app.get("/api/approvals", tags=["internal"])
+    @app.get("/api/approvals", include_in_schema=False)
     def approvals(me: Identity = Depends(ident)):
         rows = kora.store.q("SELECT * FROM approvals WHERE status='pending' ORDER BY id")
         for r in rows:                              # the follow-up is for KORA, not for the approver to read
             r.pop("follow_up", None)
         return [r for r in rows if me.approver or r["user"] == me.user]
 
-    @app.post("/api/approvals/{aid}/{decision}", tags=["internal"])
+    @app.post("/api/approvals/{aid}/{decision}", include_in_schema=False)
     def decide(aid: int, decision: str, me: Identity = Depends(ident)):
         if not me.approver:
             raise HTTPException(403, "only roles with approver: true may decide")
@@ -529,13 +529,13 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
         kora.after_decision(aid, me.assertion)
         return {"applied": d["result"]} if decision == "approve" else {"rejected": aid}
 
-    @app.get("/api/audit", tags=["internal"])
+    @app.get("/api/audit", include_in_schema=False)
     def audit(limit: int = 100, me: Identity = Depends(ident)):
         if not me.admin:                           # as /v1/admin/audit: the log names what everyone did
             raise HTTPException(403, "the audit log is for roles with admin: true")
         return kora.store.q("SELECT * FROM audit ORDER BY id DESC LIMIT ?", (min(max(limit, 1), 1000),))
 
-    @app.get("/api/dev-users", tags=["internal"])
+    @app.get("/api/dev-users", include_in_schema=False)
     def dev_users():
         return list(kora.cfg.dev_users) if kora.access.mode == "dev" else []
 

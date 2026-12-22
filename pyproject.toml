@@ -1,6 +1,6 @@
 [project]
 name = "kora-framework"
-version = "1.9.3"
+version = "1.9.4"
 description = "KORA: an open framework for running AI agents in real companies. Orchestrator, job queue, elastic worker pool, skills with model and permissions, roles, gateways, approval gate."
 readme = "README.md"
 license = "Apache-2.0"
@@ -27,7 +27,7 @@ hana = ["hdbcli>=2.19"]                  # database: hana://
 kora = "kora.cli:main"
 
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]

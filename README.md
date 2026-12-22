@@ -25,12 +25,14 @@ Most organisations start with one agent, then build the next, and the next. By a
 ```bash
 git clone https://github.com/Christian-Grube/kora-framework
 cd kora-framework
-cp .env.example .env              # add ANTHROPIC_API_KEY, or leave it empty and set KORA_ENGINE=offline
+cp .env.example .env              # in .env: add ANTHROPIC_API_KEY, or remove the # before KORA_ENGINE=offline
 cp .env.gateway.example .env.gateway
 # put the same long random value into KORA_GATEWAY_SECRET in .env and .env.gateway:
 #   python -c "import secrets; print(secrets.token_urlsafe(48))"
 docker compose up --build         # two containers: kora and gateway. Then open http://localhost:8080
 ```
+
+The containers run as their own user without root rights. If you used an image before 1.9.4, the data volumes still belong to root: remove them once with `docker compose down -v` (the demo data is recreated). Another port or address: `KORA_PORT` (default 8080) and `KORA_HOST` (default 127.0.0.1) for the server, `KORA_GATEWAY_PORT` (8710) and `KORA_GATEWAY_HOST` for the gateway service; clients find the server through `KORA_URL`.
 
 Without Docker:
 
@@ -91,6 +93,8 @@ scheduler (cron, no AI) ──────────────────�
 7. Connect people: MCP (`kora mcp`), your chat, or the API; connect agents of other vendors over A2A. Run a pilot and measure.
 8. For more than one instance, use PostgreSQL or SAP HANA Cloud (`KORA_DB_URL`).
 
+Run `kora check` after every change. It stops, and so does `kora serve`, when the files do not fit together: an unknown key in `kora.yaml`, `roles.yaml`, a `SKILL.md` or a gateway file (with the nearest known key, so `levl: draft` is not read as the default `read`), a role that names a skill nobody wrote, a group mapped to a role that does not exist, a knowledge file that is missing, a schedule for an unknown skill, an unknown `auth.mode`, OIDC without issuer, audience or JWKS URL, or a number in the environment that is no number. A gateway command that can change something has to state its level: every YAML command that is not a GET, every MCP tool and every A2A command. Setup mistakes are reported in one line; `KORA_DEBUG=1` shows the traceback instead.
+
 Details, including identity propagation and connecting SAP through BTP, are in the [concept](https://kora-framework.dev/concept.html#access) and the [getting-started guide](https://kora-framework.dev/getting-started.html).
 
 ### Connect an MCP client
@@ -129,18 +133,18 @@ Read A and B, compare them, ask C with the outcome and give the person one answe
 
 What people ask and what KORA answers is not stored. This is the default since 1.8 (`KORA_KEEP_CONTENT=1` restores the earlier behaviour, for demos and debugging).
 
-- **The memory lives with the caller.** The chat front end, agent or AI system that asks KORA keeps the conversation and sends the messages that matter along with each request: `"context": [{"role": "user", "text": "..."}, {"role": "kora", "text": "..."}]`, oldest first, at most 20 messages of up to 20,000 characters. KORA uses them to plan and forgets them with the answer. The monitor's own chat keeps its history in the browser tab only.
+- **The memory lives with the caller.** The chat front end, agent or AI system that asks KORA keeps the conversation and sends the messages that matter along with each request: `"context": [{"role": "user", "text": "..."}, {"role": "kora", "text": "..."}]`, oldest first, at most 20 messages of up to 20,000 characters. KORA plans with the last ten of them and forgets them with the answer. The monitor's own chat keeps its history in the browser tab only.
 - **The database holds metadata only:** ids, status, skill, model, times, token counts, who asked. The question, the context, the tasks for the workers, their results and errors and the answer live in the memory of the instance that took the request. Question, tasks and results go as soon as the answer is written; the answer can be fetched for `KORA_ANSWER_TTL` seconds (default 900), after that the request says it is no longer kept. Nothing is written to disk, so nothing survives a restart: a request that was running when its instance stopped fails and the caller asks again.
 - **Several instances:** a request is planned, worked on and gathered by the instance that took it, because only that instance holds its text. Load spreads by requests, not by steps of one request. Callers that fetch answers later (`/v1/answers/{id}`) need to reach the same instance, or wait for the answer in the asking request.
 - **Audit and logs say who did what, when, and how it went,** never what was asked, found or answered: gateway arguments keep their names only, errors keep their kind, guard marks keep the rules that matched, not the text.
 - **Drafts are the one thing kept with content,** because a human decides on them later: the command, its arguments, a short summary and the guard warning, never the question, the chain or the answer. A pending draft is valid for `KORA_APPROVAL_TTL` seconds (default 7 days) and then expires. Once decided or expired, its arguments, summary, result, note and warning are deleted; who asked, who decided, the command, the outcome and the times stay.
 - **Chains that wait for a draft:** if the draft is decided within `KORA_APPROVAL_WAIT` seconds (default 900), the chain goes on in memory. Otherwise the person gets an answer saying the draft waits, and the remaining steps travel with the draft as a follow-up: only their tasks and the earlier results they build on. Once approved, the action is carried out and the follow-up runs as a new request for the person who asked, with the result of the action; the answer goes to the calling system by webhook (`follow_up.answered`). Steps that sign in as a person then run with the approver's sign-in. Rejected or expired: the follow-up is deleted with the draft.
-- **Retention:** metadata older than `KORA_KEEP_DAYS` (default 90) is deleted: decided drafts, audit entries, answered requests and their jobs.
+- **Retention:** metadata older than `KORA_KEEP_DAYS` (default 90) is deleted: decided drafts, audit entries, answered requests and their jobs. The newest decided draft stays, so that its number is never given out a second time.
 - **A new chat cannot reach old drafts.** No skill and no gateway command reads drafts; they are seen only through the approval API and the monitor, by approvers and by the person who asked.
 
 ## REST API for systems that can only call an API
 
-Chat assistants, low-code platforms, workflow engines and ticket systems often cannot speak MCP or OIDC. For them KORA offers a small, stable REST API with an OpenAPI description at `/openapi.json` (interactive docs at `/docs`), ready to import as a tool or action.
+Chat assistants, low-code platforms, workflow engines and ticket systems often cannot speak MCP or OIDC. For them KORA offers a small, stable REST API with an OpenAPI description at `/openapi.json` (interactive docs at `/docs`), ready to import as a tool or action. It lists the `/v1` paths and the A2A endpoint; the internal `/api` paths of the monitor are not part of it.
 
 ```bash
 curl -s http://localhost:8080/v1/ask \
@@ -173,7 +177,7 @@ Every draft (quote, mail, order) waits until a person with an approver role deci
 
 | Method | Path | operationId | Purpose |
 |---|---|---|---|
-| GET | `/v1/approvals?status=pending` | `listApprovals` | waiting drafts; `applied`, `rejected` or `all` for the history |
+| GET | `/v1/approvals?status=pending` | `listApprovals` | waiting drafts; `applied`, `rejected`, `expired` or `all` for the history |
 | GET | `/v1/approvals/{id}` | `getApproval` | one draft with the full content it would apply |
 | POST | `/v1/approvals/{id}/approve` | `approveDraft` | apply it now; optional `{"note": "..."}` |
 | POST | `/v1/approvals/{id}/reject` | `rejectDraft` | change nothing; `{"note": "reason"}` |
@@ -201,7 +205,7 @@ For roles with `admin: true` in `roles.yaml` (demo: `kora-admin`, group `TR-KORA
 | POST | `/v1/admin/schedule/{entry}/pause` · `/resume` | `pauseSchedule` · `resumeSchedule` | stop or restart one entry; survives a restart |
 | POST | `/v1/admin/schedule/{entry}/run` | `runScheduleNow` | run one entry now, also while paused |
 | GET | `/v1/admin/status` | `getStatus` | queue, running workers, pool limits, pending approvals, today's numbers |
-| GET | `/v1/admin/jobs/{id}` | `getJob` | one job with result or error |
+| GET | `/v1/admin/jobs/{id}` | `getJob` | one job with status, model and tokens; with `KORA_KEEP_CONTENT=1` also its result or error (in privacy mode the text is gone once the answer is written) |
 | GET | `/v1/admin/audit?kind=gateway.&user=sam` | `getAudit` | audit log, newest first |
 
 The monitor shows the scheduler with **Run now** and **Pause** buttons for admins; the MCP tool `schedule` does the same from a chat.
@@ -246,7 +250,7 @@ tools:
   page.create: { level: draft, tool: create_page, summary: "New wiki page {title}" }   # runs only after approval
 ```
 
-Parameters and descriptions come from the server's `tools/list` when KORA first needs them; declare `params` and `description` per tool to be independent of it. A tool allowlisted as `read` that the server marks as changing data is logged as a warning. KORA connects on first use; a stdio server gets only the environment variables named in `env`.
+Parameters and descriptions come from the server's `tools/list`, which KORA asks for at start (`kora check` and `kora serve` connect to every MCP gateway, and start a stdio server once); declare `params` and `description` per tool to be independent of it. A tool allowlisted as `read` that the server marks as changing data is logged as a warning. KORA connects on first use; a stdio server gets only the environment variables named in `env`.
 
 ## A2A: agents of other vendors
 
@@ -307,7 +311,7 @@ Read the last row as it is: the rules are a tripwire that makes attacks visible,
 The model is chosen per skill (`model:` in `SKILL.md`) and per orchestrator (`orchestrator_model:`), from any vendor, mixed in one installation. Each alias in `models:` is either a plain Claude model ID on the default `engine:`, or an entry with its own engine:
 
 ```yaml
-engine: anthropic                 # default for plain entries: anthropic | bedrock | vertex | foundry | offline
+engine: anthropic                 # default for plain entries: anthropic | bedrock | vertex | foundry | openai | offline
 orchestrator_model: planner       # must be rated quality: strong
 models:
   planner: {engine: openai, id: gpt-4.1, quality: strong}                       # OPENAI_API_KEY
@@ -327,8 +331,8 @@ models:
 | `engine:` | Platform | Settings | Install |
 |---|---|---|---|
 | `anthropic` | Claude API | `ANTHROPIC_API_KEY` | included |
-| `bedrock` | Amazon Bedrock | AWS credentials as usual, `KORA_AWS_REGION` or `AWS_REGION` | `pip install "kora-framework[bedrock]"` |
-| `vertex` | Google Cloud Vertex AI | Application Default Credentials, `KORA_VERTEX_PROJECT`, `KORA_VERTEX_REGION` (default `global`) | `pip install "kora-framework[vertex]"` |
+| `bedrock` | Amazon Bedrock | AWS credentials as usual, `KORA_AWS_REGION` or `AWS_REGION` | `pip install -e ".[bedrock]"` |
+| `vertex` | Google Cloud Vertex AI | Application Default Credentials, `KORA_VERTEX_PROJECT`, `KORA_VERTEX_REGION` (default `global`) | `pip install -e ".[vertex]"` |
 | `foundry` | Microsoft Foundry (Azure) | `ANTHROPIC_FOUNDRY_API_KEY`, `KORA_FOUNDRY_RESOURCE` | included |
 | `offline` | none | | included |
 
@@ -336,7 +340,7 @@ Model names are translated per platform: Bedrock gets the `anthropic.` prefix, V
 
 **Any model behind the OpenAI chat completions interface** with tool calling (`engine: openai`, since 1.9, no extra package): OpenAI, Azure OpenAI (`api_version`, the deployment as `id`), Mistral, local models through Ollama or vLLM, and AI gateways that sign in with client credentials, such as the SAP Generative AI Hub (`oauth`, `headers`, full `url`). A key goes only where it belongs: `OPENAI_API_KEY` only to OpenAI itself (no `base_url`), `AZURE_OPENAI_API_KEY` only to entries with `api_version` (Azure OpenAI); any other endpoint names its variable in `api_key_env`, or says `no_key: true`. KORA follows no redirect, so a key never travels on to another host. 429 and 5xx are retried twice (`retries:`), honouring `Retry-After`. Reasoning models that reject `max_tokens` take `token_param: max_completion_tokens`. Errors name the model and the HTTP status, never the request or the answer.
 
-**Every model in use is checked at start**: the orchestrator's, each skill's and the guard classifier's. A missing key, an unknown engine or an unrated planner stops `kora check` and `kora serve` with a list of what is wrong; `kora check` prints which engine, model and quality each alias has.
+**Every model in use is checked at start**: the orchestrator's, each skill's and the guard classifier's. A missing key, an unknown engine or an unrated planner stops `kora check` and `kora serve` with a list of what is wrong; `kora check` prints which engine, model and quality each alias has. One exception: for the Claude API a missing `ANTHROPIC_API_KEY` is a warning, because the SDK can find its credentials elsewhere; a question then fails with "no credentials for the Claude API".
 
 **Without Claude:** skills name an alias (`model: sonnet` by default, `haiku` for the guard classifier). Point those aliases at your models and nothing else changes:
 
@@ -367,8 +371,8 @@ KORA keeps its coordination data (jobs and their status, drafts, audit; in priva
 | Setting (`KORA_DB_URL`, or `database:` in kora.yaml) | Database | Install |
 |---|---|---|
 | `data/kora.db` | SQLite file, one instance | built in |
-| `postgresql://user:pw@host:5432/kora` | PostgreSQL 12 or later | `pip install "kora-framework[postgres]"` |
-| `hana://user:pw@host:443/?schema=KORA` | SAP HANA Cloud | `pip install "kora-framework[hana]"` |
+| `postgresql://user:pw@host:5432/kora` | PostgreSQL 12 or later | `pip install -e ".[postgres]"` |
+| `hana://user:pw@host:443/?schema=KORA` | SAP HANA Cloud | `pip install -e ".[hana]"` |
 | `vcap:postgresql` · `vcap:hana` | the service bound to the app on Cloud Foundry (SAP BTP) | as above |
 
 What happens once is decided in the database, never in the memory of one process:
@@ -427,7 +431,7 @@ GitHub Actions runs the tests on Python 3.11 to 3.13 and starts both containers 
 
 ## Status and roadmap
 
-Version 1.9.3: fixes from a full audit of code, security, concept and website. Roles and scope are taken from the current sign-in on every request (a role that was taken away no longer lives on in an old conversation); a key role with a directory scope is refused without the attribute; a text that is no token gets 401, tokens need an expiry; an approval whose answer got lost becomes `applied` on the next try instead of staying pending, and an interrupted one is pending again with a warning; the guard also scans error texts of systems and withholds earlier results in block mode; approvers and admins no longer read what colleagues asked; requests per identity and minute are limited; `pool.worker_timeout` is enforced; an A2A agent card cannot send credentials to another host; response headers against framing and sniffing. Version 1.9.2: a model name that is neither in `models:` nor a Claude ID stops the start (a typo no longer passes as Claude); malformed `models:` entries give one line naming the model; retries stay within one `timeout` and a timeout is not retried. Version 1.9.1: fixes from a container test of the new engine: no redirects (a key never travels to another host), every model in use checked at start, quality taken from the model ID, retries on 429 and 5xx, clear errors instead of tracebacks, tool arguments must be an object, `token_param` for reasoning models, guard classifier failures logged. Version 1.9: the model per skill from any vendor (Claude on four platforms, or any model behind the OpenAI chat completions interface: OpenAI, Azure OpenAI, Mistral, local models, AI gateways with client credentials); every model has a quality, and the orchestrator runs only on a model rated strong. Version 1.8.2: identical drafts are found across people again (a scheduled run and a person cannot create the same action twice; the second requester is told). Version 1.8.1: fixes from a second container test (no argument values or notes in the audit, an expired draft stops its chain, no free text from the model in step names, chunked bodies limited, scheduled jobs taken over after a restart, approval ids never reused, WAL file checkpointed). Version 1.8: privacy mode as the default (no questions, answers or results in the database or the logs; the caller keeps the conversation and sends context; drafts with validity and follow-up after approval; retention of metadata); fixes from an independent container test (no duplicate drafts from the scheduler, applied drafts survive a gateway restart, size limits, clean 4xx errors, gateway on an internal network, on-behalf-of keys only for listed users in OIDC mode). Version 1.7: principal propagation in YAML gateways (token exchange on behalf of the person; SAP BTP destination service, connectivity service and Cloud Connector), the person's token kept encrypted and only until the answer. Version 1.6: chains of jobs that build on each other's results, with their own rights per step, waiting for approvals and inherited guard marks; waiting for answers without holding a server thread. Version 1.5: connections view with skill library and rights matrix; several instances on one PostgreSQL or SAP HANA Cloud database (claims, bounded planners, scheduler lease, takeover of stopped instances); MCP servers and A2A agents as gateways, KORA as an A2A server; security fixes (dev mode only on loopback, a draft is applied once, path values encoded, status needs an identity, gateway service on loopback by default). Version 1.4: Claude on Amazon Bedrock, Google Cloud Vertex AI and Microsoft Foundry; contract tests for YAML gateways against OpenAPI; load measurement with `kora bench` and two bottlenecks removed. Version 1.3: guard against manipulated text, check for similar skills, routing tests, approver passed to target systems. Version 1.2: separate gateway service with signed job tickets, YAML connectors for REST/OData, the approval gate and admin tools in the REST API. Known limits are listed openly in section 10 of the [concept paper](https://kora-framework.dev/concept.html#limits). The pattern runs in daily production at a small online retailer; this repository is a clean reimplementation with a fictional company. Open: file attachments in the chat as input for a chain; a run against a real SAP HANA Cloud instance; A2A streaming and push notifications. Next: engine adapters for other model families (SAP Generative AI Hub, Azure OpenAI); vault adapters (Azure Key Vault, SAP Credential Store, HashiCorp Vault); Kubernetes manifests; skill lifecycle tooling. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Version 1.9.4: fixes from running everything the documentation says. A mistyped key in a configuration file stops the start instead of silently switching a safeguard off, and loose ends between the files (roles, skills, groups, knowledge, schedule) are listed together; commands that can change something must state their level; setup mistakes get one line instead of a traceback; a missing Claude key is named in the answer; the container runs as its own user with a health check; an MCP server that is down is asked once, not once per tool; the internal `/api` paths are no longer in the OpenAPI description; `.env.example` no longer puts comments behind values. Version 1.9.3: fixes from a full audit of code, security, concept and website. Roles and scope are taken from the current sign-in on every request (a role that was taken away no longer lives on in an old conversation); a key role with a directory scope is refused without the attribute; a text that is no token gets 401, tokens need an expiry; an approval whose answer got lost becomes `applied` on the next try instead of staying pending, and an interrupted one is pending again with a warning; the guard also scans error texts of systems and withholds earlier results in block mode; approvers and admins no longer read what colleagues asked; requests per identity and minute are limited; `pool.worker_timeout` is enforced; an A2A agent card cannot send credentials to another host; response headers against framing and sniffing. Version 1.9.2: a model name that is neither in `models:` nor a Claude ID stops the start (a typo no longer passes as Claude); malformed `models:` entries give one line naming the model; retries stay within one `timeout` and a timeout is not retried. Version 1.9.1: fixes from a container test of the new engine: no redirects (a key never travels to another host), every model in use checked at start, quality taken from the model ID, retries on 429 and 5xx, clear errors instead of tracebacks, tool arguments must be an object, `token_param` for reasoning models, guard classifier failures logged. Version 1.9: the model per skill from any vendor (Claude on four platforms, or any model behind the OpenAI chat completions interface: OpenAI, Azure OpenAI, Mistral, local models, AI gateways with client credentials); every model has a quality, and the orchestrator runs only on a model rated strong. Version 1.8.2: identical drafts are found across people again (a scheduled run and a person cannot create the same action twice; the second requester is told). Version 1.8.1: fixes from a second container test (no argument values or notes in the audit, an expired draft stops its chain, no free text from the model in step names, chunked bodies limited, scheduled jobs taken over after a restart, approval ids never reused, WAL file checkpointed). Version 1.8: privacy mode as the default (no questions, answers or results in the database or the logs; the caller keeps the conversation and sends context; drafts with validity and follow-up after approval; retention of metadata); fixes from an independent container test (no duplicate drafts from the scheduler, applied drafts survive a gateway restart, size limits, clean 4xx errors, gateway on an internal network, on-behalf-of keys only for listed users in OIDC mode). Version 1.7: principal propagation in YAML gateways (token exchange on behalf of the person; SAP BTP destination service, connectivity service and Cloud Connector), the person's token kept encrypted and only until the answer. Version 1.6: chains of jobs that build on each other's results, with their own rights per step, waiting for approvals and inherited guard marks; waiting for answers without holding a server thread. Version 1.5: connections view with skill library and rights matrix; several instances on one PostgreSQL or SAP HANA Cloud database (claims, bounded planners, scheduler lease, takeover of stopped instances); MCP servers and A2A agents as gateways, KORA as an A2A server; security fixes (dev mode only on loopback, a draft is applied once, path values encoded, status needs an identity, gateway service on loopback by default). Version 1.4: Claude on Amazon Bedrock, Google Cloud Vertex AI and Microsoft Foundry; contract tests for YAML gateways against OpenAPI; load measurement with `kora bench` and two bottlenecks removed. Version 1.3: guard against manipulated text, check for similar skills, routing tests, approver passed to target systems. Version 1.2: separate gateway service with signed job tickets, YAML connectors for REST/OData, the approval gate and admin tools in the REST API. Known limits are listed openly in section 10 of the [concept paper](https://kora-framework.dev/concept.html#limits). The pattern runs in daily production at a small online retailer; this repository is a clean reimplementation with a fictional company. Open: file attachments in the chat as input for a chain; a run against a real SAP HANA Cloud instance; A2A streaming and push notifications. Next: engine adapters for other model families (SAP Generative AI Hub, Azure OpenAI); vault adapters (Azure Key Vault, SAP Credential Store, HashiCorp Vault); Kubernetes manifests; skill lifecycle tooling. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Contact
 

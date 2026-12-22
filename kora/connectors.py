@@ -378,12 +378,21 @@ class RestConnector:
 
 
 def load_connector(path: Path, client: httpx.Client | None = None) -> Gateway | None:
-    spec = yaml.safe_load(path.read_text()) or {}
+    from . import schema
+    try:
+        spec = yaml.safe_load(path.read_text()) or {}
+    except yaml.YAMLError:
+        raise ValueError(f"{path.name}: not valid YAML") from None
+    if not isinstance(spec, dict):
+        raise ValueError(f"{path.name}: must be a mapping (gateway: name, ...)")
     if "gateway" not in spec and ("openapi" in spec or "swagger" in spec):
         return None                                   # a system's OpenAPI description lying next to its connector
     if "gateway" not in spec:
         raise ValueError(f"{path.name}: 'gateway' name missing")
     kind = spec.get("type", "rest")
+    if kind in ("rest", "mcp", "a2a"):
+        schema.known(path.name, spec, {"rest": schema.REST, "mcp": schema.MCP, "a2a": schema.A2A}[kind])
+        schema.system_auth(f"{path.name}: auth", spec.get("auth"))
     if kind == "mcp":                                 # an MCP server as gateway (mcp_client.py)
         from .mcp_client import load_mcp
         return _tag(load_mcp(spec, path, client), "mcp", spec)
@@ -396,7 +405,11 @@ def load_connector(path: Path, client: httpx.Client | None = None) -> Gateway | 
     conn.file = path
     gw = Gateway(spec["gateway"], spec.get("description", ""))
     gw.connector = conn
-    for name, c in (spec.get("commands") or {}).items():
+    for name, c in schema.items(f"{path.name}: commands", spec.get("commands"), "commands").items():
+        where = f"{path.name}: command {name}"
+        c = schema.known(where, c, schema.REST_COMMAND, required=("path",))
+        # a GET is a read unless it says otherwise; anything that can change the system has to state its level
+        schema.level(where, c, explicit=str(c.get("method", "GET")).upper() not in ("GET", "HEAD"))
         _register(gw, conn, name, c)
     return _tag(gw, "rest", spec)
 
