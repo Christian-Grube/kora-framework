@@ -27,7 +27,7 @@
     <p>Ein offenes Framework, mit dem KI-Agenten in echten Organisationen produktiv arbeiten: ein Orchestrator, ein elastischer Pool von Workern, Skills mit eigenem Modell und eigenen Rechten und eine menschliche Freigabe.</p>
   </div>
   <img class="cover-img" src="../assets/hero.webp" alt="">
-  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>22. Dezember 2026</b><br>Version 1.9.1</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
+  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>22. Dezember 2026</b><br>Version 1.9.2</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
 </section>
 
 <section class="toc print-only">
@@ -47,7 +47,7 @@
   </div>
 </section>
 <header class="screen-only">
-<div class="eyebrow">Konzept · Version 1.9.1 · 22. Dezember 2026</div>
+<div class="eyebrow">Konzept · Version 1.9.2 · 22. Dezember 2026</div>
 <h1>KORA: Knowledge-Orchestrated Runtime for Agents</h1>
 <p class="lead">Ein offenes Framework für den Betrieb von KI-Agenten in echten Unternehmen. Autor: Christian Grube.</p>
 </header>
@@ -55,7 +55,7 @@
 <h2>1. Zusammenfassung</h2>
 <p>KORA ist eine Architektur, mit der KI-Agenten in einer Organisation produktiv arbeiten. Sie trennt das Gespräch von der Arbeit. Ein Orchestrator spricht mit den Menschen und zerlegt Anfragen in Jobs, ein elastischer Pool kurzlebiger Worker führt sie parallel aus. Jeder Worker wird für genau einen Skill gestartet, und dieser Skill legt fest, auf welchem Modell und mit welchem Rechteprofil er läuft. Die Rechte setzen ein eigener Gateway-Dienst und die Plattform durch, nicht eine Anweisung im Prompt. Eine gemeinsame, versionierte Knowledge Base gibt jedem Worker die Regeln, die er braucht. Nichts mit Wirkung nach außen passiert, wenn das Profil des Skills es nicht erlaubt, und Entwürfe warten auf eine menschliche Freigabe.</p>
 <p>KORA ist zuerst ein Muster und erst dann eine Implementierung. Die Bausteine sind bekannt: Queue, Worker-Pool, Zeitplanung, minimale Rechte, Gateways und Freigaben. Neu ist, dass sie in einem offenen, herstellerunabhängigen Rahmen zusammenarbeiten, den ein Unternehmen selbst betreiben kann. Das Muster läuft im täglichen Betrieb eines kleinen Onlinehändlers.</p>
-<p>Die Open-Source-Fassung 1.9.1 steht unter der Apache-Lizenz 2.0. Sie enthält Orchestrator, Worker-Pool, Scheduler, Rollen aus dem Firmenverzeichnis, einen eigenen Gateway-Dienst, eine Freigabe-API, Admin-Werkzeuge, eine Erkennung manipulierter Texte und eine erfundene Demo-Firma. Neu in 1.8: Standardmäßig speichert KORA keine Fragen, Antworten oder Ergebnisse in der Datenbank oder in Logs (Abschnitt 9.9). Seit 1.7 meldet sich das Gateway bei Systemen, die es unterstützen, als die fragende Person an (Abschnitt 9.6). Seit 1.6 plant der Orchestrator Ketten aus Schritten, die auf den Ergebnissen anderer aufbauen. Seit 1.5 laufen mehrere Instanzen auf einer gemeinsamen PostgreSQL- oder SAP-HANA-Cloud-Datenbank. MCP-Server und A2A-Agenten anderer Hersteller werden als Gateways angebunden, und KORA ist selbst ein A2A-Server. Eine Connections-Ansicht zeigt alles, was angebunden ist, mit einer Skill-Bibliothek und einer Rechte-Matrix. Die Container laufen im eigenen Rechenzentrum oder in jeder Cloud, die Container betreibt, etwa SAP BTP, Azure, AWS oder Google Cloud. Als Modell nutzt sie Claude, wahlweise über die Anthropic API, Amazon Bedrock, Google Cloud Vertex AI oder Microsoft Foundry, also über den Cloud-Vertrag, den eine Firma ohnehin hat. Engines für andere Modellfamilien wie Azure OpenAI und den SAP Generative AI Hub sowie fertige Kubernetes-Manifeste sind noch offen (Abschnitt 11). Abschnitt 10 nennt offen, wo die Grenzen liegen.</p>
+<p>Die Open-Source-Fassung 1.9.2 steht unter der Apache-Lizenz 2.0. Sie enthält Orchestrator, Worker-Pool, Scheduler, Rollen aus dem Firmenverzeichnis, einen eigenen Gateway-Dienst, eine Freigabe-API, Admin-Werkzeuge, eine Erkennung manipulierter Texte und eine erfundene Demo-Firma. Neu in 1.8: Standardmäßig speichert KORA keine Fragen, Antworten oder Ergebnisse in der Datenbank oder in Logs (Abschnitt 9.9). Seit 1.7 meldet sich das Gateway bei Systemen, die es unterstützen, als die fragende Person an (Abschnitt 9.6). Seit 1.6 plant der Orchestrator Ketten aus Schritten, die auf den Ergebnissen anderer aufbauen. Seit 1.5 laufen mehrere Instanzen auf einer gemeinsamen PostgreSQL- oder SAP-HANA-Cloud-Datenbank. MCP-Server und A2A-Agenten anderer Hersteller werden als Gateways angebunden, und KORA ist selbst ein A2A-Server. Eine Connections-Ansicht zeigt alles, was angebunden ist, mit einer Skill-Bibliothek und einer Rechte-Matrix. Die Container laufen im eigenen Rechenzentrum oder in jeder Cloud, die Container betreibt, etwa SAP BTP, Azure, AWS oder Google Cloud. Als Modell nutzt sie Claude, wahlweise über die Anthropic API, Amazon Bedrock, Google Cloud Vertex AI oder Microsoft Foundry, also über den Cloud-Vertrag, den eine Firma ohnehin hat. Engines für andere Modellfamilien wie Azure OpenAI und den SAP Generative AI Hub sowie fertige Kubernetes-Manifeste sind noch offen (Abschnitt 11). Abschnitt 10 nennt offen, wo die Grenzen liegen.</p>
 
 <h2>2. Das Problem</h2>
 <p>Die meisten Unternehmen beginnen mit einem Agenten, und er funktioniert. Dann baut das nächste Team einen eigenen, und das übernächste auch. Spätestens beim zehnten Agenten zeigen sich überall dieselben drei Probleme:</p>
@@ -491,6 +491,7 @@ mapping:
   <li>1.8: Korrekturen aus einem unabhängigen Containertest: keine doppelten Entwürfe, angewendete Entwürfe überstehen einen Neustart des Gateways, Größenlimits, saubere 4xx-Fehler, Gateway in einem internen Netz, On-Behalf-Of-Schlüssel im OIDC-Modus nur für eingetragene Personen.</li>
   <li>1.9: Das Modell wird je Skill gewählt, von jedem Hersteller: Claude auf vier Plattformen oder jedes Modell mit der Chat-Completions-Schnittstelle von OpenAI (OpenAI, Azure OpenAI, Mistral, lokale Modelle über Ollama oder vLLM, KI-Gateways mit Client Credentials wie der SAP Generative AI Hub). Jedes Modell hat eine Stufe; der Orchestrator läuft nur auf einem als stark eingestuften Modell.</li>
   <li>1.9.1: Korrekturen aus einem Containertest der neuen Engine: keine Weiterleitungen, ein Schlüssel geht also nie an einen anderen Host; jedes genutzte Modell (Orchestrator, Skills, Guard-Klassifikator) wird beim Start geprüft; die Stufe kommt aus der Modell-ID; Wiederholung bei 429 und 5xx; klare Fehlermeldungen statt Tracebacks.</li>
+  <li>1.9.2: Ein Modellname, der weder definiert noch eine Claude-ID ist, stoppt den Start; Wiederholungen bleiben innerhalb eines Timeouts.</li>
 </ul>
 <p><b>Offen:</b></p>
 <ul>

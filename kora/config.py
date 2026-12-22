@@ -42,7 +42,11 @@ class Config:
     def model_spec(self, alias: str) -> dict:
         """The entry of a model alias in `models:` as a dict: a plain string is the model id on the default engine."""
         v = self.models.get(alias, alias)
-        return dict(v) if isinstance(v, dict) else {"id": v}
+        if isinstance(v, dict):
+            return dict(v)
+        if isinstance(v, str) and v:
+            return {"id": v}
+        raise ValueError(f"model {alias!r}: the entry in models: must be a model id or a mapping, not {type(v).__name__}")
 
     def model_id(self, alias: str) -> str:
         return self.model_spec(alias).get("id") or alias

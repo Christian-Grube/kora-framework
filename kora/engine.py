@@ -175,6 +175,16 @@ class OpenAIEngine:
         self.id = spec.get("id") or alias
         self.base = (spec.get("base_url") or "https://api.openai.com/v1").rstrip("/")
         self.azure = bool(spec.get("api_version"))
+        for k, kind in (("oauth", dict), ("headers", dict), ("id", str), ("base_url", str), ("url", str), ("api_version", str),
+                        ("api_key_env", str), ("token_param", str)):
+            if spec.get(k) is not None and not isinstance(spec[k], kind):
+                raise RuntimeError(f"model {alias!r}: {k} must be {'a mapping' if kind is dict else 'text'}")
+        for k in ("timeout", "retries"):
+            try:
+                if k in spec and float(spec[k]) < 0:
+                    raise ValueError
+            except (TypeError, ValueError):
+                raise RuntimeError(f"model {alias!r}: {k} must be a number of 0 or more") from None
         for k, v in (("base_url", spec.get("base_url")), ("url", spec.get("url")), ("token_url", (spec.get("oauth") or {}).get("token_url"))):
             if v and not str(v).lower().startswith(("https://", "http://")):
                 raise RuntimeError(f"model {alias!r}: {k} must start with https:// or http://")
@@ -252,19 +262,27 @@ class OpenAIEngine:
     def _http(self, url: str, headers: dict, body: dict) -> dict:
         """One POST, retried on 429 and 5xx. Errors name the model and the status, never the request or the answer."""
         data = json.dumps(body).encode()
+        deadline = time.monotonic() + self.timeout    # retries share one budget, so a call never outlasts `timeout`
         for attempt in range(self.retries + 1):
             req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+            left = deadline - time.monotonic()
             try:
-                with _OPENER.open(req, timeout=self.timeout) as r:  # nosec B310 - http(s) only, checked in __init__
+                with _OPENER.open(req, timeout=max(1.0, left)) as r:  # nosec B310 - http(s) only, checked in __init__
                     raw = r.read()
             except urllib.error.HTTPError as e:
-                if (e.code == 429 or e.code >= 500) and attempt < self.retries:
-                    time.sleep(self._wait(e, attempt)); continue
+                wait = self._wait(e, attempt)
+                if (e.code == 429 or e.code >= 500) and attempt < self.retries and time.monotonic() + wait < deadline - 1:
+                    time.sleep(wait); continue
                 raise EngineError(f"model {self.alias}: HTTP {e.code}") from None
-            except (urllib.error.URLError, TimeoutError, OSError):
-                if attempt < self.retries:
-                    time.sleep(self._wait(None, attempt)); continue
-                raise EngineError(f"model {self.alias}: endpoint not reachable or no answer in time") from None
+            except TimeoutError:                      # the budget is spent; waiting again would only delay the job
+                raise EngineError(f"model {self.alias}: no answer in time") from None
+            except (urllib.error.URLError, OSError) as e:
+                wait = self._wait(None, attempt)
+                if isinstance(getattr(e, "reason", None), TimeoutError):
+                    raise EngineError(f"model {self.alias}: no answer in time") from None
+                if attempt < self.retries and time.monotonic() + wait < deadline - 1:
+                    time.sleep(wait); continue
+                raise EngineError(f"model {self.alias}: endpoint not reachable") from None
             try:
                 return json.loads(raw)
             except ValueError:
@@ -418,6 +436,10 @@ def check_models(cfg, engine, aliases) -> list[str]:
     Returns warnings that do not stop the start (Claude API without a key in the environment)."""
     problems, warnings = [], []
     for alias, used_by in sorted(aliases.items()):
+        if alias not in cfg.models and "claude" not in alias.lower():
+            # a model name that is neither defined nor a Claude ID is almost always a typo
+            problems.append(f"{alias} (used by {', '.join(sorted(used_by))}): not defined in models: of kora.yaml")
+            continue
         try:
             quality_of(cfg, alias)
             e = engine.engine_for(alias)

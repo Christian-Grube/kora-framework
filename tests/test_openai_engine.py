@@ -209,7 +209,7 @@ def test_bad_answers_name_the_model(monkeypatch):
         assert str(x.value).startswith("model gpt:") and "ZQSECRET" not in str(x.value)
     def slow(req, timeout=0): raise TimeoutError("timed out")
     monkeypatch.setattr(eng._OPENER, "open", slow)
-    with pytest.raises(eng.EngineError, match="model gpt: endpoint not reachable"):
+    with pytest.raises(eng.EngineError, match="model gpt: no answer in time"):
         e.complete("s", [{"role": "user", "content": "x"}], "gpt")
     e2 = eng.OpenAIEngine(cfg({}), "gpt", {"engine": "openai"}, post=lambda u, h, b: {"choices": [{"message": {"content": "ok"}}], "usage": {"prompt_tokens": "x"}})
     assert e2.complete("s", [{"role": "user", "content": "x"}], "gpt").tokens_in == 0
@@ -284,7 +284,7 @@ def test_every_model_in_use_is_checked_at_start(monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False); monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
     import anthropic
     monkeypatch.setattr(anthropic, "Anthropic", lambda **kw: object())
-    c2 = cfg({"planner": {"engine": "openai", "id": "gpt-x", "quality": "strong"}})
+    c2 = cfg({"planner": {"engine": "openai", "id": "gpt-x", "quality": "strong"}, "haiku": "claude-haiku-5-5"})
     w = eng.check_models(c2, eng.make(c2), {"planner": {"orchestrator"}, "haiku": {"skill c"}})
     assert len(w) == 1 and "haiku (used by skill c)" in w[0] and "ANTHROPIC_API_KEY" in w[0]
 
@@ -297,3 +297,46 @@ def test_cli_shows_start_refusal_without_traceback(monkeypatch, tmp_path, capsys
     with pytest.raises(SystemExit) as x:
         cli.main(["check"])
     assert str(x.value).startswith("kora check: orchestrator_model 'planner' is rated light")
+
+
+def test_typo_in_a_skill_model_is_not_taken_for_claude(monkeypatch):
+    """NEW-B: an alias that is neither in models: nor a Claude ID stops the start."""
+    monkeypatch.setenv("OPENAI_API_KEY", "k")
+    c = cfg({"planner": {"engine": "openai", "id": "gpt-x", "quality": "strong"}})
+    with pytest.raises(RuntimeError, match="gpt-5-turbo \\(used by skill quotes\\): not defined in models:"):
+        eng.check_models(c, eng.make(c), {"planner": {"orchestrator"}, "gpt-5-turbo": {"skill quotes"}})
+
+
+@pytest.mark.parametrize("entry,match", [
+    ({"engine": "openai", "oauth": "yes"}, "oauth must be a mapping"),
+    ({"engine": "openai", "headers": ["a"]}, "headers must be a mapping"),
+    ({"engine": "openai", "retries": "x"}, "retries must be a number"),
+    ({"engine": "openai", "timeout": "abc"}, "timeout must be a number"),
+    (42, "must be a model id or a mapping"),
+])
+def test_malformed_entries_name_the_model(monkeypatch, entry, match):
+    """NEW-A: one clear line naming the model, no traceback."""
+    monkeypatch.setenv("OPENAI_API_KEY", "k")
+    c = cfg({"planner": {"engine": "openai", "id": "gpt-x", "quality": "strong"}, "bad": entry})
+    with pytest.raises(RuntimeError, match="bad.*" + match):
+        eng.check_models(c, eng.make(c), {"planner": {"orchestrator"}, "bad": {"skill x"}})
+
+
+def test_retries_stay_within_one_timeout(monkeypatch):
+    """A timeout is not retried, and waits never push a call past its timeout (gateway tickets last only so long)."""
+    monkeypatch.setenv("OPENAI_API_KEY", "k")
+    calls = []
+    def slow(req, timeout=0):
+        calls.append(timeout); raise TimeoutError()
+    monkeypatch.setattr(eng._OPENER, "open", slow)
+    e = eng.OpenAIEngine(cfg({}), "gpt", {"engine": "openai", "timeout": 5})
+    with pytest.raises(eng.EngineError, match="no answer in time"):
+        e.complete("s", [{"role": "user", "content": "x"}], "gpt")
+    assert len(calls) == 1 and calls[0] <= 5
+    def busy(req, timeout=0):
+        raise eng.urllib.error.HTTPError(req.full_url, 503, "busy", {"Retry-After": "30"}, None)
+    monkeypatch.setattr(eng._OPENER, "open", busy)
+    slept = []; monkeypatch.setattr(eng.time, "sleep", slept.append)
+    with pytest.raises(eng.EngineError, match="HTTP 503"):
+        e.complete("s", [{"role": "user", "content": "x"}], "gpt")
+    assert slept == []
