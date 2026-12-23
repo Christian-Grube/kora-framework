@@ -27,7 +27,7 @@ slides:
     voice: "Here it is in the dashboard of the demo company, a fictional retailer from 1996. A single question about stock, sales, margin and reordering becomes four jobs. Four workers run at the same time, each with its own model. At the end, one answer comes back. And it scales: when more requests come in, KORA starts more workers, up to the ceiling you set, separately per model if you like. And for more load, several KORA instances share one database, for example Postgres or SAP Hana Cloud. A single server is enough to start. And because KORA runs as a container, it runs anywhere: in your own data centre, on Kubernetes, on SAP BTP, Microsoft Azure, Amazon Web Services or Google Cloud."
   - title: "Watch it work, live."
     lead: "Every dot is a real step: request, job, access, approval."
-    visual: {type: video, src: "{shots}/live-en.mp4", start: 0}
+    visual: {type: video, src: "{shots}/live-en.mp4", start: 15}
     voice: "And this is what it looks like live. Every dot is a real step: a request comes in, the orchestrator plans, workers reach the systems through gateways, and a draft waits for approval. This view shows no names and no content."
   - title: "The model is replaceable."
     lead: "Every skill picks its model, from any vendor: Claude, GPT through OpenAI or Azure, Mistral, a local model or the SAP Generative AI Hub. Only the orchestrator needs a strong one."
@@ -57,7 +57,7 @@ slides:
     voice: "Who may do what is decided by the system, not by the prompt. Groups from your company's identity management, for example Entra ID, map to KORA roles, and roles map to skills. If someone without a finance role asks for sales figures, KORA refuses before a single worker starts. And whoever may only see region west gets only west. And if your company has no identity management of its own, KORA keeps the users itself: an administrator adds the people and gives them roles."
   - title: "Nothing leaves without a human."
     lead: "Quotes, mails and orders are drafts. They wait at the approval gate. Every access is in the audit log."
-    visual: {type: video, src: "{shots}/demo-en.mp4", start: 30}
+    visual: {type: video, src: "{shots}/approvals-en.mp4", start: 0}
     voice: "Nothing leaves the company without a human. Quotes, mails and orders start as drafts. They wait at the approval gate until someone with approval rights agrees. Every access and every decision is written to the audit log. And if a customer mail contains text meant to trick the AI, KORA flags the job. It may then only read and draft, and the approver sees a warning."
   - title: "KORA keeps no content."
     lead: "Questions, answers and results live in memory only. The memory of a conversation stays with your assistant. The audit says who did what and when, never what was asked or answered."

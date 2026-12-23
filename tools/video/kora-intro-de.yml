@@ -27,7 +27,7 @@ slides:
     voice: "Hier sehen Sie das im Dashboard der Demo-Firma, einem fiktiven Händler aus dem Jahr 1996. Eine einzige Frage nach Lager, Umsatz, Marge und Nachbestellung wird zu vier Jobs. Vier Worker laufen gleichzeitig, jeder mit seinem eigenen Modell. Am Ende kommt eine einzige Antwort zurück. Und das skaliert: Kommen mehr Anfragen, startet KORA mehr Worker, bis zu der Obergrenze, die Sie festlegen, auf Wunsch getrennt je Modell. Und für mehr Last teilen sich mehrere KORA-Instanzen eine Datenbank, zum Beispiel Postgres oder SAP Hana Cloud. Für den Start reicht ein einzelner Server. Und weil KORA als Container läuft, läuft es überall: in Ihrem eigenen Rechenzentrum, in Kubernetes, auf SAP BTP, Microsoft Azure, Amazon Web Services oder Google Cloud."
   - title: "Live sehen, wie alles arbeitet."
     lead: "Jeder Punkt ist ein echter Schritt: Anfrage, Job, Zugriff, Freigabe."
-    visual: {type: video, src: "{shots}/live-de.mp4", start: 0}
+    visual: {type: video, src: "{shots}/live-de.mp4", start: 15}
     voice: "Und so sieht das live aus. Jeder Punkt ist ein echter Schritt: Eine Anfrage kommt herein, der Orchestrator plant, Worker greifen über Gateways auf die Systeme zu, und ein Entwurf wartet auf die Freigabe. Namen und Inhalte zeigt diese Ansicht nicht."
   - title: "Das Modell ist austauschbar."
     lead: "Jeder Skill wählt sein Modell, von jedem Hersteller: Claude, GPT über OpenAI oder Azure, Mistral, ein lokales Modell oder der SAP Generative AI Hub. Nur der Orchestrator braucht ein starkes Modell."
@@ -57,7 +57,7 @@ slides:
     voice: "Wer was darf, entscheidet nicht der Prompt, sondern das System. Gruppen aus dem Identity Management Ihres Unternehmens, zum Beispiel Entra ID, werden auf KORA-Rollen abgebildet und Rollen auf Skills. Fragt jemand ohne Finanzrolle nach Umsatzzahlen, lehnt KORA ab, bevor überhaupt ein Worker startet. Und wer nur die Region West sehen darf, bekommt auch nur West. Und wenn Ihr Unternehmen kein eigenes Identity Management hat, führt KORA die Benutzer selbst: Ein Administrator legt die Personen an und gibt ihnen Rollen."
   - title: "Nichts verlässt das Haus ohne einen Menschen."
     lead: "Angebote, Mails und Bestellungen sind Entwürfe. Sie warten am Approval Gate. Jeder Zugriff steht im Audit-Protokoll."
-    visual: {type: video, src: "{shots}/demo-de.mp4", start: 30}
+    visual: {type: video, src: "{shots}/approvals-de.mp4", start: 0}
     voice: "Nichts verlässt das Haus ohne einen Menschen. Angebote, Mails und Bestellungen sind zunächst Entwürfe. Sie warten am Approval Gate, bis jemand mit Freigaberecht zustimmt. Jeder Zugriff und jede Entscheidung steht im Audit-Protokoll. Und steckt in einer Kundenmail Text, der die KI zu etwas verleiten soll, markiert KORA den Job. Er darf dann nur noch lesen und Entwürfe anlegen, und wer freigibt, sieht eine Warnung."
   - title: "KORA speichert keine Inhalte."
     lead: "Fragen, Antworten und Ergebnisse liegen nur im Arbeitsspeicher. Das Gedächtnis bleibt bei Ihrem Assistenten. Protokolliert wird, wer was wann getan hat, nie was gefragt oder geantwortet wurde."
