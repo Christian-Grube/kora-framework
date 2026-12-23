@@ -99,4 +99,4 @@ slides:
     title: "Open source. Apache 2.0."
     lead: "Version 1.15 · Christian Grube · kora-framework.dev · github.com/Christian-Grube/kora-framework · chris@kora-framework.dev"
     visual: {type: shot, src: "{shots}/site-en.png", crop: "370 0 1130 1000"}
-    voice: "KORA is open source under the Apache licence. You will find the concept, the feasibility check and the guide at kora-framework dot dev. KORA was created by Christian Grube. Questions, or want to run a pilot? Write to him at chris at kora-framework dot dev. He looks forward to hearing from you."
+    voice: "KORA is open source under the Apache licence. You will find the concept, the feasibility check and the guide at kora-framework dot dev. KORA is a project by Christian Grube. Questions, or want to run a pilot? Write to him at chris at kora-framework dot dev. He looks forward to hearing from you."
