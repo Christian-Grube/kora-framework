@@ -209,6 +209,7 @@ For roles with `admin: true` in `roles.yaml` (demo: `kora-admin`, group `TR-KORA
 | POST | `/v1/admin/schedule/{entry}/run` | `runScheduleNow` | run one entry now, also while paused |
 | GET | `/v1/admin/status` | `getStatus` | queue, running workers, pool limits, pending approvals, today's numbers; the text of other people's requests and drafts is left out, as in the dashboard |
 | GET | `/v1/admin/jobs/{id}` | `getJob` | one job with status, model, tokens and the kind of error. Task and result are shown for your own jobs and for skills your roles include (a scheduled report as well), and only where KORA keeps them (`KORA_KEEP_CONTENT=1`, or scheduled jobs) |
+| GET | `/v1/admin/usage?days=30` | `getUsage` | tokens by model, skill and day, with cost where `kora.yaml` names prices. Numbers only; needs `monitor: true` |
 | GET | `/v1/admin/audit?kind=gateway.&user=sam` | `getAudit` | audit log, newest first: who did what and when. What other people asked, the arguments of their calls and their notes are not shown here, also with `KORA_KEEP_CONTENT=1`; they stay in the database for a formal review |
 
 The dashboard shows the scheduler with **Run now** and **Pause** buttons for admins; the MCP tool `schedule` does the same from a chat.
@@ -333,7 +334,7 @@ Changing accounts needs an administrator who signed in at the dashboard; an API 
 |---|---|---|
 | *(none)* | the own work: ask, own jobs, own requests, drafts from own requests, the skills the roles include | Overview, Approvals, Skills |
 | `approver: true` or `approver: [quote-writer]` | decide drafts, of every skill or of the skills named; read those drafts | Approvals |
-| `monitor: true` | the load of everyone: pool, queue, finished jobs, numbers, and the same as a live flow. No names, no text | Monitor, Live |
+| `monitor: true` | the load of everyone: pool, queue, finished jobs, numbers, and the same as a live flow. No names, no text | Monitor, Live, Usage |
 | `skill_library: view` · `manage` · `edit` | read every skill · also pause and resume · also propose, release, reject and remove | Skills |
 | `connections: manage` | dock systems, enter their secrets into KORA's secret store, set the models; a change needs a second person with the right | Connections |
 | `admin: true` | steer KORA: scheduler, audit log, the monitoring with names, the connections page to read, and the users where KORA keeps them. Includes `monitor` and `skill_library: view`; no business data by itself, and it does not change connections | Schedule, Connections, Audit log, Users |
@@ -354,6 +355,7 @@ The pages:
 - **Approvals:** waiting and decided drafts with the draft as the system receives it, the warning of the guard, the note of the decision.
 - **Skills:** the skill library, see below.
 - **Monitor:** worker pool, queue and finished jobs with model, status and tokens; skipped pre-checks, refusals, guard findings.
+- **Usage:** tokens by model, by skill and by day, input and output apart, and what they cost where `kora.yaml` names prices; see [Usage and budget](#usage-and-budget).
 - **Schedule:** scheduler entries with next and last run, **Run now**, **Pause**.
 - **Connections:** every connected system (Python, REST/OData, MCP server, A2A agent) with calls, drafts and errors of the last 24 hours; a click shows its commands with level and the skills that use them, and the names of its credentials with whether they are set. Who comes in (people, API keys, A2A agents, the scheduler), jobs and tokens per model, live instances, and the matrix skill × system with the highest level each skill may use. The same data is at `GET /v1/admin/connections`; it never contains credential values, and of URLs only scheme and host.
 - **Audit log:** who did what and when, filterable by kind and person.
@@ -559,6 +561,25 @@ models:
 
 Tested with mocked clients and a simulated endpoint; a run against each real platform needs an account there and is not part of CI.
 
+## Usage and budget
+
+Every model call is counted: the orchestrator when it plans and when it writes the answer, each worker for its job, and the second stage of the guard. The page **Usage** shows the tokens of the last 7, 30 or 90 days by model, by skill and by day, input and output apart. It needs the same right as the monitor (`monitor: true`).
+
+- **Numbers only.** The count holds the day, the model, the skill and the tokens. No person and no text, so it also fits the privacy mode. It is kept for 400 days, longer than the jobs it counts.
+- **Cost is your price list, not ours.** KORA knows no prices. Name them in `kora.yaml`, per million tokens and per model name as your skills use it, and the page turns tokens into money. A model without a price is shown in tokens and listed as "without a price".
+- **A budget is shown, not enforced.** `budget.month` adds a bar that turns amber at 80 % and red at 100 %. Nothing is stopped when it is reached: whether a late report still runs is a decision for people.
+
+```yaml
+budget:
+  currency: EUR
+  month: 50
+  prices:                       # per million tokens; take the figures from your provider's price list
+    haiku:  { in: 1, out: 5 }
+    sonnet: { in: 3, out: 15 }
+```
+
+With the usage by skill you can see which skill is worth moving to a smaller model: change `model:` in its `SKILL.md` (or in the skill library) and compare the next days. A call that fails before the model answers is not counted, and with `KORA_ENGINE=offline` calls are counted with no tokens, because no model is called.
+
 ## Contract tests for YAML gateways
 
 A connector can name the OpenAPI description of its system, as a file or as a path on the live system:
@@ -635,6 +656,8 @@ KORA_TEST_DB_URL=postgresql://kora@127.0.0.1:5432/kora_test pytest    # the same
 GitHub Actions runs the tests on Python 3.11 to 3.13 and starts both containers as described above for every push and pull request.
 
 ## Status and roadmap
+
+Version 1.16.0: the page Usage. Every model call is counted by model, skill and day, input and output apart; with prices in `kora.yaml` the page shows cost and how much of a monthly budget is used. Numbers only, no person and no text. See [Usage and budget](#usage-and-budget).
 
 Version 1.15.1: the translation no longer touches data. In 1.15.0 a description, a draft or a server message that read like a text of the dashboard ("Margin of a product", "Remove customer 4711?") was partly translated in the German view; English was never affected. Data is now marked by the dashboard and left alone, states and dates follow the chosen language, the top bar keeps its controls at every width, and a person without the monitor right gets only the own numbers of the day and the skills of the own roles from the status.
 

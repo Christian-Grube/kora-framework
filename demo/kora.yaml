@@ -9,6 +9,15 @@ models:                      # aliases used in SKILL.md -> model ids; any vendor
   opus: claude-opus-5-5
   gpt-mini: { engine: openai, id: gpt-4.1-mini, quality: light }   # another vendor, per skill; needs OPENAI_API_KEY once a skill uses it
 
+budget:                      # optional, for the Usage page: what the tokens cost. Shown, never enforced
+  currency: USD
+  month: 25                  # the page shows how much of it this month has used
+  prices:                    # per million tokens, by model name. Example figures: take them from your provider's price list
+    haiku:    { in: 1,   out: 5 }
+    sonnet:   { in: 3,   out: 15 }
+    opus:     { in: 5,   out: 25 }
+    gpt-mini: { in: 0.4, out: 1.6 }
+
 pool:
   max_workers: 4             # ceiling set by a human
   max_per_model: { opus: 1 }

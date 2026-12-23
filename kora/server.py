@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio, hmac, json, logging, os, time
 from pathlib import Path
 from urllib.parse import urlparse
-from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request, Response, Security
+from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request, Response, Security, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import APIKeyHeader, HTTPBearer
 from pydantic import BaseModel, Field
@@ -788,6 +788,13 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
     def v1_status(me: Identity = Depends(admin)):
         s = status_for(me)                          # the same view as the monitor: load of everyone, own text only
         return {k: s[k] for k in ("company", "engine", "pool", "load", "queue", "running", "approvals", "today", "skills")}
+
+    @app.get("/v1/admin/usage", operation_id="getUsage", tags=["admin"],
+             summary="Tokens by model, skill and day, and their cost where kora.yaml names prices. Numbers only.")
+    def v1_usage(days: int = Query(30, ge=1, le=400), me: Identity = Depends(ident)):
+        if not me.monitor:                          # the load of the installation: the same right as the monitor
+            raise HTTPException(403, "needs a role with monitor: true")
+        return kora.usage(days)
 
     @app.get("/v1/admin/connections", operation_id="getConnections", tags=["admin"],
              summary="Everything KORA is connected to: entry points, gateways with health and numbers, rights matrix",

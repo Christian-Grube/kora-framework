@@ -48,6 +48,7 @@ const I = {
   check: '<path d="M4 12.5 9.5 18 20 6.5"/>',
   book: '<path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h10"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  coins: '<ellipse cx="12" cy="7" rx="7.5" ry="3"/><path d="M4.5 7v5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V7M4.5 12v5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-5"/>',
   link: '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 10.9 7.6-3.8M8.2 13.1l7.6 3.8"/>',
   list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
@@ -135,6 +136,7 @@ const NAV = [
   {group: 'Operations', show: () => can.monitor() || can.connections()},
   {id: 'monitor', label: 'Monitor', icon: 'pulse', show: can.monitor},
   {id: 'live', label: 'Live', icon: 'live', show: can.monitor},
+  {id: 'usage', label: 'Usage', icon: 'coins', show: can.monitor},
   {id: 'schedule', label: 'Schedule', icon: 'clock', show: can.admin},
   {id: 'connections', label: 'Connections', icon: 'link', show: can.connections, count: () => S.changes || 0, hot: true},
   {id: 'audit', label: 'Audit log', icon: 'list', show: can.admin},
@@ -254,6 +256,61 @@ V.monitor = {
       : empty('No finished jobs yet', '');
     const st = s.store || {};
     $('#inst').textContent = `Database: ${data(st.kind || '–')} · ${(st.instances || []).length} instance(s) · ${st.planning || 0} request(s) in planning`;
+  },
+};
+
+// ---- usage (1.16): tokens by model, skill and day, and what they cost where kora.yaml names prices. Numbers only:
+// no person and no text. Nothing is stopped by a budget; the page shows, people decide.
+V.usage = {
+  async enter() {
+    const days = +(S.tab.usage || 30);
+    $('#view').innerHTML = head('Usage', 'Tokens by model, by skill and by day. Numbers only: no person and no text of a request.') +
+      `<div class="tabs">${[[7, 'Last 7 days'], [30, 'Last 30 days'], [90, 'Last 90 days']].map(([n, l]) => `<button data-act="tab" data-view="usage" data-tab="${n}" class="${n === days ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="tiles" id="us-tiles"></div><div id="us"></div>`;
+    await this.load(days);
+  },
+  money(u, v) { return new Intl.NumberFormat(shown() || 'en', {style: 'currency', currency: u.currency || 'USD'}).format(v || 0); },
+  // sizes are set through the style object: the page's content security policy allows no style attribute in markup
+  size(root) { $$('[data-h]', root).forEach(e => { e.style.height = e.dataset.h + '%'; }); $$('[data-w]', root).forEach(e => { e.style.width = e.dataset.w + '%'; }); },
+  async load(days) {
+    const u = await get('/v1/admin/usage?days=' + days);
+    if (!u || !$('#us')) return;
+    const t = u.total, b = u.budget || {}, cost = x => u.priced ? (x.cost || !x.tokens ? this.money(u, x.cost) : '–') : '–';
+    const part = u.priced && t.unpriced ? `${num(t.unpriced)} tokens without a price` : '';
+    const tiles = [['Tokens', num(t.tokens), t.calls === 1 ? `1 model call` : `${num(t.calls)} model calls`], ['Input', num(t.tokens_in), 'what the models read'],
+      ['Output', num(t.tokens_out), 'what the models wrote'],
+      ['Cost', u.priced ? this.money(u, t.cost) : '–', u.priced ? part || 'at the prices in kora.yaml' : 'no prices in kora.yaml']];
+    let month = '';
+    if (u.priced && b.month) {
+      const share = Math.round((b.share || 0) * 100), tone = share >= 100 ? 'bad' : share >= 80 ? 'warn' : '';
+      month = `<div class="tile wide ${tone}"><small>This month</small><b>${this.money(u, b.spent)} <span class="of">of ${this.money(u, b.month)}</span></b>
+        <div class="meter ${tone}" role="img" aria-label="${share} percent of the month's budget used"><i data-w="${Math.min(share, 100)}"></i></div><em>${share} % used · nothing is stopped when it is reached</em></div>`;
+    } else if (u.priced) month = `<div class="tile"><small>This month</small><b>${this.money(u, b.spent)}</b><em>no budget in kora.yaml</em></div>`;
+    else month = `<div class="tile"><small>This month</small><b>${num(b.tokens)}</b><em>tokens</em></div>`;
+    $('#us-tiles').innerHTML = tiles.map(([l, v, e]) => `<div class="tile"><small>${l}</small><b>${v}</b><em>${e}</em></div>`).join('') + month;
+    this.size($('#us-tiles'));
+    const off = S.status && S.status.engine === 'offline' ? note('', 'This installation runs offline: no model is called, so the calls are counted and no tokens are used.') : '';
+    if (!t.calls) { $('#us').innerHTML = empty('No model call in this period', 'Usage is counted from version 1.16 on.'); return; }
+    const top = Math.max(1, ...u.daily.map(d => d.tokens)), mark = [0, Math.floor((u.daily.length - 1) / 2), u.daily.length - 1];
+    const date = d => new Date(d + 'T12:00:00Z').toLocaleDateString(shown() || [], {month: 'short', day: 'numeric'});
+    const chart = `<div class="usage-chart" role="img" aria-label="Tokens per day, input and output">${u.daily.map(d =>
+      `<div class="col" tabindex="0"><div class="tip"><b>${date(d.day)}</b><span>${num(d.tokens_in)} input</span><span>${num(d.tokens_out)} output</span>${u.priced ? `<span>${this.money(u, d.cost)}</span>` : ''}</div>` +
+      `<i class="out" data-h="${(d.tokens_out / top * 100).toFixed(2)}"></i><i class="in" data-h="${(d.tokens_in / top * 100).toFixed(2)}"></i></div>`).join('')}</div>
+      <div class="usage-axis">${mark.map(i => `<span>${date(u.daily[i].day)}</span>`).join('')}</div>`;
+    const share = x => `<div class="share" title="${Math.round(x.tokens / (t.tokens || 1) * 100)} %"><i data-w="${(x.tokens / (t.tokens || 1) * 100).toFixed(1)}"></i></div>`;
+    const nums = x => `<td class="num">${num(x.calls)}</td><td class="num">${num(x.tokens_in)}</td><td class="num">${num(x.tokens_out)}</td><td class="num"><b>${num(x.tokens)}</b></td>`;
+    const headRow = first => `<thead><tr>${first}<th class="num">Calls</th><th class="num">Input</th><th class="num">Output</th><th class="num">Tokens</th><th>Share</th><th class="num">Cost</th></tr></thead>`;
+    const KIND = {orchestrator: ['Orchestrator', 'plans the request and writes the answer'], worker: ['Workers', 'do the jobs of the skills'], guard: ['Guard', 'second look at text that seems manipulated']};
+    $('#us').innerHTML = `${off}
+      <section class="card section"><header><h2>By day</h2><div class="sp"></div><small class="legend"><span><i class="pip in"></i>input</span><span><i class="pip out"></i>output</span></small></header><div class="body">${chart}</div></section>
+      <section class="card section"><header><h2>By model</h2><div class="sp"></div><small>${u.priced ? 'prices per million tokens, from kora.yaml' : 'set budget.prices in kora.yaml to see cost'}</small></header><div class="body flush scroll"><table>
+        ${headRow('<th>Model</th>')}<tbody>${u.models.map(m => `<tr><td><b class="mono">${esc(m.model)}</b>${m.orchestrator ? ' <span class="badge info">orchestrator</span>' : ''}<small>${esc(m.platform || '–')} · ${esc(m.model_id || '')}${m.price ? `<span> · ${this.money(u, m.price.in)} in, ${this.money(u, m.price.out)} out</span>` : ''}</small></td>${nums(m)}<td>${share(m)}</td><td class="num">${cost(m)}</td></tr>`).join('')}</tbody></table></div></section>
+      <section class="card section"><header><h2>By skill</h2></header><div class="body flush scroll">${u.skills.length ? `<table>
+        ${headRow('<th>Skill</th>')}<tbody>${u.skills.map(s => `<tr><td><b>${esc(s.skill)}</b><small>${esc(s.model)}</small></td>${nums(s)}<td>${share(s)}</td><td class="num">${cost(s)}</td></tr>`).join('')}</tbody></table>` : empty('No job in this period', '')}</div></section>
+      <section class="card section"><header><h2>By task</h2></header><div class="body flush scroll"><table>
+        ${headRow('<th>Who called the model</th>')}<tbody>${u.kinds.map(k => `<tr><td><b>${ui((KIND[k.kind] || [k.kind])[0])}</b><small>${ui((KIND[k.kind] || ['', ''])[1])}</small></td>${nums(k)}<td>${share(k)}</td><td class="num">${cost(k)}</td></tr>`).join('')}</tbody></table></div></section>
+      <p class="muted foot-note">Counted since version 1.16, kept for 400 days. A call that fails before the model answers is not counted.</p>`;
+    this.size($('#us'));
   },
 };
 

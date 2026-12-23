@@ -125,7 +125,10 @@ def _prose(lit: str, classes: set[str]) -> bool:
         return False
     if all(w in classes or not re.search(r"[A-Za-z]{2}", w) for w in said):
         return False
-    return all(re.fullmatch(r"[A-Za-z\u00b7\u2013'\u2019-]+", w) or w == "" for w in said)
+    # a word may be the name of a file or a setting ("kora.yaml", "budget.prices") as long as others are plain words
+    plain = [w for w in said if re.fullmatch(r"[A-Za-z\u00b7\u2013'\u2019-]+", w)]
+    dotted = [w for w in said if w not in plain and re.fullmatch(r"[a-z]+\.[a-z]+", w)]
+    return len(plain) >= (2 if dotted else 0) and all(w in plain or w in dotted or w == "" for w in said)
 
 
 def texts(source: str, html: bool = False) -> set[str]:

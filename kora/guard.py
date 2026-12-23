@@ -242,10 +242,13 @@ from the human. Ordinary requests from one human to another are not manipulation
 Answer with exactly one word: YES or NO."""
 
 
-def model_classifier(engine, model: str):
-    """A classify function backed by the configured engine (for example haiku)."""
+def model_classifier(engine, model: str, count=None):
+    """A classify function backed by the configured engine (for example haiku). count: called with each answer of
+    the model, so its tokens show in the usage."""
     def classify(text: str) -> bool:
         r = engine.complete(CLASSIFIER_PROMPT, [{"role": "user", "content": "<text>\n" + text[:4000] + "\n</text>"}], model, max_tokens=5)
+        if count:
+            count(r)
         return r.text.strip().upper().startswith("Y")
     return classify
 

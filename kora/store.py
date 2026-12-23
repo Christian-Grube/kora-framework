@@ -41,6 +41,9 @@ TABLES: dict[str, list[tuple[str, str]]] = {
               ("planner", "short"), ("planned", "real"),                       # 1.5: which instance plans the turn
               ("home", "short"), ("context", "long"),                          # 1.8: instance holding its text; caller's context
               ("roles", "long"), ("scope", "long")],                           # 1.9.5: roles and scope of the sign-in that asked
+    # 1.16: tokens per day, model and skill. Numbers only: no person, no text. Kept longer than the jobs they count.
+    "usage": [("id", "id"), ("day", "short"), ("kind", "short"), ("model", "short"), ("skill", "short"),
+              ("calls", "int0"), ("tokens_in", "int0"), ("tokens_out", "int0")],
     "jobs": [("id", "id"), ("conversation", "int"), ("turn", "int"), ("skill", "short"), ("task", "long"),
              ("source", "short"), ("user", "short"), ("roles", "long"), ("scope", "long"), ("status", "short"),
              ("model", "short"), ("profile", "short"), ("result", "long"), ("error", "long"),
@@ -1065,6 +1068,8 @@ class Store:
     def purge(self) -> dict[str, int]:
         """Delete metadata older than KORA_KEEP_DAYS (privacy mode default 90; without privacy mode only when set):
         decided approvals, audit entries, answered turns, their jobs, and conversations without turns."""
+        # the numbers of the usage view name nobody: they stay 400 days, whatever KORA_KEEP_DAYS says
+        self.changed("DELETE FROM usage WHERE day<?", (time.strftime("%Y-%m-%d", time.gmtime(time.time() - 400 * 86400)),))
         raw = os.environ.get("KORA_KEEP_DAYS", "90" if self.private else "")
         try:
             days = float(raw)
@@ -1085,6 +1090,21 @@ class Store:
             "conversations": self.changed("DELETE FROM conversations WHERE created<? AND id NOT IN "
                                           "(SELECT conversation FROM turns WHERE conversation IS NOT NULL)", (cut,)),
         }
+
+    # ------------------------------------------------------------------ usage (1.16)
+    def count_usage(self, kind: str, model: str, skill: str = "", tokens_in: int = 0, tokens_out: int = 0) -> None:
+        """Add one model call to the numbers of today. kind: orchestrator, worker or guard. Two instances that
+        start the same row at the same moment leave two rows; they are summed when read."""
+        day = time.strftime("%Y-%m-%d", time.gmtime())
+        key = (day, kind, model or "", skill or "")
+        args = (int(tokens_in or 0), int(tokens_out or 0), *key)
+        if not self.changed("UPDATE usage SET calls=calls+1, tokens_in=tokens_in+?, tokens_out=tokens_out+? "
+                            "WHERE id=(SELECT min(id) FROM usage WHERE day=? AND kind=? AND model=? AND skill=?)", args):
+            self.x("INSERT INTO usage(day,kind,model,skill,calls,tokens_in,tokens_out) VALUES(?,?,?,?,1,?,?)", (*key, args[0], args[1]))
+
+    def usage_rows(self, since: str) -> list[dict]:
+        return self.q("SELECT day,kind,model,skill,sum(calls) calls,sum(tokens_in) tokens_in,sum(tokens_out) tokens_out "
+                      "FROM usage WHERE day>=? GROUP BY day,kind,model,skill ORDER BY day", (since,))
 
     # ------------------------------------------------------------------ audit
     def audit(self, *, user, job, skill, kind, **detail):

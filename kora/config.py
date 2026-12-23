@@ -32,6 +32,7 @@ class Config:
     approvals: dict = field(default_factory=lambda: {"self_approval": False})
     skill_library: dict = field(default_factory=lambda: {"four_eyes": True})
     guard: dict = field(default_factory=lambda: {"mode": "warn"})
+    budget: dict = field(default_factory=dict)             # 1.16: currency, month, prices per model; shown, never enforced
     connections: dict = field(default_factory=lambda: {"four_eyes": True})   # 1.13: systems and models changed in the dashboard
     file_models: dict = field(default_factory=dict)        # models and orchestrator as kora.yaml says; the dashboard's
     file_orchestrator: str = ""                            # settings are laid over them (connections.py)
@@ -111,6 +112,7 @@ def load(home: str | os.PathLike | None = None) -> Config:
         skill_library={"four_eyes": True, **(raw.get("skill_library") or {})},
         guard={"mode": "warn", **(raw.get("guard") or {})},
         connections={"four_eyes": True, **(raw.get("connections") or {})},
+        budget=raw.get("budget") or {},
     )
     cfg.file_models, cfg.file_orchestrator = dict(cfg.models), cfg.orchestrator_model
     db = str(os.environ.get("KORA_DB_URL") or os.environ.get("KORA_DB") or raw.get("database") or "data/kora.db")

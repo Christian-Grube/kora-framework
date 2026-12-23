@@ -206,7 +206,8 @@ class Kora:
                 log.warning("model: %s", w)
         self.engine, self.model_warnings = eng, warnings
         clf = cfg.guard.get("classifier")
-        classify = (guard_mod.model_classifier(eng, clf.get("model", "haiku"))
+        classify = (guard_mod.model_classifier(eng, clf.get("model", "haiku"), count=lambda r: self._count(
+                        "guard", clf.get("model", "haiku"), "", r))
                     if clf and not isinstance(eng, engine_mod.OfflineEngine) else None)
         guard_mod.use(guard_mod.Guard(cfg.guard, classify))
         d._stamp = d.stamp()
@@ -340,6 +341,7 @@ class Kora:
             msgs = _alternate(msgs)
             r = self.engine.complete(system, msgs, self.cfg.orchestrator_model)
             plan, tokens = _json(r.text), r.tokens_in + r.tokens_out
+            self._count("orchestrator", self.cfg.orchestrator_model, "", r)
         jobs = plan.get("jobs") if isinstance(plan, dict) else None
         jobs = [j for j in jobs if isinstance(j, dict)] if isinstance(jobs, list) else []   # a malformed plan is not a crash
         cut = max(len(jobs) - MAX_PLAN_JOBS, 0)
@@ -545,6 +547,7 @@ class Kora:
                                          self.cfg.orchestrator_model)
                 answer = r.text
                 self.store.set_turn(tid, tokens=(turn["tokens"] or 0) + r.tokens_in + r.tokens_out)
+                self._count("orchestrator", self.cfg.orchestrator_model, "", r)
         if jobs:                                  # what became of the drafts: stated by KORA, not left to the model
             apps = self.store.q(f"SELECT id, job, command, status, note FROM approvals WHERE job IN ({','.join('?' * len(jobs))}) ORDER BY id",
                                 tuple(j["id"] for j in jobs))
@@ -621,6 +624,7 @@ class Kora:
                 return gateway.invoke(self.store, self.skills, jid, gateway.from_tool_name(name), args)
             r = self.engine.work(system, self._task_with_earlier(job), tools, call, skill.model)
             self.store.set_job(jid, status="done", result=r.text, tokens_in=r.tokens_in, tokens_out=r.tokens_out, finished=time.time())
+            self._count("worker", skill.model, skill.name, r)
             self.store.audit(user=job["user"], job=jid, skill=skill.name, kind="job.done", model=skill.model,
                              tokens=r.tokens_in + r.tokens_out)
         except Exception as e:
@@ -828,6 +832,75 @@ class Kora:
                               + (" AND conversation IN (SELECT id FROM conversations WHERE user=?)" if only else ""), (day, *who))[0]["n"],
             },
             "skills": [{"name": s.name, "model": s.model, "permission": s.permission} for s in self.skills.values()],
+        }
+
+    def _count(self, kind: str, model: str, skill: str, r) -> None:
+        """One model call for the usage view. Counting must never fail the work it counts."""
+        try:
+            self.store.count_usage(kind, model, skill, getattr(r, "tokens_in", 0), getattr(r, "tokens_out", 0))
+        except Exception as e:
+            log.warning("usage: a model call was not counted: %s", type(e).__name__)
+
+    def usage(self, days: int = 30) -> dict:
+        """Tokens by model, by skill and by day, and what they cost where kora.yaml names prices (budget.prices,
+        per million tokens). Numbers only: no person and no text. Nothing is enforced; the view shows, people decide."""
+        days = max(1, min(int(days), 400))
+        now = time.time()
+        since = time.strftime("%Y-%m-%d", time.gmtime(now - (days - 1) * 86400))
+        month = time.strftime("%Y-%m", time.gmtime(now))
+        rows = self.store.usage_rows(min(since, month + "-01"))
+        budget = self.cfg.budget or {}
+        prices = budget.get("prices") or {}
+
+        def cost(model, tin, tout):
+            p = prices.get(model)
+            return None if not p else (tin * p["in"] + tout * p["out"]) / 1_000_000
+
+        def add(into, key, row, **more):
+            e = into.setdefault(key, {"calls": 0, "tokens_in": 0, "tokens_out": 0, "cost": 0.0, "unpriced": 0, **more})
+            tin, tout = row["tokens_in"] or 0, row["tokens_out"] or 0
+            c = cost(row["model"], tin, tout)
+            e["calls"] += row["calls"] or 0
+            e["tokens_in"] += tin
+            e["tokens_out"] += tout
+            if c is None:
+                e["unpriced"] += tin + tout
+            else:
+                e["cost"] += c
+
+        total, models, skills, kinds, daily, this_month = {}, {}, {}, {}, {}, {}
+        for r in rows:
+            if r["day"].startswith(month):
+                add(this_month, "all", r)
+            if r["day"] < since:
+                continue
+            add(total, "all", r)
+            add(models, r["model"], r, model=r["model"])
+            add(kinds, r["kind"], r, kind=r["kind"])
+            add(daily, r["day"], r, day=r["day"])
+            if r["kind"] == "worker":
+                add(skills, (r["skill"], r["model"]), r, skill=r["skill"], model=r["model"])
+        for d in range(days):                       # days without a call are days too
+            day = time.strftime("%Y-%m-%d", time.gmtime(now - (days - 1 - d) * 86400))
+            daily.setdefault(day, {"day": day, "calls": 0, "tokens_in": 0, "tokens_out": 0, "cost": 0.0, "unpriced": 0})
+
+        def tidy(e):
+            return {**e, "tokens": e["tokens_in"] + e["tokens_out"], "cost": round(e["cost"], 4)}
+        empty = {"calls": 0, "tokens_in": 0, "tokens_out": 0, "cost": 0.0, "unpriced": 0}
+        spent = tidy(this_month.get("all", empty))
+        return {
+            "days": days, "since": since, "month": month,
+            "currency": (budget.get("currency") or "USD").upper() if prices else None,
+            "priced": bool(prices),
+            "total": tidy(total.get("all", empty)),
+            "models": sorted(({**tidy(m), **engine_mod.where(self.cfg, m["model"]), "price": prices.get(m["model"]),
+                               "orchestrator": m["model"] == self.cfg.orchestrator_model} for m in models.values()),
+                             key=lambda m: -m["tokens"]),
+            "skills": sorted((tidy(s) for s in skills.values()), key=lambda s: -s["tokens"]),
+            "kinds": sorted((tidy(k) for k in kinds.values()), key=lambda k: -k["tokens"]),
+            "daily": [tidy(daily[d]) for d in sorted(daily)],
+            "budget": {"month": budget.get("month"), "spent": spent["cost"], "tokens": spent["tokens"], "unpriced": spent["unpriced"],
+                       "share": round(spent["cost"] / budget["month"], 4) if budget.get("month") and prices else None},
         }
 
     def connections(self) -> dict:

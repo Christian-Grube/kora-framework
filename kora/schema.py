@@ -8,7 +8,8 @@ from __future__ import annotations
 import difflib, re
 
 KORA = {"company", "engine", "models", "orchestrator_model", "pool", "auth", "dev_users", "users", "api_keys",
-        "scheduler_identity", "schedule", "gateway", "approvals", "guard", "database", "skill_library", "connections"}
+        "scheduler_identity", "schedule", "gateway", "approvals", "guard", "database", "skill_library", "connections", "budget"}
+BUDGET = {"currency", "month", "prices"}
 SKILL_LIBRARY = {"four_eyes", "git"}
 SKILL_GIT = {"url", "branch", "user", "people", "folder"}
 CONNECTIONS = {"four_eyes"}
@@ -123,6 +124,19 @@ def kora_yaml(raw, name: str = "kora.yaml") -> dict:
     known(f"{name}: scheduler_identity", raw.get("scheduler_identity"), SCHEDULER_IDENTITY)
     known(f"{name}: gateway", raw.get("gateway"), GATEWAY_SERVICE)
     known(f"{name}: approvals", raw.get("approvals"), APPROVALS)
+    budget = known(f"{name}: budget", raw.get("budget"), BUDGET)
+    if budget.get("currency") is not None and (not isinstance(budget["currency"], str) or not re.fullmatch(r"[A-Za-z]{3}", budget["currency"])):
+        raise ValueError(f"{name}: budget.currency must be three letters, e.g. USD or EUR")
+    if budget.get("month") is not None and (isinstance(budget["month"], bool) or not isinstance(budget["month"], (int, float)) or budget["month"] <= 0):
+        raise ValueError(f"{name}: budget.month must be an amount above 0")
+    prices = budget.get("prices")
+    if prices is not None and not isinstance(prices, dict):
+        raise ValueError(f"{name}: budget.prices must map a model name to in: and out:, the price of a million tokens")
+    for model, price in (prices or {}).items():
+        price = known(f"{name}: budget.prices.{model}", price, {"in", "out"}, required=("in", "out"))
+        for side in ("in", "out"):
+            if isinstance(price[side], bool) or not isinstance(price[side], (int, float)) or price[side] < 0:
+                raise ValueError(f"{name}: budget.prices.{model}.{side} must be a number, the price of a million tokens")
     lib = known(f"{name}: skill_library", raw.get("skill_library"), SKILL_LIBRARY)
     if lib.get("four_eyes") is not None and not isinstance(lib["four_eyes"], bool):
         raise ValueError(f"{name}: skill_library.four_eyes must be true or false")
