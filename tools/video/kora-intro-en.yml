@@ -97,6 +97,6 @@ slides:
     voice: "Trying it takes five minutes, even without an API key. Clone the repository, copy the environment file, start Docker Compose. Then open the dashboard in your browser and ask as different people. The dashboard comes in English and German. Another language is one file of translations."
   - kind: cta
     title: "Open source. Apache 2.0."
-    lead: "Version 1.15 · Christian Grube · kora-framework.dev · github.com/Christian-Grube/kora-framework · chris@kora-framework.dev"
+    lead: "Version 1.15.1 · Christian Grube · kora-framework.dev · github.com/Christian-Grube/kora-framework · chris@kora-framework.dev"
     visual: {type: shot, src: "{shots}/site-en.png", crop: "370 0 1130 1000"}
     voice: "KORA is open source under the Apache licence. You will find the concept, the feasibility check and the guide at kora-framework dot dev. KORA is a project by Christian Grube. Questions, or want to run a pilot? Write to him at chris at kora-framework dot dev. He looks forward to hearing from you."

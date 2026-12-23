@@ -97,6 +97,6 @@ slides:
     voice: "Ausprobieren dauert fünf Minuten, sogar ohne API-Schlüssel. Repository klonen, Umgebungsdatei kopieren, Docker Compose starten. Danach öffnen Sie das Dashboard im Browser und fragen als verschiedene Personen. Das Dashboard gibt es auf Deutsch und Englisch. Eine weitere Sprache ist eine Datei mit Übersetzungen."
   - kind: cta
     title: "Open Source. Apache 2.0."
-    lead: "Version 1.15 · Christian Grube · kora-framework.dev · github.com/Christian-Grube/kora-framework · chris@kora-framework.dev"
+    lead: "Version 1.15.1 · Christian Grube · kora-framework.dev · github.com/Christian-Grube/kora-framework · chris@kora-framework.dev"
     visual: {type: shot, src: "{shots}/site-de.png", crop: "370 0 1130 1000"}
     voice: "KORA ist Open Source unter der Apache-Lizenz. Konzept, Machbarkeitscheck und Anleitung finden Sie auf kora-framework Punkt dev. KORA ist ein Projekt von Christian Grube. Sie haben Fragen oder möchten einen Piloten starten? Schreiben Sie ihm an chris at kora-framework Punkt dev. Er freut sich auf Ihre Nachricht."
