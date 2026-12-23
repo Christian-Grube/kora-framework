@@ -30,7 +30,7 @@ slides:
     visual: {type: video, src: "{shots}/live-de.mp4", start: 15}
     voice: "Und so sieht das live aus. Jeder Punkt ist ein echter Schritt: Eine Anfrage kommt herein, der Orchestrator plant, Worker greifen über Gateways auf die Systeme zu, und ein Entwurf wartet auf die Freigabe. Namen und Inhalte zeigt diese Ansicht nicht."
   - title: "Das Modell ist austauschbar."
-    lead: "Jeder Skill wählt sein Modell, von jedem Hersteller: Claude, GPT über OpenAI oder Azure, Mistral, ein lokales Modell oder der SAP Generative AI Hub. Nur der Orchestrator braucht ein starkes Modell."
+    lead: "Jeder Skill wählt sein Modell, von jedem Hersteller: Claude, OpenAI, auch über Azure, Mistral, ein lokales Modell oder der SAP Generative AI Hub. Nur der Orchestrator braucht ein starkes Modell."
     visual:
       type: models
       head: [Aufgabe, Modell, Anbieter, Stufe]
@@ -40,7 +40,7 @@ slides:
         - [stock-keeper, llama, "lokal · Ollama", light]
         - [guard, gpt-mini, Azure OpenAI, light]
       note: "kora check: Orchestrator auf „light“ → Start verweigert"
-    voice: "KORA ist an keinen Hersteller gebunden. Jeder Skill wählt sein eigenes Modell: Claude, Ge Pe Te über OpenAI oder Azure, Mistral, ein lokales Modell im eigenen Rechenzentrum oder die Modelle im SAP Generative AI Hub. Man kann mischen: ein starkes Modell, wo es um Formulierungen und Abwägung geht, ein kleines und günstiges für einfache Abfragen. Eine Regel ist fest: Der Orchestrator plant für alle, deshalb läuft er nur auf einem Modell, das als stark eingestuft ist. Ist es das nicht, startet KORA gar nicht erst. Und wer nur Ge Pe Te hat, betreibt KORA komplett damit."
+    voice: "KORA ist an keinen Hersteller gebunden. Jeder Skill wählt sein eigenes Modell: Claude, OpenAI, auch über Azure, Mistral, ein lokales Modell im eigenen Rechenzentrum oder die Modelle im SAP Generative AI Hub. Man kann mischen: ein starkes Modell, wo es um Formulierungen und Abwägung geht, ein kleines und günstiges für einfache Abfragen. Eine Regel ist fest: Der Orchestrator plant für alle, deshalb läuft er nur auf einem Modell, das als stark eingestuft ist. Ist es das nicht, startet KORA gar nicht erst. Und wer nur OpenAI nutzt, betreibt KORA komplett damit."
   - title: "Ein Schritt baut auf dem anderen auf."
     lead: "Bestand lesen, Umsatz lesen, dann die Marge prüfen: KORA plant das als Kette. Jeder Schritt mit eigenem Skill, eigenem Modell und eigenen Rechten."
     visual:
