@@ -41,8 +41,11 @@ def db():
         c.row_factory = sqlite3.Row
         if new:
             _seed(c)
-        elif "drafted" not in {r[1] for r in c.execute("PRAGMA table_info(mails)")}:   # a database from before 1.18
-            c.execute("ALTER TABLE mails ADD COLUMN drafted REAL")
+        else:                                       # a database from before 1.18
+            have = {r[1] for r in c.execute("PRAGMA table_info(mails)")}
+            for col in ("drafted", "offered"):
+                if col not in have:
+                    c.execute(f"ALTER TABLE mails ADD COLUMN {col} REAL")
             c.commit()
         return c
 
@@ -52,7 +55,7 @@ def _seed(c):
     CREATE TABLE products(sku TEXT PRIMARY KEY, name TEXT, stock INT, min_stock INT, cost REAL, price REAL);
     CREATE TABLE customers(name TEXT PRIMARY KEY, kind TEXT, region TEXT);
     CREATE TABLE orders(id INTEGER PRIMARY KEY, day TEXT, customer TEXT, region TEXT, sku TEXT, qty INT, price REAL);
-    CREATE TABLE mails(id INTEGER PRIMARY KEY, sender TEXT, subject TEXT, body TEXT, answered INT DEFAULT 0, drafted REAL);
+    CREATE TABLE mails(id INTEGER PRIMARY KEY, sender TEXT, subject TEXT, body TEXT, answered INT DEFAULT 0, drafted REAL, offered REAL);
     CREATE TABLE outbox(id INTEGER PRIMARY KEY, kind TEXT, recipient TEXT, subject TEXT, body TEXT, sent TEXT);
     """)
     c.executemany("INSERT INTO products VALUES(?,?,?,?,?,?)", PRODUCTS)
@@ -168,14 +171,20 @@ mailbox = Gateway("mailbox", "Customer mailbox")
 
 DRAFT_REST = 86400      # a mail with a reply draft is not offered again for a day: the draft waits for a human
 OPEN_MAIL = "answered=0 AND (drafted IS NULL OR drafted<?)"
+NEW_MAIL = OPEN_MAIL + " AND (offered IS NULL OR offered<?)"    # and one a run has read wakes no second run that day,
+                                                                # also when the worker chose not to reply to it
 
-@mailbox.command("inbox.count", "read", "Number of unanswered customer mails without a reply draft from the last day (pre-check).")
+@mailbox.command("inbox.count", "read", "Number of unanswered customer mails that no run has read within the last day (pre-check).")
 def inbox_count(ctx):
-    return rows(f"SELECT count(*) n FROM mails WHERE {OPEN_MAIL}", (time.time() - DRAFT_REST,))[0]["n"]
+    since = time.time() - DRAFT_REST
+    return rows(f"SELECT count(*) n FROM mails WHERE {NEW_MAIL}", (since, since))[0]["n"]
 
 @mailbox.command("inbox.unanswered", "read", "Unanswered customer mails that have no reply draft from the last day.")
 def inbox_unanswered(ctx):
-    return rows(f"SELECT id, sender, subject, body FROM mails WHERE {OPEN_MAIL} ORDER BY id", (time.time() - DRAFT_REST,))
+    found = rows(f"SELECT id, sender, subject, body FROM mails WHERE {OPEN_MAIL} ORDER BY id", (time.time() - DRAFT_REST,))
+    with db() as c:                                 # bookkeeping of the mailbox: these were read now
+        c.executemany("UPDATE mails SET offered=? WHERE id=?", [(time.time(), m["id"]) for m in found])
+    return found
 
 @mailbox.command("reply.draft", "draft", "Draft a reply to a mail. Creates an approval; nothing is sent.",
                  params={"mail_id": {"type": "integer", "default": 1}, "text": {"type": "string", "default": "Thank you for your message. We will get back to you shortly."}})

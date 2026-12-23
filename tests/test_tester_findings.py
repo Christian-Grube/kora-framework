@@ -32,7 +32,9 @@ def test_scheduled_run_does_not_duplicate_a_waiting_draft(app):
     wait_job(k, second)
     after = k.store.q("SELECT id FROM approvals WHERE status='pending'")
     assert len(after) == len(before)
-    assert any(r["kind"] == "gateway.draft_exists" for r in k.store.q("SELECT kind FROM audit"))
+    # since 1.18.1 the mailbox does not even wake the second run: the mails were read once and their drafts wait
+    drafted = [r for r in k.store.q("SELECT detail FROM audit WHERE kind='gateway.call'") if "mailbox.reply.draft" in (r["detail"] or "")]
+    assert len(drafted) == len(before)
 
 
 def test_a_decided_draft_can_be_drafted_again(app):

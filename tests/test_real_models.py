@@ -29,9 +29,10 @@ def test_a_mail_with_a_draft_is_not_offered_to_the_next_run(app):
     count, unanswered, draft = (find(f"mailbox.{n}")[1].fn for n in ("inbox.count", "inbox.unanswered", "reply.draft"))
     n = count(Ctx())
     assert n >= 2 and len(unanswered(Ctx())) == n
+    assert count(Ctx()) == 0 and len(unanswered(Ctx())) == n       # read once: no second run wakes up, a person still sees them
     d = draft(Ctx(), mail_id=2, text="Thanks")
     assert d["key"] == "reply to mail 2"
-    assert count(Ctx()) == n - 1 and 2 not in [m["id"] for m in unanswered(Ctx())]
+    assert 2 not in [m["id"] for m in unanswered(Ctx())] and len(unanswered(Ctx())) == n - 1
 
 
 def test_the_approver_sees_the_margin_of_a_quote(app):
