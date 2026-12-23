@@ -4,12 +4,13 @@ Five systems, each with a fixed list of commands: warehouse, shop, books, mailbo
 Data lives in demo/data/totally_rad.db and is created on first use. In a real company these
 functions call SAP, a shop API or a mail server, with credentials from a vault (ctx.secret).
 """
-import json, os, random, sqlite3, threading
+import json, os, random, re, sqlite3, threading, time
 from pathlib import Path
 from kora.gateway import Gateway
 
 DB = Path(os.environ.get("KORA_HOME", Path(__file__).resolve().parent.parent)) / "data" / "totally_rad.db"
 _lock = threading.Lock()
+FLOOR = 30              # margin floor in percent, as in knowledge/rules.md
 
 PRODUCTS = [  # sku, name, stock, min, cost, price
     ("LAVA-OR", "Lava lamp, orange", 12, 10, 11.20, 19.90), ("LAVA-BL", "Lava lamp, blue", 25, 10, 11.20, 19.90),
@@ -40,6 +41,9 @@ def db():
         c.row_factory = sqlite3.Row
         if new:
             _seed(c)
+        elif "drafted" not in {r[1] for r in c.execute("PRAGMA table_info(mails)")}:   # a database from before 1.18
+            c.execute("ALTER TABLE mails ADD COLUMN drafted REAL")
+            c.commit()
         return c
 
 
@@ -48,7 +52,7 @@ def _seed(c):
     CREATE TABLE products(sku TEXT PRIMARY KEY, name TEXT, stock INT, min_stock INT, cost REAL, price REAL);
     CREATE TABLE customers(name TEXT PRIMARY KEY, kind TEXT, region TEXT);
     CREATE TABLE orders(id INTEGER PRIMARY KEY, day TEXT, customer TEXT, region TEXT, sku TEXT, qty INT, price REAL);
-    CREATE TABLE mails(id INTEGER PRIMARY KEY, sender TEXT, subject TEXT, body TEXT, answered INT DEFAULT 0);
+    CREATE TABLE mails(id INTEGER PRIMARY KEY, sender TEXT, subject TEXT, body TEXT, answered INT DEFAULT 0, drafted REAL);
     CREATE TABLE outbox(id INTEGER PRIMARY KEY, kind TEXT, recipient TEXT, subject TEXT, body TEXT, sent TEXT);
     """)
     c.executemany("INSERT INTO products VALUES(?,?,?,?,?,?)", PRODUCTS)
@@ -84,8 +88,20 @@ def stock_list(ctx):
 @warehouse.command("stock.get", "read", "Stock of one product, matched by SKU or part of the name.",
                    params={"product": {"type": "string", "default": "windbreaker"}})
 def stock_get(ctx, product="windbreaker"):
+    return _find(product, "sku, name, stock, min_stock, price")
+
+def _find(product, cols):
+    """Products by SKU or name. People and models say "see-through pager" or "cassette tapes" for "Pager, see-thru" and
+    "Cassette tape": if the words as given find nothing, every word must be found, plural and hyphen aside."""
     p = f"%{product}%"
-    return rows("SELECT sku, name, stock, min_stock, price FROM products WHERE sku LIKE ? OR name LIKE ?", (p, p))
+    hit = rows(f"SELECT {cols} FROM products WHERE sku LIKE ? OR name LIKE ?", (p, p))
+    if hit:
+        return hit
+    words = [w[:-1] if len(w) > 3 and w.endswith("s") else w for w in re.findall(r"[a-z0-9]+", str(product).lower())]
+    words = [w for w in words if len(w) > 1]
+    if not words:
+        return []
+    return rows(f"SELECT {cols} FROM products WHERE " + " AND ".join("lower(name) LIKE ?" for _ in words), tuple(f"%{w}%" for w in words))
 
 @warehouse.command("below_min", "read", "Products below their minimum stock.")
 def below_min(ctx):
@@ -114,7 +130,7 @@ def sales_by_month(ctx, month="1996-08"):
                       "quantity": {"type": "integer", "default": 120},
                       "discount_percent": {"type": "number", "default": 0}})
 def quote_draft(ctx, customer="Bayside High", product="windbreaker", quantity=120, discount_percent=0):
-    p = stock_get(ctx, product)
+    p = _find(product, "sku, name, stock, min_stock, price, cost")
     if not p:
         raise ValueError(f"no product matching {product!r}")
     p = p[0]
@@ -122,7 +138,9 @@ def quote_draft(ctx, customer="Bayside High", product="windbreaker", quantity=12
     text = (f"Dear {customer},\n\nthank you for your request. We are happy to offer {quantity} x {p['name']} "
             f"at ${unit:.2f} each, ${unit * quantity:,.2f} in total. {min(p['stock'], quantity)} are in stock, "
             f"the rest can be delivered within two weeks.\n\nTotally rad regards,\nTotally Rad Trading Co.")
-    return {"summary": f"Quote for {customer}: {quantity} x {p['name']} at ${unit:.2f}",
+    m = round((unit - p["cost"]) / unit * 100, 1) if unit else 0.0   # the approver sees the margin, whatever the worker wrote
+    mark = f" (margin {m} %, BELOW the {FLOOR} % floor: needs a manager's decision)" if m < FLOOR else f" (margin {m} %)"
+    return {"summary": f"Quote for {customer}: {quantity} x {p['name']} at ${unit:.2f}{mark}",
             "payload": {"kind": "quote", "recipient": customer, "subject": f"Quote: {quantity} x {p['name']}", "body": text}}
 
 @shop.on_approve("quote.draft")
@@ -137,24 +155,27 @@ books = Gateway("books", "Costs, prices and margins")
                params={"product": {"type": "string", "default": "windbreaker"},
                        "unit_price": {"type": "number", "description": "omit for list price"}})
 def margin(ctx, product="windbreaker", unit_price=None):
-    p = rows("SELECT name, cost, price FROM products WHERE sku LIKE ? OR name LIKE ?", (f"%{product}%", f"%{product}%"))
+    p = _find(product, "name, cost, price")
     if not p:
         raise ValueError(f"no product matching {product!r}")
     p = p[0]; price = unit_price or p["price"]
     return {"product": p["name"], "unit_price": price, "cost": p["cost"], "margin_percent": round((price - p["cost"]) / price * 100, 1),
-            "floor_percent": 30}
+            "floor_percent": FLOOR}
 
 
 # ---------------------------------------------------------------- mailbox
 mailbox = Gateway("mailbox", "Customer mailbox")
 
-@mailbox.command("inbox.count", "read", "Number of unanswered customer mails (pre-check).")
-def inbox_count(ctx):
-    return rows("SELECT count(*) n FROM mails WHERE answered=0")[0]["n"]
+DRAFT_REST = 86400      # a mail with a reply draft is not offered again for a day: the draft waits for a human
+OPEN_MAIL = "answered=0 AND (drafted IS NULL OR drafted<?)"
 
-@mailbox.command("inbox.unanswered", "read", "Unanswered customer mails.")
+@mailbox.command("inbox.count", "read", "Number of unanswered customer mails without a reply draft from the last day (pre-check).")
+def inbox_count(ctx):
+    return rows(f"SELECT count(*) n FROM mails WHERE {OPEN_MAIL}", (time.time() - DRAFT_REST,))[0]["n"]
+
+@mailbox.command("inbox.unanswered", "read", "Unanswered customer mails that have no reply draft from the last day.")
 def inbox_unanswered(ctx):
-    return rows("SELECT id, sender, subject, body FROM mails WHERE answered=0 ORDER BY id")
+    return rows(f"SELECT id, sender, subject, body FROM mails WHERE {OPEN_MAIL} ORDER BY id", (time.time() - DRAFT_REST,))
 
 @mailbox.command("reply.draft", "draft", "Draft a reply to a mail. Creates an approval; nothing is sent.",
                  params={"mail_id": {"type": "integer", "default": 1}, "text": {"type": "string", "default": "Thank you for your message. We will get back to you shortly."}})
@@ -163,7 +184,9 @@ def reply_draft(ctx, mail_id=1, text="Thank you for your message. We will get ba
     if not m:
         raise ValueError(f"no mail {mail_id}")
     m = m[0]
-    return {"summary": f"Reply to {m['sender']}: {m['subject']}",
+    with db() as c:                                 # bookkeeping of the mailbox, not a change to the mail
+        c.execute("UPDATE mails SET drafted=? WHERE id=?", (time.time(), mail_id))
+    return {"summary": f"Reply to {m['sender']}: {m['subject']}", "key": f"reply to mail {mail_id}",
             "payload": {"kind": "mail", "mail_id": mail_id, "recipient": m["sender"], "subject": "Re: " + m["subject"], "body": text}}
 
 @mailbox.on_approve("reply.draft")

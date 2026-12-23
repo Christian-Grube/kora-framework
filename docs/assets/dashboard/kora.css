@@ -391,3 +391,9 @@ dialog::backdrop{background:rgba(5,8,14,.62)}
 #notice svg{width:16px;height:16px;flex:none;color:var(--accent)} #notice.bad svg{color:var(--bad)}
 #notice>span{flex:1;min-width:0}
 #notice .x{background:none;border:0;color:var(--muted);cursor:pointer;padding:2px;display:grid}
+
+/* 1.18: usage by skill, the same tokens on a cheaper model */
+.other{display:flex;gap:8px;align-items:baseline;white-space:nowrap}
+.other small{color:var(--ok,inherit)}
+.by-skill td:first-child b{white-space:nowrap}
+.by-skill th{white-space:normal}

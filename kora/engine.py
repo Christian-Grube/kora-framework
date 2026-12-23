@@ -30,6 +30,15 @@ class Result:
     text: str
     tokens_in: int = 0
     tokens_out: int = 0
+    requests: int = 1                   # model requests behind this result: a job with tools makes several
+
+
+def _spent(e: BaseException, tin: int, tout: int, n: int) -> None:
+    """A job that fails after the model answered was still paid for: what it used travels with the error."""
+    try:
+        e.kora_usage = Result("", tin, tout, n)
+    except Exception:                   # an exception that takes no attributes: the numbers are lost, the error is not
+        pass
 
 
 PLATFORMS = ("anthropic", "bedrock", "vertex", "foundry")
@@ -120,27 +129,32 @@ class AnthropicEngine:
 
     def work(self, system: str, task: str, tools: list[dict], call_tool, model: str, max_steps: int = 12) -> Result:
         messages = [{"role": "user", "content": task}]
-        tin = tout = 0
-        for _ in range(max_steps):
-            kw = {"tools": tools} if tools else {}
-            r = self._create(model, max_tokens=4000, system=system, messages=messages, **kw)
-            tin += r.usage.input_tokens; tout += r.usage.output_tokens
-            if r.stop_reason != "tool_use":
-                return Result("".join(b.text for b in r.content if b.type == "text"), tin, tout)
-            messages.append({"role": "assistant", "content": r.content})
-            results = []
-            for b in r.content:
-                if b.type == "tool_use":
-                    try:
-                        out, err = call_tool(b.name, b.input or {}), False
-                    except Stop:
-                        raise
-                    except Exception as e:          # the model sees the refusal and can explain it
-                        out, err = f"ERROR: {e}", True
-                    results.append({"type": "tool_result", "tool_use_id": b.id,
-                                    "content": out if isinstance(out, str) else json.dumps(out, default=str), "is_error": err})
-            messages.append({"role": "user", "content": results})
-        return Result("Stopped after too many tool steps.", tin, tout)
+        tin = tout = n = 0
+        try:
+            for _ in range(max_steps):
+                kw = {"tools": tools} if tools else {}
+                r = self._create(model, max_tokens=4000, system=system, messages=messages, **kw)
+                tin += r.usage.input_tokens; tout += r.usage.output_tokens
+                n += 1
+                if r.stop_reason != "tool_use":
+                    return Result("".join(b.text for b in r.content if b.type == "text"), tin, tout, n)
+                messages.append({"role": "assistant", "content": r.content})
+                results = []
+                for b in r.content:
+                    if b.type == "tool_use":
+                        try:
+                            out, err = call_tool(b.name, b.input or {}), False
+                        except Stop:
+                            raise
+                        except Exception as e:          # the model sees the refusal and can explain it
+                            out, err = f"ERROR: {e}", True
+                        results.append({"type": "tool_result", "tool_use_id": b.id,
+                                        "content": out if isinstance(out, str) else json.dumps(out, default=str), "is_error": err})
+                messages.append({"role": "user", "content": results})
+        except Exception as e:
+            _spent(e, tin, tout, n)
+            raise
+        return Result("Stopped after too many tool steps.", tin, tout, n)
 
 
 class OfflineEngine:
@@ -458,31 +472,36 @@ class OpenAIEngine:
 
     def work(self, system: str, task: str, tools: list[dict], call_tool, model: str, max_steps: int = 12) -> Result:
         messages = [{"role": "system", "content": system}, {"role": "user", "content": task}]
-        tin = tout = 0
-        for _ in range(max_steps):
-            msg, r = self._call(messages, 4000, tools)
-            a, b = self._usage(r); tin += a; tout += b
-            calls = msg.get("tool_calls") or []
-            if not isinstance(calls, list) or not all(isinstance(c, dict) for c in calls):
-                raise EngineError(f"model {self.alias}: malformed tool calls")
-            if not calls:
-                return Result(self._content(msg), tin, tout)
-            messages.append({"role": "assistant", "content": msg.get("content"), "tool_calls": calls})
-            for c in calls:
-                fn = c.get("function") if isinstance(c.get("function"), dict) else {}
-                try:
-                    raw = fn.get("arguments")
-                    args = raw if isinstance(raw, dict) else json.loads(raw or "{}")
-                    if not isinstance(args, dict):  # null or a list would run the tool with made-up defaults
-                        raise ValueError("arguments must be a JSON object")
-                    out = call_tool(str(fn.get("name", "")), args)
-                except Stop:
-                    raise
-                except Exception as e:          # the model sees the refusal and can explain it
-                    out = f"ERROR: {e}"
-                messages.append({"role": "tool", "tool_call_id": c.get("id", ""),
-                                 "content": out if isinstance(out, str) else json.dumps(out, default=str)})
-        return Result("Stopped after too many tool steps.", tin, tout)
+        tin = tout = n = 0
+        try:
+            for _ in range(max_steps):
+                msg, r = self._call(messages, 4000, tools)
+                a, b = self._usage(r); tin += a; tout += b
+                n += 1
+                calls = msg.get("tool_calls") or []
+                if not isinstance(calls, list) or not all(isinstance(c, dict) for c in calls):
+                    raise EngineError(f"model {self.alias}: malformed tool calls")
+                if not calls:
+                    return Result(self._content(msg), tin, tout, n)
+                messages.append({"role": "assistant", "content": msg.get("content"), "tool_calls": calls})
+                for c in calls:
+                    fn = c.get("function") if isinstance(c.get("function"), dict) else {}
+                    try:
+                        raw = fn.get("arguments")
+                        args = raw if isinstance(raw, dict) else json.loads(raw or "{}")
+                        if not isinstance(args, dict):  # null or a list would run the tool with made-up defaults
+                            raise ValueError("arguments must be a JSON object")
+                        out = call_tool(str(fn.get("name", "")), args)
+                    except Stop:
+                        raise
+                    except Exception as e:          # the model sees the refusal and can explain it
+                        out = f"ERROR: {e}"
+                    messages.append({"role": "tool", "tool_call_id": c.get("id", ""),
+                                     "content": out if isinstance(out, str) else json.dumps(out, default=str)})
+        except Exception as e:
+            _spent(e, tin, tout, n)
+            raise
+        return Result("Stopped after too many tool steps.", tin, tout, n)
 
 
 def _text_of(content) -> str:

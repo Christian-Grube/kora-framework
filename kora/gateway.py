@@ -483,7 +483,9 @@ def invoke(store, skills: dict, job_id: int, full: str, args: dict | None = None
             warning = ("Created by a job that read content which looks manipulated: "
                        + " | ".join(f"{f['command']}: {f.get('evidence') or ', '.join(f.get('rules') or [])}" for f in job["flags"][:3])
                        + ". Check the draft carefully before approving.")
-        same = (store.open_draft_like(gname, cname, result.get("payload", {}))
+        key = result.get("key")                 # what the draft is about, named by the gateway: "reply to mail 7"
+        key = str(key)[:200] if isinstance(key, (str, int)) and not isinstance(key, bool) and str(key).strip() else None
+        same = (store.open_draft_like(gname, cname, result.get("payload", {}), key=key)
                 if hasattr(store, "open_draft_like") and not store.waited_on(job_id, job.get("turn")) else None)
         if same:                                # the same action already waits for a human: no second draft
             store.audit(user=job["user"], job=job_id, skill=skill.name, kind="gateway.draft_exists", command=full,
@@ -494,7 +496,7 @@ def invoke(store, skills: dict, job_id: int, full: str, args: dict | None = None
                        "need to know whether it was carried out." if other else ""),
                     "summary": shown}
         aid = store.add_approval(job=job_id, user=job["user"], gateway=gname, command=cname,
-                                 summary=result["summary"], payload=result.get("payload", {}), warning=warning)
+                                 summary=result["summary"], payload=result.get("payload", {}), warning=warning, key=key)
         result = {"approval": aid, "status": "waiting for human approval", "summary": shown}
         notify("approval.created", approval_view(store.approval(aid)))
     store.audit(user=job["user"], job=job_id, skill=skill.name, kind="gateway.call", command=full,

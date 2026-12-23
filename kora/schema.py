@@ -42,7 +42,7 @@ SYSTEM_AUTH = {"type", "token_url", "client_id_env", "client_secret_env", "scope
 AUTH_TYPES = {"none", "basic", "bearer", "api_key", "oauth2", "on_behalf_of", "btp_destination"}
 REST = {"gateway", "type", "description", "base_url", "base_url_env", "auth", "forward_user", "forward_approver",
         "openapi", "timeout", "commands"}
-REST_COMMAND = {"level", "description", "summary", "params", "method", "path", "query", "body", "pick"}
+REST_COMMAND = {"level", "description", "summary", "key", "params", "method", "path", "query", "body", "pick"}
 MCP = {"gateway", "type", "description", "transport", "url", "url_env", "command", "args", "env", "auth",
        "forward_user", "timeout", "tools"}
 MCP_TOOL = {"level", "description", "summary", "tool", "fixed", "params"}

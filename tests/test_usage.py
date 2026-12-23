@@ -42,7 +42,7 @@ def test_the_numbers_name_no_person_and_no_text(app):
     text = json.dumps(c.get("/v1/admin/usage", headers=H("robin")).json()) + json.dumps(k.store.q("SELECT * FROM usage"))
     assert "ZQSECRET" not in text and "alex" not in text
     assert {col for col, _ in __import__("kora.store", fromlist=["TABLES"]).TABLES["usage"]} == {
-        "id", "day", "kind", "model", "skill", "calls", "tokens_in", "tokens_out"}
+        "id", "day", "kind", "model", "skill", "calls", "requests", "tokens_in", "tokens_out"}
 
 
 def test_only_people_who_watch_the_load_see_the_usage(app):

@@ -568,6 +568,8 @@ Every model call is counted: the orchestrator when it plans and when it writes t
 
 - **Numbers only.** The count holds the day, the model, the skill and the tokens. No person and no text, so it also fits the privacy mode. It is kept for 400 days, longer than the jobs it counts.
 - **Cost is your price list, not ours.** KORA knows no prices. Name them in `kora.yaml`, per million tokens and per model name as your skills use it, and the page turns tokens into money. A model without a price is shown in tokens and listed as "without a price".
+- **Cost per skill, and where to tune.** For every skill the page shows the runs, the model requests and tokens one run takes and what one run costs. The last column prices the same tokens at each cheaper model of your price list: a hint which skill is worth a test on a smaller model, not a forecast, because another model takes other numbers of tokens and steps. Change the model in the skill, run `kora eval routing` and your own checks, and compare the cost per run a week later.
+- **Failed runs count.** A job that fails after the model answered is counted with what it used until then.
 - **A budget is shown, not enforced.** `budget.month` adds a bar that turns amber at 80 % and red at 100 %. Nothing is stopped when it is reached: whether a late report still runs is a decision for people.
 
 ```yaml
@@ -674,6 +676,8 @@ KORA_TEST_DB_URL=postgresql://kora@127.0.0.1:5432/kora_test pytest    # the same
 GitHub Actions runs the tests on Python 3.11 to 3.13 and starts both containers as described above for every push and pull request.
 
 ## Status and roadmap
+
+Version 1.18.0: fixes from a test with real models, and cost per run. (1) A draft is known by what it is about: a gateway may return `"key": "reply to mail 7"` with a draft (`key:` in a YAML gateway), and a second draft with the same key is not created while the first waits. Before, only an identical payload counted, and a real model words the same reply differently every time; the demo's scheduled mail skill drafted the same replies again every ten minutes. The demo mailbox no longer offers a mail that got a draft within the last day. (2) The answer says what became of a draft: the model that writes the answer and a later step of a chain are told the current state, and a single worker's text written before the decision is followed by "Since this was written". The reason of a rejection is kept until the answer is written. (3) The planner knows that a draft holds the steps after it, that a plan has at most 12 jobs, and it must name what it did not plan (`Not planned: ...` in the answer). (4) Usage: model requests are counted next to runs, a failed job is counted with what it used, and the page shows cost per run and the same tokens on a cheaper model. (5) The demo quote shows its margin to the approver and marks one below the floor; products are found by the words people use. `pending_approvals` also names a draft that already waited. See [Usage and budget](#usage-and-budget).
 
 Version 1.17.0: administrators see when a newer version exists. KORA asks one small file at the project's address, only when an administrator presses **Check now** or once a day where `kora.yaml` says so; nothing about the installation is sent and nothing is installed. See [New versions](#new-versions).
 

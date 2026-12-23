@@ -43,7 +43,7 @@ TABLES: dict[str, list[tuple[str, str]]] = {
               ("roles", "long"), ("scope", "long")],                           # 1.9.5: roles and scope of the sign-in that asked
     # 1.16: tokens per day, model and skill. Numbers only: no person, no text. Kept longer than the jobs they count.
     "usage": [("id", "id"), ("day", "short"), ("kind", "short"), ("model", "short"), ("skill", "short"),
-              ("calls", "int0"), ("tokens_in", "int0"), ("tokens_out", "int0")],
+              ("calls", "int0"), ("tokens_in", "int0"), ("tokens_out", "int0"), ("requests", "int")],
     "jobs": [("id", "id"), ("conversation", "int"), ("turn", "int"), ("skill", "short"), ("task", "long"),
              ("source", "short"), ("user", "short"), ("roles", "long"), ("scope", "long"), ("status", "short"),
              ("model", "short"), ("profile", "short"), ("result", "long"), ("error", "long"),
@@ -56,7 +56,8 @@ TABLES: dict[str, list[tuple[str, str]]] = {
                   ("summary", "long"), ("payload", "long"), ("status", "short"), ("decided_by", "short"),
                   ("result", "long"), ("created", "real"), ("decided", "real"),
                   ("note", "long"), ("warning", "long"),                      # 1.2 and 1.3
-                  ("expires", "real"), ("follow_up", "long")],                # 1.8: validity; steps to run after approval
+                  ("expires", "real"), ("follow_up", "long"),
+                  ("draft_key", "short")],                                    # 1.18: what the draft is about, named by the gateway                # 1.8: validity; steps to run after approval
     "audit": [("id", "id"), ("ts", "real"), ("user", "short"), ("job", "int"), ("skill", "short"), ("kind", "short"),
               ("detail", "long")],
     "schedule_state": [("entry", "ikey"), ("paused", "int0"), ("paused_by", "short"), ("last_run", "real"),
@@ -989,11 +990,11 @@ class Store:
         return self.changed("DELETE FROM turn_assertions WHERE expires<?", (time.time(),))
 
     # ------------------------------------------------------------------ approvals
-    def add_approval(self, *, job, user, gateway, command, summary, payload, warning=None) -> int:
+    def add_approval(self, *, job, user, gateway, command, summary, payload, warning=None, key=None) -> int:
         now = time.time()
-        return self.x("""INSERT INTO approvals(job,user,gateway,command,summary,payload,status,created,warning,expires)
-                         VALUES(?,?,?,?,?,?,?,?,?,?)""",
-                      (job, user, gateway, command, summary, json.dumps(payload), "pending", now, warning,
+        return self.x("""INSERT INTO approvals(job,user,gateway,command,summary,payload,status,created,warning,draft_key,expires)
+                         VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                      (job, user, gateway, command, summary, json.dumps(payload), "pending", now, warning, key,
                        now + vault_mod.seconds("KORA_APPROVAL_TTL", 7 * 86400)))
 
     def waited_on(self, jid: int, turn: int | None) -> bool:
@@ -1003,15 +1004,20 @@ class Store:
         return any(jid in json.loads(r["waits_for"] or "[]")
                    for r in self.q("SELECT waits_for FROM jobs WHERE turn=? AND waits_for IS NOT NULL", (turn,)))
 
-    def open_draft_like(self, gateway: str, command: str, payload, user: str | None = None) -> int | None:
-        """An approval for the same command with the same payload that is still pending or being applied.
-        A second, identical draft (a scheduled run that finds the same work again, a repeated request) would
-        let one approver carry out the same action twice."""
+    def open_draft_like(self, gateway: str, command: str, payload, user: str | None = None, key: str | None = None) -> int | None:
+        """An approval for the same command about the same thing that is still pending or being applied.
+        A second draft (a scheduled run that finds the same work again, a repeated request) would let one
+        approver carry out the same action twice. The same thing: the key the gateway gave the draft ("reply to
+        mail 7"), because a model words the same reply differently each time; without a key, the same payload."""
         want = json.dumps(payload, sort_keys=True, default=str)
-        for r in self.q("SELECT id, payload, user FROM approvals WHERE gateway=? AND command=? AND status IN ('pending','applying') "
+        for r in self.q("SELECT id, payload, user, draft_key FROM approvals WHERE gateway=? AND command=? AND status IN ('pending','applying') "
                         "ORDER BY id", (gateway, command)):
             if user is not None and r["user"] != user:
                 continue                            # another person's draft: they must see their own outcome
+            if key:
+                if r.get("draft_key") == key:
+                    return r["id"]
+                continue
             try:
                 if json.dumps(json.loads(r["payload"] or "{}"), sort_keys=True, default=str) == want:
                     return r["id"]
@@ -1039,6 +1045,16 @@ class Store:
         if self.private:
             self.x("UPDATE approvals SET payload='{}', summary='(content removed)', result=NULL, note=NULL, warning=NULL, follow_up=NULL "
                    "WHERE id=? AND status NOT IN ('pending','applying')", (aid,))
+
+    def clear_decided(self, older: float = 900) -> int:
+        """Privacy mode: content of decided drafts that is still there after `older` seconds goes. The answer of a
+        request keeps it for the moment it is written (the reason of a rejection belongs in it); this sweep is
+        for requests that never got that far."""
+        if not self.private:
+            return 0
+        return self.changed("UPDATE approvals SET payload='{}', summary='(content removed)', result=NULL, note=NULL, warning=NULL, "
+                            "follow_up=NULL WHERE status IN ('applied','rejected') AND decided<? AND summary<>'(content removed)'",
+                            (time.time() - older,))
 
     def expire_approvals(self) -> list[int]:
         """Pending drafts past their validity (KORA_APPROVAL_TTL, default 7 days) expire and lose their content."""
@@ -1092,18 +1108,20 @@ class Store:
         }
 
     # ------------------------------------------------------------------ usage (1.16)
-    def count_usage(self, kind: str, model: str, skill: str = "", tokens_in: int = 0, tokens_out: int = 0) -> None:
+    def count_usage(self, kind: str, model: str, skill: str = "", tokens_in: int = 0, tokens_out: int = 0,
+                    requests: int = 1) -> None:
         """Add one model call to the numbers of today. kind: orchestrator, worker or guard. Two instances that
         start the same row at the same moment leave two rows; they are summed when read."""
         day = time.strftime("%Y-%m-%d", time.gmtime())
         key = (day, kind, model or "", skill or "")
-        args = (int(tokens_in or 0), int(tokens_out or 0), *key)
-        if not self.changed("UPDATE usage SET calls=calls+1, tokens_in=tokens_in+?, tokens_out=tokens_out+? "
+        n = max(int(requests or 1), 1)
+        args = (n, int(tokens_in or 0), int(tokens_out or 0), *key)
+        if not self.changed("UPDATE usage SET calls=calls+1, requests=coalesce(requests, calls)+?, tokens_in=tokens_in+?, tokens_out=tokens_out+? "
                             "WHERE id=(SELECT min(id) FROM usage WHERE day=? AND kind=? AND model=? AND skill=?)", args):
-            self.x("INSERT INTO usage(day,kind,model,skill,calls,tokens_in,tokens_out) VALUES(?,?,?,?,1,?,?)", (*key, args[0], args[1]))
+            self.x("INSERT INTO usage(day,kind,model,skill,calls,requests,tokens_in,tokens_out) VALUES(?,?,?,?,1,?,?,?)", (*key, *args[:3]))
 
     def usage_rows(self, since: str) -> list[dict]:
-        return self.q("SELECT day,kind,model,skill,sum(calls) calls,sum(tokens_in) tokens_in,sum(tokens_out) tokens_out "
+        return self.q("SELECT day,kind,model,skill,sum(calls) calls,sum(coalesce(requests, calls)) requests,sum(tokens_in) tokens_in,sum(tokens_out) tokens_out "
                       "FROM usage WHERE day>=? GROUP BY day,kind,model,skill ORDER BY day", (since,))
 
     # ------------------------------------------------------------------ audit

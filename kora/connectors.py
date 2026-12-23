@@ -504,8 +504,9 @@ def _register(gw: Gateway, conn: RestConnector, name: str, c: dict):
         if level == "draft":
             vals = {**kw, "user": ctx.user, "scope": ctx.scope or {}}
             summary = render(c.get("summary") or f"{req['method']} {req['path']}", vals)
+            key = render(c["key"], vals) if c.get("key") else None     # the same thing drafted twice waits once
             return {"summary": summary if summary is not _MISSING else f"{req['method']} {req['path']}",
-                    "payload": {**req, "user": ctx.user}}
+                    "payload": {**req, "user": ctx.user}, **({"key": key} if isinstance(key, str) else {})}
         return pick(conn.request(req, ctx.user), c.get("pick"))
 
     fn.accepts = list(params)

@@ -95,7 +95,7 @@ def routing_eval(kora, cases: list[dict]) -> dict:
         if isinstance(kora.engine, engine_mod.OfflineEngine):
             plan = kora.engine.plan(c["question"], catalog)
         else:
-            system = ROUTER.format(company=kora.cfg.company, catalog=kora.catalog_text(catalog), knowledge=kora.knowledge_index())
+            system = ROUTER.format(company=kora.cfg.company, max_jobs=12, catalog=kora.catalog_text(catalog), knowledge=kora.knowledge_index())
             plan = _json(kora.engine.complete(system, [{"role": "user", "content": c["question"]}], kora.cfg.orchestrator_model).text)
         got = sorted({j.get("skill") for j in plan.get("jobs") or [] if j.get("skill")})
         want = sorted(c.get("expect") or [])

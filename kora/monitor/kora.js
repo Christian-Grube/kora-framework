@@ -269,7 +269,8 @@ V.usage = {
       <div class="tiles" id="us-tiles"></div><div id="us"></div>`;
     await this.load(days);
   },
-  money(u, v) { return new Intl.NumberFormat(shown() || 'en', {style: 'currency', currency: u.currency || 'USD'}).format(v || 0); },
+  // fine: what one run costs is often less than a cent
+  money(u, v, fine) { return new Intl.NumberFormat(shown() || 'en', {style: 'currency', currency: u.currency || 'USD', ...(fine && (v || 0) < 1 ? {minimumFractionDigits: 2, maximumFractionDigits: 4} : {})}).format(v || 0); },
   // sizes are set through the style object: the page's content security policy allows no style attribute in markup
   size(root) { $$('[data-h]', root).forEach(e => { e.style.height = e.dataset.h + '%'; }); $$('[data-w]', root).forEach(e => { e.style.width = e.dataset.w + '%'; }); },
   async load(days) {
@@ -277,7 +278,7 @@ V.usage = {
     if (!u || !$('#us')) return;
     const t = u.total, b = u.budget || {}, cost = x => u.priced ? (x.cost || !x.tokens ? this.money(u, x.cost) : '–') : '–';
     const part = u.priced && t.unpriced ? `${num(t.unpriced)} tokens without a price` : '';
-    const tiles = [['Tokens', num(t.tokens), t.calls === 1 ? `1 model call` : `${num(t.calls)} model calls`], ['Input', num(t.tokens_in), 'what the models read'],
+    const tiles = [['Tokens', num(t.tokens), t.requests === 1 ? `1 model request` : `${num(t.requests)} model requests`], ['Input', num(t.tokens_in), 'what the models read'],
       ['Output', num(t.tokens_out), 'what the models wrote'],
       ['Cost', u.priced ? this.money(u, t.cost) : '–', u.priced ? part || 'at the prices in kora.yaml' : 'no prices in kora.yaml']];
     let month = '';
@@ -298,18 +299,20 @@ V.usage = {
       `<i class="out" data-h="${(d.tokens_out / top * 100).toFixed(2)}"></i><i class="in" data-h="${(d.tokens_in / top * 100).toFixed(2)}"></i></div>`).join('')}</div>
       <div class="usage-axis">${mark.map(i => `<span>${date(u.daily[i].day)}</span>`).join('')}</div>`;
     const share = x => `<div class="share" title="${Math.round(x.tokens / (t.tokens || 1) * 100)} %"><i data-w="${(x.tokens / (t.tokens || 1) * 100).toFixed(1)}"></i></div>`;
-    const nums = x => `<td class="num">${num(x.calls)}</td><td class="num">${num(x.tokens_in)}</td><td class="num">${num(x.tokens_out)}</td><td class="num"><b>${num(x.tokens)}</b></td>`;
-    const headRow = first => `<thead><tr>${first}<th class="num">Calls</th><th class="num">Input</th><th class="num">Output</th><th class="num">Tokens</th><th>Share</th><th class="num">Cost</th></tr></thead>`;
+    const nums = x => `<td class="num">${num(x.requests)}</td><td class="num">${num(x.tokens_in)}</td><td class="num">${num(x.tokens_out)}</td><td class="num"><b>${num(x.tokens)}</b></td>`;
+    const headRow = first => `<thead><tr>${first}<th class="num">Requests</th><th class="num">Input</th><th class="num">Output</th><th class="num">Tokens</th><th>Share</th><th class="num">Cost</th></tr></thead>`;
     const KIND = {orchestrator: ['Orchestrator', 'plans the request and writes the answer'], worker: ['Workers', 'do the jobs of the skills'], guard: ['Guard', 'second look at text that seems manipulated']};
     $('#us').innerHTML = `${off}
       <section class="card section"><header><h2>By day</h2><div class="sp"></div><small class="legend"><span><i class="pip in"></i>input</span><span><i class="pip out"></i>output</span></small></header><div class="body">${chart}</div></section>
       <section class="card section"><header><h2>By model</h2><div class="sp"></div><small>${u.priced ? 'prices per million tokens, from kora.yaml' : 'set budget.prices in kora.yaml to see cost'}</small></header><div class="body flush scroll"><table>
         ${headRow('<th>Model</th>')}<tbody>${u.models.map(m => `<tr><td><b class="mono">${esc(m.model)}</b>${m.orchestrator ? ' <span class="badge info">orchestrator</span>' : ''}<small>${esc(m.platform || '–')} · ${esc(m.model_id || '')}${m.price ? `<span> · ${this.money(u, m.price.in)} in, ${this.money(u, m.price.out)} out</span>` : ''}</small></td>${nums(m)}<td>${share(m)}</td><td class="num">${cost(m)}</td></tr>`).join('')}</tbody></table></div></section>
-      <section class="card section"><header><h2>By skill</h2></header><div class="body flush scroll">${u.skills.length ? `<table>
-        ${headRow('<th>Skill</th>')}<tbody>${u.skills.map(s => `<tr><td><b>${esc(s.skill)}</b><small>${esc(s.model)}</small></td>${nums(s)}<td>${share(s)}</td><td class="num">${cost(s)}</td></tr>`).join('')}</tbody></table>` : empty('No job in this period', '')}</div></section>
+      <section class="card section"><header><h2>By skill</h2><div class="sp"></div><small>what one run takes, and where a smaller model is worth a test</small></header><div class="body flush scroll">${u.skills.length ? `<table class="by-skill">
+        <thead><tr><th>Skill</th><th class="num">Runs</th><th class="num">Requests per run</th><th class="num">Tokens per run</th><th class="num">Cost per run</th><th class="num">Tokens</th><th class="num">Cost</th><th>Same tokens on a cheaper model</th></tr></thead>
+        <tbody>${u.skills.map(s => `<tr><td><b>${esc(s.skill)}</b><small>${esc(s.model)}</small></td><td class="num">${num(s.calls)}</td><td class="num">${num(s.per_run.requests)}</td><td class="num">${num(s.per_run.tokens)}</td><td class="num">${s.per_run.cost == null ? '–' : this.money(u, s.per_run.cost, true)}</td><td class="num"><b>${num(s.tokens)}</b></td><td class="num">${cost(s)}</td>
+          <td>${(s.on_other || []).slice(0, 2).map(o => `<div class="other"><b class="mono">${esc(o.model)}</b> <span>${this.money(u, o.per_run, true)} per run</span> <small>${Math.round(o.saves * 100)} % less</small></div>`).join('') || '<span class="muted">–</span>'}</td></tr>`).join('')}</tbody></table>` : empty('No job in this period', '')}</div></section>
       <section class="card section"><header><h2>By task</h2></header><div class="body flush scroll"><table>
         ${headRow('<th>Who called the model</th>')}<tbody>${u.kinds.map(k => `<tr><td><b>${ui((KIND[k.kind] || [k.kind])[0])}</b><small>${ui((KIND[k.kind] || ['', ''])[1])}</small></td>${nums(k)}<td>${share(k)}</td><td class="num">${cost(k)}</td></tr>`).join('')}</tbody></table></div></section>
-      <p class="muted foot-note">Counted since version 1.16, kept for 400 days. A call that fails before the model answers is not counted.</p>`;
+      <p class="muted foot-note">Counted since version 1.16, kept for 400 days. A run is one job of a skill; it asks the model once per step, and a run that fails is counted with what it used until then. The last column prices the same tokens at another model's price: a hint where a test is worth it, not a forecast, because another model takes other numbers of tokens and steps.</p>`;
     this.size($('#us'));
   },
 };
@@ -1505,7 +1508,7 @@ async function route() {
   const parts = (location.hash.replace(/^#\/?/, '') || (location.pathname.replace(/\/+$/, '').endsWith('/connections') ? 'connections' : 'overview')).split('/');
   let r = parts[0];
   const item = NAV.find(n => n.id === r), sub = parts[1] ? decodeURIComponent(parts[1]) : '';
-  if (!item || (item.show && !item.show())) r = 'overview';
+  if (!item || (item.show && !item.show())) { r = 'overview'; if (location.hash) history.replaceState(null, '', location.pathname + location.search + '#/overview'); }
   S.route = r; $('#app').classList.remove('open');
   closeDialog(true); closeDialog();                // a dialog belongs to the page it was opened on
   if (r === 'skills' && sub === 'proposals') S.tab.skills = 'proposals';

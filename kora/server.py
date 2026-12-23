@@ -69,7 +69,7 @@ class AskIn(BaseModel):
     question: str = Field(..., description=f"The request in plain language. Several questions in one text are fine. "
                                            f"Up to {MAX_TEXT} characters.",
                           examples=["Show me the stock and the sales figures for August 1996."])
-    conversation_id: int | None = Field(None, ge=1, le=MAX_ID, description="Continue an earlier conversation for follow-up questions.")
+    conversation_id: int | None = Field(None, ge=1, le=MAX_ID, description="Groups requests that belong together and checks that the conversation is yours. It carries no memory: KORA keeps no content, so send the earlier messages that matter in context.")
     timeout_seconds: int = Field(120, ge=0, le=300, description="How long to wait for the answer. 0 returns at once.")
     context: list[dict] | None = Field(None, description="Earlier messages to consider, oldest first: "
                                        "[{\"role\": \"user\"|\"kora\", \"text\": \"...\"}], at most 20. KORA does not "
@@ -505,7 +505,14 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
 
     def v1_view(tid: int, me: Identity) -> AskOut:
         t = turn_view(tid, me)
-        pend = kora.store.q("SELECT a.summary FROM approvals a JOIN jobs j ON j.id=a.job WHERE j.turn=? AND a.status='pending'", (tid,))
+        pend = kora.store.q("SELECT a.id, a.summary FROM approvals a JOIN jobs j ON j.id=a.job WHERE j.turn=? AND a.status='pending'", (tid,))
+        ids = [j["id"] for j in t["jobs"] if j.get("id")]
+        if ids:                                       # a draft that already waited and was not created a second time
+            seen = {p["id"] for p in pend}
+            for r in kora.store.q(f"SELECT detail FROM audit WHERE kind='gateway.draft_exists' AND job IN ({','.join('?' * len(ids))})", tuple(ids)):
+                a = kora.store.approval((json.loads(r["detail"] or "{}")).get("approval") or 0)
+                if a and a["status"] == "pending" and a["user"] == me.user and a["id"] not in seen:
+                    seen.add(a["id"]); pend.append({"id": a["id"], "summary": a["summary"]})
         return AskOut(answer=t["answer"], status=t["status"], conversation_id=t["conversation"], turn_id=tid,
                       jobs=[JobOut(skill=j["skill"], status=j["status"], error=j["error"]) for j in t["jobs"]],
                       pending_approvals=[p["summary"] for p in pend])
