@@ -2,7 +2,11 @@
 import importlib.util
 import json
 import re
+import shutil
+import subprocess
 from pathlib import Path
+
+import pytest
 
 from test_audit_193 import app  # noqa: F401  (fixture)
 
@@ -80,9 +84,16 @@ def test_the_server_hands_out_the_language_files_and_nothing_else(app):
 
 
 def test_the_language_script_only_puts_plain_text_into_the_page():
-    js = (UI / "i18n.js").read_text()
-    for word in ("innerHTML", "outerHTML", "insertAdjacent", "document.write", "eval(", "new Function", "createContextualFragment", "srcdoc"):
+    whole = (UI / "i18n.js").read_text()
+    # follow() stands behind the two ways the dashboard writes markup. It hands the dashboard's own markup on unchanged
+    # and then looks at the result; nothing from a language file goes through it
+    start = whole.index("  function follow() {"); end = whole.index("\n  }\n", start)
+    follow, js = whole[start:end], whole[:start] + whole[end:]
+    assert "inner.set.call(this, html)" in follow and "outer.set.call(this, html)" in follow and "adjacent.call(this, where, html)" in follow
+    assert "translate(" not in follow and "plain(" not in follow
+    for word in ("innerHTML", "insertAdjacent", "document.write", "eval(", "new Function", "createContextualFragment", "srcdoc"):
         assert word not in js, word
+    assert js.count("outerHTML") == 1 and "HAS.test(n.outerHTML)" in js                      # read once, to see a fence; never written
     assert re.findall(r"(?:https?:)?//[a-z0-9.-]+\.[a-z]{2,}", js, re.I) == []                # nothing is loaded from elsewhere
     assert js.count("fetch(") == 1 and "fetch(here + 'lang/' + encodeURIComponent(name) + '.json'" in js
     assert "const ATTRS = ['placeholder', 'title', 'aria-label'];" in js                    # never an address or a handler
@@ -93,3 +104,54 @@ def test_the_language_script_only_puts_plain_text_into_the_page():
 
 def test_the_package_ships_the_language_files():
     assert '"monitor/lang/*.json"' in (ROOT / "pyproject.toml").read_text()
+
+
+NODE = shutil.which("node")
+STUB = """
+const store = {};
+globalThis.window = globalThis;
+globalThis.localStorage = {getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }};
+globalThis.navigator = {languages: ['en']};
+globalThis.document = {documentElement: {getAttribute: () => 'de', classList: {add() {}, remove() {}}, lang: ''},
+  currentScript: {src: 'http://x/assets/i18n.js'}, addEventListener() {}, getElementById: () => null, body: null};
+globalThis.MutationObserver = class { observe() {} };
+globalThis.KORA_LANG_DATA = {index: {de: 'Deutsch'}, catalogs: {de: JSON.parse(require('fs').readFileSync(process.argv[3], 'utf8'))}};
+require(process.argv[2]);
+KORA_I18N.ready.then(() => {
+  const S = String.fromCharCode(0xE000), E = String.fromCharCode(0xE001), d = t => S + t + E;
+  const cases = JSON.parse(process.argv[4]);
+  console.log(JSON.stringify(cases.map(c => KORA_I18N.t(c.replace(/<<(.*?)>>/g, (_, t) => d(t))))));
+});
+"""
+
+
+@pytest.mark.skipif(not NODE, reason="node is not installed")
+def test_what_people_and_systems_wrote_is_never_translated(tmp_path):
+    """Text the dashboard fenced as data comes back as it was, also where it reads like a text of the dashboard; the
+    text around it is translated, and no fence is left."""
+    data = ["Margin of a product at list price", "Remove customer 4711?", "Reject", "Change delivery address", "active",
+            "Refund of 500 USD to customer 4711, last 3 by Alex", "never", "Open", "set the price"]
+    cases = [f"<<{d}>>" for d in data] + ["Open", "Key for <<Open>>", "decided by <<never>>, <<Reject>>", "Remove <<Change it>>?",
+                                         "Draft #7", "pending", "<<pending>>", "Reject"]
+    (tmp_path / "run.js").write_text(STUB)
+    r = subprocess.run([NODE, str(tmp_path / "run.js"), str(UI / "i18n.js"), str(UI / "lang" / "de.json"), json.dumps(cases)],
+                       capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    out = json.loads(r.stdout)
+    assert out[:len(data)] == data
+    assert out[len(data):] == ["Öffnen", "Schlüssel für Open", "entschieden von never, Reject", "Change it entfernen?",
+                               "Entwurf #7", "wartet", "pending", "Ablehnen"], out[len(data):]
+    assert not re.search("[\ue000-\uf8ff]", r.stdout)
+
+
+def test_the_dashboard_fences_data_and_waits_for_the_language():
+    js = (UI / "kora.js").read_text()
+    assert "const esc = t => fence(ui(t));" in js and "window.KORA_MARK === true" in js
+    assert "await window.KORA_I18N.ready" in js                     # no page is written before the language is known
+    lang = (UI / "i18n.js").read_text()
+    assert "window.KORA_MARK = true" in lang and "follow();" in lang
+    # texts in a question or a message that carry a name take it through data()
+    for line in js.splitlines():
+        if ("toast(`" in line or "ask2(`" in line) and "${" in line:
+            for e in re.findall(r"\$\{([^{}]+)\}", line):
+                assert e.startswith(("data(", "num(")) or re.fullmatch(r"id|label|r\.data\.(job|version)", e) or "?" in e, (line.strip()[:90], e)

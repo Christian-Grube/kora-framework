@@ -65,8 +65,14 @@ button,input,select,textarea{font:inherit;color:inherit}
 .side-foot b{color:var(--text);font-weight:600}
 .main{min-width:0;display:flex;flex-direction:column}
 .top{display:flex;align-items:center;gap:12px;padding:12px 24px;border-bottom:1px solid var(--line);background:var(--surface);position:sticky;top:0;z-index:5}
-.top .company{font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.top .sp{flex:1}
+.top>*{flex:none}
+.top .company{font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:56px}
+.top .badge{flex:0 8 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.top .badge[hidden]{display:none}
+.top .sp{flex:1 1 0;min-width:0}
+.top #user{max-width:190px}
+@media (max-width:1180px){.top #devuser .muted,.top #engine{display:none}}
+@media (max-width:560px){.top{gap:8px}.top #user{max-width:104px}.top .lang-pick{max-width:74px;padding:5px 4px}.top .company{min-width:0}}
 .who{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;white-space:nowrap}
 .avatar{width:28px;height:28px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font:700 12px/1 var(--sans);text-transform:uppercase}
 .view{padding:22px 24px 48px;max-width:1480px;width:100%}

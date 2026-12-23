@@ -563,7 +563,8 @@ def test_addresses_that_are_no_repository_are_refused(app):
     c, k = app
     for url, word in (("http://git.example.com/a/b.git", "https"), ("https://user:pw@git.example.com/a/b.git", "user or password"),
                       ("https://169.254.169.254/a/b.git", "never a business system"), ("https://git.example.com", "name the repository"),
-                      ("https://git.example.com/a/b.git?x=1", "? part"), ("ssh://git@git.example.com/a/b.git", "https"),
+                      ("https://git.example.com/a/b.git?x=1", "? part"), ("https://git.example.com/a/../b.git", ". or .."),
+                      ("https://git.example.com/a/%2e%2e/b.git", ". or .."), ("ssh://git@git.example.com/a/b.git", "https"),
                       ("http://git\u3002attacker-example\u3002com/x.git", "plain letters"), ("https://g\u0456t.example.com/a/b.git", "plain letters")):
         r = c.post(G, json={"url": url}, headers=H("robin"))
         assert r.status_code == 400 and word in json.dumps(r.json()), (url, r.text)

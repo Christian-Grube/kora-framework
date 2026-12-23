@@ -564,7 +564,7 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
 
     def may_decide(a: dict, me: Identity) -> None:
         if not kora.access.may_decide(me, a.get("skill")):
-            raise HTTPException(403, "only roles with approver: true may decide" if not me.approver else
+            raise HTTPException(403, "only roles that approve drafts may decide" if not me.approver else
                                 f"your roles approve drafts of {', '.join(me.approves or [])} only")
 
     @app.get("/v1/approvals", response_model=list[ApprovalOut], operation_id="listApprovals", tags=["approvals"],
@@ -1053,6 +1053,12 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
             s = kora.status(only=me.user)           # own rows, chosen before the lists are cut to the newest
             if me.approver:                         # deciding drafts shows those drafts, not the load of everyone
                 s["approvals"] = [a for a in kora.pending_approvals() if sees(me, a)]
+            # which skills exist, on which model, and where two of them overlap describes the installation:
+            # a person without the monitor right sees the skills of the own roles, as /v1/me names them
+            allowed = kora.access.skills_for_roles(me.roles)
+            s["skills"] = [x for x in s["skills"] if x["name"] in allowed]
+            s["overlaps"] = []
+            s["guard"] = {"mode": s["guard"]["mode"], "flagged_today": s["guard"]["flagged_today"]}
             s["view"] = "own"
             return s
         s = kora.status()

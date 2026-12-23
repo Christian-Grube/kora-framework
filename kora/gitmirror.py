@@ -26,7 +26,7 @@ records, and a push is one request. SHA-1 is what names objects in Git; it is us
 from __future__ import annotations
 import base64, hashlib, json, logging, os, re, struct, threading, time, zlib
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from . import __version__
 from .secretstore import SecretError, origin, pinned_client, url_problem
@@ -241,6 +241,8 @@ def address_problems(url, branch, user, inside: bool = True) -> list[str]:
         u = urlsplit(url)
         if u.query:
             out.append("the address of the repository must not have a ? part")
+        if any(part in (".", "..") for part in unquote(u.path).replace("\\", "/").split("/")):
+            out.append("the address of the repository must not have . or .. as a part of its path")
         if len(u.path.strip("/")) < 1:
             out.append("the address must name the repository, e.g. https://git.example.com/team/kora-skills.git")
     if branch_problem(branch):

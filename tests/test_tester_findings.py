@@ -221,7 +221,7 @@ def test_mcp_refusal_is_marked_as_error(monkeypatch):
     from kora import mcp_server
 
     def handler(request):
-        return httpx.Response(403, json={"detail": "only roles with approver: true may decide"})
+        return httpx.Response(403, json={"detail": "only roles that approve drafts may decide"})
     monkeypatch.setattr(mcp_server, "_client", lambda: httpx.Client(base_url="http://kora", transport=httpx.MockTransport(handler)))
     line = json.dumps({"jsonrpc": "2.0", "id": 7, "method": "tools/call",
                        "params": {"name": "decide", "arguments": {"id": 1, "decision": "approve"}}}) + "\n"

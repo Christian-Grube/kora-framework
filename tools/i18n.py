@@ -157,7 +157,7 @@ def texts(source: str, html: bool = False) -> set[str]:
             if not re.search(r"[a-z0-9\x00] [a-z]", lit) and not _prose(lit, classes):   # a path, a class list, a selector
                 continue
         if re.match(r"\s*(/v1/|/api/|#/|\.|#[a-z])", lit) or re.fullmatch(r"[\w\s.#\[\]=\-:,>*()\x00'\"]*", lit) and "<" not in lit and not re.search(r"[A-Za-z0-9\x00] [a-z]", lit) \
-                and not _prose(lit, classes):
+                and not _prose(lit, classes) and not re.fullmatch(r"[A-Z][a-z]+ #\x00", lit):      # "Draft #7" is a text
             continue
         for attr in ATTRS:
             for m in re.finditer(attr + r'="([^"]*)"', lit):
@@ -167,17 +167,22 @@ def texts(source: str, html: bool = False) -> set[str]:
         body = re.sub(r"<(script|style|svg|pre)\b.*?</\1>", " ", lit, flags=re.S)
         for frag in re.split(r"<[^<>]*>", body):
             k = _key(frag)
-            if k and k not in SKIP and not re.fullmatch(r"[a-z_.\-/#\d{} ]{1,3}|\{\d+\}", k):
+            if k and k not in SKIP and not re.fullmatch(r"[a-z_.\-/#\d{} ]{1,3}|\{\d+\}", k) and not re.match(r"[a-z]+ [a-z-]+=\"", k):
                 keys.add(k)
     return keys
 
 
-WORDS = {"never", "ready"}            # single words in lower case that are texts; all others are taken for values
+WORDS = {"never", "ready", "nowhere"}        # single words in lower case that are texts; all others are taken for values
+# states and levels the server reports. The dashboard shows them through term(), so they are texts although they are
+# in no file of the dashboard
+TERMS = {"pending", "applied", "rejected", "expired", "done", "failed", "running", "waiting", "blocked", "planning", "answered",
+         "empty", "released", "removed", "removal", "replaced", "withdrawn", "active", "paused", "strong", "standard", "light",
+         "view", "manage", "edit"}
 SKIP = {"KORA", "POST", "GET", "Content-Type", "X-KORA-User", "Authorization", "Bearer", "Basic", "use strict"}
 
 
 def template() -> dict[str, str]:
-    keys = texts((UI / "kora.js").read_text()) | texts((UI / "index.html").read_text(), html=True)
+    keys = texts((UI / "kora.js").read_text()) | texts((UI / "index.html").read_text(), html=True) | TERMS
     return {k: "" for k in sorted(keys, key=lambda k: (k.lower(), k))}
 
 
@@ -214,6 +219,9 @@ def main(argv: list[str]) -> int:
         print(f"{code}: {len(want) - len(missing)} of {len(want)} texts translated, {len(old)} no longer used, {len(broken)} with other placeholders")
         for k in broken:
             print("  placeholders differ:", k)
+        for k, v in have.items():                       # shown as text, so harmless, but never what a translator meant
+            if isinstance(v, str) and re.search(r"<[a-zA-Z/!]|&[a-z]+;|&#\d+;", v) and not re.search(r"<[a-zA-Z/!]|&[a-z]+;", k):
+                print("  looks like markup, is shown as written:", k)
         if "-v" in argv or broken:
             for k in missing:
                 print("  missing:", k)

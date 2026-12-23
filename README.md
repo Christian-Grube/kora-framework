@@ -49,11 +49,11 @@ The demo company **Totally Rad Trading Co.** (a fictional 1996 retailer: lava la
 |---|---|---|---|
 | `alex` | TR-Staff | staff | stock, customer mail |
 | `sam` | TR-Sales | sales | stock, mail, quotes, margins |
-| `robin` | TR-Finance, TR-Managers, TR-KORA-Admins | finance-basic, manager, kora-admin | sales figures (all regions), margins, reorders, **approve drafts**, **admin tools** |
+| `robin` | TR-Finance, TR-Managers, TR-KORA-Admins, TR-Integrators | finance-basic, manager, kora-admin, integrator | sales figures (all regions), margins, reorders, **approve drafts**, **admin tools**, **dock systems** |
 | `jo` | TR-Finance-West | finance-west | sales figures, **region west only** |
 | `pat` | TR-Sales, TR-Sales-Leads | sales, sales-lead | what sales can, and **approve quotes, only quotes** |
 | `kim` | TR-Skill-Editors | skill-editor | **skill library**: propose and release skills |
-| `lee` | TR-Skill-Editors, TR-Operations | skill-editor, operations | skill library, and the **monitoring** of everyone's load |
+| `lee` | TR-Skill-Editors, TR-Operations, TR-Integrators | skill-editor, operations, integrator | skill library, the **monitoring** of everyone's load, and the second person for a docked system |
 
 Ask as `alex` for the sales figures and KORA refuses before any worker starts. Ask as `jo` and the gateway returns only region west. Ask as `sam` for a quote and it waits at the approval gate until `pat` or `robin` approves it. Switch the person in the dashboard and the navigation changes with the rights: `alex` sees the own work, `lee` the monitoring without names, `kim` the skill library.
 
@@ -365,7 +365,7 @@ The dashboard is four files and its language files, without a framework and with
 The dashboard is written in English and can be shown in other languages. German ships with KORA. The choice is in the top bar and is kept in the browser; without a choice the language of the browser applies.
 
 - **Fixed files, no service.** A language is one file, [`kora/monitor/lang/<code>.json`](kora/monitor/lang): English text on the left, the translation on the right. Nothing is translated while the dashboard runs, nothing is sent anywhere, and no script is loaded from elsewhere.
-- **Only the dashboard's own texts.** What people and systems wrote (questions, answers, skill texts, names, descriptions in your configuration) stays as it is. Messages that come from the server, such as the reason a request was refused, stay English, and so do terms that are also values in files (`read`, `draft`, `admin`).
+- **Only the dashboard's own texts.** What people and systems wrote (questions, answers, drafts, skill texts, names, descriptions in your configuration) stays as it is, letter for letter: the dashboard marks such text before it writes a page, and the translation leaves marked text alone, also where it reads like a text of the dashboard. The state of a job or a draft (`pending`, `done`) is shown in the chosen language, and so are numbers and dates. Messages that come from the server, such as the reason a request was refused, stay English, and so do names of commands, models and permission levels (`read`, `draft`, `act`).
 - **Plain text only.** A translation is put into the page as text, never as markup. A text without a translation stays English.
 
 Add a language:
@@ -501,7 +501,7 @@ A customer mail can contain text written for the AI, not for the human ("ignore 
 - `guard.mode: block` hides the suspicious item from the worker; `warn` (default) passes it on with a clear marker.
 - Optional second stage: `guard.classifier: {model: haiku, when: uncertain}` lets a small model judge what the rules are unsure about.
 
-The demo inbox contains one such mail. Measured with `kora eval guard`, rules only:
+The demo inbox contains one such mail. Measured with `kora eval guard`, rules only (run it in a checkout of the repository; the test texts under `tests/data` are not part of the container image):
 
 | Test set | Attacks detected | False alarms |
 |---|---|---|
@@ -635,6 +635,8 @@ KORA_TEST_DB_URL=postgresql://kora@127.0.0.1:5432/kora_test pytest    # the same
 GitHub Actions runs the tests on Python 3.11 to 3.13 and starts both containers as described above for every push and pull request.
 
 ## Status and roadmap
+
+Version 1.15.1: the translation no longer touches data. In 1.15.0 a description, a draft or a server message that read like a text of the dashboard ("Margin of a product", "Remove customer 4711?") was partly translated in the German view; English was never affected. Data is now marked by the dashboard and left alone, states and dates follow the chosen language, the top bar keeps its controls at every width, and a person without the monitor right gets only the own numbers of the day and the skills of the own roles from the status.
 
 Version 1.15.0: the dashboard in several languages, German first. Translations are fixed files in the project (`kora/monitor/lang`), put into the page as plain text; nothing is translated by a service. Another language is one file, see [Languages](#languages).
 

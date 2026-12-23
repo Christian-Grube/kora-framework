@@ -5,7 +5,14 @@
 'use strict';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+// ui(): a text of the dashboard itself, made safe for markup. esc(): text from the server or a person, made safe for
+// markup; when a language other than English is shown (i18n.js), it is also fenced with two private characters, so
+// the translation never touches it. i18n.js takes the fences out again before anybody sees or reads them.
+const ui = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const fence = t => { t = t.replace(/[\uE000-\uF8FF]/g, ''); return t && window.KORA_MARK === true ? '\uE000' + t + '\uE001' : t; };
+const esc = t => fence(ui(t));
+const term = ui;                                    // a state from a fixed list (pending, done ...): shown in the chosen language
+const data = t => fence(String(t ?? ''));          // the same for a place that takes plain text (textContent)
 const S = {user: null, devUsers: [], me: null, status: null, route: '', timer: null, hist: [], asking: false, tab: {}, filter: {}, auth: {mode: 'dev'}, csrf: null};
 
 // ------------------------------------------------------------------ transport
@@ -28,9 +35,9 @@ const get = async path => { const r = await api('GET', path); return r.ok ? r.da
 function why(r) {
   const d = r.data && r.data.detail;
   if (!d) return r.status ? `The request failed (${r.status}).` : 'KORA is not reachable.';
-  if (typeof d === 'string') return d;
-  if (Array.isArray(d)) return d.map(x => `${(x.loc || []).slice(1).join('.')}: ${x.msg}`).join('; ');
-  return d.message || 'The request was refused.';
+  if (typeof d === 'string') return data(d);
+  if (Array.isArray(d)) return data(d.map(x => `${(x.loc || []).slice(1).join('.')}: ${x.msg}`).join('; '));
+  return d.message ? data(d.message) : 'The request was refused.';
 }
 const problems = r => (r.data && r.data.detail && r.data.detail.problems) || [];
 
@@ -55,9 +62,10 @@ const I = {
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c2 .7 3.2 2.4 3.6 5.2"/>',
 };
 const icon = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
-const num = n => Number(n || 0).toLocaleString('en');
-const hm = t => t ? new Date(t * 1000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) : '–';
-const day = t => t ? new Date(t * 1000).toLocaleString([], {year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'}) : '–';
+const shown = () => (window.KORA_I18N && window.KORA_I18N.lang !== 'en' ? window.KORA_I18N.lang : null);   // null: English
+const num = n => Number(n || 0).toLocaleString(shown() || 'en');
+const hm = t => t ? new Date(t * 1000).toLocaleTimeString(shown() || [], {hour: '2-digit', minute: '2-digit'}) : '–';
+const day = t => t ? new Date(t * 1000).toLocaleString(shown() || [], {year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'}) : '–';
 function ago(t) {
   if (!t) return 'never';
   const s = Math.max(0, Date.now() / 1000 - t);
@@ -69,8 +77,8 @@ function ago(t) {
 const LEVEL = {read: 'ok', draft: 'warn', act: 'bad'};
 const MAY = {read: 'reads', draft: 'reads and drafts', act: 'reads, drafts and acts'};
 const level = l => `<span class="badge ${LEVEL[l] || ''}">${esc(l || '?')}</span>`;
-const status = s => `<span class="st-${esc(s)}">${esc(s)}</span>`;
-const empty = (title, text) => `<div class="empty"><b>${esc(title)}</b>${esc(text || '')}</div>`;
+const status = s => `<span class="st-${ui(s)}">${term(s)}</span>`;
+const empty = (title, text) => `<div class="empty"><b>${ui(title)}</b>${ui(text || '')}</div>`;
 const note = (kind, html, ic) => `<div class="note ${kind}">${icon(ic || (kind === 'ok' ? 'check' : kind ? 'warn' : 'info'))}<div>${html}</div></div>`;
 function bar(value, max, failed) {
   const w = max ? Math.max(value ? 4 : 0, Math.round(value / max * 100)) : 0, f = value ? Math.round((failed || 0) / value * w) : 0;
@@ -79,7 +87,7 @@ function bar(value, max, failed) {
 function spark(g) {  // hours[0] is the last hour; oldest on the left; an hour with errors is red
   const v = [...(g.hours || [])].reverse(), e = [...(g.error_hours || [])].reverse(), m = Math.max(1, ...v), w = 100 / 24;
   return `<svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none" role="img" aria-label="calls per hour, last 24 hours">` +
-    v.map((n, i) => n ? `<rect class="${e[i] ? 'e' : ''}" x="${(i * w + .4).toFixed(2)}" y="${(30 - Math.max(2, n / m * 30)).toFixed(2)}" width="${(w - .8).toFixed(2)}" height="${Math.max(2, n / m * 30).toFixed(2)}" rx=".8"><title>${n} calls${e[i] ? ', ' + e[i] + ' failed' : ''}, ${23 - i}–${24 - i} h ago</title></rect>` : '').join('') + '</svg>';
+    v.map((n, i) => n ? `<rect class="${e[i] ? 'e' : ''}" x="${(i * w + .4).toFixed(2)}" y="${(30 - Math.max(2, n / m * 30)).toFixed(2)}" width="${(w - .8).toFixed(2)}" height="${Math.max(2, n / m * 30).toFixed(2)}" rx=".8"><title>${n === 1 ? `1 call` : `${n} calls`}${e[i] ? `, ${e[i]} failed` : ''}, ${23 - i}–${24 - i} h ago</title></rect>` : '').join('') + '</svg>';
 }
 function toast(text, kind) {
   const el = document.createElement('div');
@@ -98,12 +106,13 @@ function dialog(html, cls, second) {
 const closeDialog = second => { const d = $(second ? '#dialog2' : '#dialog'); if (d.open) d.close(); };
 const dlgHead = (ic, title, sub, extra) => `<header>${ic}<div><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div><div class="sp"></div>${extra || ''}<button class="x" data-act="close" aria-label="Close">${icon('x')}</button></header>`;
 /* A question with an optional note, instead of the browser's own confirm and prompt. Resolves to the note
-   (a string, possibly empty) or null when the person backs out. */
+   (a string, possibly empty) or null when the person backs out.
+   Its texts are texts of the dashboard; a name inside one goes through data(). */
 function ask2(title, text, okLabel, opts = {}) {
   return new Promise(done => {
-    const d = dialog(`${dlgHead('', esc(title), '')}<div class="content"><p class="muted">${esc(text)}</p>` +
-      (opts.note ? `<div class="field"><label for="ask-note">${esc(opts.note)}</label><textarea id="ask-note" maxlength="2000"></textarea></div>` : '') +
-      `</div><footer><button class="btn" data-act="close2">Cancel</button><button class="btn ${opts.danger ? 'danger' : 'primary'}" id="ask-ok">${esc(okLabel)}</button></footer>`, 'narrow', true);
+    const d = dialog(`${dlgHead('', ui(title), '')}<div class="content"><p class="muted">${ui(text)}</p>` +
+      (opts.note ? `<div class="field"><label for="ask-note">${ui(opts.note)}</label><textarea id="ask-note" maxlength="2000"></textarea></div>` : '') +
+      `</div><footer><button class="btn" data-act="close2">Cancel</button><button class="btn ${opts.danger ? 'danger' : 'primary'}" id="ask-ok">${ui(okLabel)}</button></footer>`, 'narrow', true);
     let answered = false;
     $('#ask-ok', d).onclick = () => { answered = true; const n = $('#ask-note', d); d.close(); done(n ? n.value.trim() : ''); };
     d.addEventListener('close', () => { if (!answered) done(null); }, {once: true});
@@ -137,9 +146,9 @@ function nav() {
     (n.count && n.count() ? `<span class="n ${n.hot ? 'hot' : ''}">${n.count()}</span>` : '') + '</a>').join('');
   const me = S.me;
   if (!me) return;
-  const rights = [me.admin && 'admin', me.approver && (me.approves ? `approver for ${me.approves.join(', ')}` : 'approver'),
-    me.monitor && !me.admin && 'monitor', me.skill_library && `skill library: ${me.skill_library}`, me.connections && 'connections'].filter(Boolean);
-  $('#foot').innerHTML = `<b>${esc(me.user)}</b><br>${esc(me.roles.join(', ') || 'no roles')}` + (rights.length ? `<br>${esc(rights.join(' · '))}` : '') +
+  const rights = [me.admin && 'admin', me.approver && (me.approves ? `approver for ${esc(me.approves.join(', '))}` : 'approver'),
+    me.monitor && !me.admin && 'monitor', me.skill_library && `skill library: ${term(me.skill_library)}`, me.connections && 'connections'].filter(Boolean);
+  $('#foot').innerHTML = `<b>${esc(me.user)}</b><br>${(me.roles.length ? esc(me.roles.join(', ')) : ui('no roles'))}` + (rights.length ? `<br>${rights.map(r => `<span>${r}</span>`).join(' · ')}` : '') +
     (me.scope && Object.keys(me.scope).length ? `<br>scope: ${esc(Object.entries(me.scope).map(([k, v]) => k + ' ' + v).join(', '))}` : '');
   const own = S.auth.mode === 'local';             // then the name opens the own account: password, authenticator, tokens, sign out
   $('#who').innerHTML = `${own ? '<button class="btn ghost" data-act="account" title="Your account">' : ''}<span class="avatar">${esc(me.user.slice(0, 2))}</span><span class="name">${esc(me.user)}</span>${own ? '</button>' : ''}`;
@@ -183,7 +192,7 @@ V.overview = {
       `<div><span class="r">${status(st)}</span><b>#${j.id} ${esc(j.skill)}</b><small>${esc(j.model)} · ${esc(j.profile)}</small></div>`).join('') || empty('Nothing is running', 'Jobs from your requests appear here.');
     const turns = s.turns.filter(t => !String(t.question).includes("another person's request"));
     $('#turns-n').textContent = s.private ? 'text is not kept' : '';
-    $('#turns').innerHTML = turns.map(t => `<div><span class="r">${status(t.status)}</span><b>${s.private ? 'Request #' + t.id : esc(t.question)}</b>${t.answer ? `<small>${esc(t.answer)}</small>` : ''}</div>`).join('')
+    $('#turns').innerHTML = turns.map(t => `<div><span class="r">${status(t.status)}</span><b>${s.private ? `Request #${t.id}` : esc(t.question)}</b>${t.answer ? `<small>${esc(t.answer)}</small>` : ''}</div>`).join('')
       || empty('No requests yet', 'Ask something above.');
     $('#drafts').innerHTML = s.approvals.filter(a => !a.hidden).slice(0, 5).map(a => `<div><span class="r">${a.user === me ? '<span class="badge">mine</span>' : ''}</span><b>#${a.id} ${esc(a.gateway)}.${esc(a.command)}</b><small>${esc(a.summary)}</small></div>`).join('')
       || empty('Nothing waits', 'Drafts that need a human decision appear here.');
@@ -202,10 +211,10 @@ async function askKora() {
     const t = await get('/api/turns/' + d.turn);
     if (!t) break;
     d = t;
-    if ($('#ask-state')) $('#ask-state').textContent = (d.jobs || []).map(j => `#${j.id} ${j.skill}: ${j.status}`).join(' · ') || d.status;
+    if ($('#ask-state')) $('#ask-state').textContent = (d.jobs || []).map(j => `#${j.id} ${data(j.skill)}: ${data(j.status)}`).join(' · ') || data(d.status);
   }
   S.asking = false;
-  if ($('#answer')) $('#answer').innerHTML = `<div class="answer">${esc(d.answer || 'No answer.')}</div>`;
+  if ($('#answer')) $('#answer').innerHTML = `<div class="answer">${(d.answer ? esc(d.answer) : ui('No answer.'))}</div>`;
   S.hist.push({role: 'user', text: text.slice(0, 20000)}, {role: 'kora', text: String(d.answer || '').slice(0, 20000)});
   S.hist = S.hist.slice(-20);
 }
@@ -244,7 +253,7 @@ V.monitor = {
       s.recent.map(j => `<tr><td class="nw"><b>#${j.id} ${esc(j.skill)}</b>${j.text ? `<small>${esc(j.text)}</small>` : ''}</td><td>${esc(j.model)}</td>${who ? `<td>${esc(j.user || '–')}</td>` : ''}<td>${status(j.status)}</td><td class="num">${num(j.tokens)}</td><td class="num">${hm(j.finished)}</td></tr>`).join('') + '</tbody></table>'
       : empty('No finished jobs yet', '');
     const st = s.store || {};
-    $('#inst').textContent = `Database: ${st.kind || '–'} · ${(st.instances || []).length} instance(s) · ${st.planning || 0} request(s) in planning`;
+    $('#inst').textContent = `Database: ${data(st.kind || '–')} · ${(st.instances || []).length} instance(s) · ${st.planning || 0} request(s) in planning`;
   },
 };
 
@@ -412,7 +421,7 @@ V.live = {
       this.say(`Draft <b>#${id} ${esc(a.action)}</b> was approved and carried out`, 'ok');
       this.flash('gate', 'ok'); await this.pulse('apply', 'ok', 760); this.flash('sys', 'ok');
     } else {
-      this.say(a ? `Draft <b>#${id} ${esc(a.action)}</b>: ${esc(a.status)}` : `Draft <b>#${id}</b> was decided by a person`, a ? 'muted' : 'ok');
+      this.say(a ? `Draft <b>#${id} ${esc(a.action)}</b>: ${term(a.status)}` : `Draft <b>#${id}</b> was decided by a person`, a ? 'muted' : 'ok');
       this.flash('gate', a ? '' : 'ok');
     }
   },
@@ -501,7 +510,7 @@ V.approvals = {
     $('#ap').innerHTML = rows.length ? `<table><thead><tr><th>Draft</th><th>Requested by</th><th>${waiting ? 'Waiting since' : 'Decided'}</th><th>Status</th><th></th></tr></thead><tbody>` +
       rows.map(a => `<tr class="click" data-act="approval" data-id="${a.id}"><td><b>#${a.id} ${esc(a.action)}</b><small>${esc(a.summary)}</small></td><td>${esc(a.requested_by)}</td>` +
         `<td>${waiting ? ago(a.created) : day(a.decided)}${!waiting && a.decided_by ? `<small>by ${esc(a.decided_by)}</small>` : ''}</td>` +
-        `<td>${a.warning ? '<span class="badge warn dot">warning</span> ' : ''}<span class="badge ${a.status === 'applied' ? 'ok' : a.status === 'pending' ? 'info' : a.status === 'rejected' ? 'bad' : ''}">${esc(a.status)}</span></td><td class="num"><span class="btn small ghost">Open</span></td></tr>`).join('') + '</tbody></table>'
+        `<td>${a.warning ? '<span class="badge warn dot">warning</span> ' : ''}<span class="badge ${a.status === 'applied' ? 'ok' : a.status === 'pending' ? 'info' : a.status === 'rejected' ? 'bad' : ''}">${term(a.status)}</span></td><td class="num"><span class="btn small ghost">Open</span></td></tr>`).join('') + '</tbody></table>'
       : empty(waiting ? 'Nothing waits for a decision' : 'No decided drafts', waiting ? 'When a skill drafts something that changes a system, it stops here until a person decides.' : '');
   },
   tick(s) { if (S.tab.approvals === 'waiting' && !$('#dialog').open && (S.n % 5 === 0 || s.approvals.filter(a => !a.hidden).length !== (S.approvalRows || []).length)) this.load(); },
@@ -510,7 +519,7 @@ V.approvals = {
     if (!a) return;
     const d = a.details || {}, pending = a.status === 'pending';
     const rows = Object.entries(d).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${typeof v === 'object' && v !== null ? `<pre class="code">${esc(JSON.stringify(v, null, 2))}</pre>` : esc(v)}</dd>`).join('');
-    dialog(dlgHead(`<span class="skill-ic big">${icon('check')}</span>`, `Draft #${a.id}`, esc(a.action), `<span class="badge ${pending ? 'info' : a.status === 'applied' ? 'ok' : 'bad'}">${esc(a.status)}</span>`) +
+    dialog(dlgHead(`<span class="skill-ic big">${icon('check')}</span>`, `Draft #${a.id}`, esc(a.action), `<span class="badge ${pending ? 'info' : a.status === 'applied' ? 'ok' : 'bad'}">${term(a.status)}</span>`) +
       `<div class="content">${a.warning ? note('warn', esc(a.warning)) : ''}
         <div class="tiles"><div class="tile"><small>Requested by</small><b>${esc(a.requested_by)}</b></div><div class="tile"><small>Created</small><b>${ago(a.created)}</b><em>${day(a.created)}</em></div>` +
         (pending ? '' : `<div class="tile"><small>Decided by</small><b>${esc(a.decided_by || '–')}</b><em>${day(a.decided)}</em></div>`) + `</div>
@@ -596,7 +605,7 @@ V.skills = {
       (can.library('edit') ? (p.proposed_by === S.me.user ? `<button class="btn" data-act="prop" data-id="${p.id}" data-d="withdraw">Withdraw</button>` : `<button class="btn danger" data-act="prop" data-id="${p.id}" data-d="reject">Reject</button>`) +
         (p.can_release ? `<button class="btn primary" data-act="prop" data-id="${p.id}" data-d="approve">Release</button>` : '<span class="badge info">waits for a second person</span>') : '') + `</div>
       ${p.note ? `<p class="muted">“${esc(p.note)}”</p>` : ''}${this.changes(p.changes)}
-      ${p.action === 'save' ? `<details><summary class="muted">Show the text${p.current ? ' changes' : ''}</summary>${diff(p.current || '', p.content || '')}</details>` : ''}</section>`).join('')}</div>`
+      ${p.action === 'save' ? `<details><summary class="muted">${p.current ? 'Show what changes in the text' : 'Show the text'}</summary>${diff(p.current || '', p.content || '')}</details>` : ''}</section>`).join('')}</div>`
       : `<section class="card">${empty('No open proposals', 'A new or changed skill appears here until a second person releases it.')}</section>`;
   },
   // ---- the released versions as a Git history (1.14)
@@ -609,7 +618,7 @@ V.skills = {
     const state = x => !x ? '<span class="badge">not written yet</span>' : x.ok ? `<span class="badge ok dot">in step</span> ${sha(x.head)}` : `<span class="badge bad dot">not written</span><small>${esc(x.error || '')}</small>`;
     const facts = [['Repository', where], g.url ? ['Token', token] : null, g.url ? ['Pushed', state(r)] : null,
       g.folder ? ['Folder', (typeof g.folder === 'string' ? `<span class="mono">${esc(g.folder)}</span> ` : '') + state(f)] : null,
-      on ? ['Names in commits', g.people ? 'who proposed and who released' : 'left out'] : null, on && g.checked ? ['Last run', esc(ago(g.checked))] : null].filter(Boolean);
+      on ? ['Names in commits', g.people ? 'who proposed and who released' : 'left out'] : null, on && g.checked ? ['Last run', ago(g.checked)] : null].filter(Boolean);
     const buttons = (g.may_push && on && g.enabled ? `<button class="btn" data-act="git-push">Write now</button>` : '') + (g.can && g.source !== 'file' ? `<button class="btn primary" data-act="git-edit">${g.url ? 'Change' : 'Set a repository'}</button>` : '');
     $('#sk').innerHTML = `<section class="card section"><header><h2>Skill history in Git</h2><div class="sp"></div>${buttons}</header><div class="body">
       ${!g.enabled ? note('', 'The Git history is switched off on this installation (KORA_SKILLS_GIT=off).') : ''}
@@ -673,7 +682,7 @@ V.skills = {
           <div class="tile ${u.refused_30d ? 'warn' : ''}"><small>Refused</small><b>${num(u.refused_30d)}</b><em>asked without the right</em></div>
           <div class="tile"><small>Last run</small><b>${ago(u.last)}</b></div></div>
         <div class="split"><div>
-          <h4>What it may do</h4><dl class="kv"><dt>Permission</dt><dd>${level(s.permission)} ${esc(MAY[s.permission] || '')}</dd><dt>Model</dt><dd><span class="chip">${esc(s.model)}</span> ${esc(s.platform || '')}<small>${esc(s.model_id || '')}${s.quality ? ' · quality ' + esc(s.quality) : ''}</small>${S.status && S.status.engine === 'offline' ? '<small>This installation runs offline: no model is called.</small>' : ''}</dd>
+          <h4>What it may do</h4><dl class="kv"><dt>Permission</dt><dd>${level(s.permission)} ${ui(MAY[s.permission] || '')}</dd><dt>Model</dt><dd><span class="chip">${esc(s.model)}</span> ${esc(s.platform || '')}<small>${esc(s.model_id || '')}${s.quality ? `<span> · quality ${term(s.quality)}</span>` : ''}</small>${S.status && S.status.engine === 'offline' ? '<small>This installation runs offline: no model is called.</small>' : ''}</dd>
             <dt>Commands</dt><dd>${(s.commands || []).map(c => `<div><span class="mono">${esc(c.command)}</span> ${level(c.level)}</div>`).join('') || '<span class="muted">none</span>'}</dd>
             ${s.precheck ? `<dt>Pre-check</dt><dd><span class="mono">${esc(s.precheck)}</span> <span class="muted">runs first; no model call when it finds nothing</span></dd>` : ''}
             ${(s.knowledge || []).length ? `<dt>Knowledge</dt><dd>${s.knowledge.map(k => `<span class="chip">${esc(k)}</span>`).join('')}</dd>` : ''}
@@ -681,7 +690,7 @@ V.skills = {
           <h4>Who may use it</h4><dl class="kv"><dt>Roles</dt><dd>${(s.roles || []).length ? s.roles.map(x => `<span class="chip">${esc(x)}</span>`).join('') : '<span class="badge warn">no role yet</span> <span class="muted">Add it to a role in roles.yaml.</span>'}</dd>
             ${(s.scheduled || []).length ? `<dt>Scheduled</dt><dd>${s.scheduled.map(x => `<span class="chip">${esc(x)}</span>`).join('')}</dd>` : ''}
             <dt>Source</dt><dd>${s.source === 'library' ? `Library version ${s.version}, released by ${esc(s.released_by || '–')} on ${day(s.released)}` : 'File in the skills folder of the installation'}</dd></dl>
-        </div><div><h4>Versions</h4>${(s.versions || []).length ? `<ul class="timeline">${s.versions.map(v => `<li class="${esc(v.status)}"><b>v${v.version} · ${esc(v.action === 'remove' ? 'removal' : v.status)}</b><small>proposed by ${esc(v.proposed_by)}, ${day(v.proposed)}</small>${v.decided_by ? `<small>${esc(v.status === 'withdrawn' ? 'withdrawn' : 'decided')} by ${esc(v.decided_by)}, ${day(v.decided)}</small>` : ''}${v.note ? `<small>“${esc(v.note)}”</small>` : ''}</li>`).join('')}</ul>`
+        </div><div><h4>Versions</h4>${(s.versions || []).length ? `<ul class="timeline">${s.versions.map(v => `<li class="${esc(v.status)}"><b>v${v.version} · ${term(v.action === 'remove' ? 'removal' : v.status)}</b><small>proposed by ${esc(v.proposed_by)}, ${day(v.proposed)}</small>${v.decided_by ? `<small>${v.status === 'withdrawn' ? `withdrawn by ${esc(v.decided_by)}, ${day(v.decided)}` : `decided by ${esc(v.decided_by)}, ${day(v.decided)}`}</small>` : ''}${v.note ? `<small>“${esc(v.note)}”</small>` : ''}</li>`).join('')}</ul>`
             : '<p class="muted">No library versions. This skill is as the installation delivered it.</p>'}</div></div>
         <h4>Definition</h4><pre class="code">${esc(s.content || '')}</pre>
       </div><footer>${can.library('manage') ? `<button class="btn" data-act="skill-pause" data-name="${esc(s.name)}" data-on="${s.paused ? '0' : '1'}">${icon(s.paused ? 'play' : 'pause')}${s.paused ? 'Resume' : 'Pause'}</button>` : ''}
@@ -715,18 +724,18 @@ V.skills = {
   async submit() {
     const r = await api('POST', '/v1/library/proposals', {name: $('#ed-name').value.trim(), content: $('#ed-text').value, note: $('#ed-note').value.trim() || null});
     if (!r.ok) { const p = problems(r); return toast(why(r) + (p.length ? ' ' + p.join(' · ') : ''), 'bad'); }
-    closeDialog(); toast(`The proposal for ${r.data.name} is waiting for a second person.`, 'ok');
+    closeDialog(); toast(`The proposal for ${data(r.data.name)} is waiting for a second person.`, 'ok');
     S.tab.skills = 'proposals'; this.enter();
   },
   async pause(name, on) {
-    const n = await ask2(on ? `Pause ${name}?` : `Resume ${name}?`, on ? 'The skill starts no jobs until it is resumed. Jobs that already wait for it fail. The scheduler skips it.' : 'The skill starts jobs again.', on ? 'Pause' : 'Resume', on ? {note: 'Reason (shown in the library)', danger: true} : {});
+    const n = await ask2(on ? `Pause ${data(name)}?` : `Resume ${data(name)}?`, on ? 'The skill starts no jobs until it is resumed. Jobs that already wait for it fail. The scheduler skips it.' : 'The skill starts jobs again.', on ? 'Pause' : 'Resume', on ? {note: 'Reason (shown in the library)', danger: true} : {});
     if (n === null) return;
     const r = await api('POST', `/v1/library/skills/${encodeURIComponent(name)}/${on ? 'pause' : 'resume'}`, on ? {note: n || null} : undefined);
     if (!r.ok) return toast(why(r), 'bad');
-    toast(on ? `${name} is paused.` : `${name} runs again.`, 'ok'); await this.load(); this.open(name);
+    toast(on ? `${data(name)} is paused.` : `${data(name)} runs again.`, 'ok'); await this.load(); this.open(name);
   },
   async remove(name) {
-    const n = await ask2(`Remove the library version of ${name}?`, 'This is a proposal too: a second person releases it. The skill from the file, if there is one, applies again afterwards.', 'Propose removal', {note: 'Why', danger: true});
+    const n = await ask2(`Remove the library version of ${data(name)}?`, 'This is a proposal too: a second person releases it. The skill from the file, if there is one, applies again afterwards.', 'Propose removal', {note: 'Why', danger: true});
     if (n === null) return;
     const r = await api('POST', '/v1/library/proposals', {name, content: null, note: n || null, action: 'remove'});
     if (!r.ok) { const p = problems(r); return toast(why(r) + (p.length ? ' ' + p.join(' · ') : ''), 'bad'); }
@@ -735,11 +744,11 @@ V.skills = {
   async decide(id, d) {
     const p = S.props.find(x => x.id === id);
     const label = {approve: 'Release', reject: 'Reject', withdraw: 'Withdraw'}[d];
-    const n = await ask2(`${label} the proposal for ${p ? p.name : '#' + id}?`, d === 'approve' ? 'Workers use the new version at once, on every instance within ten seconds.' : 'Nothing changes for workers.', label, {note: d === 'withdraw' ? '' : 'Note', danger: d !== 'approve'});
+    const n = await ask2(`${label} the proposal for ${data(p ? p.name : '#' + id)}?`, d === 'approve' ? 'Workers use the new version at once, on every instance within ten seconds.' : 'Nothing changes for workers.', label, {note: d === 'withdraw' ? '' : 'Note', danger: d !== 'approve'});
     if (n === null) return;
     const r = await api('POST', `/v1/library/proposals/${id}/${d}`, {note: n || null});
     if (!r.ok) { const pr = problems(r); return toast(why(r) + (pr.length ? ' ' + pr.join(' · ') : ''), 'bad'); }
-    toast(d === 'approve' ? `${r.data.name} v${r.data.version} is released.` : `The proposal was ${d === 'reject' ? 'rejected' : 'withdrawn'}.`, 'ok');
+    toast(d === 'approve' ? `${data(r.data.name)} v${r.data.version} is released.` : `The proposal was ${d === 'reject' ? 'rejected' : 'withdrawn'}.`, 'ok');
     this.load();
   },
 };
@@ -816,12 +825,12 @@ V.connections = {
     const usage = Object.fromEntries((d.models || []).map(m => [m.model, m]));
     S.changes = waiting.filter(c => c.may_release).length; nav();
     const dockBtn = k.can && k.enabled ? `<button class="btn primary" data-act="sys-new">${icon('plus')}Dock a system</button>` : '';
-    const dockNote = k.can && !k.enabled ? note('', esc(k.why || 'Systems cannot be docked here.')) : k.can && k.secrets === false ? note('warn', esc(k.why || 'The secret store has no key.')) : '';
+    const dockNote = k.can && !k.enabled ? note('', (k.why ? esc(k.why) : ui('Systems cannot be docked here.'))) : k.can && k.secrets === false ? note('warn', (k.why ? esc(k.why) : ui('The secret store has no key.'))) : '';
     const rows = (ai.models || []).map(m => {
       const u = usage[m.model] || {}, key = m.key || {}, mark = m.model === ai.orchestrator_model ? '<span class="badge violet">orchestrator</span>' : '';
       const act = (k.can && key.needed && key.enterable ? `<button class="btn small" data-act="ai-key" data-model="${esc(m.model)}">Key</button>` : '') + (k.can ? `<button class="btn small" data-act="ai-test" data-model="${esc(m.model)}">Test</button>` : '');
       return `<tr><td><b class="mono">${esc(m.model)}</b> ${mark}<small>${m.used_by && m.used_by.length ? esc(m.used_by.join(', ')) : 'not in use'}</small></td>
-        <td>${esc(m.platform || '–')}<small class="mono">${esc(m.model_id || '')}${m.endpoint ? ' · ' + esc(m.endpoint) : ''}</small></td><td>${esc(m.quality || '–')}</td>
+        <td>${esc(m.platform || '–')}<small class="mono">${esc(m.model_id || '')}${m.endpoint ? ' · ' + esc(m.endpoint) : ''}</small></td><td>${term(m.quality || '–')}</td>
         <td><span class="chip">${esc(m.source)}</span></td><td>${keyBadge(key)}</td><td class="num">${num(u.jobs)}<small>${num(u.tokens)} tokens</small></td><td class="nw"><div class="row end">${act}</div></td></tr>`;
     }).join('');
     $('#conn').innerHTML = (d.backend_error ? note('bad', 'The gateway service is not reachable: ' + esc(d.backend_error)) : '') + this.setup(d) +
@@ -833,8 +842,8 @@ V.connections = {
         <div class="body flush">${ai.broken ? note('bad', 'The models set here are not in force, the configuration file applies: ' + esc(ai.broken)) : ''}${(ai.warnings || []).map(w => note('warn', esc(w))).join('')}
         <div class="scroll"><table><thead><tr><th>Model</th><th>Runs on</th><th>Quality</th><th>From</th><th>Key</th><th class="num">Jobs, 24 h</th><th></th></tr></thead><tbody>${rows}</tbody></table></div><div id="ai-test"></div></div></section>
       <div class="grid g2 section"><section class="card"><header><h2>Who comes in</h2><div class="sp"></div><small>last 24 hours</small></header><div class="body flush list">${(d.inbound || []).map(i => `<div><span class="r">${i.requests === 1 ? `1 request` : `${num(i.requests)} requests`}</span><b>${esc(i.name)}</b><small>${i.people ? `${num(i.people)} people · last ${ago(i.last)}` : `last ${ago(i.last)}`}</small></div>`).join('') || empty('No requests in the last 24 hours', '')}</div></section>
-      <section class="card"><header><h2>Instances</h2></header><div class="body"><dl class="kv"><dt>Engine</dt><dd>${esc(d.engine)}</dd><dt>Database</dt><dd>${esc(d.instances.store)}</dd><dt>Instances</dt><dd>${(d.instances.live || []).map(x => `<span class="chip">${esc(x)}${x === d.instances.this ? ' (this)' : ''}</span>`).join('')}</dd><dt>Scheduler runs on</dt><dd>${esc(d.instances.scheduler || '–')}</dd></dl></div></section></div>
-      <section class="card section"><header><h2>What each skill may do where</h2><div class="sp"></div><small><span class="lv read">R</span> read <span class="lv draft">D</span> draft, needs approval <span class="lv act">A</span> act <span class="lv no">R</span> listed, but above the skill's permission</small></header>
+      <section class="card"><header><h2>Instances</h2></header><div class="body"><dl class="kv"><dt>Engine</dt><dd>${esc(d.engine)}</dd><dt>Database</dt><dd>${esc(d.instances.store)}</dd><dt>Instances</dt><dd>${(d.instances.live || []).map(x => `<span class="chip">${esc(x)}</span>${x === d.instances.this ? ' <small class="muted">(this)</small>' : ''}`).join('')}</dd><dt>Scheduler runs on</dt><dd>${esc(d.instances.scheduler || '–')}</dd></dl></div></section></div>
+      <section class="card section"><header><h2>What each skill may do where</h2><div class="sp"></div><small><span class="lv read">R</span> <span>read only</span> <span class="lv draft">D</span> <span>draft, needs approval</span> <span class="lv act">A</span> <span>acts directly</span> <span class="lv no">R</span> <span>listed, but above the skill's permission</span></small></header>
         <div class="body flush scroll"><table class="matrix"><thead><tr><th>Skill</th>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${(d.skills || []).map(s => `<tr><td><b>${esc(s.name)}</b></td>${cols.map(c => `<td>${(s.rights || []).filter(r => r.command.split('.')[0] === c).map(r => `<span class="lv ${r.allowed ? esc(r.level) : 'no'}" title="${esc(r.command)}: ${esc(r.level)}${r.allowed ? '' : ' (not allowed by the permission of the skill)'}">${esc((r.level || '?')[0].toUpperCase())}</span>`).join('') || '<span class="faint">·</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`;
   },
   /* What a fresh installation still needs, for the people who can do something about it. */
@@ -865,7 +874,7 @@ V.connections = {
         ${g.broken ? note('bad', 'This system is stored but not in force: ' + esc(g.broken)) : ''}${g.last_error ? note('bad', `Last error ${ago(g.last_error.ts)} in ${esc(g.last_error.command || '')}: ${esc(g.last_error.text || '')}`) : ''}
         <dl class="kv"><dt>Kind</dt><dd>${esc(g.kind)}</dd>${g.target ? `<dt>Target</dt><dd class="mono">${esc(g.target)}</dd>` : ''}
           <dt>Comes from</dt><dd>${here ? 'docked in the dashboard' : 'the gateways folder of the installation'}${here && g.updated ? `<small>version ${num(g.version)}, ${ago(g.updated)} by ${esc(g.updated_by || '–')}</small>` : ''}</dd>
-          <dt>Used by</dt><dd>${num(g.people)} people, skills: ${esc((g.skills || []).join(', ') || '–')}</dd></dl>
+          <dt>Used by</dt><dd>${g.people === 1 ? `1 person, skills: ${esc((g.skills || []).join(', ') || '–')}` : `${num(g.people)} people, skills: ${esc((g.skills || []).join(', ') || '–')}`}</dd></dl>
         ${names.length ? `<h4>Credentials</h4><div class="creds">${creds}</div>` : ''}<div id="gw-test"></div>
         <h4>Commands</h4><table><thead><tr><th>Command</th><th>Level</th><th class="num">Calls</th><th>Skills</th></tr></thead><tbody>${(g.commands || []).map(c => `<tr><td><span class="mono">${esc(c.name)}</span><small>${esc(c.description || '')}</small></td><td>${level(c.level)}</td><td class="num">${num(c.calls)}</td><td>${(c.skills || []).map(s => `<span class="chip">${esc(s.skill)}${s.allowed ? '' : ' (not allowed)'}</span>`).join('') || '<span class="faint">–</span>'}</td></tr>`).join('')}</tbody></table>
       </div><footer>${here && k.can ? `<button class="btn danger" data-act="sys-remove" data-name="${esc(g.name)}">Remove</button><button class="btn" data-act="sys-edit" data-name="${esc(g.name)}">Change</button>` : ''}${testable ? `<button class="btn" data-act="sys-test" data-name="${esc(g.name)}">Test connection</button>` : ''}<div class="sp"></div><button class="btn" data-act="close">Close</button></footer>`, 'wide');
@@ -915,7 +924,7 @@ V.connections = {
     const sec = Object.entries(x.secrets || {}).map(([n, o]) => `<div><b class="mono">${esc(n)}</b><small class="muted">used only for ${sentTo(o)}</small></div>`).join('');
     const delta = x.exists ? [ch.targets ? note('warn', `Calls go to ${esc(ch.targets.to.join(', '))} instead of ${esc(ch.targets.from.join(', '))}. Secrets entered for the old address are not sent there and have to be entered again.`) : '',
       ch.sign_in ? note('warn', `Sign-in changes from ${esc(ch.sign_in.from)} to ${esc(ch.sign_in.to)}.`) : '',
-      ch.sign_in_address ? note('warn', `Sign-in goes to ${esc(ch.sign_in_address.to || 'no address')} instead of ${esc(ch.sign_in_address.from || 'no address')}. That address gets the client id and the client secret, and where KORA signs in as the person, their sign-in.`) : '',
+      ch.sign_in_address ? note('warn', `Sign-in goes to ${(ch.sign_in_address.to ? esc(ch.sign_in_address.to) : ui('no address'))} instead of ${(ch.sign_in_address.from ? esc(ch.sign_in_address.from) : ui('no address'))}. That address gets the client id and the client secret, and where KORA signs in as the person, their sign-in.`) : '',
       (ch.auth || []).length ? note('warn', 'Sign-in settings change: ' + esc(ch.auth.join(', '))) : '',
       (ch.removed || []).length ? note('warn', 'Removed: ' + esc(ch.removed.join(', '))) : '',
       (ch.levels || []).map(l => note('warn', `${esc(l.command)}: ${esc(l.from)} becomes ${esc(l.to)}`)).join(''),
@@ -936,17 +945,17 @@ V.connections = {
     if (!r.ok) { const p = problems(r); return toast(why(r) + (p.length ? ' ' + p.join(' · ') : ''), 'bad'); }
     closeDialog();
     await this.load();
-    if (r.data.status === 'pending') return toast(`The change to ${r.data.name} is waiting for a second person.`, 'ok');
-    toast(`${r.data.name} is docked. Enter its secrets now.`, 'ok');
+    if (r.data.status === 'pending') return toast(`The change to ${data(r.data.name)} is waiting for a second person.`, 'ok');
+    toast(`${data(r.data.name)} is docked. Enter its secrets now.`, 'ok');
     this.open(r.data.name);
   },
   async remove(name) {
     const four = ((S.conn || {}).docking || {}).four_eyes;
-    if (await ask2(`Remove ${name}?`, four ? 'A proposal: the system and its secrets are removed once a second person has released it.' : 'The system and its secrets are removed. Skills cannot use its commands any more.', 'Remove', {danger: true}) === null) return;
+    if (await ask2(`Remove ${data(name)}?`, four ? 'A proposal: the system and its secrets are removed once a second person has released it.' : 'The system and its secrets are removed. Skills cannot use its commands any more.', 'Remove', {danger: true}) === null) return;
     const r = await api('POST', `/v1/admin/connections/systems/${encodeURIComponent(name)}/remove`);
     if (!r.ok) { const p = problems(r); return toast(why(r) + (p.length ? ' ' + p.join(' · ') : ''), 'bad'); }
     closeDialog(); S.gw = null; this.load();
-    toast(r.data.status === 'pending' ? `Removing ${name} is waiting for a second person.` : `${name} is removed.`, 'ok');
+    toast(r.data.status === 'pending' ? `Removing ${data(name)} is waiting for a second person.` : `${data(name)} is removed.`, 'ok');
   },
   // ---- secrets: they go in once and never come back
   secretPath(el) {
@@ -965,13 +974,13 @@ V.connections = {
       const r = await api('POST', path, {value: v});
       $('#sec-v', d).value = '';
       if (!r.ok) return toast(why(r), 'bad');
-      d.close(); toast(`${label} is stored.`, 'ok'); this.reopen();
+      d.close(); toast(`${data(label)} is stored.`, 'ok'); this.reopen();
     };
     $('#sec-ok', d).onclick = save;
     $('#sec-v', d).onkeydown = e => { if (e.key === 'Enter') save(); };
   },
   async secretDrop(el) {
-    if (await ask2(`Remove ${el.dataset.name}?`, 'Calls that need it fail until it is entered again.', 'Remove', {danger: true}) === null) return;
+    if (await ask2(`Remove ${data(el.dataset.name)}?`, 'Calls that need it fail until it is entered again.', 'Remove', {danger: true}) === null) return;
     const r = await api('POST', this.secretPath(el) + '/remove');
     if (!r.ok) return toast(why(r), 'bad');
     toast('Removed.', 'ok'); this.reopen();
@@ -983,7 +992,7 @@ V.connections = {
     S.gw = null; S.aiKey = alias;
     const key = m.key || {}, missing = key.missing || [];
     const rows = this.creds((key.kinds || []).map(n => ({label: KEY_NAMES[n] || n, name: n, owner: m.model, of: 'model', badge: missing.includes(n) ? '<span class="badge warn dot">missing</span>' : keyBadge(key), set: key.from === 'store' || (!missing.includes(n) && !!key.updated), updated: key.updated, by: key.updated_by, origins: key.origins || [key.origin], can: k.can && key.enterable})));
-    dialog(dlgHead(`<span class="skill-ic big">${icon('pulse')}</span>`, 'Key for ' + esc(m.model), esc(m.platform || '') + ' · ' + esc(m.model_id || '')) +
+    dialog(dlgHead(`<span class="skill-ic big">${icon('pulse')}</span>`, `Key for ${esc(m.model)}`, esc(m.platform || '') + ' · ' + esc(m.model_id || '')) +
       `<div class="content"><p class="muted">Every model on the same address shares this key. A key from the environment of the server comes first and is not changed here.</p><div class="creds">${rows || '<p class="muted">This model needs no key.</p>'}</div><div id="gw-test"></div></div>
       <footer>${k.can ? `<button class="btn" data-act="ai-test" data-model="${esc(m.model)}">Test</button>` : ''}<div class="sp"></div><button class="btn" data-act="close">Close</button></footer>`);
   },
@@ -992,7 +1001,7 @@ V.connections = {
     if (box) box.innerHTML = '<p class="muted pad">Asking the model …</p>';
     const r = await api('POST', `/v1/admin/connections/models/${encodeURIComponent(alias)}/test`);
     if (!box.isConnected) return;
-    box.innerHTML = `<div class="pad">${!r.ok ? note('bad', esc(why(r))) : r.data.ok ? note('ok', `<b>${esc(alias)}</b> answered in ${num(r.data.ms)} ms (${num(r.data.tokens)} tokens).`) : note('bad', `<b>${esc(alias)}</b>: ${esc(r.data.detail || 'no answer')}`)}</div>`;
+    box.innerHTML = `<div class="pad">${!r.ok ? note('bad', esc(why(r))) : r.data.ok ? note('ok', `<b>${esc(alias)}</b> answered in ${num(r.data.ms)} ms (${num(r.data.tokens)} tokens).`) : note('bad', `<b>${esc(alias)}</b>: ${(r.data.detail ? esc(r.data.detail) : ui('no answer'))}`)}</div>`;
   },
   models() {
     const ai = (S.conn || {}).ai || {}, set = ai.settings || {models: {}}, four = ((S.conn || {}).docking || {}).four_eyes;
@@ -1070,7 +1079,7 @@ V.connections = {
     const pretty = t => { if (c.kind === 'system' || !t) return t || ''; try { return JSON.stringify(JSON.parse(t), null, 2); } catch (e) { return t; } };
     const text = pretty(c.text), before = pretty(c.before);
     const hints = (s.notes || []).map(n => note('warn', esc(n))).join('');
-    const body = !text ? '' : before ? `<h4>What changes in the text</h4>${diff(before, text)}` : `<h4>${esc({models: 'Models', mirror: 'Repository'}[c.kind] || 'Description of the system')}</h4><pre class="code">${esc(text)}</pre>`;
+    const body = !text ? '' : before ? `<h4>What changes in the text</h4>${diff(before, text)}` : `<h4>${ui({models: 'Models', mirror: 'Repository'}[c.kind] || 'Description of the system')}</h4><pre class="code">${esc(text)}</pre>`;
     dialog(dlgHead(`<span class="skill-ic big">${icon('check')}</span>`, esc(changeTitle(c)), `proposed by ${esc(c.proposed_by)} ${ago(c.proposed)}`, `<span class="badge warn dot">waiting</span>`) +
       `<div class="content">${c.mine && k.four_eyes ? note('', 'Your proposal. Another person with the right releases it.') : ''}
       <dl class="kv">${facts.filter(f => f[1] !== '' && f[1] !== undefined && f[1] !== null).map(f => `<dt>${f[0]}</dt><dd>${esc(f[1])}</dd>`).join('')}</dl>
@@ -1147,9 +1156,9 @@ V.users = {
     const rows = us.map(u => `<tr ${d.manage ? `class="click" data-act="user" data-name="${esc(u.user)}"` : ''}><td><div class="row">${person(u)}<div><b>${esc(u.user)}</b>${u.display ? `<small>${esc(u.display)}</small>` : ''}</div></div></td>
       <td>${u.roles.map(r => `<span class="chip">${esc(r)}</span>`).join('') || '<span class="muted">no role</span>'}${u.admin ? ' <span class="badge violet">admin</span>' : ''}</td>` +
       (local ? `<td>${state(u)}</td><td>${u.mfa ? '<span class="badge ok">on</span>' : '<span class="muted">off</span>'}</td><td class="nw">${ago(u.last_login)}</td>` : '') + '</tr>').join('');
-    $('#us').innerHTML = where + `<div class="tiles"><div class="tile"><small>People</small><b>${num(us.length)}</b><em>${esc(local ? 'kept by KORA' : d.source === 'file' ? 'from the file' : 'from the identity provider')}</em></div>
+    $('#us').innerHTML = where + `<div class="tiles"><div class="tile"><small>People</small><b>${num(us.length)}</b><em>${ui(local ? 'kept by KORA' : d.source === 'file' ? 'from the file' : 'from the identity provider')}</em></div>
       <div class="tile"><small>Administrators</small><b>${num(us.filter(u => u.admin && u.active).length)}</b><em>may add people and give roles</em></div>` +
-      (local ? `<div class="tile"><small>Two-step sign-in</small><b>${num(us.filter(u => u.mfa).length)} of ${num(us.length)}</b><em>${esc({off: 'switched off', optional: 'everybody may', admins: 'administrators must', all: 'everybody must'}[d.mfa] || '')}</em></div>
+      (local ? `<div class="tile"><small>Two-step sign-in</small><b>${num(us.filter(u => u.mfa).length)} of ${num(us.length)}</b><em>${ui({off: 'switched off', optional: 'everybody may', admins: 'administrators must', all: 'everybody must'}[d.mfa] || '')}</em></div>
       <div class="tile ${us.some(u => u.must_change) ? 'warn' : ''}"><small>First sign-in open</small><b>${num(us.filter(u => u.must_change).length)}</b><em>still on a temporary password</em></div>` : '') + `</div>
       <section class="card"><div class="body flush scroll">${us.length ? `<table><thead><tr><th>Person</th><th>Roles</th>${local ? '<th>Status</th><th>Two-step</th><th>Last sign-in</th>' : ''}</tr></thead><tbody>${rows}</tbody></table>` : empty('Nobody yet', 'Add the people who work with KORA.')}</div></section>
       <div class="grid g2 section"><section class="card"><header><h2>Roles</h2><div class="sp"></div><small>roles.yaml</small></header><div class="body flush scroll"><table><thead><tr><th>Role</th><th>Gives</th><th class="num">Skills</th><th class="num">People</th></tr></thead><tbody>` +
@@ -1159,7 +1168,7 @@ V.users = {
       : `<section class="card"><header><h2>How sign-in works here</h2></header><div class="body"><ul class="plain"><li>A new user gets a temporary password, shown once. It must be changed at the first sign-in.</li><li>Passwords are kept as salted hashes only. Nobody can read one, also no administrator.</li><li>After several failed attempts sign-in pauses, each time longer.</li><li>An authenticator app adds a second step. The setting <code>auth.mfa</code> in kora.yaml says who must use one.</li><li>The audit log names every sign-in and every change to an account.</li></ul></div></section>`) + '</div>';
   },
   picks(have, own) {
-    return S.users.roles.map(r => `<label class="pick"><input type="checkbox" name="role" value="${esc(r.role)}" ${have.includes(r.role) ? 'checked' : ''} ${own ? 'disabled' : ''}><span><b>${esc(r.role)}</b> ${gives(r)}<small>${esc(r.description || (r.skills ? (r.skills === 1 ? `1 skill` : `${num(r.skills)} skills`) : 'no skills of its own'))}</small></span></label>`).join('');
+    return S.users.roles.map(r => `<label class="pick"><input type="checkbox" name="role" value="${esc(r.role)}" ${have.includes(r.role) ? 'checked' : ''} ${own ? 'disabled' : ''}><span><b>${esc(r.role)}</b> ${gives(r)}<small>${(r.description ? esc(r.description) : ui(r.skills ? (r.skills === 1 ? `1 skill` : `${num(r.skills)} skills`) : 'no skills of its own'))}</small></span></label>`).join('');
   },
   attrFields(attrs, own) {
     const keys = [...new Set(S.users.roles.flatMap(r => r.needs))];
@@ -1349,7 +1358,7 @@ V.account = {
     const r = await api('GET', '/auth/session');
     if (!r.ok) return account('Your session ended. Sign in again.');
     const a = S.acct = r.data; S.csrf = a.csrf;
-    dialog(dlgHead(`<span class="avatar big">${esc(a.user.slice(0, 2))}</span>`, esc(a.display || a.user), `${esc(a.user)} · ${esc(a.roles.join(', ') || 'no roles')}`) +
+    dialog(dlgHead(`<span class="avatar big">${esc(a.user.slice(0, 2))}</span>`, esc(a.display || a.user), `${esc(a.user)} · ${(a.roles.length ? esc(a.roles.join(', ')) : ui('no roles'))}`) +
       `<div class="content"><div class="tiles"><div class="tile ${a.mfa ? 'ok' : ''}"><small>Two-step sign-in</small><b>${a.mfa ? 'On' : 'Off'}</b><em>${a.mfa ? `${num(a.recovery_left)} recovery codes left` : 'password only'}</em></div>
       <div class="tile"><small>Password</small><b>${ago(a.password_changed)}</b><em>last changed</em></div>
       <div class="tile"><small>Session ends</small><b>${hm(a.session_expires)}</b><em>or after ${num(a.idle_minutes)} minutes without a request</em></div>
@@ -1437,8 +1446,8 @@ async function poll() {
   if (st.status === 401 && S.auth.mode === 'local') return account('Your session ended. Sign in again.');
   if (!s) return;
   S.status = s; S.n = (S.n || 0) + 1;
-  $('#company').textContent = s.company || '';
-  $('#engine').hidden = false; $('#engine').textContent = 'engine: ' + s.engine;
+  $('#company').textContent = data(s.company || '');
+  $('#engine').hidden = false; $('#engine').textContent = `engine: ${data(s.engine)}`;
   $('#private').hidden = !s.private;
   if (can.library('view') && S.n % 5 === 1) { const p = await get('/v1/library/proposals'); if (p) S.proposals = p.length; }
   if (S.me && S.me.connections && S.n % 5 === 2) { const c = await get('/v1/admin/connections/changes'); if (c) S.changes = c.filter(x => x.may_release).length; }
@@ -1533,6 +1542,7 @@ window.addEventListener('hashchange', () => { if (S.me) route(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 
 (async function start() {
+  if (window.KORA_I18N) await window.KORA_I18N.ready;     // the language first: data is fenced from the first page on
   theme(false);
   $('#theme').innerHTML = icon('sun'); $('.menu-btn').innerHTML = icon('menu');
   S.auth = await get('/auth/mode') || S.auth;

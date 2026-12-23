@@ -265,6 +265,10 @@ def test_approvers_and_admins_do_not_read_what_colleagues_asked(tmp_path, monkey
             assert "ZQSECRET" not in json.dumps(s), who
             if who == "pat":                                            # since 1.10: deciding drafts shows drafts, not the load
                 assert s["view"] == "own" and not s["turns"] and not s["recent"] and s["load"]
+                # the numbers of the day are the person's own, and so are the skills: no view of the installation
+                assert s["today"] == {"jobs": 0, "empty": 0, "rejected": 0, "tokens": 0}, s["today"]
+                assert s["overlaps"] == [] and set(s["guard"]) == {"mode", "flagged_today"}
+                assert {x["name"] for x in s["skills"]} <= k.access.skills_for_roles(k.access.identity("pat", ["TR-Managers"]).roles)
             else:
                 assert s["turns"] and s["recent"]                       # the load is still there
         assert "Bayside" in json.dumps(c.get("/api/status", headers={"X-KORA-User": "pat"}).json()["approvals"])

@@ -28,7 +28,7 @@ BAR = {
            '<a href="./" target="_top">kora-framework.dev</a><a href="/impressum.html" target="_top">Legal notice</a>'
            '<a href="/privacy.html" target="_top">Privacy</a></div>'),
     "de": ('<div class="demo-bar" lang="de"><b>Demo</b><span>Das echte Dashboard mit einem aufgezeichneten Lauf der Beispielfirma. '
-           'Es wird nichts gesendet und nichts verändert. Die Oberfläche ist englisch.</span><span class="sp"></span>'
+           'Es wird nichts gesendet und nichts verändert.</span><span class="sp"></span>'
            '<a href="./" target="_top">kora-framework.dev</a><a href="/impressum.html" target="_top">Impressum</a>'
            '<a href="/privacy.html" target="_top">Datenschutz</a></div>'),
 }

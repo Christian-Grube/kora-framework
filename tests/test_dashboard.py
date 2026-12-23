@@ -45,7 +45,7 @@ def test_text_from_the_server_is_escaped_where_it_is_put_into_the_page():
     typed = re.compile(r"\.(question|summary|warning|note|reason|description|not_for|content|user|proposed_by|decided_by|paused_by|"
                        r"pause_note|activity|name|skill|command|gateway|model|task|result|error|answer|detail|msg|company|engine|"
                        r"action|cron|kind|source|roles?|label|title)\b")
-    helper = re.compile(r"\b(esc|num|ago|day|hm|level|status|icon|note|bar|spark|diff)\(")
+    helper = re.compile(r"\b(esc|ui|term|num|ago|day|hm|level|status|icon|note|bar|spark|diff)\(")
     choice = re.compile(r"\s*[^?]+\?\s*('[^']*'|`[^`]*`)\s*:\s*('[^']*'|`[^`]*`)\s*")     # condition ? 'fixed' : 'fixed'
     odd = []
     for n, line in enumerate(js.splitlines(), 1):

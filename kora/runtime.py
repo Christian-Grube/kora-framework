@@ -776,7 +776,8 @@ class Kora:
     # ------------------------------------------------------------------ status for the monitor
     def status(self, only: str | None = None) -> dict:
         """only: a person's name. The lists then hold that person's rows only, chosen before they are cut to the
-        newest; the counts under load and today stay those of everyone (numbers, no names, no text)."""
+        newest, and the counts under today are that person's own; the counts under load stay those of everyone
+        (two numbers that say how busy KORA is, no names, no text)."""
         st = self._status_rows(only)
         st["private"] = self.store.private
         return self._without_text(st) if self.store.private else st
@@ -816,14 +817,15 @@ class Kora:
             "approvals": q("SELECT id,job,user,gateway,command,summary,created,warning,(SELECT skill FROM jobs WHERE jobs.id=approvals.job) AS skill "
                            f"FROM approvals WHERE status='pending'{mine} ORDER BY id", who),
             "guard": {"mode": guard_mod.GUARD.mode, "classifier_errors": guard_mod.GUARD.classifier_errors,
-                      "flagged_today": q("SELECT count(*) n FROM jobs WHERE created>? AND flags IS NOT NULL", (day,))[0]["n"]},
+                      "flagged_today": q(f"SELECT count(*) n FROM jobs WHERE created>? AND flags IS NOT NULL{mine}", (day, *who))[0]["n"]},
             "overlaps": [o.text() for o in self.overlaps],
             "today": {
-                "jobs": q("SELECT count(*) n FROM jobs WHERE created>? AND status NOT IN ('waiting','running')", (day,))[0]["n"],
-                "empty": q("SELECT count(*) n FROM jobs WHERE created>? AND status='empty'", (day,))[0]["n"],
-                "rejected": q("SELECT count(*) n FROM jobs WHERE created>? AND status='rejected'", (day,))[0]["n"],
-                "tokens": q("SELECT coalesce(sum(tokens_in+tokens_out),0) n FROM jobs WHERE created>?", (day,))[0]["n"]
-                          + q("SELECT coalesce(sum(tokens),0) n FROM turns WHERE created>?", (day,))[0]["n"],
+                "jobs": q(f"SELECT count(*) n FROM jobs WHERE created>? AND status NOT IN ('waiting','running'){mine}", (day, *who))[0]["n"],
+                "empty": q(f"SELECT count(*) n FROM jobs WHERE created>? AND status='empty'{mine}", (day, *who))[0]["n"],
+                "rejected": q(f"SELECT count(*) n FROM jobs WHERE created>? AND status='rejected'{mine}", (day, *who))[0]["n"],
+                "tokens": q(f"SELECT coalesce(sum(tokens_in+tokens_out),0) n FROM jobs WHERE created>?{mine}", (day, *who))[0]["n"]
+                          + q("SELECT coalesce(sum(tokens),0) n FROM turns WHERE created>?"
+                              + (" AND conversation IN (SELECT id FROM conversations WHERE user=?)" if only else ""), (day, *who))[0]["n"],
             },
             "skills": [{"name": s.name, "model": s.model, "permission": s.permission} for s in self.skills.values()],
         }

@@ -13,6 +13,7 @@
 (() => {
   'use strict';
   const KEEP = 'script,style,pre,code,textarea,svg,select#user,.answer,.mono,.code,.chip,.avatar,[data-keep]';   // never translated
+  const NEVER = 'script,style,svg,[data-keep]';          // not even a hint or a label is translated in these
   const ATTRS = ['placeholder', 'title', 'aria-label'];
   const here = ((document.currentScript || {}).src || '').replace(/[^/]*$/, '');
   const norm = t => t.replace(/\s+/g, ' ').trim();
@@ -43,8 +44,25 @@
     I.patterns.sort((a, b) => (b.head - a.head) || (b.weight - a.weight));
   }
 
-  const memo = new Map();
+  // Data. The dashboard fences what came from the server or a person (esc() and data() in kora.js) with two private
+  // characters. Such text is taken out before anything is looked up and put back unchanged afterwards, so a
+  // description that says "Margin of a product" or a draft that says "Remove customer 4711?" is never read as a text
+  // of the dashboard. The fences themselves are removed here, before anybody sees or reads them.
+  const FENCED = /\uE000([^\uE000\uE001]*)\uE001/g, MARKS = /[\uE000-\uF8FF]/g, HAS = /[\uE000-\uF8FF]/;
+  const SLOT = 0xE100;                         // one private character per piece of data while a text is looked up
   function translate(text) {
+    if (!HAS.test(text)) return plain(text);
+    const held = [];
+    const frame = text.replace(FENCED, (_, v) => { held.push(v); return String.fromCharCode(SLOT + Math.min(held.length - 1, 1500)); })
+      .replace(/[\uE000\uE001]/g, '');
+    const back = t => t.replace(/[\uE100-\uF8FF]/g, c => held[c.charCodeAt(0) - SLOT] ?? '');
+    if (held.length > 1500) return back(frame);                          // more data than slots: left as it is
+    const out = /[A-Za-z]{2}/.test(frame.replace(MARKS, '')) ? plain(frame) : null;   // only data: nothing to look up
+    return back(out === null ? frame : out);
+  }
+
+  const memo = new Map();
+  function plain(text) {
     const t = norm(text);
     if (!t || !/[A-Za-z]{2}/.test(t)) return null;
     if (!memo.has(t)) { if (memo.size > 4000) memo.clear(); memo.set(t, lookup(t)); }
@@ -77,15 +95,18 @@
   }
 
   const kept = el => !el || (el.closest && el.closest(KEEP));
+  const never = el => !el || (el.closest && el.closest(NEVER));
   const seen = new WeakMap();                  // text node -> what was put there, so it is not looked at twice
   function node(n) {
     if (n.nodeType === 3) {
-      if (seen.get(n) === n.nodeValue || kept(n.parentElement)) return;
-      const out = translate(n.nodeValue);
-      if (out !== null && out !== n.nodeValue) n.nodeValue = out;
+      const v = n.nodeValue;
+      if (seen.get(n) === v) return;
+      if (kept(n.parentElement)) { if (HAS.test(v)) n.nodeValue = v.replace(MARKS, ''); return; }   // kept: fences out, nothing else
+      const out = translate(v);
+      if (out !== null && out !== v) n.nodeValue = out;
       seen.set(n, n.nodeValue);
-    } else if (n.nodeType === 1 && !kept(n)) {
-      for (const a of ATTRS) if (n.hasAttribute(a)) attr(n, a);
+    } else if (n.nodeType === 1) {
+      if (!never(n)) for (const a of ATTRS) if (n.hasAttribute(a)) attr(n, a);
       for (const c of n.childNodes) node(c);
     }
   }
@@ -97,15 +118,41 @@
     if (out !== null && out !== have) el.setAttribute(a, out);
     done.set(el, {...was, [a]: el.getAttribute(a)});
   }
+  // every attribute that carries fenced data (a value, a data-name, a class) gets it back without the fences
+  function unfence(root) {
+    const all = root.querySelectorAll ? [root, ...root.querySelectorAll('*')] : [];
+    for (const el of all) for (const a of [...el.attributes]) {
+      if (HAS.test(a.value) && !(ATTRS.includes(a.name) && !never(el))) el.setAttribute(a.name, a.value.replace(MARKS, ''));
+    }
+  }
+  function sweep(root, fenced) {
+    if (fenced) unfence(root);
+    node(root);
+  }
+  // The dashboard writes its pages as markup. The fences must be gone before the code that wrote them goes on (it may
+  // read a field it has just written), so the two ways it writes markup are followed by a sweep at once.
+  function follow() {
+    const inner = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML'), outer = Object.getOwnPropertyDescriptor(Element.prototype, 'outerHTML');
+    const adjacent = Element.prototype.insertAdjacentHTML;
+    const safe = (el, html) => { try { if (document.body && document.body.contains(el)) sweep(el, typeof html === 'string' && HAS.test(html)); } catch (e) { /* the page is shown as written */ } };
+    if (inner && inner.set) Object.defineProperty(Element.prototype, 'innerHTML', {...inner, set(html) { inner.set.call(this, html); safe(this, html); }});
+    if (outer && outer.set) Object.defineProperty(Element.prototype, 'outerHTML', {...outer, set(html) { const up = this.parentElement; outer.set.call(this, html); if (up) safe(up, html); }});
+    Element.prototype.insertAdjacentHTML = function (where, html) {
+      adjacent.call(this, where, html);
+      safe(/^(beforebegin|afterend)$/i.test(String(where)) && this.parentElement ? this.parentElement : this, html);
+    };
+  }
 
   function watch() {
+    follow();
+    window.KORA_MARK = true;                   // from here on kora.js fences data
     node(document.body);
     if (document.title) document.title = translate(document.title) || document.title;
     new MutationObserver(list => {
       for (const m of list) {
         if (m.type === 'characterData') node(m.target);
-        else if (m.type === 'attributes') { if (!kept(m.target)) attr(m.target, m.attributeName); }
-        else m.addedNodes.forEach(node);
+        else if (m.type === 'attributes') { if (!never(m.target)) attr(m.target, m.attributeName); }
+        else m.addedNodes.forEach(n => sweep(n, n.nodeType === 1 && HAS.test(n.outerHTML)));
       }
     }).observe(document.body, {subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS});
   }
