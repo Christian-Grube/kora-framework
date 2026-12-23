@@ -901,6 +901,41 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
             raise HTTPException(404, "no such change")
         return dock(kora.docking.decide, me, change, decision)
 
+    # ------------------------------------------------------------------ the skill history in Git (1.14)
+    @app.get("/v1/library/git", operation_id="getSkillHistory", tags=["library"],
+             summary="The released skill versions as a Git history: the commits, where they are written to and whether that worked",
+             description="Needs skill_library: view. Shows the address of the repository and whether a token is set, never the token.")
+    def v1_git(me: Identity = Depends(lib("view"))):
+        return kora.mirror.view(me)
+
+    @app.post("/v1/library/git", operation_id="setSkillRepository", tags=["library"],
+             summary="Set, change or take away the repository the history is pushed to (needs connections: manage)",
+             description="A change of where the skill texts are sent: by default a second person with the right releases it. "
+                         "An empty url takes the repository away. A repository from kora.yaml is changed there.")
+    def v1_git_set(body: dict = Body(...), me: Identity = Depends(docker)):
+        return dock(kora.mirror.propose, me, body)
+
+    @app.post("/v1/library/git/token", operation_id="setSkillRepositoryToken", tags=["library"],
+             summary="Enter the token KORA pushes with. It is kept in the secret store, bound to the address, and never shown again")
+    def v1_git_token(body: dict = Body(...), me: Identity = Depends(docker)):
+        return dock(kora.mirror.set_token, me, fields(body, "value")[0])
+
+    @app.post("/v1/library/git/token/remove", operation_id="removeSkillRepositoryToken", tags=["library"], summary="Remove the token")
+    def v1_git_token_drop(me: Identity = Depends(docker)):
+        return dock(kora.mirror.drop_token, me)
+
+    @app.post("/v1/library/git/push", operation_id="pushSkillHistory", tags=["library"],
+              summary="Write the history out now and say how it went (needs skill_library: manage or connections: manage)")
+    def v1_git_push(me: Identity = Depends(ident)):
+        if not (kora.access.library(me, "manage") or me.connections):
+            raise HTTPException(403, "needs a role with skill_library: manage or connections: manage")
+        from .gitmirror import MirrorError
+        try:
+            kora.mirror.sync(me.user, wait=3)
+        except MirrorError as e:
+            raise HTTPException(e.status, str(e))
+        return kora.mirror.view(me)
+
     @app.get("/connections", include_in_schema=False)
     def connections_page():
         return FileResponse(MONITOR)                # one dashboard; the old address opens its connections view

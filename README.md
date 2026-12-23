@@ -372,6 +372,8 @@ Skills start as files in `skills/`. With the right `skill_library: edit`, people
 - **Files stay the base:** a released version lies over the file of the same name. A version that no longer fits the installation (a command was removed from a gateway) is not used; the file is, and the library says so.
 - **Audit:** `skill.proposed`, `skill.released`, `skill.rejected`, `skill.withdrawn`, `skill.paused`, `skill.resumed`, with person and version, without the text.
 
+- **Git history (since 1.14):** every released version is also one commit, see below.
+
 | Method | Path | Right | Purpose |
 |---|---|---|---|
 | GET | `/v1/library/skills` · `/{name}` | none for the skills of the own roles, `view` for all | skills with model, permission, commands, roles and use in the last 30 days; with a library right also the text of a skill and its versions |
@@ -380,6 +382,42 @@ Skills start as files in `skills/`. With the right `skill_library: edit`, people
 | POST | `/v1/library/proposals/check` | `edit` | check a text without saving it |
 | POST | `/v1/library/proposals` | `edit` | propose a new skill, a change, or (`"action": "remove"`) a removal |
 | POST | `/v1/library/proposals/{id}/approve` · `/reject` · `/withdraw` | `edit` | release or reject another person's proposal, withdraw the own |
+
+### Skill history in Git
+
+The library keeps its versions in the database. Since 1.14 KORA writes the same history as a Git repository, so it can be read, compared and kept with the tools you already have. Every released version is one commit that holds `skills/<name>/SKILL.md` of every library skill in force after that release; a checkout can be used as a skills folder. As with every building block, you use yours or KORA's own:
+
+- **A repository of yours:** KORA pushes over https, as GitHub, GitLab, Gitea, Bitbucket and Azure DevOps take it. Set it on the dashboard page Skills, tab History (right `connections: manage`; by default a second person releases the change, because it decides where skill texts are sent), and enter the token there: it goes into KORA's secret store, bound to the address. Or set it in `kora.yaml` and give the token as `KORA_SKILLS_GIT_TOKEN`:
+
+  ```yaml
+  skill_library:
+    git:
+      url: https://git.example.com/team/kora-skills.git
+      branch: main          # default
+      user: git             # the user name sent with the token; most servers take any
+      people: true          # name who proposed and who released in each commit; false leaves them out
+      folder: data/skills.git   # optional, see below
+  ```
+- **KORA's own:** with `folder`, KORA keeps a bare repository in a folder. No Git server and no Git program is needed; `git clone <folder>` reads it. `kora skills-git FOLDER` writes one once, for an audit or a backup.
+
+What to know:
+
+- **It is a copy and goes one way.** Skills are proposed and released in the library. KORA only adds commits to the branch. A branch that holds anything else is left alone and the page says so; KORA never forces a push. Give the skills a repository or a branch of their own.
+- **A release never waits for Git.** The push runs in the background. If the server is away, the page shows it and KORA tries again; nothing is lost, because the history is computed from the database. The same versions give the same commits on every instance.
+- **Skills from files are not in it**; they are files already and belong in your own repository.
+- **The commit author is always `KORA`.** Who proposed and who released is in the message (`Proposed-by`, `Released-by`) unless `people: false`. That is one setting for the whole history: changing it writes every commit anew, so it needs a new or empty branch (and another folder).
+- **What leaves the installation:** the skill texts, the notes people wrote with a proposal and a release, and with `people: true` their user names. Git keeps history: the text of a skill that was removed later stays in the earlier commits. Decide who may read the repository with that in mind.
+- **A folder is KORA's own:** it writes only into an empty folder or one it made itself, and never moves a branch it did not write.
+- **A token is kept for one address.** Move the repository, and the token is entered again.
+- **Written without the Git program and without a library**: a commit is a small, exactly defined record and a push is one request. Redirects are not followed, and the address is checked like the address of a docked system.
+- `KORA_SKILLS_GIT=off` switches the feature off. Audit: `skill.git.pushed`, `connection.mirror.saved`, `connection.mirror.secret.set`, never the token.
+
+| Method | Path | Right | Purpose |
+|---|---|---|---|
+| GET | `/v1/library/git` | `skill_library: view` | the commits, where they are written to and whether that worked |
+| POST | `/v1/library/git` | `connections: manage`, signed in at the dashboard | set, change or (empty `url`) take away the repository |
+| POST | `/v1/library/git/token` · `/token/remove` | same | enter or remove the token |
+| POST | `/v1/library/git/push` | `skill_library: manage` or `connections: manage` | write the history out now |
 
 ## Docking in the dashboard: systems, secrets and models
 
@@ -579,6 +617,8 @@ KORA_TEST_DB_URL=postgresql://kora@127.0.0.1:5432/kora_test pytest    # the same
 GitHub Actions runs the tests on Python 3.11 to 3.13 and starts both containers as described above for every push and pull request.
 
 ## Status and roadmap
+
+Version 1.14.0: the skill history in Git. Every released version of a library skill is one commit. KORA pushes them over https to a repository of yours, or keeps a bare repository in a folder of its own when there is no Git server, without the Git program and without a library. It goes one way, never forces a push and never holds up a release; the history is computed from the database and is the same on every instance. Set it in `kora.yaml` or on the dashboard page Skills, tab History (right `connections: manage`, a second person releases it); the token lives in the secret store or the environment.
 
 Version 1.13.0: docking in the dashboard. A person with the new right `connections: manage` docks a REST or OData service, an MCP server or an agent of another vendor in the dashboard, with the same YAML as a gateway file and five starting points; the editor checks the text and shows what a change changes. Credentials go into KORA's own secret store: encrypted with AES-256-GCM, bound to the address they are sent to, replaceable and removable, never readable. The models of the AI engine can be set the same way (Claude, OpenAI, Azure OpenAI, any OpenAI-compatible endpoint, also a local one) with the key of each endpoint in the secret store, and a test per system and per model. Changes to systems and models need a second person (four-eyes). A system docked in the dashboard never reads the environment of the server, accepts only written-out addresses and no program to start; with the gateway service, systems and secrets live in that service. A fresh installation shows what it still needs. With local users (1.12) this lets KORA run without an identity provider, a vault or a deployment pipeline.
 

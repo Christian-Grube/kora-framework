@@ -92,11 +92,13 @@ TABLES: dict[str, list[tuple[str, str]]] = {
     "changes": [("id", "id"), ("kind", "short"), ("name", "short"), ("action", "short"), ("content", "long"),
                 ("summary", "long"), ("status", "short"), ("proposed_by", "short"), ("proposed", "real"),
                 ("decided_by", "short"), ("decided", "real")],
+    # 1.14: the place of every released skill version in the Git history (gitmirror.py), and the commit it became
+    "skill_git": [("version", "ikey"), ("seq", "int"), ("sha", "short"), ("sha0", "short")],   # sha0: written without names
 }
 INDEXES = [("jobs_status", "jobs", "status"), ("jobs_turn", "jobs", "turn"), ("turns_status", "turns", "status"),
            ("messages_conversation", "messages", "conversation"), ("approvals_status", "approvals", "status"),
            ("local_tokens_hash", "local_tokens", "hash"), ("local_sessions_user", "local_sessions", "user")]
-LOCKS = ("claim", "accounts", "connections")
+LOCKS = ("claim", "accounts", "connections", "skills_git")
 APPLY_STALE = 900          # seconds after which a carry-out that never ended counts as interrupted
 PRIO = "CASE WHEN source='prompt' THEN 0 ELSE 1 END"   # prompt jobs before scheduled ones
 

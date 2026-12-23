@@ -539,7 +539,7 @@ V.skills = {
     $('#view').innerHTML = head('Skills', lib ? 'What KORA can do, what each skill may call and who may use it. A skill is usable by the roles that name it in roles.yaml; the library changes what a skill does, never who may use it.'
       : 'The skills your roles include. Ask in plain language; the orchestrator picks the skill.',
       can.library('edit') ? `<button class="btn primary" data-act="skill-new">${icon('plus')}New skill</button>` : '') +
-      (lib ? `<div class="tabs"><button data-act="tab" data-view="skills" data-tab="library">Library<span class="n" id="sk-n">0</span></button><button data-act="tab" data-view="skills" data-tab="proposals">Proposals<span class="n" id="pr-n">0</span></button></div>
+      (lib ? `<div class="tabs"><button data-act="tab" data-view="skills" data-tab="library">Library<span class="n" id="sk-n">0</span></button><button data-act="tab" data-view="skills" data-tab="proposals">Proposals<span class="n" id="pr-n">0</span></button><button data-act="tab" data-view="skills" data-tab="history">History<span class="n" id="gi-n">0</span></button></div>
         <div class="toolbar" id="sk-tools"><input type="search" id="sk-q" placeholder="Search skills, commands, roles" aria-label="Search skills"><select id="sk-f" aria-label="Filter"><option value="">All skills</option><option value="paused">Paused</option><option value="library">Changed in the library</option><option value="unused">No role names it</option><option value="act">May act</option></select></div>` : '') +
       '<div id="sk"></div>';
     document.querySelectorAll('[data-view=skills]').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab.skills));
@@ -550,6 +550,7 @@ V.skills = {
     S.skills = await get('/v1/library/skills') || [];
     S.props = can.library('view') ? (await get('/v1/library/proposals') || []) : [];
     S.proposals = S.props.length; nav();
+    S.git = can.library('view') ? await get('/v1/library/git') : null;
     this.draw();
   },
   draw() {
@@ -562,7 +563,9 @@ V.skills = {
         : `<section class="card">${empty('Your roles include no skill', 'Skills are granted through roles in roles.yaml.')}</section>`;
       return;
     }
+    if ($('#gi-n')) $('#gi-n').textContent = num((S.git || {}).versions);
     if (S.tab.skills === 'proposals') return this.drawProposals();
+    if (S.tab.skills === 'history') return this.drawHistory();
     const q = ($('#sk-q').value || '').toLowerCase(), f = $('#sk-f').value;
     const rows = S.skills.filter(s => s.source !== 'proposal').filter(s => !q || JSON.stringify([s.name, s.description, s.roles, (s.commands || []).map(c => c.command), s.model, s.platform]).toLowerCase().includes(q))
       .filter(s => !f || (f === 'paused' && s.paused) || (f === 'library' && s.source === 'library') || (f === 'unused' && !(s.roles || []).length) || (f === 'act' && s.permission === 'act'));
@@ -595,6 +598,64 @@ V.skills = {
       ${p.note ? `<p class="muted">“${esc(p.note)}”</p>` : ''}${this.changes(p.changes)}
       ${p.action === 'save' ? `<details><summary class="muted">Show the text${p.current ? ' changes' : ''}</summary>${diff(p.current || '', p.content || '')}</details>` : ''}</section>`).join('')}</div>`
       : `<section class="card">${empty('No open proposals', 'A new or changed skill appears here until a second person releases it.')}</section>`;
+  },
+  // ---- the released versions as a Git history (1.14)
+  drawHistory() {
+    const g = S.git;
+    if (!g) { $('#sk').innerHTML = `<section class="card">${empty('The history could not be loaded', 'Reload the page.')}</section>`; return; }
+    const on = g.url || g.folder, r = g.remote, f = g.folder_state, sha = h => h ? `<span class="mono">${esc(h.slice(0, 8))}</span>` : '';
+    const where = !g.url ? '<span class="faint">none</span>' : `<span class="mono">${esc(g.url)}</span><small>branch ${esc(g.branch)}${g.source === 'file' ? ' · set in kora.yaml' : ''}</small>`;
+    const token = !g.url ? '' : g.token.set ? `<span class="badge ok dot">${g.token.from === 'environment' ? 'from the environment' : 'in the secret store'}</span>` : g.token.stale ? '<span class="badge warn dot">entered for another address</span>' : '<span class="badge">none</span>';
+    const state = x => !x ? '<span class="badge">not written yet</span>' : x.ok ? `<span class="badge ok dot">in step</span> ${sha(x.head)}` : `<span class="badge bad dot">not written</span><small>${esc(x.error || '')}</small>`;
+    const facts = [['Repository', where], g.url ? ['Token', token] : null, g.url ? ['Pushed', state(r)] : null,
+      g.folder ? ['Folder', (typeof g.folder === 'string' ? `<span class="mono">${esc(g.folder)}</span> ` : '') + state(f)] : null,
+      on ? ['Names in commits', g.people ? 'who proposed and who released' : 'left out'] : null, on && g.checked ? ['Last run', esc(ago(g.checked))] : null].filter(Boolean);
+    const buttons = (g.may_push && on && g.enabled ? `<button class="btn" data-act="git-push">Write now</button>` : '') + (g.can && g.source !== 'file' ? `<button class="btn primary" data-act="git-edit">${g.url ? 'Change' : 'Set a repository'}</button>` : '');
+    $('#sk').innerHTML = `<section class="card section"><header><h2>Skill history in Git</h2><div class="sp"></div>${buttons}</header><div class="body">
+      ${!g.enabled ? note('', 'The Git history is switched off on this installation (KORA_SKILLS_GIT=off).') : ''}
+      ${g.error ? note('bad', esc(g.error)) : ''}
+      ${g.waiting ? note('warn', `A change of the repository, proposed by ${esc(g.waiting.proposed_by)} ${ago(g.waiting.proposed)}, waits for a second person. <a href="#/connections">Show it</a>`) : ''}
+      ${!on && g.enabled ? note('', 'Every released version of a library skill is one commit. KORA can push them to a repository of yours over https, or keep them in a folder of its own (kora.yaml, skill_library.git.folder). The library stays the place where skills are proposed and released; Git is a copy to read, compare and keep.') : ''}
+      <dl class="kv">${facts.map(x => `<dt>${x[0]}</dt><dd>${x[1]}</dd>`).join('')}</dl></div></section>
+      <section class="card section"><header><h2>Commits</h2><div class="sp"></div><small>${num(g.versions)} released version${g.versions === 1 ? '' : 's'}, newest first</small></header><div class="body">` +
+      (g.commits.length ? `<ol class="timeline">${g.commits.map(c => `<li class="${c.action === 'remove' ? '' : 'active'}">${sha(c.sha) || '<span class="badge">not written yet</span>'} <b>${esc(c.name)} v${num(c.version)}</b> ${c.action === 'remove' ? 'removed' : 'released'}<br><small class="muted">proposed by ${esc(c.proposed_by || '–')}, released by ${esc(c.decided_by || '–')}, ${day(c.decided)}${c.note ? ' · “' + esc(c.note) + '”' : ''}</small></li>`).join('')}</ol>`
+        : empty('No released version yet', 'A skill that is released in the library appears here as a commit.')) + '</div></section>';
+  },
+  gitEdit() {
+    const g = S.git || {}, four = g.four_eyes;
+    dialog(dlgHead(`<span class="skill-ic big">${icon('check')}</span>`, 'Repository of the skill history', four ? 'A proposal. It applies once a second person has released it.' : 'Applies at once.') +
+      `<div class="content"><p class="muted">KORA pushes one commit for every released skill version, over https. It only adds commits to this branch and never overwrites one; give the skills a repository or a branch of their own.</p>
+      <div class="field"><label for="git-url">Address of the repository</label><input id="git-url" maxlength="2000" placeholder="The https address of the repository, as for git clone" value="${esc(g.url || '')}"></div>
+      <div class="field"><label for="git-branch">Branch</label><input id="git-branch" maxlength="100" value="${esc(g.branch || 'main')}"></div>
+      <div class="field"><label for="git-user">User name sent with the token</label><input id="git-user" maxlength="100" value="${esc(g.user || 'git')}"><small class="muted">Most servers take any name with a token. Some want a fixed one, or your own.</small></div>
+      <label class="pick"><input type="checkbox" id="git-people" ${g.people === false ? '' : 'checked'}><span><b>Name who proposed and who released</b><small>In the message of each commit. Changing this later writes every commit anew and needs a new or empty branch.</small></span></label>
+      ${g.url && g.source === 'dashboard' ? `<h4>Token</h4><p class="muted">Kept in KORA's secret store, used only for <span class="chip">${esc(new URL(g.url).origin)}</span>, and never shown again. ${g.token.set ? `Entered by ${esc(g.token.updated_by || '–')} ${ago(g.token.updated)}.` : 'None is entered.'}</p>
+        <div class="row"><input type="password" id="git-token" maxlength="8192" autocomplete="off" placeholder="${g.token.set ? 'Replace the token' : 'Token with the right to write'}"><button class="btn" data-act="git-token">Save token</button>${g.token.set ? '<button class="btn danger" data-act="git-token-drop">Remove</button>' : ''}</div>` : `<p class="muted">The token is entered here once the repository is in force.</p>`}
+      </div><footer>${g.url ? '<button class="btn danger" data-act="git-off">Take the repository away</button>' : ''}<div class="sp"></div><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="git-save">${four ? 'Submit proposal' : 'Save'}</button></footer>`, 'wide');
+  },
+  async gitSave(off) {
+    const body = off ? {url: ''} : {url: $('#git-url').value.trim(), branch: $('#git-branch').value.trim() || 'main', user: $('#git-user').value.trim() || 'git', people: $('#git-people').checked};
+    if (!off && !body.url) return toast('Enter the address of the repository.', 'bad');
+    const r = await api('POST', '/v1/library/git', body);
+    if (!r.ok) { const p = problems(r); return toast(why(r) + (p.length ? ' ' + p.join(' · ') : ''), 'bad'); }
+    closeDialog(); await this.load();
+    toast(r.data.status === 'pending' ? 'The change is waiting for a second person. It is listed under Connections.' : off ? 'The repository is taken away.' : 'The repository is set. Enter the token if it needs one.', 'ok');
+  },
+  async gitToken(drop) {
+    const v = drop ? null : $('#git-token').value;
+    if (!drop && !v) return toast('Enter the token.', 'bad');
+    const r = drop ? await api('POST', '/v1/library/git/token/remove') : await api('POST', '/v1/library/git/token', {value: v});
+    if (!r.ok) return toast(why(r), 'bad');
+    closeDialog(); await this.load();
+    toast(drop ? 'The token is removed.' : 'The token is kept in the secret store. KORA pushes with it now.', 'ok');
+  },
+  async gitPush() {
+    toast('Writing the history …');
+    const r = await api('POST', '/v1/library/git/push');
+    if (!r.ok) return toast(why(r), 'bad');
+    S.git = r.data; this.draw();
+    const bad = r.data.error || [r.data.remote, r.data.folder_state].filter(x => x && x.ok === false).map(x => x.error)[0];
+    toast(bad || 'The history is written.', bad ? 'bad' : 'ok');
   },
   async open(name) {
     const r = await api('GET', '/v1/library/skills/' + encodeURIComponent(name));
@@ -736,6 +797,7 @@ const sentTo = list => (list || []).map(o => `<span class="chip">${esc(o)}</span
 const CHANGE = {save: 'Dock or change', remove: 'Remove'};
 function changeTitle(c) {
   if (c.kind === 'models') return 'Change the models of the AI engine';
+  if (c.kind === 'mirror') return c.action === 'remove' ? 'Take the repository of the skill history away' : 'Set the repository of the skill history';
   return (c.action === 'remove' ? 'Remove the system ' : c.summary && c.summary.exists ? 'Change the system ' : 'Dock the system ') + c.name;
 }
 V.connections = {
@@ -996,6 +1058,7 @@ V.connections = {
     S.gw = null; S.aiKey = null;
     const s = c.summary || {}, ch = s.changes || {};
     const facts = c.kind === 'models' ? [['New models', (ch.added || []).join(', ')], ['Changed', (ch.changed || []).join(', ')], ['Removed', (ch.removed || []).join(', ')], ['Requests go to', (ch.endpoints || []).join(', ')], ['Sign-in goes to', (ch.sign_in || []).join(', ')], ['Orchestrator', ch.orchestrator ? `${ch.orchestrator.from || 'as in the file'} → ${ch.orchestrator.to || 'as in the file'}` : '']]
+      : c.kind === 'mirror' ? [['Skill texts are pushed to', (s.to || {}).address || 'nowhere any more'], ['Until now', (s.from || {}).address || 'nowhere'], ['Branch', (s.to || {}).branch], ['User name', (s.to || {}).user], ['Names in commits', s.to ? (s.to.people ? 'who proposed and who released' : 'left out') : '']]
       : [['Kind', s.kind], ['Calls go to', (s.targets || []).join(', ')], ['Signs in at', (s.sign_in || {}).address], ['Commands', s.commands],
         ['New', (ch.added || []).map(a => a.command + ' (' + a.level + (a.does ? ', ' + a.does : '') + ')').join(', ')], ['Removed', (ch.removed || []).join(', ')],
         ['Levels', (ch.levels || []).map(l => l.command + ': ' + l.from + ' → ' + l.to).join(', ')],
@@ -1004,10 +1067,10 @@ V.connections = {
         ['Sign-in', ch.sign_in ? `${ch.sign_in.from} → ${ch.sign_in.to}` : ''],
         ['Sign-in address', ch.sign_in_address ? `${ch.sign_in_address.from || 'none'} → ${ch.sign_in_address.to || 'none'}` : ''],
         ['Sign-in settings', (ch.auth || []).join(', ')], ['Other settings', (ch.settings || []).join(', ')]];
-    const pretty = t => { if (c.kind !== 'models' || !t) return t || ''; try { return JSON.stringify(JSON.parse(t), null, 2); } catch (e) { return t; } };
+    const pretty = t => { if (c.kind === 'system' || !t) return t || ''; try { return JSON.stringify(JSON.parse(t), null, 2); } catch (e) { return t; } };
     const text = pretty(c.text), before = pretty(c.before);
     const hints = (s.notes || []).map(n => note('warn', esc(n))).join('');
-    const body = !text ? '' : before ? `<h4>What changes in the text</h4>${diff(before, text)}` : `<h4>${c.kind === 'models' ? 'Models' : 'Description of the system'}</h4><pre class="code">${esc(text)}</pre>`;
+    const body = !text ? '' : before ? `<h4>What changes in the text</h4>${diff(before, text)}` : `<h4>${esc({models: 'Models', mirror: 'Repository'}[c.kind] || 'Description of the system')}</h4><pre class="code">${esc(text)}</pre>`;
     dialog(dlgHead(`<span class="skill-ic big">${icon('check')}</span>`, esc(changeTitle(c)), `proposed by ${esc(c.proposed_by)} ${ago(c.proposed)}`, `<span class="badge warn dot">waiting</span>`) +
       `<div class="content">${c.mine && k.four_eyes ? note('', 'Your proposal. Another person with the right releases it.') : ''}
       <dl class="kv">${facts.filter(f => f[1] !== '' && f[1] !== undefined && f[1] !== null).map(f => `<dt>${f[0]}</dt><dd>${esc(f[1])}</dd>`).join('')}</dl>
@@ -1432,6 +1495,12 @@ const ACT = {
   'ai-del': el => V.connections.delModel(+el.dataset.i),
   'ai-save': () => V.connections.saveModels(),
   chg: el => V.connections.change(+el.dataset.id),
+  'git-edit': () => V.skills.gitEdit(),
+  'git-save': () => V.skills.gitSave(false),
+  'git-off': () => V.skills.gitSave(true),
+  'git-token': () => V.skills.gitToken(false),
+  'git-token-drop': () => V.skills.gitToken(true),
+  'git-push': () => V.skills.gitPush(),
   'chg-do': el => V.connections.decide(+el.dataset.id, el.dataset.d),
   audit: el => V.audit.open(+el.dataset.id),
   'audit-load': () => V.audit.load(),

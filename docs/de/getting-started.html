@@ -161,6 +161,7 @@ precheck: null
 Berichte Umsatz und Aufträge für den angefragten Monat. Nenne die drei stärksten Produkte.</pre>
 <p>Beginnen Sie mit Skills, die nur lesen. <code>draft</code>-Skills kommen dazu, sobald Sie den Antworten vertrauen. Ob ein Skill eine Freigabe braucht, wird hier festgelegt, je Skill: <code>draft</code>-Befehle warten am Approval Gate auf einen Menschen, <code>act</code>-Befehle laufen nur dort direkt, wo <code>permission</code> des Skills es erlaubt. Das Gateway setzt das durch.</p>
 <p>Halten Sie jeden Skill klein, mit einem System und einer Aufgabe. Verketten müssen Sie Skills nicht selbst: Braucht eine Anfrage die Ergebnisse eines Skills im nächsten, plant der Orchestrator eine Kette, und jeder Schritt läuft mit seinem eigenen Skill, Modell und seinen eigenen Rechten (siehe <a href="concept.html">Konzept, Abschnitt 4.12</a>).</p>
+<p>Skills, die im Dashboard geschrieben werden, führt die Skill-Bibliothek Fassung für Fassung. Soll diese Historie auch in Git liegen, legen Sie auf der Seite Skills unter <b>History</b> ein Repository fest (oder <code>skill_library: {git: {url: ...}}</code> in <code>kora.yaml</code>): Jede freigegebene Fassung wird dort ein Commit. Ohne Git-Server führt <code>folder: data/skills.git</code> das Repository in einem Ordner; das Demo-Unternehmen macht das so, und <code>git clone data/skills.git</code> liest es.</p>
 
 <h2>5. Gruppen auf Rollen abbilden</h2>
 <pre class="code">roles:

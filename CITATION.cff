@@ -5,8 +5,8 @@ authors:
   - family-names: Grube
     given-names: Christian
     email: chris@kora-framework.dev
-version: 1.13.0
-date-released: 2026-12-22
+version: 1.14.0
+date-released: 2026-12-23
 license: Apache-2.0
 url: "https://kora-framework.dev"
 repository-code: "https://github.com/Christian-Grube/kora-framework"

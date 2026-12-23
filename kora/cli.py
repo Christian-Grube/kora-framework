@@ -46,6 +46,10 @@ def main(argv=None):
     u.add_argument("--role", action="append", default=[], help="add, roles: a role from roles.yaml; repeat for several")
     u.add_argument("--display", default="", help="add: the name shown in the dashboard")
     u.add_argument("--attr", action="append", default=[], help="add: an attribute a role takes from the directory, e.g. region=west")
+    g = sub.add_parser("skills-git", help="write the released versions of the skill library as a Git repository into a folder")
+    g.add_argument("folder", help="an empty folder, or one this command wrote before; read it with git clone FOLDER")
+    g.add_argument("--branch", default="main")
+    g.add_argument("--no-people", action="store_true", help="leave out who proposed and who released")
     args = p.parse_args(argv)
     try:
         _run(args)
@@ -193,6 +197,24 @@ def _run(args):
         print("ok"); return
     if args.cmd == "user":
         return _user(args)
+    if args.cmd == "skills-git":
+        import types
+        from pathlib import Path
+        from . import config, gitmirror, store as st
+        cfg = config.load()
+        if gitmirror.branch_problem(args.branch):
+            sys.exit(gitmirror.branch_problem(args.branch))
+        store = st.Store(cfg.database)
+        try:
+            commits, objects = gitmirror.Mirror(types.SimpleNamespace(store=store, cfg=cfg)).history(not args.no_people)
+            did = gitmirror.write_folder(Path(args.folder).resolve(), args.branch, commits, objects)
+        except gitmirror.MirrorError as e:
+            sys.exit(str(e))
+        finally:
+            store.close()
+        print(f"{len(commits)} commit(s) on {args.branch} in {Path(args.folder).resolve()}" + (" (nothing new)" if did == "current" else "")
+              if commits else "no skill version was released in the library yet; nothing to write")
+        return
     if args.cmd == "db":
         from . import config, store as st
         if args.action == "ddl":           # e.g. for an HDI container, where the runtime user may not create tables

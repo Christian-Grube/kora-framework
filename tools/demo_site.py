@@ -143,6 +143,12 @@ def seed(c: Client) -> None:
     mine = [p for p in c.get("lee", "/v1/library/proposals") or [] if p["name"] == "price-list"]
     if mine:
         print("  release", c.call("POST", f"/v1/library/proposals/{mine[0]['id']}/approve", "lee", {"note": "Reads only, fine."})[0])
+    print("  propose", c.call("POST", "/v1/library/proposals", "kim",
+                              {"name": "price-list", "content": PRICE_LIST.replace("with their list price.", "with their list price and the unit it is sold in."),
+                               "note": "Callers ask whether a price is per piece or per box."})[0])
+    mine = [p for p in c.get("lee", "/v1/library/proposals") or [] if p["name"] == "price-list"]
+    if mine:
+        print("  release", c.call("POST", f"/v1/library/proposals/{mine[0]['id']}/approve", "lee", {"note": "Good addition."})[0])
     now = c.get("kim", "/v1/library/skills/stock-keeper")
     wider = (now["content"].replace("permission: read", "permission: draft")
              .replace("warehouse: [stock.list, stock.get]", "warehouse: [stock.list, stock.get]\n  purchasing: [po.draft]")
@@ -222,7 +228,7 @@ def record(url: str, seconds: int) -> None:
     still, taken = {}, time.time()
     for u in PEOPLE:
         mine = still[u] = {"/api/whoami": c.get(u, "/api/whoami")}
-        paths = ["/v1/approvals?status=pending&limit=200", "/v1/approvals?status=all&limit=200", "/v1/library/skills", "/v1/library/proposals",
+        paths = ["/v1/approvals?status=pending&limit=200", "/v1/approvals?status=all&limit=200", "/v1/library/skills", "/v1/library/proposals", "/v1/library/git",
                  "/v1/admin/schedule", "/v1/admin/connections", "/v1/admin/connections/changes", "/v1/admin/audit?limit=200",
                  "/v1/admin/users"]
         for path in paths:

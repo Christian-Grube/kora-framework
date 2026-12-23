@@ -557,6 +557,8 @@ class Docking:
     def _before(self, r) -> str | None:
         """What a waiting change replaces, so the second person sees both."""
         try:
+            if r["kind"] == "mirror":
+                return self.kora.mirror.before()
             if r["kind"] == "models":
                 s = self.settings()
                 return json.dumps({"models": s["models"], "orchestrator_model": s["orchestrator_model"]}, sort_keys=True) if s["version"] else None
@@ -621,6 +623,8 @@ class Docking:
                     raise DockingError(f"{r['name']} is in use", [f"{c} is used by the skill {', '.join(sorted(set(s)))}"
                                                                   for c, s in sorted(used.items())], 409)
                 out = self._remove_system(r["proposed_by"], r["name"], me.user)
+            elif r["kind"] == "mirror":
+                out = self.kora.mirror.save(r["proposed_by"], r["content"], summary.get("version"), me.user)
             else:
                 out = self._save_models(r["proposed_by"], r["content"], summary.get("version"), me.user)
             done = True

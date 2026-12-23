@@ -180,6 +180,9 @@ class Library:
                          proposal=pid, version=p["version"], action=p["action"], proposed_by=p["proposed_by"], via=me.via)
         if decision == "approve":
             self.refresh(force=True)
+            mirror = getattr(self.kora, "mirror", None)
+            if mirror is not None:                   # the Git history, in the background: a release never waits for it
+                mirror.kick(me.user)
         return self.proposal(pid)
 
     @property

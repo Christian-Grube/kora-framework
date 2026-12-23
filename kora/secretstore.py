@@ -95,6 +95,8 @@ def url_problem(url, what: str = "address") -> str | None:
         return f"{what} is not a valid address"
     if u.scheme.lower() not in ("https", "http") or not host:
         return f"{what} must start with https:// (or http:// inside the own network)"
+    if not host.isascii():      # a full stop that only looks like one makes an outside name read as a name without a dot
+        return f"{what}: write the name of the host in plain letters (an international name in its xn-- form)"
     if u.username is not None or u.password is not None:
         return f"{what} must not carry a user or password; credentials are entered as secrets"
     if u.fragment:

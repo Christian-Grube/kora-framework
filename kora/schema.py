@@ -5,11 +5,12 @@ default level `read`, `aprover: true` would give nobody the right to approve. So
 (`kora check`, `kora serve`, `kora gateway`) with the file, the key and the nearest known key.
 """
 from __future__ import annotations
-import difflib
+import difflib, re
 
 KORA = {"company", "engine", "models", "orchestrator_model", "pool", "auth", "dev_users", "users", "api_keys",
         "scheduler_identity", "schedule", "gateway", "approvals", "guard", "database", "skill_library", "connections"}
-SKILL_LIBRARY = {"four_eyes"}
+SKILL_LIBRARY = {"four_eyes", "git"}
+SKILL_GIT = {"url", "branch", "user", "people", "folder"}
 CONNECTIONS = {"four_eyes"}
 POOL = {"max_workers", "max_per_model", "max_planners", "worker_timeout"}
 AUTH = {"mode", "issuer", "audience", "jwks_url", "user_claim", "groups_claim",
@@ -125,6 +126,24 @@ def kora_yaml(raw, name: str = "kora.yaml") -> dict:
     lib = known(f"{name}: skill_library", raw.get("skill_library"), SKILL_LIBRARY)
     if lib.get("four_eyes") is not None and not isinstance(lib["four_eyes"], bool):
         raise ValueError(f"{name}: skill_library.four_eyes must be true or false")
+    git = known(f"{name}: skill_library.git", lib.get("git"), SKILL_GIT)
+    if git:
+        from .gitmirror import USER, address_problems, branch_problem
+        for key in ("url", "folder"):
+            if git.get(key) is not None and (not isinstance(git[key], str) or not git[key].strip()):
+                raise ValueError(f"{name}: skill_library.git.{key} must be text")
+        if git.get("url"):                               # a token inside the address would be shown and logged
+            wrong = address_problems(git["url"], git.get("branch") or "main", git.get("user") or "git", inside=False)
+            if not re.match(r"https?://", git["url"]):
+                wrong = ["it must be the https:// address of a repository"]
+            if wrong:
+                raise ValueError(f"{name}: skill_library.git.url: {wrong[0]}; the token goes into KORA_SKILLS_GIT_TOKEN")
+        if git.get("branch") is not None and branch_problem(git["branch"]):
+            raise ValueError(f"{name}: skill_library.git.branch must be the name of a branch, e.g. main")
+        if git.get("user") is not None and (not isinstance(git["user"], str) or not USER.fullmatch(git["user"])):
+            raise ValueError(f"{name}: skill_library.git.user must be one word, e.g. git")
+        if git.get("people") is not None and not isinstance(git["people"], bool):
+            raise ValueError(f"{name}: skill_library.git.people must be true or false")
     con = known(f"{name}: connections", raw.get("connections"), CONNECTIONS)
     if con.get("four_eyes") is not None and not isinstance(con["four_eyes"], bool):
         raise ValueError(f"{name}: connections.four_eyes must be true or false")
@@ -225,7 +244,7 @@ def problems(cfg, skills: dict) -> list[str]:
 NUMBERS = ("KORA_ANSWER_TTL", "KORA_APPROVAL_WAIT", "KORA_APPROVAL_TTL", "KORA_KEEP_DAYS", "KORA_ASKS_PER_MINUTE",
            "KORA_A2A_PER_MINUTE", "KORA_A2A_WAIT", "KORA_MAX_BODY", "KORA_PORT", "KORA_GATEWAY_PORT", "KORA_GATEWAY_WAIT",
            "KORA_DB_POOL", "KORA_MAX_WORKERS", "KORA_MAX_PLANNERS", "KORA_OFFLINE_DELAY")
-SWITCHES = ("KORA_KEEP_CONTENT",)
+SWITCHES = ("KORA_KEEP_CONTENT", "KORA_SKILLS_GIT")
 
 
 def environment(env) -> None:

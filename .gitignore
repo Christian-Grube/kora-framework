@@ -10,3 +10,4 @@ demo/data/*.db*
 .env
 .env.gateway
 secret.key
+demo/data/skills.git/

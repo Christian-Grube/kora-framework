@@ -149,6 +149,8 @@ class Kora:
         from .library import Library
         self.library = Library(self)                # skills released in the dashboard, and what is paused
         self.library.refresh(force=True)
+        from .gitmirror import Mirror
+        self.mirror = Mirror(self)                  # the released versions as a Git history (1.14)
         self.instance = os.environ.get("KORA_INSTANCE") or f"{os.uname().nodename}-{os.getpid()}-{uuid.uuid4().hex[:6]}"
         self.store.home = self.instance             # privacy mode: the turns whose text this instance holds
         self._busy: dict[str, int] = {}
@@ -728,6 +730,7 @@ class Kora:
                 self.sweep_own()
                 self.library.refresh()               # skills released or paused on another instance
                 self.docking.refresh()               # systems docked or models changed on another instance
+                self.mirror.tick()                   # the Git history: a release elsewhere, or a push that failed
             # Every instance advances its clock, leader or not: a new leader does not repeat what the old one ran.
             for n, it in its.items():
                 while now >= self._next[n]:

@@ -57,3 +57,9 @@ approvals:
   self_approval: false       # four-eyes principle: nobody approves a draft from their own request
 
 database: data/kora.db
+
+# Skill history in Git (1.14): every skill version released in the dashboard is one commit. With `folder` KORA keeps a
+# repository of its own; read it with `git clone data/skills.git`. Add `url:` to push to a repository of yours.
+skill_library:
+  git:
+    folder: data/skills.git
