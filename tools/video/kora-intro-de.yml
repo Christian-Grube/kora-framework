@@ -24,7 +24,11 @@ slides:
   - title: "Eine Frage, vier Worker. Und es skaliert."
     lead: "Lager, Umsatz, Marge und Nachbestellung laufen gleichzeitig. Mehr Last heißt mehr Worker, bis zur Grenze, die Sie festlegen."
     visual: {type: video, src: "{shots}/demo-de.mp4", start: 0}
-    voice: "Hier sehen Sie das im Monitor der Demo-Firma, einem fiktiven Händler aus dem Jahr 1996. Eine einzige Frage nach Lager, Umsatz, Marge und Nachbestellung wird zu vier Jobs. Vier Worker laufen gleichzeitig, jeder mit seinem eigenen Modell. Am Ende kommt eine einzige Antwort zurück. Und das skaliert: Kommen mehr Anfragen, startet KORA mehr Worker, bis zu der Obergrenze, die Sie festlegen, auf Wunsch getrennt je Modell. Und für mehr Last teilen sich mehrere KORA-Instanzen eine Datenbank, zum Beispiel Postgres oder SAP Hana Cloud. Für den Start reicht ein einzelner Server. Und weil KORA als Container läuft, läuft es überall: in Ihrem eigenen Rechenzentrum, in Kubernetes, auf SAP BTP, Microsoft Azure, Amazon Web Services oder Google Cloud."
+    voice: "Hier sehen Sie das im Dashboard der Demo-Firma, einem fiktiven Händler aus dem Jahr 1996. Eine einzige Frage nach Lager, Umsatz, Marge und Nachbestellung wird zu vier Jobs. Vier Worker laufen gleichzeitig, jeder mit seinem eigenen Modell. Am Ende kommt eine einzige Antwort zurück. Und das skaliert: Kommen mehr Anfragen, startet KORA mehr Worker, bis zu der Obergrenze, die Sie festlegen, auf Wunsch getrennt je Modell. Und für mehr Last teilen sich mehrere KORA-Instanzen eine Datenbank, zum Beispiel Postgres oder SAP Hana Cloud. Für den Start reicht ein einzelner Server. Und weil KORA als Container läuft, läuft es überall: in Ihrem eigenen Rechenzentrum, in Kubernetes, auf SAP BTP, Microsoft Azure, Amazon Web Services oder Google Cloud."
+  - title: "Live sehen, wie alles arbeitet."
+    lead: "Jeder Punkt ist ein echter Schritt: Anfrage, Job, Zugriff, Freigabe."
+    visual: {type: video, src: "{shots}/live-de.mp4", start: 0}
+    voice: "Und so sieht das live aus. Jeder Punkt ist ein echter Schritt: Eine Anfrage kommt herein, der Orchestrator plant, Worker greifen über Gateways auf die Systeme zu, und ein Entwurf wartet auf die Freigabe. Namen und Inhalte zeigt diese Ansicht nicht."
   - title: "Das Modell ist austauschbar."
     lead: "Jeder Skill wählt sein Modell, von jedem Hersteller: Claude, GPT über OpenAI oder Azure, Mistral, ein lokales Modell oder der SAP Generative AI Hub. Nur der Orchestrator braucht ein starkes Modell."
     visual:
@@ -50,7 +54,7 @@ slides:
   - title: "Wer was darf, entscheidet das System."
     lead: "Gruppe im Identity Management, dann KORA-Rolle, dann Skills. Abgelehnt wird, bevor ein Worker startet."
     visual: {type: roles}
-    voice: "Wer was darf, entscheidet nicht der Prompt, sondern das System. Gruppen aus dem Identity Management Ihres Unternehmens, zum Beispiel Entra ID, werden auf KORA-Rollen abgebildet und Rollen auf Skills. Fragt jemand ohne Finanzrolle nach Umsatzzahlen, lehnt KORA ab, bevor überhaupt ein Worker startet. Und wer nur die Region West sehen darf, bekommt auch nur West."
+    voice: "Wer was darf, entscheidet nicht der Prompt, sondern das System. Gruppen aus dem Identity Management Ihres Unternehmens, zum Beispiel Entra ID, werden auf KORA-Rollen abgebildet und Rollen auf Skills. Fragt jemand ohne Finanzrolle nach Umsatzzahlen, lehnt KORA ab, bevor überhaupt ein Worker startet. Und wer nur die Region West sehen darf, bekommt auch nur West. Und wenn Ihr Unternehmen kein eigenes Identity Management hat, führt KORA die Benutzer selbst: Ein Administrator legt die Personen an und gibt ihnen Rollen."
   - title: "Nichts verlässt das Haus ohne einen Menschen."
     lead: "Angebote, Mails und Bestellungen sind Entwürfe. Sie warten am Approval Gate. Jeder Zugriff steht im Audit-Protokoll."
     visual: {type: video, src: "{shots}/demo-de.mp4", start: 30}
@@ -59,6 +63,10 @@ slides:
     lead: "Fragen, Antworten und Ergebnisse liegen nur im Arbeitsspeicher. Das Gedächtnis bleibt bei Ihrem Assistenten. Protokolliert wird, wer was wann getan hat, nie was gefragt oder geantwortet wurde."
     visual: {type: quote, text: "Das Gedächtnis liegt beim Aufrufer.", by: "KORA 1.8 · Datenschutz als Standard"}
     voice: "Ein Punkt, der für Datenschutz und Betriebsrat entscheidend ist: KORA speichert keine Inhalte. Fragen, Zwischenergebnisse und Antworten liegen nur im Arbeitsspeicher. Die Antwort ist eine Viertelstunde abrufbar, dann ist sie weg. Das Gedächtnis eines Gesprächs bleibt bei Ihrem Assistenten, der bei jeder Anfrage den nötigen Kontext mitschickt. In der Datenbank stehen nur Metadaten: wer, wann, welcher Skill, mit welchem Ergebnis. Nur Entwürfe, die auf eine Freigabe warten, behalten ihren Inhalt, höchstens sieben Tage. Nach der Entscheidung wird er gelöscht."
+  - title: "Ihre Bausteine, oder die von KORA."
+    lead: "Benutzer, Zugangsdaten, Modelle, Git: Was Ihr Unternehmen hat, wird genutzt. Was fehlt, bringt KORA mit."
+    visual: {type: video, src: "{shots}/connections-de.mp4", start: 0}
+    voice: "KORA setzt keine Infrastruktur voraus. Hat Ihr Unternehmen einen Identity Provider, einen Vault und eine KI-Plattform, nutzt KORA sie. Fehlt etwas davon, bringt KORA es mit: eigene Benutzer, einen eigenen Secret Store, und die Systeme und Modelle tragen Sie im Dashboard ein. Jede freigegebene Skill-Fassung landet zusätzlich als Commit in Git."
   - title: "Anbinden über MCP, REST und SSO."
     lead: "Fragen aus jedem Assistenten: Claude, ChatGPT, Gemini oder Microsoft Copilot über MCP oder REST mit OpenAPI. Andere Agenten über A2A. Anmeldung per Single Sign-on."
     visual: {type: shot, src: "{shots}/openapi.png", crop: "205 40 1460 620"}
@@ -73,18 +81,18 @@ slides:
       type: points
       items:
         - {h: "Rechte im System", d: "Das Gateway erzwingt read, draft und act. Kein Prompt kann das aushebeln."}
-        - {h: "Ein Mensch gibt frei", d: "Was nach außen geht, wartet als Entwurf am Approval Gate."}
+        - {h: "Ein Mensch gibt frei", d: "Was nach außen geht, wartet als Entwurf am Approval Gate. Neue Skills gibt eine zweite Person frei."}
         - {h: "Parallel und getrennt", d: "Worker pro Job. Der Orchestrator sieht keine Unternehmensdaten."}
         - {h: "Kosten im Griff", d: "Passendes Modell je Skill. Pre-Checks ohne KI: nichts zu tun, null Tokens."}
-        - {h: "Identity Management entscheidet", d: "Entra ID, SAP Cloud Identity, Okta. KORA speichert keine Inhalte."}
+        - {h: "Identity Management entscheidet", d: "Entra ID, SAP Cloud Identity, Okta oder eigene Benutzer. KORA speichert keine Inhalte."}
         - {h: "Offen", d: "Apache 2.0, jedes Modell, vom kleinen Server bis Kubernetes, mit MCP und A2A."}
-    voice: "Was KORA besonders macht, auf einen Blick. Die Rechte stehen im System, nicht im Prompt. Was nach außen geht, gibt ein Mensch frei. Viele Worker arbeiten parallel, und der Orchestrator sieht keine Unternehmensdaten. Jeder Skill nutzt das passende Modell, und geplante Aufgaben prüfen erst ohne KI, ob überhaupt etwas zu tun ist. Ist nichts zu tun, kostet das keinen einzigen Token. Das Identity Management Ihres Unternehmens entscheidet, wer was sieht. Und KORA ist offen: für Modelle jedes Herstellers, vom kleinen Server bis Kubernetes, mit MCP und A2A auch für Agenten anderer Hersteller."
+    voice: "Was KORA besonders macht, auf einen Blick. Die Rechte stehen im System, nicht im Prompt. Was nach außen geht, gibt ein Mensch frei, und neue Skills und Anbindungen eine zweite Person. Viele Worker arbeiten parallel, und der Orchestrator sieht keine Unternehmensdaten. Jeder Skill nutzt das passende Modell, und geplante Aufgaben prüfen erst ohne KI, ob überhaupt etwas zu tun ist. Ist nichts zu tun, kostet das keinen einzigen Token. Das Identity Management Ihres Unternehmens entscheidet, wer was sieht. Und KORA ist offen: für Modelle jedes Herstellers, vom kleinen Server bis Kubernetes, mit MCP und A2A auch für Agenten anderer Hersteller."
   - title: "In fünf Minuten ausprobiert."
     lead: "Auch ohne API-Schlüssel: Die Offline-Engine zeigt jeden Teil des Systems."
-    visual: {type: terminal, lines: ["git clone https://github.com/Christian-Grube/kora-framework", "cd kora-framework && cp .env.example .env", "docker compose up --build", "# Monitor: http://localhost:8080"]}
-    voice: "Ausprobieren dauert fünf Minuten, sogar ohne API-Schlüssel. Repository klonen, Umgebungsdatei kopieren, Docker Compose starten. Danach öffnen Sie den Monitor im Browser und fragen als verschiedene Personen."
+    visual: {type: terminal, lines: ["git clone https://github.com/Christian-Grube/kora-framework", "cd kora-framework && cp .env.example .env", "docker compose up --build", "# Dashboard: http://localhost:8080"]}
+    voice: "Ausprobieren dauert fünf Minuten, sogar ohne API-Schlüssel. Repository klonen, Umgebungsdatei kopieren, Docker Compose starten. Danach öffnen Sie das Dashboard im Browser und fragen als verschiedene Personen."
   - kind: cta
     title: "Open Source. Apache 2.0."
-    lead: "Christian Grube · kora-framework.dev · github.com/Christian-Grube/kora-framework · chris@kora-framework.dev"
+    lead: "Version 1.13 · Christian Grube · kora-framework.dev · github.com/Christian-Grube/kora-framework · chris@kora-framework.dev"
     visual: {type: shot, src: "{shots}/site-de.png", crop: "370 0 1130 1000"}
     voice: "KORA ist Open Source unter der Apache-Lizenz. Konzept, Machbarkeitscheck und Anleitung finden Sie auf kora-framework Punkt dev. Entwickelt hat KORA Christian Grube. Sie haben Fragen oder möchten einen Piloten starten? Schreiben Sie ihm an chris at kora-framework Punkt dev. Er freut sich auf Ihre Nachricht."
