@@ -61,12 +61,16 @@ slides:
     voice: "Nothing leaves the company without a human. Quotes, mails and orders start as drafts. They wait at the approval gate until someone with approval rights agrees. Every access and every decision is written to the audit log. And if a customer mail contains text meant to trick the AI, KORA flags the job. It may then only read and draft, and the approver sees a warning."
   - title: "KORA keeps no content."
     lead: "Questions, answers and results live in memory only. The memory of a conversation stays with your assistant. The audit says who did what and when, never what was asked or answered."
-    visual: {type: quote, text: "The memory lives with the caller.", by: "KORA 1.8 · privacy by default"}
+    visual: {type: quote, text: "The memory lives with the caller.", by: "KORA · privacy by default"}
     voice: "One point that matters for data protection and works councils: KORA keeps no content. Questions, intermediate results and answers live in memory only. The answer can be fetched for fifteen minutes, then it is gone. The memory of a conversation stays with your assistant, which sends the context it needs with each request. The database holds metadata only: who, when, which skill, with what outcome. Only drafts waiting for approval keep their content, for at most seven days. Once decided, it is deleted."
   - title: "Your building blocks, or KORA's."
     lead: "Users, credentials, models, Git: what your company has is used. What is missing, KORA brings along."
     visual: {type: video, src: "{shots}/connections-en.mp4", start: 0}
-    voice: "KORA assumes no infrastructure. If your company has an identity provider, a vault and an AI platform, KORA uses them. If one is missing, KORA brings it along: its own users, its own secret store, and you enter the systems and models in the dashboard. Every released skill version also lands in Git as a commit."
+    voice: "KORA assumes no infrastructure. If your company has an identity provider, a vault and an AI platform, KORA uses them. If one is missing, KORA brings it along. Then a person with the right docks the systems in the dashboard, enters the credentials into KORA's own secret store and decides which model answers. A key that was entered can be replaced and removed, but never read again. And each of these changes is released by a second person. That way KORA runs in a large company just as it does in a small business without an IT department."
+  - title: "Change skills without a deployment."
+    lead: "Propose, check, release: in the dashboard, with a second pair of eyes. Every released version is a commit in Git."
+    visual: {type: video, src: "{shots}/history-en.mp4", start: 0}
+    voice: "Skills change more often than software. So the people who know the work maintain them right in the dashboard. Someone with the right proposes a new skill or a change. KORA checks the text and shows what changes with it, for example whether the skill may do more than before. A second person releases it, and a few seconds later every instance works with the new version. Every released version also lands in Git as a commit, in your own repository or in a folder kept by KORA. So it stays clear who changed what, and when."
   - title: "Connect through MCP, REST and SSO."
     lead: "Ask from any assistant: Claude, ChatGPT, Gemini or Microsoft Copilot over MCP or REST with OpenAPI. Other agents over A2A. Sign-in through single sign-on."
     visual: {type: shot, src: "{shots}/openapi.png", crop: "205 40 1460 620"}
@@ -90,9 +94,9 @@ slides:
   - title: "Try it in five minutes."
     lead: "Even without an API key: the offline engine shows every part of the system."
     visual: {type: terminal, lines: ["git clone https://github.com/Christian-Grube/kora-framework", "cd kora-framework && cp .env.example .env", "docker compose up --build", "# dashboard: http://localhost:8080"]}
-    voice: "Trying it takes five minutes, even without an API key. Clone the repository, copy the environment file, start Docker Compose. Then open the dashboard in your browser and ask as different people."
+    voice: "Trying it takes five minutes, even without an API key. Clone the repository, copy the environment file, start Docker Compose. Then open the dashboard in your browser and ask as different people. The dashboard comes in English and German. Another language is one file of translations."
   - kind: cta
     title: "Open source. Apache 2.0."
-    lead: "Version 1.13 · Christian Grube · kora-framework.dev · github.com/Christian-Grube/kora-framework · chris@kora-framework.dev"
+    lead: "Version 1.15 · Christian Grube · kora-framework.dev · github.com/Christian-Grube/kora-framework · chris@kora-framework.dev"
     visual: {type: shot, src: "{shots}/site-en.png", crop: "370 0 1130 1000"}
     voice: "KORA is open source under the Apache licence. You will find the concept, the feasibility check and the guide at kora-framework dot dev. KORA was created by Christian Grube. Questions, or want to run a pilot? Write to him at chris at kora-framework dot dev. He looks forward to hearing from you."

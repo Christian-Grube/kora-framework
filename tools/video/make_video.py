@@ -309,6 +309,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--music")
     ap.add_argument("--slides-only", action="store_true")
+    ap.add_argument("--voice-only", action="store_true", help="render slides and speak the texts, build no clips")
     a = ap.parse_args()
     raw = Path(a.script).read_text().replace("{docs}", DOCS.as_uri()).replace("{shots}", str(Path(a.shots).resolve()))
     raw = raw.replace(DOCS.as_uri() + "/assets", DOCS.as_uri() + "/assets")
@@ -331,18 +332,28 @@ def main():
             print("slide", i, png.name, flush=True)
         if a.slides_only:
             return
-        durs, clips = [], []
+        durs, clips, used = [], [], set()
         for i, (s, png) in enumerate(zip(script["slides"], pngs)):
             h = hashlib.sha256((script["voice"] + s["voice"]).encode()).hexdigest()[:16]
             mp3 = out / "audio" / f"slide-{i:02d}-{h}.mp3"
+            used.add(mp3)
             if not mp3.exists():
-                for old in (out / "audio").glob(f"slide-{i:02d}-*.mp3"):
-                    old.unlink()
-                tts(s["voice"], script["voice"], script["lang"], mp3)
-                print("voice", i, f"{duration(mp3):.1f}s", flush=True)
+                same = next((f for f in (out / "audio").glob(f"*-{h}.mp3") if f != mp3), None)
+                if same:   # the same text moved to another slide: reuse it, nothing is spoken again
+                    shutil.copy(same, mp3)
+                else:
+                    tts(s["voice"], script["voice"], script["lang"], mp3)
+                    print("voice", i, f"{duration(mp3):.1f}s", flush=True)
+            if a.voice_only:
+                continue
             c = work / f"clip-{i:02d}.mp4"
             v = s.get("visual") or {}
             durs.append(clip(png, mp3, c, v if v.get("type") == "video" else None)); clips.append(c)
+        for f in (out / "audio").glob("slide-*.mp3"):   # texts no slide speaks any more
+            if f not in used:
+                f.unlink()
+        if a.voice_only:
+            return
         final = out / f"kora-intro-{script['lang']}.mp4"
         assemble(clips, Path(a.music) if a.music else None, final, work)
         shutil.copy(pngs[0], out / "thumbnail.png")

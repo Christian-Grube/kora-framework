@@ -1,5 +1,5 @@
 // Record a web page in real time with headless Chromium (CDP screencast) and write an MP4.
-// usage: node record_page.mjs URL OUT.mp4 SECONDS [WIDTH HEIGHT]
+// usage: node record_page.mjs URL OUT.mp4 SECONDS [WIDTH HEIGHT]   (REC_EVAL="js" runs in the page before recording)
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -32,6 +32,10 @@ await send('Page.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: +W, height: +H, deviceScaleFactor: 1.5, mobile: false });
 await send('Page.navigate', { url });
 await sleep(1500);   // fonts and layout
+if (process.env.REC_EVAL) {   // optional: JavaScript run in the page before recording, e.g. to open a tab
+  await send('Runtime.evaluate', { expression: process.env.REC_EVAL, awaitPromise: true });
+  await sleep(1200);
+}
 await send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: Math.round(W * 1.5), maxHeight: Math.round(H * 1.5), everyNthFrame: 1 });
 await sleep(+secs * 1000);
 await send('Page.stopScreencast');

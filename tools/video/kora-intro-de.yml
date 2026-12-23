@@ -61,12 +61,16 @@ slides:
     voice: "Nichts verlässt das Haus ohne einen Menschen. Angebote, Mails und Bestellungen sind zunächst Entwürfe. Sie warten am Approval Gate, bis jemand mit Freigaberecht zustimmt. Jeder Zugriff und jede Entscheidung steht im Audit-Protokoll. Und steckt in einer Kundenmail Text, der die KI zu etwas verleiten soll, markiert KORA den Job. Er darf dann nur noch lesen und Entwürfe anlegen, und wer freigibt, sieht eine Warnung."
   - title: "KORA speichert keine Inhalte."
     lead: "Fragen, Antworten und Ergebnisse liegen nur im Arbeitsspeicher. Das Gedächtnis bleibt bei Ihrem Assistenten. Protokolliert wird, wer was wann getan hat, nie was gefragt oder geantwortet wurde."
-    visual: {type: quote, text: "Das Gedächtnis liegt beim Aufrufer.", by: "KORA 1.8 · Datenschutz als Standard"}
+    visual: {type: quote, text: "Das Gedächtnis liegt beim Aufrufer.", by: "KORA · Datenschutz als Standard"}
     voice: "Ein Punkt, der für Datenschutz und Betriebsrat entscheidend ist: KORA speichert keine Inhalte. Fragen, Zwischenergebnisse und Antworten liegen nur im Arbeitsspeicher. Die Antwort ist eine Viertelstunde abrufbar, dann ist sie weg. Das Gedächtnis eines Gesprächs bleibt bei Ihrem Assistenten, der bei jeder Anfrage den nötigen Kontext mitschickt. In der Datenbank stehen nur Metadaten: wer, wann, welcher Skill, mit welchem Ergebnis. Nur Entwürfe, die auf eine Freigabe warten, behalten ihren Inhalt, höchstens sieben Tage. Nach der Entscheidung wird er gelöscht."
   - title: "Ihre Bausteine, oder die von KORA."
     lead: "Benutzer, Zugangsdaten, Modelle, Git: Was Ihr Unternehmen hat, wird genutzt. Was fehlt, bringt KORA mit."
     visual: {type: video, src: "{shots}/connections-de.mp4", start: 0}
-    voice: "KORA setzt keine Infrastruktur voraus. Hat Ihr Unternehmen einen Identity Provider, einen Vault und eine KI-Plattform, nutzt KORA sie. Fehlt etwas davon, bringt KORA es mit: eigene Benutzer, einen eigenen Secret Store, und die Systeme und Modelle tragen Sie im Dashboard ein. Jede freigegebene Skill-Fassung landet zusätzlich als Commit in Git."
+    voice: "KORA setzt keine Infrastruktur voraus. Hat Ihr Unternehmen einen Identity Provider, einen Vault und eine KI-Plattform, nutzt KORA sie. Fehlt etwas davon, bringt KORA es mit. Dann dockt eine berechtigte Person die Systeme im Dashboard an, trägt die Zugangsdaten in KORAs eigenen Secret Store ein und legt fest, welches Modell antwortet. Ein eingetragener Schlüssel lässt sich ersetzen und entfernen, aber nie wieder auslesen. Und jede dieser Änderungen gibt eine zweite Person frei. So läuft KORA im Konzern genauso wie im Kleinbetrieb ohne eigene IT."
+  - title: "Skills ändern, ohne Deployment."
+    lead: "Vorschlagen, prüfen, freigeben: im Dashboard, im Vier-Augen-Prinzip. Jede freigegebene Fassung ist ein Commit in Git."
+    visual: {type: video, src: "{shots}/history-de.mp4", start: 0}
+    voice: "Skills ändern sich öfter als Software. Deshalb pflegen Fachleute sie direkt im Dashboard. Wer das Recht dazu hat, schlägt einen neuen Skill oder eine Änderung vor. KORA prüft den Text und zeigt, was sich dadurch ändert, zum Beispiel ob der Skill danach mehr darf als vorher. Eine zweite Person gibt frei, und wenige Sekunden später arbeiten alle Instanzen mit der neuen Fassung. Jede freigegebene Fassung landet zusätzlich als Commit in Git, in Ihrem eigenen Repository oder in einem Ordner von KORA. So bleibt nachvollziehbar, wer wann was geändert hat."
   - title: "Anbinden über MCP, REST und SSO."
     lead: "Fragen aus jedem Assistenten: Claude, ChatGPT, Gemini oder Microsoft Copilot über MCP oder REST mit OpenAPI. Andere Agenten über A2A. Anmeldung per Single Sign-on."
     visual: {type: shot, src: "{shots}/openapi.png", crop: "205 40 1460 620"}
@@ -90,9 +94,9 @@ slides:
   - title: "In fünf Minuten ausprobiert."
     lead: "Auch ohne API-Schlüssel: Die Offline-Engine zeigt jeden Teil des Systems."
     visual: {type: terminal, lines: ["git clone https://github.com/Christian-Grube/kora-framework", "cd kora-framework && cp .env.example .env", "docker compose up --build", "# Dashboard: http://localhost:8080"]}
-    voice: "Ausprobieren dauert fünf Minuten, sogar ohne API-Schlüssel. Repository klonen, Umgebungsdatei kopieren, Docker Compose starten. Danach öffnen Sie das Dashboard im Browser und fragen als verschiedene Personen."
+    voice: "Ausprobieren dauert fünf Minuten, sogar ohne API-Schlüssel. Repository klonen, Umgebungsdatei kopieren, Docker Compose starten. Danach öffnen Sie das Dashboard im Browser und fragen als verschiedene Personen. Das Dashboard gibt es auf Deutsch und Englisch. Eine weitere Sprache ist eine Datei mit Übersetzungen."
   - kind: cta
     title: "Open Source. Apache 2.0."
-    lead: "Version 1.13 · Christian Grube · kora-framework.dev · github.com/Christian-Grube/kora-framework · chris@kora-framework.dev"
+    lead: "Version 1.15 · Christian Grube · kora-framework.dev · github.com/Christian-Grube/kora-framework · chris@kora-framework.dev"
     visual: {type: shot, src: "{shots}/site-de.png", crop: "370 0 1130 1000"}
     voice: "KORA ist Open Source unter der Apache-Lizenz. Konzept, Machbarkeitscheck und Anleitung finden Sie auf kora-framework Punkt dev. Entwickelt hat KORA Christian Grube. Sie haben Fragen oder möchten einen Piloten starten? Schreiben Sie ihm an chris at kora-framework Punkt dev. Er freut sich auf Ihre Nachricht."
