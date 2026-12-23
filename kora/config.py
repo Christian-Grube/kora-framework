@@ -33,6 +33,7 @@ class Config:
     skill_library: dict = field(default_factory=lambda: {"four_eyes": True})
     guard: dict = field(default_factory=lambda: {"mode": "warn"})
     updates: dict = field(default_factory=dict)            # 1.17: check (daily, default off), url of the version file
+    prompt_cache: str = "5m"                               # 1.19: off | 5m | 1h, how long the platform keeps a repeated prompt start
     budget: dict = field(default_factory=dict)             # 1.16: currency, month, prices per model; shown, never enforced
     connections: dict = field(default_factory=lambda: {"four_eyes": True})   # 1.13: systems and models changed in the dashboard
     file_models: dict = field(default_factory=dict)        # models and orchestrator as kora.yaml says; the dashboard's
@@ -114,6 +115,7 @@ def load(home: str | os.PathLike | None = None) -> Config:
         guard={"mode": "warn", **(raw.get("guard") or {})},
         connections={"four_eyes": True, **(raw.get("connections") or {})},
         budget=raw.get("budget") or {},
+        prompt_cache={False: "off", None: "5m", True: "5m"}.get(raw.get("prompt_cache"), raw.get("prompt_cache")),
         updates=raw.get("updates") or {},
     )
     cfg.file_models, cfg.file_orchestrator = dict(cfg.models), cfg.orchestrator_model

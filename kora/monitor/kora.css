@@ -397,3 +397,12 @@ dialog::backdrop{background:rgba(5,8,14,.62)}
 .other small{color:var(--ok,inherit)}
 .by-skill td:first-child b{white-space:nowrap}
 .by-skill th{white-space:normal}
+
+/* 1.19: findings of the watch on the monitor page */
+.watch .finding{display:flex;gap:12px;align-items:flex-start;padding:12px 18px;border-top:1px solid var(--line)}
+.watch .finding:first-child{border-top:0}
+.watch .finding svg{flex:none;width:18px;height:18px;margin-top:2px;color:var(--muted)}
+.watch .finding>div{flex:1;min-width:0}
+.watch .finding.warn svg{color:var(--warn,#b45309)}
+.watch .finding small{display:block;color:var(--muted);margin-top:2px}
+.watch{margin-bottom:16px}

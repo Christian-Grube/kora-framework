@@ -134,7 +134,7 @@ const NAV = [
   {id: 'approvals', label: 'Approvals', icon: 'check', show: () => true, count: () => S.status ? S.status.approvals.filter(a => !a.hidden).length : 0, hot: true},
   {id: 'skills', label: 'Skills', icon: 'book', show: () => true, count: () => S.proposals || 0, hot: true},
   {group: 'Operations', show: () => can.monitor() || can.connections()},
-  {id: 'monitor', label: 'Monitor', icon: 'pulse', show: can.monitor},
+  {id: 'monitor', label: 'Monitor', icon: 'pulse', show: can.monitor, count: () => (S.status && S.status.watch) || 0, hot: true},
   {id: 'live', label: 'Live', icon: 'live', show: can.monitor},
   {id: 'usage', label: 'Usage', icon: 'coins', show: can.monitor},
   {id: 'schedule', label: 'Schedule', icon: 'clock', show: can.admin},
@@ -224,8 +224,9 @@ async function askKora() {
 // ---- monitor: the load of everyone (monitor right: numbers and skills; admins also see who)
 V.monitor = {
   enter() {
+    this.shown = null;
     $('#view').innerHTML = head('Monitor', S.me.admin ? 'The load of everyone. You see who asked, never what was asked.' : 'The load of everyone: numbers and skills, without names and without text.') +
-      `<div class="tiles" id="kpis"></div>
+      `<div id="watch"></div><div class="tiles" id="kpis"></div>
       <div class="grid g2">
         <section class="card"><header><h2>Worker pool</h2><div class="sp"></div><small id="pool-n"></small></header><div class="body"><div class="slots" id="slots"></div></div></section>
         <section class="card"><header><h2>Queue</h2><div class="sp"></div><small id="q-n"></small></header><div class="body flush list" id="queue"></div></section>
@@ -233,8 +234,33 @@ V.monitor = {
       <section class="card section"><header><h2>Finished jobs</h2><div class="sp"></div><small>newest first</small></header><div class="body flush scroll" id="log"></div></section>
       <p class="muted foot-note" id="inst"></p>`;
   },
+  // the watch: fixed rules over numbers, no model. The sentences are built here so that they can be translated.
+  say(f) {
+    const who = `<b class="mono">${esc(f.subject)}</b>`;
+    return ({
+      repeat: () => `<span>The scheduled skill</span> ${who} <span>ran ${num(f.runs)} times in 24 hours and used ${num(f.tokens)} tokens without anything new coming of it.</span> <small>Check its pre-check: it should count only what is new.</small>`,
+      duplicates: () => `<span>${num(f.n)} drafts about the same thing wait for approval:</span> ${who}<span>.</span> <small>Approve one and reject the others; a gateway that gives its drafts a key prevents this.</small>`,
+      stuck: () => f.n === 1 ? `<span>1 job has been waiting or running for ${num(f.minutes)} minutes.</span> <small>See the queue below.</small>` : `<span>${num(f.n)} jobs have been waiting or running for more than 30 minutes, the oldest for ${num(f.minutes)} minutes.</span> <small>See the queue below.</small>`,
+      expiring: () => f.n === 1 ? `<span>1 draft expires in ${num(f.hours)} hours without a decision.</span>` : `<span>${num(f.n)} drafts expire within 24 hours without a decision, the first in ${num(f.hours)} hours.</span>`,
+      planner: () => `<span>In 7 days the planner left out a part of a request ${num(f.left_out)} times and cut a plan ${num(f.cut)} times.</span> <small>A skill may be missing, or requests are larger than one plan.</small>`,
+      cost_jump: () => `<span>One run of</span> ${who} <span>takes ${num(f.now)} tokens, ${num(f.factor)} times the ${num(f.before)} of the week before.</span>`,
+      budget_reached: () => `<span>The budget of this month is used up.</span> <small>Nothing is stopped; see Usage.</small>`,
+      budget_forecast: () => `<span>At this pace the month ends above its budget.</span> <small>See Usage.</small>`,
+      cache: () => `${who} <span>asks the model ${num(f.requests)} times per run, but only ${num(f.share)} % of what it sends is read from the prompt cache.</span> <small>Something in its prompt changes with every request.</small>`,
+      failures: () => `<span>${num(f.failed)} of ${num(f.runs)} runs failed in 24 hours:</span> ${who}<span>.</span>`,
+    }[f.rule] || (() => `<span class="mono">${esc(f.rule)}</span> ${who}`))();
+  },
+  async findings(n) {
+    if (!$('#watch') || this.shown === n) return;
+    this.shown = n;
+    const w = n ? await get('/v1/admin/watch') : {findings: []};
+    if (!$('#watch') || !w) return;
+    $('#watch').innerHTML = w.findings.length ? `<section class="card section watch"><header><h2>Findings</h2><div class="sp"></div><small>fixed rules over numbers · no model reads anything · nothing is stopped</small></header>
+      <div class="body flush list">${w.findings.map(f => `<div class="finding ${f.level === 'warn' ? 'warn' : ''}">${icon(f.level === 'warn' ? 'warn' : 'info')}<div>${this.say(f)}</div></div>`).join('')}</div></section>` : '';
+  },
   tick(s) {
     if (!$('#kpis')) return;
+    this.findings(s.watch || 0);
     const t = s.today, g = s.guard || {};
     $('#kpis').innerHTML = [['Jobs today', num(t.jobs), ''], ['Skipped by pre-check', num(t.empty), 'no tokens used'], ['Refused', num(t.rejected), 'no right to the skill', t.rejected ? 'warn' : ''],
       ['Tokens today', num(t.tokens), ''], ['Drafts waiting', num(s.approvals.length), 'for a human decision', s.approvals.length ? 'warn' : ''],
@@ -278,7 +304,7 @@ V.usage = {
     if (!u || !$('#us')) return;
     const t = u.total, b = u.budget || {}, cost = x => u.priced ? (x.cost || !x.tokens ? this.money(u, x.cost) : '–') : '–';
     const part = u.priced && t.unpriced ? `${num(t.unpriced)} tokens without a price` : '';
-    const tiles = [['Tokens', num(t.tokens), t.requests === 1 ? `1 model request` : `${num(t.requests)} model requests`], ['Input', num(t.tokens_in), 'what the models read'],
+    const tiles = [['Tokens', num(t.tokens), t.requests === 1 ? `1 model request` : `${num(t.requests)} model requests`], ['Input', num(t.tokens_in), t.cache_read ? `${Math.round(t.cache_read / (t.tokens_in || 1) * 100)} % of it read from the prompt cache` : 'what the models read'],
       ['Output', num(t.tokens_out), 'what the models wrote'],
       ['Cost', u.priced ? this.money(u, t.cost) : '–', u.priced ? part || 'at the prices in kora.yaml' : 'no prices in kora.yaml']];
     let month = '';
@@ -299,8 +325,8 @@ V.usage = {
       `<i class="out" data-h="${(d.tokens_out / top * 100).toFixed(2)}"></i><i class="in" data-h="${(d.tokens_in / top * 100).toFixed(2)}"></i></div>`).join('')}</div>
       <div class="usage-axis">${mark.map(i => `<span>${date(u.daily[i].day)}</span>`).join('')}</div>`;
     const share = x => `<div class="share" title="${Math.round(x.tokens / (t.tokens || 1) * 100)} %"><i data-w="${(x.tokens / (t.tokens || 1) * 100).toFixed(1)}"></i></div>`;
-    const nums = x => `<td class="num">${num(x.requests)}</td><td class="num">${num(x.tokens_in)}</td><td class="num">${num(x.tokens_out)}</td><td class="num"><b>${num(x.tokens)}</b></td>`;
-    const headRow = first => `<thead><tr>${first}<th class="num">Requests</th><th class="num">Input</th><th class="num">Output</th><th class="num">Tokens</th><th>Share</th><th class="num">Cost</th></tr></thead>`;
+    const nums = x => `<td class="num">${num(x.requests)}</td><td class="num">${num(x.tokens_in)}</td><td class="num">${x.tokens_in ? Math.round((x.cache_read || 0) / x.tokens_in * 100) + ' %' : '–'}</td><td class="num">${num(x.tokens_out)}</td><td class="num"><b>${num(x.tokens)}</b></td>`;
+    const headRow = first => `<thead><tr>${first}<th class="num">Requests</th><th class="num">Input</th><th class="num">From cache</th><th class="num">Output</th><th class="num">Tokens</th><th>Share</th><th class="num">Cost</th></tr></thead>`;
     const KIND = {orchestrator: ['Orchestrator', 'plans the request and writes the answer'], worker: ['Workers', 'do the jobs of the skills'], guard: ['Guard', 'second look at text that seems manipulated']};
     $('#us').innerHTML = `${off}
       <section class="card section"><header><h2>By day</h2><div class="sp"></div><small class="legend"><span><i class="pip in"></i>input</span><span><i class="pip out"></i>output</span></small></header><div class="body">${chart}</div></section>

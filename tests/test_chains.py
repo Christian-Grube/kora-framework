@@ -35,7 +35,8 @@ def plan_with(k, monkeypatch, jobs):
     work = k.engine.work
 
     def recording(system, task, tools, call, model, **kw):
-        seen[task.split("\n", 1)[0]] = task
+        own = task.split("\n\n", 1)[1] if task.startswith("Person: ") else task     # 1.19: the first line names the person
+        seen[own.split("\n", 1)[0]] = task
         return work(system, task, tools, call, model, **kw)
     monkeypatch.setattr(k.engine, "work", recording)
     return seen

@@ -18,6 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from . import config, gateway
+from . import watch as watch_mod
 from .access import AccessDenied, Identity
 from .runtime import Kora
 from .store import scrub
@@ -808,6 +809,13 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
         kora.store.audit(user=me.user, job=None, skill=None, kind="update.check", latest=s["latest"], error=s["error"])
         return s
 
+    @app.get("/v1/admin/watch", operation_id="getWatch", tags=["admin"],
+             summary="What the watch found: work that runs twice, work left lying, cost that jumped. Fixed rules over numbers, no model.")
+    def v1_watch(me: Identity = Depends(ident)):
+        if not me.monitor:
+            raise HTTPException(403, "needs a role with monitor: true")
+        return {"findings": kora.watch.findings(), "rules": sorted(watch_mod.TEXT)}
+
     @app.get("/v1/admin/usage", operation_id="getUsage", tags=["admin"],
              summary="Tokens by model, skill and day, and their cost where kora.yaml names prices. Numbers only.")
     def v1_usage(days: int = Query(30, ge=1, le=400), me: Identity = Depends(ident)):
@@ -1107,6 +1115,7 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
                 if not me.admin:
                     a["user"] = ""
         s["view"] = "all"
+        s["watch"] = len(kora.watch.findings())       # how many findings; the list is its own request
         if me.admin:                                # a newer version is news for those who run KORA
             s["update"] = kora.updates.hint()
         return s

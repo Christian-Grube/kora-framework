@@ -210,6 +210,7 @@ For roles with `admin: true` in `roles.yaml` (demo: `kora-admin`, group `TR-KORA
 | GET | `/v1/admin/status` | `getStatus` | queue, running workers, pool limits, pending approvals, today's numbers; the text of other people's requests and drafts is left out, as in the dashboard |
 | GET | `/v1/admin/jobs/{id}` | `getJob` | one job with status, model, tokens and the kind of error. Task and result are shown for your own jobs and for skills your roles include (a scheduled report as well), and only where KORA keeps them (`KORA_KEEP_CONTENT=1`, or scheduled jobs) |
 | GET | `/v1/admin/updates` · POST `/v1/admin/updates/check` | `getUpdate` · `checkUpdate` | the running version and the newest one KORA knows of; the POST asks now. See [New versions](#new-versions) |
+| GET | `/v1/admin/watch` | `getWatch` | findings of the watch: work that runs twice, work left lying, cost that jumped. See [The watch](#the-watch) |
 | GET | `/v1/admin/usage?days=30` | `getUsage` | tokens by model, skill and day, with cost where `kora.yaml` names prices. Numbers only; needs `monitor: true` |
 | GET | `/v1/admin/audit?kind=gateway.&user=sam` | `getAudit` | audit log, newest first: who did what and when. What other people asked, the arguments of their calls and their notes are not shown here, also with `KORA_KEEP_CONTENT=1`; they stay in the database for a formal review |
 
@@ -568,6 +569,7 @@ Every model call is counted: the orchestrator when it plans and when it writes t
 
 - **Numbers only.** The count holds the day, the model, the skill and the tokens. No person and no text, so it also fits the privacy mode. It is kept for 400 days, longer than the jobs it counts.
 - **Cost is your price list, not ours.** KORA knows no prices. Name them in `kora.yaml`, per million tokens and per model name as your skills use it, and the page turns tokens into money. A model without a price is shown in tokens and listed as "without a price".
+- **Prompt cache.** A worker sends the same system prompt and tools with every step of a job, and every job of a skill starts with them. KORA marks where that part ends, and the platform reads it from its cache at a fraction of the price (`prompt_cache: 5m` by default; `1h` keeps it longer for a higher write price; `off`). KORA keeps nothing itself. The person stands in the task, not in the system prompt, so the prompt of a skill is the same for everyone. The page shows how much of the input came from the cache; `cache_read` and `cache_write` in the price list price it, otherwise a tenth and five quarters of the input price are assumed. Platforms that cache on their own (OpenAI-compatible) are counted by what they report.
 - **Cost per skill, and where to tune.** For every skill the page shows the runs, the model requests and tokens one run takes and what one run costs. The last column prices the same tokens at each cheaper model of your price list: a hint which skill is worth a test on a smaller model, not a forecast, because another model takes other numbers of tokens and steps. Change the model in the skill, run `kora eval routing` and your own checks, and compare the cost per run a week later.
 - **Failed runs count.** A job that fails after the model answered is counted with what it used until then.
 - **A budget is shown, not enforced.** `budget.month` adds a bar that turns amber at 80 % and red at 100 %. Nothing is stopped when it is reached: whether a late report still runs is a decision for people.
@@ -599,6 +601,24 @@ updates:
 ```
 
 Without a way out to the internet, leave the check off or point `updates.url` at a copy of the file that you place when you have approved a version; then the line appears exactly when your own release is ready.
+
+## The watch
+
+Fixed rules over numbers KORA keeps anyway. No model reads anything and no text is looked at, so the watch costs no tokens and fits the privacy mode. It reports on the page Monitor (card **Findings**, a counter in the menu), once per finding in the audit (`watch.finding`) and to the webhook (`KORA_WEBHOOK_URL`, event `watch.finding`). It stops nothing and changes nothing.
+
+| Finding | Rule |
+|---|---|
+| A scheduled skill runs for nothing | three or more runs with tokens in 24 hours, and either drafts that already existed or, for a skill that drafts, no new draft at all |
+| Drafts about the same thing | two or more waiting drafts of one command with the same key, or the same summary |
+| Jobs that do not move | waiting or running for more than 30 minutes |
+| Drafts that run out | a waiting draft expires within 24 hours |
+| The planner leaves things out | three or more requests in 7 days with a part it did not plan or a plan it cut |
+| A skill fails | 40 % or more of at least five runs in 24 hours |
+| A skill got dearer | tokens per run at 1.5 times the week before, with five runs in each week |
+| The cache is not read | a skill with two or more model requests per run reads less than 15 % of its input from the prompt cache |
+| The budget will not last | this month's cost has reached `budget.month`, or will at this pace |
+
+`GET /v1/admin/watch` returns the findings with their numbers; it needs the monitor right.
 
 ## Contract tests for YAML gateways
 
@@ -676,6 +696,8 @@ KORA_TEST_DB_URL=postgresql://kora@127.0.0.1:5432/kora_test pytest    # the same
 GitHub Actions runs the tests on Python 3.11 to 3.13 and starts both containers as described above for every push and pull request.
 
 ## Status and roadmap
+
+Version 1.19.0: prompt cache and the watch. Workers and the orchestrator mark the part of their prompt that repeats, so the platform reads it from its cache; cache reads and writes are counted per model and skill and priced (`prompt_cache`, `budget.prices.<model>.cache_read` / `cache_write`). The watch applies fixed rules to numbers and reports work that runs twice, work left lying and cost that jumped, on the page Monitor, in the audit and by webhook. See [Usage and budget](#usage-and-budget) and [The watch](#the-watch).
 
 Version 1.18.2: the same for the demo's hourly reorder check: products that already have a purchase order draft from the last day no longer wake it, and the draft carries a key.
 

@@ -8,7 +8,7 @@ from __future__ import annotations
 import difflib, re
 
 KORA = {"company", "engine", "models", "orchestrator_model", "pool", "auth", "dev_users", "users", "api_keys",
-        "scheduler_identity", "schedule", "gateway", "approvals", "guard", "database", "skill_library", "connections", "budget", "updates"}
+        "scheduler_identity", "schedule", "gateway", "approvals", "guard", "database", "skill_library", "connections", "budget", "updates", "prompt_cache"}
 UPDATES = {"check", "url"}
 BUDGET = {"currency", "month", "prices"}
 SKILL_LIBRARY = {"four_eyes", "git"}
@@ -132,6 +132,8 @@ def kora_yaml(raw, name: str = "kora.yaml") -> dict:
         from .updates import url_problem as update_url_problem
         if update_url_problem(upd["url"]):
             raise ValueError(f"{name}: {update_url_problem(upd['url'])}")
+    if raw.get("prompt_cache") not in (None, True, False, "off", "5m", "1h"):
+        raise ValueError(f"{name}: prompt_cache must be off, 5m or 1h")
     budget = known(f"{name}: budget", raw.get("budget"), BUDGET)
     if budget.get("currency") is not None and (not isinstance(budget["currency"], str) or not re.fullmatch(r"[A-Za-z]{3}", budget["currency"])):
         raise ValueError(f"{name}: budget.currency must be three letters, e.g. USD or EUR")
@@ -141,8 +143,8 @@ def kora_yaml(raw, name: str = "kora.yaml") -> dict:
     if prices is not None and not isinstance(prices, dict):
         raise ValueError(f"{name}: budget.prices must map a model name to in: and out:, the price of a million tokens")
     for model, price in (prices or {}).items():
-        price = known(f"{name}: budget.prices.{model}", price, {"in", "out"}, required=("in", "out"))
-        for side in ("in", "out"):
+        price = known(f"{name}: budget.prices.{model}", price, {"in", "out", "cache_read", "cache_write"}, required=("in", "out"))
+        for side in [x for x in ("in", "out", "cache_read", "cache_write") if x in price]:
             if isinstance(price[side], bool) or not isinstance(price[side], (int, float)) or price[side] < 0:
                 raise ValueError(f"{name}: budget.prices.{model}.{side} must be a number, the price of a million tokens")
     lib = known(f"{name}: skill_library", raw.get("skill_library"), SKILL_LIBRARY)

@@ -43,7 +43,8 @@ TABLES: dict[str, list[tuple[str, str]]] = {
               ("roles", "long"), ("scope", "long")],                           # 1.9.5: roles and scope of the sign-in that asked
     # 1.16: tokens per day, model and skill. Numbers only: no person, no text. Kept longer than the jobs they count.
     "usage": [("id", "id"), ("day", "short"), ("kind", "short"), ("model", "short"), ("skill", "short"),
-              ("calls", "int0"), ("tokens_in", "int0"), ("tokens_out", "int0"), ("requests", "int")],
+              ("calls", "int0"), ("tokens_in", "int0"), ("tokens_out", "int0"), ("requests", "int"),
+              ("cache_read", "int"), ("cache_write", "int")],             # 1.19: of tokens_in, read from and written to the prompt cache
     "jobs": [("id", "id"), ("conversation", "int"), ("turn", "int"), ("skill", "short"), ("task", "long"),
              ("source", "short"), ("user", "short"), ("roles", "long"), ("scope", "long"), ("status", "short"),
              ("model", "short"), ("profile", "short"), ("result", "long"), ("error", "long"),
@@ -1109,19 +1110,22 @@ class Store:
 
     # ------------------------------------------------------------------ usage (1.16)
     def count_usage(self, kind: str, model: str, skill: str = "", tokens_in: int = 0, tokens_out: int = 0,
-                    requests: int = 1) -> None:
+                    requests: int = 1, cache_read: int = 0, cache_write: int = 0) -> None:
         """Add one model call to the numbers of today. kind: orchestrator, worker or guard. Two instances that
         start the same row at the same moment leave two rows; they are summed when read."""
         day = time.strftime("%Y-%m-%d", time.gmtime())
         key = (day, kind, model or "", skill or "")
         n = max(int(requests or 1), 1)
-        args = (n, int(tokens_in or 0), int(tokens_out or 0), *key)
-        if not self.changed("UPDATE usage SET calls=calls+1, requests=coalesce(requests, calls)+?, tokens_in=tokens_in+?, tokens_out=tokens_out+? "
+        args = (n, int(tokens_in or 0), int(tokens_out or 0), int(cache_read or 0), int(cache_write or 0), *key)
+        if not self.changed("UPDATE usage SET calls=calls+1, requests=coalesce(requests, calls)+?, tokens_in=tokens_in+?, tokens_out=tokens_out+?, "
+                            "cache_read=coalesce(cache_read, 0)+?, cache_write=coalesce(cache_write, 0)+? "
                             "WHERE id=(SELECT min(id) FROM usage WHERE day=? AND kind=? AND model=? AND skill=?)", args):
-            self.x("INSERT INTO usage(day,kind,model,skill,calls,requests,tokens_in,tokens_out) VALUES(?,?,?,?,1,?,?,?)", (*key, *args[:3]))
+            self.x("INSERT INTO usage(day,kind,model,skill,calls,requests,tokens_in,tokens_out,cache_read,cache_write) "
+                   "VALUES(?,?,?,?,1,?,?,?,?,?)", (*key, *args[:5]))
 
     def usage_rows(self, since: str) -> list[dict]:
-        return self.q("SELECT day,kind,model,skill,sum(calls) calls,sum(coalesce(requests, calls)) requests,sum(tokens_in) tokens_in,sum(tokens_out) tokens_out "
+        return self.q("SELECT day,kind,model,skill,sum(calls) calls,sum(coalesce(requests, calls)) requests,sum(tokens_in) tokens_in,sum(tokens_out) tokens_out,"
+                      "sum(coalesce(cache_read, 0)) cache_read,sum(coalesce(cache_write, 0)) cache_write "
                       "FROM usage WHERE day>=? GROUP BY day,kind,model,skill ORDER BY day", (since,))
 
     # ------------------------------------------------------------------ audit

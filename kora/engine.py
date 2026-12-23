@@ -31,12 +31,31 @@ class Result:
     tokens_in: int = 0
     tokens_out: int = 0
     requests: int = 1                   # model requests behind this result: a job with tools makes several
+    cache_read: int = 0                 # of tokens_in: read from the platform's prompt cache (cheaper)
+    cache_write: int = 0                # of tokens_in: written to the cache (dearer once, cheaper from then on)
 
 
-def _spent(e: BaseException, tin: int, tout: int, n: int) -> None:
+class _Sum:
+    """What the requests of one job used. Input is everything the model read: fresh, read from cache and written
+    to it; the two cache numbers say how much of it was which."""
+    def __init__(self):
+        self.tin = self.tout = self.read = self.write = self.n = 0
+
+    def add(self, tin=0, tout=0, read=0, write=0):
+        self.tin += tin + read + write; self.tout += tout; self.read += read; self.write += write; self.n += 1
+
+    def result(self, text: str) -> Result:
+        return Result(text, self.tin, self.tout, max(self.n, 1), self.read, self.write)
+
+
+def _n(x) -> int:
+    return x if isinstance(x, int) and not isinstance(x, bool) and x > 0 else 0
+
+
+def _spent(e: BaseException, used: "_Sum") -> None:
     """A job that fails after the model answered was still paid for: what it used travels with the error."""
     try:
-        e.kora_usage = Result("", tin, tout, n)
+        e.kora_usage = used.result("")
     except Exception:                   # an exception that takes no attributes: the numbers are lost, the error is not
         pass
 
@@ -122,22 +141,37 @@ class AnthropicEngine:
                                   f"(HTTP {getattr(e, 'status_code', '?')})") from None
             raise
 
+    # ---- prompt cache. The system prompt of a skill (and with it its tools, which come first) is the same for every
+    # job of that skill; a job with tools sends it again with every step. A marker tells the platform where the part
+    # ends that repeats. Nothing is kept by KORA; the platform keeps it for minutes. kora.yaml: prompt_cache.
+    def _mark(self) -> dict | None:
+        ttl = getattr(self.cfg, "prompt_cache", "5m")
+        return None if ttl in (None, False, "off") else {"type": "ephemeral", **({"ttl": "1h"} if ttl == "1h" else {})}
+
+    def _system(self, system: str):
+        mark = self._mark()
+        return [{"type": "text", "text": system, "cache_control": mark}] if mark and system else system
+
+    @staticmethod
+    def _used(used: _Sum, usage) -> None:
+        used.add(_n(getattr(usage, "input_tokens", 0)), _n(getattr(usage, "output_tokens", 0)),
+                 _n(getattr(usage, "cache_read_input_tokens", 0)), _n(getattr(usage, "cache_creation_input_tokens", 0)))
+
     def complete(self, system: str, messages: list[dict], model: str, max_tokens: int = 2000) -> Result:
-        r = self._create(model, max_tokens=max_tokens, system=system, messages=messages)
-        text = "".join(b.text for b in r.content if b.type == "text")
-        return Result(text, r.usage.input_tokens, r.usage.output_tokens)
+        r = self._create(model, max_tokens=max_tokens, system=self._system(system), messages=messages)
+        used = _Sum(); self._used(used, r.usage)
+        return used.result("".join(b.text for b in r.content if b.type == "text"))
 
     def work(self, system: str, task: str, tools: list[dict], call_tool, model: str, max_steps: int = 12) -> Result:
         messages = [{"role": "user", "content": task}]
-        tin = tout = n = 0
+        used, mark, last = _Sum(), self._mark(), None
         try:
             for _ in range(max_steps):
                 kw = {"tools": tools} if tools else {}
-                r = self._create(model, max_tokens=4000, system=system, messages=messages, **kw)
-                tin += r.usage.input_tokens; tout += r.usage.output_tokens
-                n += 1
+                r = self._create(model, max_tokens=4000, system=self._system(system), messages=messages, **kw)
+                self._used(used, r.usage)
                 if r.stop_reason != "tool_use":
-                    return Result("".join(b.text for b in r.content if b.type == "text"), tin, tout, n)
+                    return used.result("".join(b.text for b in r.content if b.type == "text"))
                 messages.append({"role": "assistant", "content": r.content})
                 results = []
                 for b in r.content:
@@ -150,11 +184,16 @@ class AnthropicEngine:
                             out, err = f"ERROR: {e}", True
                         results.append({"type": "tool_result", "tool_use_id": b.id,
                                         "content": out if isinstance(out, str) else json.dumps(out, default=str), "is_error": err})
+                if mark and results:                    # the next step reads everything up to here from the cache
+                    if last is not None:
+                        last.pop("cache_control", None)
+                    last = results[-1]
+                    last["cache_control"] = mark
                 messages.append({"role": "user", "content": results})
         except Exception as e:
-            _spent(e, tin, tout, n)
+            _spent(e, used)
             raise
-        return Result("Stopped after too many tool steps.", tin, tout, n)
+        return used.result("Stopped after too many tool steps.")
 
 
 class OfflineEngine:
@@ -454,10 +493,17 @@ class OpenAIEngine:
         except (TypeError, ValueError):
             return 0
 
-    def _usage(self, r) -> tuple[int, int]:
+    def _count(self, used: _Sum, r) -> None:
+        tin, tout, read = self._usage(r)
+        read = min(read, tin)                       # prompt_tokens includes what was read from the cache
+        used.add(tin - read, tout, read)
+
+    def _usage(self, r) -> tuple[int, int, int]:
         u = r.get("usage") if isinstance(r, dict) else None
         u = u if isinstance(u, dict) else {}
-        return self._int(u.get("prompt_tokens")), self._int(u.get("completion_tokens"))
+        d = u.get("prompt_tokens_details")          # these platforms cache on their own and say how much they read
+        return self._int(u.get("prompt_tokens")), self._int(u.get("completion_tokens")), \
+            self._int(d.get("cached_tokens")) if isinstance(d, dict) else 0
 
     @staticmethod
     def _content(msg: dict) -> str:
@@ -467,22 +513,21 @@ class OpenAIEngine:
     def complete(self, system: str, messages: list[dict], model: str, max_tokens: int = 2000) -> Result:
         msgs = [{"role": "system", "content": system}] + [{"role": m["role"], "content": _text_of(m["content"])} for m in messages]
         msg, r = self._call(msgs, max_tokens)
-        tin, tout = self._usage(r)
-        return Result(self._content(msg), tin, tout)
+        used = _Sum(); self._count(used, r)
+        return used.result(self._content(msg))
 
     def work(self, system: str, task: str, tools: list[dict], call_tool, model: str, max_steps: int = 12) -> Result:
         messages = [{"role": "system", "content": system}, {"role": "user", "content": task}]
-        tin = tout = n = 0
+        used = _Sum()
         try:
             for _ in range(max_steps):
                 msg, r = self._call(messages, 4000, tools)
-                a, b = self._usage(r); tin += a; tout += b
-                n += 1
+                self._count(used, r)
                 calls = msg.get("tool_calls") or []
                 if not isinstance(calls, list) or not all(isinstance(c, dict) for c in calls):
                     raise EngineError(f"model {self.alias}: malformed tool calls")
                 if not calls:
-                    return Result(self._content(msg), tin, tout, n)
+                    return used.result(self._content(msg))
                 messages.append({"role": "assistant", "content": msg.get("content"), "tool_calls": calls})
                 for c in calls:
                     fn = c.get("function") if isinstance(c.get("function"), dict) else {}
@@ -499,9 +544,9 @@ class OpenAIEngine:
                     messages.append({"role": "tool", "tool_call_id": c.get("id", ""),
                                      "content": out if isinstance(out, str) else json.dumps(out, default=str)})
         except Exception as e:
-            _spent(e, tin, tout, n)
+            _spent(e, used)
             raise
-        return Result("Stopped after too many tool steps.", tin, tout, n)
+        return used.result("Stopped after too many tool steps.")
 
 
 def _text_of(content) -> str:

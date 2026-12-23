@@ -62,7 +62,11 @@ def test_a_job_that_fails_after_the_model_answered_is_still_counted(app):
 
     def broken(*a, **kw):
         e = RuntimeError("the platform went away")
-        engine._spent(e, 900, 100, 3)
+        used = engine._Sum()
+        for _ in range(3):
+            used.add(300, 100 / 3)
+        used.tout = 100
+        engine._spent(e, used)
         raise e
     k.engine.work = broken
     ask(c, "alex", "how many lamps are in stock?")
