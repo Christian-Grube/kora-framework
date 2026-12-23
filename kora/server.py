@@ -789,6 +789,18 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
         s = status_for(me)                          # the same view as the monitor: load of everyone, own text only
         return {k: s[k] for k in ("company", "engine", "pool", "load", "queue", "running", "approvals", "today", "skills")}
 
+    @app.get("/v1/admin/updates", operation_id="getUpdate", tags=["admin"],
+             summary="The running version and the newest one KORA knows of. Asks nobody.")
+    def v1_updates(me: Identity = Depends(admin)):
+        return kora.updates.state()
+
+    @app.post("/v1/admin/updates/check", operation_id="checkUpdate", tags=["admin"],
+              summary="Ask the address in updates.url for the newest version now. Nothing about the installation is sent.")
+    def v1_updates_check(me: Identity = Depends(admin)):
+        s = kora.updates.check(me.user)
+        kora.store.audit(user=me.user, job=None, skill=None, kind="update.check", latest=s["latest"], error=s["error"])
+        return s
+
     @app.get("/v1/admin/usage", operation_id="getUsage", tags=["admin"],
              summary="Tokens by model, skill and day, and their cost where kora.yaml names prices. Numbers only.")
     def v1_usage(days: int = Query(30, ge=1, le=400), me: Identity = Depends(ident)):
@@ -1088,6 +1100,8 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
                 if not me.admin:
                     a["user"] = ""
         s["view"] = "all"
+        if me.admin:                                # a newer version is news for those who run KORA
+            s["update"] = kora.updates.hint()
         return s
 
     @app.get("/api/approvals", include_in_schema=False)

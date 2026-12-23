@@ -868,8 +868,30 @@ function changeTitle(c) {
 }
 V.connections = {
   async enter() {
-    $('#view').innerHTML = head('Connections', 'Who comes in, which systems KORA reaches, which models answer and what each skill may do there. Names of credentials and whether they are set, never their values.') + '<div id="conn"><p class="muted">Loading …</p></div>';
+    $('#view').innerHTML = head('Connections', 'Who comes in, which systems KORA reaches, which models answer and what each skill may do there. Names of credentials and whether they are set, never their values.') + '<div id="conn"><p class="muted">Loading …</p></div><div id="conn-version"></div>';
     await this.load();
+    await this.version();
+  },
+  // which version runs and whether a newer one exists (1.17). KORA asks the address only when an administrator
+  // presses the button, or once a day where kora.yaml says updates.check: true
+  async version(fresh) {
+    if (!can.admin() || !$('#conn-version')) return;
+    const u = fresh || await get('/v1/admin/updates');
+    if (!u || !$('#conn-version')) return;
+    const state = u.newer ? `<span class="badge ${u.security ? 'bad' : 'warn'} dot">${u.security ? `version ${esc(u.latest)} closes a security gap` : `version ${esc(u.latest)} is available`}</span>`
+      : u.latest ? '<span class="badge ok dot">up to date</span>' : '<span class="badge">not checked yet</span>';
+    $('#conn-version').innerHTML = `<section class="card section"><header><h2>Version</h2><div class="sp"></div>${state}</header><div class="body"><dl class="kv">
+      <dt>This installation</dt><dd><b>${esc(u.current)}</b></dd>
+      <dt>Newest version</dt><dd>${u.latest ? `<b>${esc(u.latest)}</b>${u.newer && u.released ? ` <small class="muted">released ${esc(u.released)}</small>` : ''}${u.newer && u.notes ? ` · <a href="${esc(u.notes)}" target="_blank" rel="noopener noreferrer">What is new</a>` : ''}` : '–'}</dd>
+      <dt>Last check</dt><dd>${u.checked ? ago(u.checked) : 'never'}${u.error ? ` <span class="badge warn">${esc(u.error)}</span>` : ''}</dd>
+      <dt>How it checks</dt><dd><span>${u.automatic ? 'Once a day.' : 'Only when you press the button.'}</span> <span>KORA reads one small file at</span> <span class="mono">${esc(u.source)}</span> <span>and sends nothing about this installation. It never installs anything.</span></dd>
+      </dl><div class="row end"><button class="btn" data-act="update-check">Check now</button></div></div></section>`;
+  },
+  async updateCheck() {
+    const r = await api('POST', '/v1/admin/updates/check');
+    if (!r.ok) return toast(why(r), 'bad');
+    toast(r.data.error ? 'The check did not get an answer.' : r.data.newer ? 'A newer version is available.' : 'This installation is up to date.', r.data.error ? 'bad' : 'ok');
+    S.status && delete S.status.update; this.version(r.data); poll();
   },
   async load() {
     const d = await get('/v1/admin/connections');
@@ -1509,8 +1531,21 @@ async function poll() {
   if (can.library('view') && S.n % 5 === 1) { const p = await get('/v1/library/proposals'); if (p) S.proposals = p.length; }
   if (S.me && S.me.connections && S.n % 5 === 2) { const c = await get('/v1/admin/connections/changes'); if (c) S.changes = c.filter(x => x.may_release).length; }
   nav();
+  notice(s.update);
   const v = V[S.route];
   if (v && v.tick) v.tick(s);
+}
+// a newer version: one line for administrators, above every page, until they close it for that version
+function notice(u) {
+  const el = $('#notice');
+  let seen = null;
+  try { seen = localStorage.getItem('kora-update-seen'); } catch (e) { /* private mode */ }
+  if (!u || !u.latest || seen === u.latest) { el.hidden = true; return; }
+  if (el.dataset.v === u.latest && !el.hidden) return;
+  el.dataset.v = u.latest; el.hidden = false; el.className = u.security ? 'bad' : '';
+  el.innerHTML = `${icon('info')}<span><b>${u.security ? `KORA ${esc(u.latest)} closes a security gap.` : `KORA ${esc(u.latest)} is available.`}</b> <span>This installation runs ${esc(u.current)}.</span></span>` +
+    (u.notes ? `<a href="${esc(u.notes)}" target="_blank" rel="noopener noreferrer">What is new</a>` : '') + `<a href="#/connections">Version</a>` +
+    `<button class="x" data-act="notice-close" data-v="${esc(u.latest)}" aria-label="Close">${icon('x')}</button>`;
 }
 async function signIn() {
   const r = await api('GET', '/api/whoami');
@@ -1570,6 +1605,8 @@ const ACT = {
   'chg-do': el => V.connections.decide(+el.dataset.id, el.dataset.d),
   audit: el => V.audit.open(+el.dataset.id),
   'audit-load': () => V.audit.load(),
+  'update-check': () => V.connections.updateCheck(),
+  'notice-close': el => { try { localStorage.setItem('kora-update-seen', el.dataset.v); } catch (e) { /* private mode */ } $('#notice').hidden = true; },
   user: el => V.users.open(el.dataset.name),
   'user-new': () => V.users.add(),
   'user-create': () => V.users.create(),

@@ -8,7 +8,8 @@ from __future__ import annotations
 import difflib, re
 
 KORA = {"company", "engine", "models", "orchestrator_model", "pool", "auth", "dev_users", "users", "api_keys",
-        "scheduler_identity", "schedule", "gateway", "approvals", "guard", "database", "skill_library", "connections", "budget"}
+        "scheduler_identity", "schedule", "gateway", "approvals", "guard", "database", "skill_library", "connections", "budget", "updates"}
+UPDATES = {"check", "url"}
 BUDGET = {"currency", "month", "prices"}
 SKILL_LIBRARY = {"four_eyes", "git"}
 SKILL_GIT = {"url", "branch", "user", "people", "folder"}
@@ -124,6 +125,13 @@ def kora_yaml(raw, name: str = "kora.yaml") -> dict:
     known(f"{name}: scheduler_identity", raw.get("scheduler_identity"), SCHEDULER_IDENTITY)
     known(f"{name}: gateway", raw.get("gateway"), GATEWAY_SERVICE)
     known(f"{name}: approvals", raw.get("approvals"), APPROVALS)
+    upd = known(f"{name}: updates", raw.get("updates"), UPDATES)
+    if upd.get("check") is not None and not isinstance(upd["check"], bool):
+        raise ValueError(f"{name}: updates.check must be true or false")
+    if upd.get("url") is not None:
+        from .updates import url_problem as update_url_problem
+        if update_url_problem(upd["url"]):
+            raise ValueError(f"{name}: {update_url_problem(upd['url'])}")
     budget = known(f"{name}: budget", raw.get("budget"), BUDGET)
     if budget.get("currency") is not None and (not isinstance(budget["currency"], str) or not re.fullmatch(r"[A-Za-z]{3}", budget["currency"])):
         raise ValueError(f"{name}: budget.currency must be three letters, e.g. USD or EUR")

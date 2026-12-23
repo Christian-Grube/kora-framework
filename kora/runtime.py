@@ -148,6 +148,8 @@ class Kora:
         self.overlaps = lint.overlaps(self.skills)  # skills the orchestrator could confuse; shown by kora check
         from .library import Library
         self.library = Library(self)                # skills released in the dashboard, and what is paused
+        from .updates import Updates
+        self.updates = Updates(self.store, cfg.updates)   # is there a newer KORA (1.17); asks only when told to
         self.library.refresh(force=True)
         from .gitmirror import Mirror
         self.mirror = Mirror(self)                  # the released versions as a Git history (1.14)
@@ -727,6 +729,11 @@ class Kora:
                     if now - self._last_purge >= 3600:
                         self._last_purge = now
                         self.store.purge()
+                        try:                         # once a day, where kora.yaml asks for it (updates.check)
+                            if self.updates.due():
+                                self.updates.check()
+                        except Exception as e:
+                            log.warning("update check: %s", type(e).__name__)
                     for tid in self.store.reap():
                         self.advance(tid)
             if now - self._last_sweep >= REAP_EVERY:     # every instance: its own chains and its own memory

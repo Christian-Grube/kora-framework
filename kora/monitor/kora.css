@@ -384,3 +384,10 @@ dialog::backdrop{background:rgba(5,8,14,.62)}
 .legend .pip.in{background:var(--accent)} .legend .pip.out{background:var(--violet)}
 .share{width:90px;height:6px;border-radius:3px;background:var(--surface-3);overflow:hidden}
 .share i{display:block;height:100%;background:var(--accent);border-radius:3px}
+/* a newer version (1.17) */
+#notice{display:flex;align-items:center;gap:12px;padding:9px 24px;background:var(--accent-soft);border-bottom:1px solid var(--line);font-size:13px;color:var(--text)}
+#notice[hidden]{display:none}
+#notice.bad{background:var(--bad-soft)}
+#notice svg{width:16px;height:16px;flex:none;color:var(--accent)} #notice.bad svg{color:var(--bad)}
+#notice>span{flex:1;min-width:0}
+#notice .x{background:none;border:0;color:var(--muted);cursor:pointer;padding:2px;display:grid}

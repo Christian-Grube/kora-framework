@@ -209,6 +209,7 @@ For roles with `admin: true` in `roles.yaml` (demo: `kora-admin`, group `TR-KORA
 | POST | `/v1/admin/schedule/{entry}/run` | `runScheduleNow` | run one entry now, also while paused |
 | GET | `/v1/admin/status` | `getStatus` | queue, running workers, pool limits, pending approvals, today's numbers; the text of other people's requests and drafts is left out, as in the dashboard |
 | GET | `/v1/admin/jobs/{id}` | `getJob` | one job with status, model, tokens and the kind of error. Task and result are shown for your own jobs and for skills your roles include (a scheduled report as well), and only where KORA keeps them (`KORA_KEEP_CONTENT=1`, or scheduled jobs) |
+| GET | `/v1/admin/updates` · POST `/v1/admin/updates/check` | `getUpdate` · `checkUpdate` | the running version and the newest one KORA knows of; the POST asks now. See [New versions](#new-versions) |
 | GET | `/v1/admin/usage?days=30` | `getUsage` | tokens by model, skill and day, with cost where `kora.yaml` names prices. Numbers only; needs `monitor: true` |
 | GET | `/v1/admin/audit?kind=gateway.&user=sam` | `getAudit` | audit log, newest first: who did what and when. What other people asked, the arguments of their calls and their notes are not shown here, also with `KORA_KEEP_CONTENT=1`; they stay in the database for a formal review |
 
@@ -580,6 +581,23 @@ budget:
 
 With the usage by skill you can see which skill is worth moving to a smaller model: change `model:` in its `SKILL.md` (or in the skill library) and compare the next days. A call that fails before the model answers is not counted, and with `KORA_ENGINE=offline` calls are counted with no tokens, because no model is called.
 
+## New versions
+
+Administrators see when a newer KORA exists: a line above every page, and the card **Version** on the page Connections with the running version, the newest one and the button **Check now**.
+
+- **KORA asks only when told to.** Out of the box nothing is asked: the check runs when an administrator presses **Check now**. With `updates.check: true` in `kora.yaml` it also runs once a day.
+- **Nothing about the installation is sent.** The check is one GET of one small file, `https://kora-framework.dev/version.json`, without a body, without the running version and without a name. The other side sees an address asking for a file, as with every download. No redirect is followed.
+- **The answer is data.** Three fields are read, each checked against a pattern: the version, the date and a link to the notes that must point to this project. Nothing of it is run. A version marked as closing a security gap is shown in red.
+- **KORA never installs anything.** Updating stays your step: `pip install -U` or a new image, after reading the notes.
+
+```yaml
+updates:
+  check: true                                        # once a day; default false
+  url: https://mirror.example.com/kora/version.json   # optional: a copy of the file inside your network
+```
+
+Without a way out to the internet, leave the check off or point `updates.url` at a copy of the file that you place when you have approved a version; then the line appears exactly when your own release is ready.
+
 ## Contract tests for YAML gateways
 
 A connector can name the OpenAPI description of its system, as a file or as a path on the live system:
@@ -656,6 +674,8 @@ KORA_TEST_DB_URL=postgresql://kora@127.0.0.1:5432/kora_test pytest    # the same
 GitHub Actions runs the tests on Python 3.11 to 3.13 and starts both containers as described above for every push and pull request.
 
 ## Status and roadmap
+
+Version 1.17.0: administrators see when a newer version exists. KORA asks one small file at the project's address, only when an administrator presses **Check now** or once a day where `kora.yaml` says so; nothing about the installation is sent and nothing is installed. See [New versions](#new-versions).
 
 Version 1.16.0: the page Usage. Every model call is counted by model, skill and day, input and output apart; with prices in `kora.yaml` the page shows cost and how much of a monthly budget is used. Numbers only, no person and no text. See [Usage and budget](#usage-and-budget).
 

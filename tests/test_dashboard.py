@@ -115,7 +115,8 @@ def test_the_users_page_needs_admin_and_the_sign_in_keeps_nothing_in_the_browser
     assert "{id: 'users', label: 'Users', icon: 'users', show: can.admin}" in js and "V.users = {" in js
     assert "if (S.csrf && method !== 'GET') h['X-KORA-CSRF'] = S.csrf;" in js          # the token of the session, on every change
     stored = re.findall(r"(?:localStorage|sessionStorage)\.setItem\('([^']+)'", js)
-    assert sorted(stored) == ["kora-theme", "kora-user"]                               # no password, token or code is kept
+    # no password, token or code is kept; kora-update-seen is the version number of a notice that was closed
+    assert sorted(stored) == ["kora-theme", "kora-update-seen", "kora-user"]
     assert "document.cookie" not in js                                                 # the session cookie is not readable anyway
     forms = set(re.findall(r'<form id="(f-[a-z0-9]+)"', js))
     handled = set(re.findall(r"onSubmit\('#(f-[a-z0-9]+)'", js))
