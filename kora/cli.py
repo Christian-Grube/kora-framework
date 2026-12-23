@@ -199,7 +199,6 @@ def _run(args):
         return _user(args)
     if args.cmd == "skills-git":
         import types
-        from pathlib import Path
         from . import config, gitmirror, store as st
         cfg = config.load()
         if gitmirror.branch_problem(args.branch):

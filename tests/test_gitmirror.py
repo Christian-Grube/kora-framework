@@ -656,3 +656,13 @@ def test_the_command_line_writes_a_folder(app, tmp_path, monkeypatch, capsys):
     cli.main(["skills-git", str(out)])
     assert "nothing new" in capsys.readouterr().out
     assert git("log", "--format=%s", "main", cwd=out).decode().strip() == "price-list v1: released"
+
+
+def test_the_other_commands_of_the_command_line_still_run():
+    """An import inside one command must not hide a name the commands after it use."""
+    import os
+    import sys
+    root = Path(__file__).resolve().parents[1]
+    r = subprocess.run([sys.executable, "-m", "kora.cli", "contracts", "examples/gateways"], cwd=root, capture_output=True, text=True,
+                       env={**os.environ, "ERP_URL": "https://erp.example.com/api"}, timeout=120)
+    assert r.returncode == 0 and "Traceback" not in r.stderr, r.stderr[-400:]
