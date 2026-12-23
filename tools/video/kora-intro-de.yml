@@ -74,7 +74,7 @@ slides:
   - title: "Anbinden über MCP, REST und SSO."
     lead: "Fragen aus jedem Assistenten: Claude, ChatGPT, Gemini oder Microsoft Copilot über MCP oder REST mit OpenAPI. Andere Agenten über A2A. Anmeldung per Single Sign-on."
     visual: {type: shot, src: "{shots}/openapi.png", crop: "205 40 1460 620"}
-    voice: "Fragen lässt sich KORA aus jedem Assistenten, den Ihre Leute ohnehin nutzen, ob Claude, ChatGPT, Gemini oder Microsoft Copilot. Dafür gibt es MCP und eine einfache REST-Schnittstelle für jedes System, das nur eine API aufrufen kann. Agenten anderer Hersteller sprechen KORA über A2A an. Die Anmeldung läuft über Ihr Single Sign-on. Systeme wie SAP erreicht KORA über Gateways, auf Wunsch im Namen der angemeldeten Person."
+    voice: "Fragen lässt sich KORA aus jedem Assistenten, den Ihr Team ohnehin nutzt, ob Claude, ChatGPT, Gemini oder Microsoft Copilot. Dafür gibt es MCP und eine einfache REST-Schnittstelle für jedes System, das nur eine API aufrufen kann. Agenten anderer Hersteller sprechen KORA über A2A an. Die Anmeldung läuft über Ihr Single Sign-on. Systeme wie SAP erreicht KORA über Gateways, auf Wunsch im Namen der angemeldeten Person."
   - title: "Jedes System anbinden. Sicher."
     lead: "Gateways verbinden KORA mit SAP, Salesforce, ServiceNow, Microsoft 365 oder Ihrer eigenen Datenbank. Geschützt durch das Identity Management Ihres Unternehmens: Es entscheidet, wer was sieht."
     visual: {type: connect}
