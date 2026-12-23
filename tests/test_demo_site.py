@@ -13,8 +13,13 @@ spec.loader.exec_module(demo_site)
 
 def test_the_website_carries_the_dashboard_as_it_ships():
     """After a change in kora/monitor run: python tools/demo_site.py build"""
-    for name in ("kora.css", "kora.js"):
+    for name in ("kora.css", "kora.js", "i18n.js"):
         assert (DOCS / "assets" / "dashboard" / name).read_bytes() == (UI / name).read_bytes(), name
+    carried = (DOCS / "assets" / "dashboard" / "lang-de.js").read_text()         # the page may not fetch, so the language is a script
+    data = json.loads(carried[carried.index("{"):carried.rindex(";")].replace("<\\/", "</"))
+    assert data == {"index": {"de": "Deutsch"}, "catalogs": {"de": json.loads((UI / "lang" / "de.json").read_text())}}
+    assert '<html lang="de" data-lang="de">' in (DOCS / "de" / "demo.html").read_text()
+    assert "i18n.js" not in (DOCS / "demo.html").read_text()                     # the English page needs no language file
     assert (DOCS / "demo.html").read_text() == demo_site.page("en")
     assert (DOCS / "de" / "demo.html").read_text() == demo_site.page("de")
 

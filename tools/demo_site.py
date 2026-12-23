@@ -48,6 +48,7 @@ def page(lang: str) -> str:
     """The shell of the dashboard with the files of the website in place of the ones the server serves."""
     up = "" if lang == "en" else "../"
     s = (UI / "index.html").read_text()
+    s = s.replace('<html lang="en">', f'<html lang="{lang}" data-lang="{lang}">', 1)      # each page of the website has one language
 
     def swap(old: str, new: str) -> None:
         nonlocal s
@@ -66,6 +67,8 @@ def page(lang: str) -> str:
     swap('<link rel="stylesheet" href="/assets/kora.css">',
          f'<link rel="stylesheet" href="{up}assets/dashboard/kora.css">\n<link rel="stylesheet" href="{up}assets/dashboard/demo.css">')
     swap("<body>", f'<body class="demo">\n{BAR[lang]}')
+    swap('<script src="/assets/i18n.js"></script>',     # the page may not fetch: the language comes along as a script
+         "" if lang == "en" else f'<script src="{up}assets/dashboard/lang-{lang}.js"></script>\n<script src="{up}assets/dashboard/i18n.js"></script>')
     swap('<script src="/assets/kora.js"></script>',
          f'<script src="{up}assets/dashboard/demo-data.js"></script>\n<script src="{up}assets/dashboard/demo-api.js"></script>\n'
          f'<script src="{up}assets/dashboard/kora.js"></script>')
@@ -74,8 +77,13 @@ def page(lang: str) -> str:
 
 def build() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    for name in ("kora.css", "kora.js"):
+    for name in ("kora.css", "kora.js", "i18n.js"):
         (OUT / name).write_bytes((UI / name).read_bytes())
+    names = json.loads((UI / "lang" / "index.json").read_text())
+    for lang in ("de",):
+        data = {"index": {lang: names[lang]}, "catalogs": {lang: json.loads((UI / "lang" / f"{lang}.json").read_text())}}
+        (OUT / f"lang-{lang}.js").write_text("window.KORA_LANG_DATA = " + json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+                                             .replace("</", "<\\/") + ";\n")
     (DOCS / "demo.html").write_text(page("en"))
     (DOCS / "de" / "demo.html").write_text(page("de"))
     print("built docs/demo.html, docs/de/demo.html and docs/assets/dashboard/")

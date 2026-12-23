@@ -27,7 +27,8 @@ MONITOR = Path(__file__).parent / "monitor" / "index.html"
 MAX_TEXT = 20_000                    # characters per question, as for A2A messages
 MAX_ID = 2**63 - 1                   # ids beyond this do not exist in any supported database
 MAX_BODY = int(os.environ.get("KORA_MAX_BODY", str(1024 * 1024)))  # bytes per request body (question plus context)
-ASSETS = {"kora.css": "text/css; charset=utf-8", "kora.js": "text/javascript; charset=utf-8"}   # the dashboard's own files
+ASSETS = {"kora.css": "text/css; charset=utf-8", "kora.js": "text/javascript; charset=utf-8",
+          "i18n.js": "text/javascript; charset=utf-8"}   # the dashboard's own files
 
 
 class ChunkedLimit:
@@ -945,6 +946,14 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
         if name not in ASSETS:
             raise HTTPException(404, "not found")
         return FileResponse(MONITOR.parent / name, media_type=ASSETS[name], headers={"Cache-Control": "no-cache"})
+
+    @app.get("/assets/lang/{name}", include_in_schema=False)
+    def language(name: str):
+        """A language file of the dashboard: fixed translations that ship with KORA, read by i18n.js."""
+        files = {f.name: f for f in (MONITOR.parent / "lang").glob("*.json")}      # only what is there, never a path
+        if name not in files or name == "template.json":
+            raise HTTPException(404, "not found")
+        return FileResponse(files[name], media_type="application/json; charset=utf-8", headers={"Cache-Control": "no-cache"})
 
     @app.get("/v1/admin/jobs/{job_id}", operation_id="getJob", tags=["admin"], summary="One job with result or error")
     def v1_job(job_id: int, me: Identity = Depends(admin)):

@@ -62,9 +62,9 @@ function ago(t) {
   if (!t) return 'never';
   const s = Math.max(0, Date.now() / 1000 - t);
   if (s < 60) return 'just now';
-  if (s < 3600) return Math.floor(s / 60) + ' min ago';
-  if (s < 86400) return Math.floor(s / 3600) + ' h ago';
-  return Math.floor(s / 86400) + ' d ago';
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  return `${Math.floor(s / 86400)} d ago`;
 }
 const LEVEL = {read: 'ok', draft: 'warn', act: 'bad'};
 const MAY = {read: 'reads', draft: 'reads and drafts', act: 'reads, drafts and acts'};
@@ -137,8 +137,8 @@ function nav() {
     (n.count && n.count() ? `<span class="n ${n.hot ? 'hot' : ''}">${n.count()}</span>` : '') + '</a>').join('');
   const me = S.me;
   if (!me) return;
-  const rights = [me.admin && 'admin', me.approver && (me.approves ? 'approver for ' + me.approves.join(', ') : 'approver'),
-    me.monitor && !me.admin && 'monitor', me.skill_library && 'skill library: ' + me.skill_library, me.connections && 'connections'].filter(Boolean);
+  const rights = [me.admin && 'admin', me.approver && (me.approves ? `approver for ${me.approves.join(', ')}` : 'approver'),
+    me.monitor && !me.admin && 'monitor', me.skill_library && `skill library: ${me.skill_library}`, me.connections && 'connections'].filter(Boolean);
   $('#foot').innerHTML = `<b>${esc(me.user)}</b><br>${esc(me.roles.join(', ') || 'no roles')}` + (rights.length ? `<br>${esc(rights.join(' · '))}` : '') +
     (me.scope && Object.keys(me.scope).length ? `<br>scope: ${esc(Object.entries(me.scope).map(([k, v]) => k + ' ' + v).join(', '))}` : '');
   const own = S.auth.mode === 'local';             // then the name opens the own account: password, authenticator, tokens, sign out
@@ -227,7 +227,7 @@ V.monitor = {
     const t = s.today, g = s.guard || {};
     $('#kpis').innerHTML = [['Jobs today', num(t.jobs), ''], ['Skipped by pre-check', num(t.empty), 'no tokens used'], ['Refused', num(t.rejected), 'no right to the skill', t.rejected ? 'warn' : ''],
       ['Tokens today', num(t.tokens), ''], ['Drafts waiting', num(s.approvals.length), 'for a human decision', s.approvals.length ? 'warn' : ''],
-      ['Flagged by the guard', num(g.flagged_today), 'guard mode ' + (g.mode || '–'), g.flagged_today ? 'warn' : '']]
+      ['Flagged by the guard', num(g.flagged_today), `guard mode ${g.mode || '–'}`, g.flagged_today ? 'warn' : '']]
       .map(([l, v, e, c]) => `<div class="tile ${c || ''}"><small>${l}</small><b>${v}</b><em>${e}</em></div>`).join('');
     const n = s.pool.max_workers, run = s.running, busy = Math.max(s.load ? s.load.running : 0, run.length);
     $('#pool-n').textContent = `${busy} of ${n} busy`;
@@ -469,8 +469,8 @@ V.live = {
       ['Jobs today', num(s.today.jobs), `${num(s.today.tokens)} tokens`], ['Drafts waiting', num(s.approvals.length), 'for a human decision', s.approvals.length ? 'warn' : '']]
       .map(([l, v, e, c]) => `<div class="tile ${c || ''}"><small>${l}</small><b>${v}</b><em>${e}</em></div>`).join('');
     $('#live-n').textContent = busy || waiting || open ? 'working' : 'idle, waiting for a request';
-    $('#f-people-s').textContent = open ? `${open} open request${open > 1 ? 's' : ''}` : 'chat · MCP · REST';
-    $('#f-orch-s').textContent = planning ? `planning ${planning} request${planning > 1 ? 's' : ''}` : open ? 'waits for the workers' : 'ready';
+    $('#f-people-s').textContent = open ? (open > 1 ? `${open} open requests` : `1 open request`) : 'chat · MCP · REST';
+    $('#f-orch-s').textContent = planning ? (planning > 1 ? `planning ${planning} requests` : `planning 1 request`) : open ? 'waits for the workers' : 'ready';
     $('#f-orch').classList.toggle('busy', planning > 0);
     $('#f-queue-s').textContent = waiting ? `${waiting} waiting` : 'empty';
     $('#f-queue').classList.toggle('busy', waiting > 0);
@@ -572,7 +572,7 @@ V.skills = {
     const max = Math.max(1, ...S.skills.map(s => (s.usage || {}).jobs_30d || 0));
     $('#sk').innerHTML = `<section class="card"><div class="body flush scroll">` + (rows.length ? `<table><thead><tr><th>Skill</th><th>May</th><th>Model</th><th>Usable by</th><th>Source</th><th>Jobs, 30 days</th><th>Status</th></tr></thead><tbody>` +
       rows.map(s => { const u = s.usage || {}; return `<tr class="click" data-act="skill" data-name="${esc(s.name)}"><td><div class="skill-name"><span class="skill-ic ${s.paused ? 'paused' : ''}">${esc(s.name[0])}</span><div><b>${esc(s.name)}</b><small>${esc(s.description)}</small></div></div></td>` +
-        `<td>${level(s.permission)}<small class="nw">${(s.commands || []).length} command${(s.commands || []).length === 1 ? '' : 's'}</small></td><td>${esc(s.model)}<small class="nw">${esc(s.platform || '')}</small></td>` +
+        `<td>${level(s.permission)}<small class="nw">${(s.commands || []).length === 1 ? `1 command` : `${num((s.commands || []).length)} commands`}</small></td><td>${esc(s.model)}<small class="nw">${esc(s.platform || '')}</small></td>` +
         `<td>${(s.roles || []).length ? s.roles.map(r => `<span class="chip">${esc(r)}</span>`).join('') : '<span class="badge warn">no role yet</span>'}</td>` +
         `<td>${s.source === 'library' ? `<span class="badge violet">library v${s.version}</span>` : '<span class="badge">file</span>'}${s.broken ? '<small class="st-failed">library version not used</small>' : ''}</td>` +
         `<td>${bar(u.jobs_30d, max, u.failed_30d)}${num(u.jobs_30d)}<small>${u.failed_30d ? num(u.failed_30d) + ' failed · ' : ''}last ${ago(u.last)}</small></td>` +
@@ -617,7 +617,7 @@ V.skills = {
       ${g.waiting ? note('warn', `A change of the repository, proposed by ${esc(g.waiting.proposed_by)} ${ago(g.waiting.proposed)}, waits for a second person. <a href="#/connections">Show it</a>`) : ''}
       ${!on && g.enabled ? note('', 'Every released version of a library skill is one commit. KORA can push them to a repository of yours over https, or keep them in a folder of its own (kora.yaml, skill_library.git.folder). The library stays the place where skills are proposed and released; Git is a copy to read, compare and keep.') : ''}
       <dl class="kv">${facts.map(x => `<dt>${x[0]}</dt><dd>${x[1]}</dd>`).join('')}</dl></div></section>
-      <section class="card section"><header><h2>Commits</h2><div class="sp"></div><small>${num(g.versions)} released version${g.versions === 1 ? '' : 's'}, newest first</small></header><div class="body">` +
+      <section class="card section"><header><h2>Commits</h2><div class="sp"></div><small>${g.versions === 1 ? `1 released version` : `${num(g.versions)} released versions, newest first`}</small></header><div class="body">` +
       (g.commits.length ? `<ol class="timeline">${g.commits.map(c => `<li class="${c.action === 'remove' ? '' : 'active'}">${sha(c.sha) || '<span class="badge">not written yet</span>'} <b>${esc(c.name)} v${num(c.version)}</b> ${c.action === 'remove' ? 'removed' : 'released'}<br><small class="muted">proposed by ${esc(c.proposed_by || '–')}, released by ${esc(c.decided_by || '–')}, ${day(c.decided)}${c.note ? ' · “' + esc(c.note) + '”' : ''}</small></li>`).join('')}</ol>`
         : empty('No released version yet', 'A skill that is released in the library appears here as a commit.')) + '</div></section>';
   },
@@ -832,7 +832,7 @@ V.connections = {
       <section class="card section"><header><h2>AI engine</h2>${ai.offline ? '<span class="badge warn">offline: no model is called</span>' : ''}<div class="sp"></div><small>${ai.version ? 'changed here ' + ago(ai.updated) + ' by ' + esc(ai.updated_by || '–') : 'as in the configuration file'}</small>${k.can ? '<button class="btn small" data-act="ai-edit">Change models</button>' : ''}</header>
         <div class="body flush">${ai.broken ? note('bad', 'The models set here are not in force, the configuration file applies: ' + esc(ai.broken)) : ''}${(ai.warnings || []).map(w => note('warn', esc(w))).join('')}
         <div class="scroll"><table><thead><tr><th>Model</th><th>Runs on</th><th>Quality</th><th>From</th><th>Key</th><th class="num">Jobs, 24 h</th><th></th></tr></thead><tbody>${rows}</tbody></table></div><div id="ai-test"></div></div></section>
-      <div class="grid g2 section"><section class="card"><header><h2>Who comes in</h2><div class="sp"></div><small>last 24 hours</small></header><div class="body flush list">${(d.inbound || []).map(i => `<div><span class="r">${num(i.requests)} request(s)</span><b>${esc(i.name)}</b><small>${i.people ? i.people + ' people · ' : ''}last ${ago(i.last)}</small></div>`).join('') || empty('No requests in the last 24 hours', '')}</div></section>
+      <div class="grid g2 section"><section class="card"><header><h2>Who comes in</h2><div class="sp"></div><small>last 24 hours</small></header><div class="body flush list">${(d.inbound || []).map(i => `<div><span class="r">${i.requests === 1 ? `1 request` : `${num(i.requests)} requests`}</span><b>${esc(i.name)}</b><small>${i.people ? `${num(i.people)} people · last ${ago(i.last)}` : `last ${ago(i.last)}`}</small></div>`).join('') || empty('No requests in the last 24 hours', '')}</div></section>
       <section class="card"><header><h2>Instances</h2></header><div class="body"><dl class="kv"><dt>Engine</dt><dd>${esc(d.engine)}</dd><dt>Database</dt><dd>${esc(d.instances.store)}</dd><dt>Instances</dt><dd>${(d.instances.live || []).map(x => `<span class="chip">${esc(x)}${x === d.instances.this ? ' (this)' : ''}</span>`).join('')}</dd><dt>Scheduler runs on</dt><dd>${esc(d.instances.scheduler || '–')}</dd></dl></div></section></div>
       <section class="card section"><header><h2>What each skill may do where</h2><div class="sp"></div><small><span class="lv read">R</span> read <span class="lv draft">D</span> draft, needs approval <span class="lv act">A</span> act <span class="lv no">R</span> listed, but above the skill's permission</small></header>
         <div class="body flush scroll"><table class="matrix"><thead><tr><th>Skill</th>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${(d.skills || []).map(s => `<tr><td><b>${esc(s.name)}</b></td>${cols.map(c => `<td>${(s.rights || []).filter(r => r.command.split('.')[0] === c).map(r => `<span class="lv ${r.allowed ? esc(r.level) : 'no'}" title="${esc(r.command)}: ${esc(r.level)}${r.allowed ? '' : ' (not allowed by the permission of the skill)'}">${esc((r.level || '?')[0].toUpperCase())}</span>`).join('') || '<span class="faint">·</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`;
@@ -848,7 +848,7 @@ V.connections = {
     return `<section class="card setup"><header><h2>Getting started</h2><div class="sp"></div><small>what this installation still needs</small></header><div class="body"><ol class="steps">
       <li class="done"><i>${icon('check')}</i><div><b>Administrator</b><small>You are signed in and may manage connections.</small></div></li>
       <li class="${e.done ? 'done' : ''}"><i>${e.done ? icon('check') : '2'}</i><div><b>AI engine</b><small>${eText}</small>${eBtn}</div></li>
-      <li class="${s.done ? 'done' : ''}"><i>${s.done ? icon('check') : '3'}</i><div><b>First system</b><small>${s.done ? num(s.count) + ' system(s) are connected.' : 'Dock a REST or OData service, an MCP server or an agent. Skills can only use what is docked.'}</small>${sBtn}</div></li></ol></div></section>`;
+      <li class="${s.done ? 'done' : ''}"><i>${s.done ? icon('check') : '3'}</i><div><b>First system</b><small>${s.done ? (s.count === 1 ? `1 system is connected.` : `${num(s.count)} systems are connected.`) : 'Dock a REST or OData service, an MCP server or an agent. Skills can only use what is docked.'}</small>${sBtn}</div></li></ol></div></section>`;
   },
   creds(rows) {
     return rows.map(r => `<div class="row cred"><div><b class="mono">${esc(r.label)}</b> ${r.badge}<small class="muted">${r.set ? 'entered ' + ago(r.updated) + ' by ' + esc(r.by || '–') + ' · ' : ''}used only for ${sentTo(r.origins)}</small></div><div class="sp"></div>${r.can ? `<button class="btn small" data-act="secret" data-owner="${esc(r.owner)}" data-name="${esc(r.name)}" data-of="${esc(r.of)}">${r.set ? 'Replace' : 'Enter'}</button>` : ''}${r.can && r.set ? `<button class="btn small danger" data-act="secret-drop" data-owner="${esc(r.owner)}" data-name="${esc(r.name)}" data-of="${esc(r.of)}">Remove</button>` : ''}</div>`).join('');
@@ -1147,7 +1147,7 @@ V.users = {
     const rows = us.map(u => `<tr ${d.manage ? `class="click" data-act="user" data-name="${esc(u.user)}"` : ''}><td><div class="row">${person(u)}<div><b>${esc(u.user)}</b>${u.display ? `<small>${esc(u.display)}</small>` : ''}</div></div></td>
       <td>${u.roles.map(r => `<span class="chip">${esc(r)}</span>`).join('') || '<span class="muted">no role</span>'}${u.admin ? ' <span class="badge violet">admin</span>' : ''}</td>` +
       (local ? `<td>${state(u)}</td><td>${u.mfa ? '<span class="badge ok">on</span>' : '<span class="muted">off</span>'}</td><td class="nw">${ago(u.last_login)}</td>` : '') + '</tr>').join('');
-    $('#us').innerHTML = where + `<div class="tiles"><div class="tile"><small>People</small><b>${num(us.length)}</b><em>${esc(local ? 'kept by KORA' : 'from ' + d.source)}</em></div>
+    $('#us').innerHTML = where + `<div class="tiles"><div class="tile"><small>People</small><b>${num(us.length)}</b><em>${esc(local ? 'kept by KORA' : d.source === 'file' ? 'from the file' : 'from the identity provider')}</em></div>
       <div class="tile"><small>Administrators</small><b>${num(us.filter(u => u.admin && u.active).length)}</b><em>may add people and give roles</em></div>` +
       (local ? `<div class="tile"><small>Two-step sign-in</small><b>${num(us.filter(u => u.mfa).length)} of ${num(us.length)}</b><em>${esc({off: 'switched off', optional: 'everybody may', admins: 'administrators must', all: 'everybody must'}[d.mfa] || '')}</em></div>
       <div class="tile ${us.some(u => u.must_change) ? 'warn' : ''}"><small>First sign-in open</small><b>${num(us.filter(u => u.must_change).length)}</b><em>still on a temporary password</em></div>` : '') + `</div>
@@ -1159,7 +1159,7 @@ V.users = {
       : `<section class="card"><header><h2>How sign-in works here</h2></header><div class="body"><ul class="plain"><li>A new user gets a temporary password, shown once. It must be changed at the first sign-in.</li><li>Passwords are kept as salted hashes only. Nobody can read one, also no administrator.</li><li>After several failed attempts sign-in pauses, each time longer.</li><li>An authenticator app adds a second step. The setting <code>auth.mfa</code> in kora.yaml says who must use one.</li><li>The audit log names every sign-in and every change to an account.</li></ul></div></section>`) + '</div>';
   },
   picks(have, own) {
-    return S.users.roles.map(r => `<label class="pick"><input type="checkbox" name="role" value="${esc(r.role)}" ${have.includes(r.role) ? 'checked' : ''} ${own ? 'disabled' : ''}><span><b>${esc(r.role)}</b> ${gives(r)}<small>${esc(r.description || (r.skills ? num(r.skills) + (r.skills === 1 ? ' skill' : ' skills') : 'no skills of its own'))}</small></span></label>`).join('');
+    return S.users.roles.map(r => `<label class="pick"><input type="checkbox" name="role" value="${esc(r.role)}" ${have.includes(r.role) ? 'checked' : ''} ${own ? 'disabled' : ''}><span><b>${esc(r.role)}</b> ${gives(r)}<small>${esc(r.description || (r.skills ? (r.skills === 1 ? `1 skill` : `${num(r.skills)} skills`) : 'no skills of its own'))}</small></span></label>`).join('');
   },
   attrFields(attrs, own) {
     const keys = [...new Set(S.users.roles.flatMap(r => r.needs))];
@@ -1350,7 +1350,7 @@ V.account = {
     if (!r.ok) return account('Your session ended. Sign in again.');
     const a = S.acct = r.data; S.csrf = a.csrf;
     dialog(dlgHead(`<span class="avatar big">${esc(a.user.slice(0, 2))}</span>`, esc(a.display || a.user), `${esc(a.user)} · ${esc(a.roles.join(', ') || 'no roles')}`) +
-      `<div class="content"><div class="tiles"><div class="tile ${a.mfa ? 'ok' : ''}"><small>Two-step sign-in</small><b>${a.mfa ? 'On' : 'Off'}</b><em>${a.mfa ? num(a.recovery_left) + ' recovery codes left' : 'password only'}</em></div>
+      `<div class="content"><div class="tiles"><div class="tile ${a.mfa ? 'ok' : ''}"><small>Two-step sign-in</small><b>${a.mfa ? 'On' : 'Off'}</b><em>${a.mfa ? `${num(a.recovery_left)} recovery codes left` : 'password only'}</em></div>
       <div class="tile"><small>Password</small><b>${ago(a.password_changed)}</b><em>last changed</em></div>
       <div class="tile"><small>Session ends</small><b>${hm(a.session_expires)}</b><em>or after ${num(a.idle_minutes)} minutes without a request</em></div>
       <div class="tile"><small>Tokens</small><b>${num(a.tokens.length)}</b><em>for command line and tools</em></div></div><div id="auth-msg"></div><div id="acct"></div></div>

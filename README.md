@@ -358,7 +358,25 @@ The pages:
 - **Connections:** every connected system (Python, REST/OData, MCP server, A2A agent) with calls, drafts and errors of the last 24 hours; a click shows its commands with level and the skills that use them, and the names of its credentials with whether they are set. Who comes in (people, API keys, A2A agents, the scheduler), jobs and tokens per model, live instances, and the matrix skill × system with the highest level each skill may use. The same data is at `GET /v1/admin/connections`; it never contains credential values, and of URLs only scheme and host.
 - **Audit log:** who did what and when, filterable by kind and person.
 
-The dashboard is three files without a framework and without a build step ([`kora/monitor`](kora/monitor)). It loads nothing from elsewhere and is served with a content security policy that allows no inline script and no inline style. Links can name one thing: `/#/skills/quote-writer`, `/#/approvals/12`, `/#/connections/shop`. The [demo on the website](https://kora-framework.dev/demo.html) is the same dashboard, replaying a recorded run ([`tools/demo_site.py`](tools/demo_site.py)).
+The dashboard is four files and its language files, without a framework and without a build step ([`kora/monitor`](kora/monitor)). It loads nothing from elsewhere and is served with a content security policy that allows no inline script and no inline style. Links can name one thing: `/#/skills/quote-writer`, `/#/approvals/12`, `/#/connections/shop`. The [demo on the website](https://kora-framework.dev/demo.html) is the same dashboard, replaying a recorded run ([`tools/demo_site.py`](tools/demo_site.py)).
+
+### Languages
+
+The dashboard is written in English and can be shown in other languages. German ships with KORA. The choice is in the top bar and is kept in the browser; without a choice the language of the browser applies.
+
+- **Fixed files, no service.** A language is one file, [`kora/monitor/lang/<code>.json`](kora/monitor/lang): English text on the left, the translation on the right. Nothing is translated while the dashboard runs, nothing is sent anywhere, and no script is loaded from elsewhere.
+- **Only the dashboard's own texts.** What people and systems wrote (questions, answers, skill texts, names, descriptions in your configuration) stays as it is. Messages that come from the server, such as the reason a request was refused, stay English, and so do terms that are also values in files (`read`, `draft`, `admin`).
+- **Plain text only.** A translation is put into the page as text, never as markup. A text without a translation stays English.
+
+Add a language:
+
+```bash
+python tools/i18n.py new fr "Français"     # writes kora/monitor/lang/fr.json with every text, still empty
+# translate the values; {1}, {2} stand for names and numbers and must stay
+python tools/i18n.py check fr              # counts what is missing and refuses other placeholders
+```
+
+After a change of a text in the dashboard, `python tools/i18n.py extract` writes the list of texts anew (`lang/template.json`); a test fails until it is run. Read a language file from someone else like code before you take it in: a wrong translation of "Approve" misleads people, even though it cannot run anything. Pull requests with new languages are welcome.
 
 ### Skill library
 
@@ -617,6 +635,8 @@ KORA_TEST_DB_URL=postgresql://kora@127.0.0.1:5432/kora_test pytest    # the same
 GitHub Actions runs the tests on Python 3.11 to 3.13 and starts both containers as described above for every push and pull request.
 
 ## Status and roadmap
+
+Version 1.15.0: the dashboard in several languages, German first. Translations are fixed files in the project (`kora/monitor/lang`), put into the page as plain text; nothing is translated by a service. Another language is one file, see [Languages](#languages).
 
 Version 1.14.0: the skill history in Git. Every released version of a library skill is one commit. KORA pushes them over https to a repository of yours, or keeps a bare repository in a folder of its own when there is no Git server, without the Git program and without a library. It goes one way, never forces a push and never holds up a release; the history is computed from the database and is the same on every instance. Set it in `kora.yaml` or on the dashboard page Skills, tab History (right `connections: manage`, a second person releases it); the token lives in the secret store or the environment.
 

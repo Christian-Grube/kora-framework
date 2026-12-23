@@ -36,7 +36,7 @@ def test_the_dashboard_files_hold_nothing_the_policy_would_refuse():
     outside = re.compile(r"(?:https?:)?//[a-z0-9.-]+\.[a-z]{2,}", re.I)                     # nothing is loaded from elsewhere
     assert outside.findall(js) == [] and outside.findall(css) == []
     assert [u for u in outside.findall(page) if "www.w3.org" not in u] == []
-    assert sorted(p.name for p in UI.iterdir()) == ["index.html", "kora.css", "kora.js"]
+    assert sorted(p.name for p in UI.iterdir()) == ["i18n.js", "index.html", "kora.css", "kora.js", "lang"]
 
 
 def test_text_from_the_server_is_escaped_where_it_is_put_into_the_page():
