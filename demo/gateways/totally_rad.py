@@ -46,19 +46,21 @@ def db():
             for col in ("drafted", "offered"):
                 if col not in have:
                     c.execute(f"ALTER TABLE mails ADD COLUMN {col} REAL")
+            if "po_drafted" not in {r[1] for r in c.execute("PRAGMA table_info(products)")}:
+                c.execute("ALTER TABLE products ADD COLUMN po_drafted REAL")
             c.commit()
         return c
 
 
 def _seed(c):
     c.executescript("""
-    CREATE TABLE products(sku TEXT PRIMARY KEY, name TEXT, stock INT, min_stock INT, cost REAL, price REAL);
+    CREATE TABLE products(sku TEXT PRIMARY KEY, name TEXT, stock INT, min_stock INT, cost REAL, price REAL, po_drafted REAL);
     CREATE TABLE customers(name TEXT PRIMARY KEY, kind TEXT, region TEXT);
     CREATE TABLE orders(id INTEGER PRIMARY KEY, day TEXT, customer TEXT, region TEXT, sku TEXT, qty INT, price REAL);
     CREATE TABLE mails(id INTEGER PRIMARY KEY, sender TEXT, subject TEXT, body TEXT, answered INT DEFAULT 0, drafted REAL, offered REAL);
     CREATE TABLE outbox(id INTEGER PRIMARY KEY, kind TEXT, recipient TEXT, subject TEXT, body TEXT, sent TEXT);
     """)
-    c.executemany("INSERT INTO products VALUES(?,?,?,?,?,?)", PRODUCTS)
+    c.executemany("INSERT INTO products(sku,name,stock,min_stock,cost,price) VALUES(?,?,?,?,?,?)", PRODUCTS)
     c.executemany("INSERT INTO customers VALUES(?,?,?)", CUSTOMERS)
     rnd = random.Random(1996)
     for m in range(1, 13):
@@ -110,9 +112,10 @@ def _find(product, cols):
 def below_min(ctx):
     return rows("SELECT sku, name, stock, min_stock FROM products WHERE stock < min_stock")
 
-@warehouse.command("below_min.count", "read", "Number of products below minimum (pre-check).")
+@warehouse.command("below_min.count", "read", "Number of products below minimum without a purchase order draft from the last day (pre-check).")
 def below_min_count(ctx):
-    return len(below_min(ctx))
+    return rows("SELECT count(*) n FROM products WHERE stock < min_stock AND (po_drafted IS NULL OR po_drafted<?)",
+                (time.time() - 86400,))[0]["n"]
 
 
 # ---------------------------------------------------------------- shop
@@ -215,7 +218,9 @@ def po_draft(ctx, skus=None):
     lines = [{"sku": i["sku"], "name": i["name"], "qty": i["min_stock"] * 2 - i["stock"]} for i in items]
     if not lines:
         raise ValueError("nothing to order")
-    return {"summary": "Purchase order: " + ", ".join(f"{l['qty']} x {l['name']}" for l in lines),
+    with db() as c:                                 # bookkeeping: an order for these is on its way to a human
+        c.executemany("UPDATE products SET po_drafted=? WHERE sku=?", [(time.time(), l["sku"]) for l in lines])
+    return {"key": "purchase order " + ",".join(sorted(l["sku"] for l in lines)), "summary": "Purchase order: " + ", ".join(f"{l['qty']} x {l['name']}" for l in lines),
             "payload": {"kind": "purchase_order", "recipient": "Supplier Hotline 1-800-RADICAL", "lines": lines}}
 
 @purchasing.on_approve("po.draft")
