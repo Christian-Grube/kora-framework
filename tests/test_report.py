@@ -4,7 +4,7 @@ import json
 import pytest
 
 from kora import report
-from tests.test_audit_193 import ask, start
+from test_audit_193 import ask, start
 
 
 @pytest.fixture()
