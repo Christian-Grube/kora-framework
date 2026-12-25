@@ -6,7 +6,7 @@ permission: draft
 gateways:
   mailbox: [inbox.unanswered, reply.draft]
   warehouse: [stock.get]
-precheck: mailbox.inbox.count
+precheck: mailbox.inbox.open
 knowledge: [rules.md, company.md]
 activity: answering customer mail
 keywords: [mail, email, customer, kunde]

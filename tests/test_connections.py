@@ -112,6 +112,6 @@ def test_skill_library_shows_rights_roles_schedule_and_use(app):
     q = s["quote-writer"]
     assert q["permission"] == "draft" and "sales" in q["roles"]
     assert {"command": "shop.quote.draft", "level": "draft", "allowed": True} in q["rights"]
-    assert s["customer-mail"]["schedule"] == ["*/10 * * * *"] and s["customer-mail"]["precheck"] == "mailbox.inbox.count"
+    assert s["customer-mail"]["schedule"] == ["*/10 * * * *"] and s["customer-mail"]["precheck"] == "mailbox.inbox.open"
     assert "TR-Staff" in s["stock-keeper"]["groups"]
     assert s["stock-keeper"]["jobs"] >= 1

@@ -70,7 +70,7 @@ permission: read            # read | draft | act
 gateways:
   erp: [sales.by_month]
 knowledge: [rules.md]
-precheck: null              # e.g. mailbox.inbox.count: 0 means no AI call at all
+precheck: null              # e.g. mailbox.inbox.open: nothing found means no AI call at all
 ---
 Report revenue and orders for the requested month. Name the top three products.</pre>
 <p>Start with read-only skills. Add <code>draft</code> skills once people trust the answers. Anything with an external effect goes through the approval gate.</p>

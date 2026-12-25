@@ -998,6 +998,28 @@ class Store:
                       (job, user, gateway, command, summary, json.dumps(payload), "pending", now, warning, key,
                        now + vault_mod.seconds("KORA_APPROVAL_TTL", 7 * 86400)))
 
+    def fail_waiting_prompts(self, models, error: str) -> list[int]:
+        """Fail the waiting jobs of questions on these models (they are not reachable): a person gets the
+        answer now instead of waiting. Scheduled jobs stay. Returns the turns to move on."""
+        models = sorted(models)
+        if not models:
+            return []
+        mine, args = ("AND (home=? OR home IS NULL) ", (self.home,)) if self.private else ("", ())
+        turns = []
+        for j in self.q(f"SELECT id, turn FROM jobs WHERE status='waiting' AND source<>'schedule' {mine}"
+                        f"AND model IN ({','.join('?' * len(models))})", (*args, *models)):
+            if self.changed("UPDATE jobs SET status='failed', error=?, finished=? WHERE id=? AND status='waiting'",
+                            (error, time.time(), j["id"])):
+                turns.append(j["turn"])
+        return turns
+
+    def open_draft_keys(self, commands) -> set[str]:
+        """The keys of the drafts of these commands that still wait for a human."""
+        commands = set(commands)
+        return {str(r["draft_key"]) for r in
+                self.q("SELECT gateway, command, draft_key FROM approvals WHERE status IN ('pending','applying') AND draft_key IS NOT NULL")
+                if f"{r['gateway']}.{r['command']}" in commands}
+
     def waited_on(self, jid: int, turn: int | None) -> bool:
         """True if a later step of the same chain waits for this job (and so for its own draft's decision)."""
         if not turn:

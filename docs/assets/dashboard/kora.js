@@ -244,6 +244,9 @@ V.monitor = {
       expiring: () => f.n === 1 ? `<span>1 draft expires in ${num(f.hours)} hours without a decision.</span>` : `<span>${num(f.n)} drafts expire within 24 hours without a decision, the first in ${num(f.hours)} hours.</span>`,
       planner: () => `<span>In 7 days the planner left out a part of a request ${num(f.left_out)} times and cut a plan ${num(f.cut)} times.</span> <small>A skill may be missing, or requests are larger than one plan.</small>`,
       cost_jump: () => `<span>One run of</span> ${who} <span>takes ${num(f.now)} tokens, ${num(f.factor)} times the ${num(f.before)} of the week before.</span>`,
+      budget_held: () => `<span>The budget of this month is used up.</span> <small>Scheduled runs are held; people can still ask. See Usage.</small>`,
+      budget_stopped: () => `<span>The budget of this month is used up.</span> <small>New requests and scheduled runs are held. See Usage.</small>`,
+      model_down: () => `<span>The model</span> ${who} <span>has not been reachable for ${num(f.minutes)} minutes.</span> <small>${num(f.waiting)} jobs wait for it. KORA tries again by itself.</small>`,
       budget_reached: () => `<span>The budget of this month is used up.</span> <small>Nothing is stopped; see Usage.</small>`,
       budget_forecast: () => `<span>At this pace the month ends above its budget.</span> <small>See Usage.</small>`,
       cache: () => `${who} <span>asks the model ${num(f.requests)} times per run, but only ${num(f.share)} % of what it sends is read from the prompt cache.</span> <small>Something in its prompt changes with every request.</small>`,
@@ -1561,8 +1564,23 @@ async function poll() {
   if (S.me && S.me.connections && S.n % 5 === 2) { const c = await get('/v1/admin/connections/changes'); if (c) S.changes = c.filter(x => x.may_release).length; }
   nav();
   notice(s.update);
+  holds(s.holds);
   const v = V[S.route];
   if (v && v.tick) v.tick(s);
+}
+// what KORA holds back right now, above every page: a model that is not reachable, a budget that is used up
+const WHY = {'not reachable': 'not reachable', 'no answer in time': 'no answer in time', 'credentials missing or refused': 'credentials missing or refused'};
+function holds(h) {
+  const el = $('#holds'), rows = [];
+  for (const m of (h && h.models) || []) {
+    const why = WHY[m.why] || esc(m.why || '');   // a known reason is a text of the dashboard, anything else is data
+    rows.push(`<div>${icon('warn')}<span><b><span>The model</span> <span class="mono">${esc(m.model)}</span> <span>has not been reachable since ${hm(m.since)}.</span></b> <span>Reason:</span> <span>${why}</span><span>.</span> <span>${m.waiting === 1 ? `${num(1)} job waits for it.` : `${num(m.waiting)} jobs wait for it.`}</span> <span>Questions get that answer at once; KORA tries again by itself.</span></span></div>`);
+  }
+  const b = h && h.budget;
+  if (b) rows.push(`<div>${icon('warn')}<span><b>The AI budget of this month is used up: ${num(b.spent)} of ${num(b.month)} ${esc(b.currency)}.</b> <span>${b.mode === 'stop' ? 'New requests and scheduled runs are held until the month ends or the budget is raised.' : 'Scheduled runs are held until the month ends or the budget is raised. People can still ask.'}</span></span>${can.monitor() ? '<a href="#/usage">Usage</a>' : ''}</div>`);
+  const html = rows.join('');
+  if (el.dataset.h === html) return;
+  el.dataset.h = html; el.innerHTML = html; el.hidden = !rows.length;
 }
 // a newer version: one line for administrators, above every page, until they close it for that version
 function notice(u) {

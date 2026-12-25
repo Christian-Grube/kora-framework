@@ -7,7 +7,7 @@ permission: draft
 gateways:
   warehouse: [below_min]
   purchasing: [po.draft]
-precheck: warehouse.below_min.count
+precheck: warehouse.below_min.open
 knowledge: [rules.md]
 activity: checking reorder levels
 keywords: [reorder, nachbestellen, purchase order, bestellung]

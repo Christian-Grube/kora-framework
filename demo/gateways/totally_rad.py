@@ -112,10 +112,12 @@ def _find(product, cols):
 def below_min(ctx):
     return rows("SELECT sku, name, stock, min_stock FROM products WHERE stock < min_stock")
 
-@warehouse.command("below_min.count", "read", "Number of products below minimum without a purchase order draft from the last day (pre-check).")
-def below_min_count(ctx):
-    return rows("SELECT count(*) n FROM products WHERE stock < min_stock AND (po_drafted IS NULL OR po_drafted<?)",
-                (time.time() - 86400,))[0]["n"]
+@warehouse.command("below_min.open", "read", "Pre-check: the key of the purchase order that is due, if products are below minimum "
+                   "without a purchase order draft from the last day. KORA skips the run while that draft waits for approval.")
+def below_min_open(ctx):
+    due = rows("SELECT count(*) n FROM products WHERE stock < min_stock AND (po_drafted IS NULL OR po_drafted<?)",
+               (time.time() - 86400,))[0]["n"]
+    return ["purchase order " + ",".join(sorted(p["sku"] for p in below_min(ctx)))] if due else []
 
 
 # ---------------------------------------------------------------- shop
@@ -177,10 +179,11 @@ OPEN_MAIL = "answered=0 AND (drafted IS NULL OR drafted<?)"
 NEW_MAIL = OPEN_MAIL + " AND (offered IS NULL OR offered<?)"    # and one a run has read wakes no second run that day,
                                                                 # also when the worker chose not to reply to it
 
-@mailbox.command("inbox.count", "read", "Number of unanswered customer mails that no run has read within the last day (pre-check).")
-def inbox_count(ctx):
+@mailbox.command("inbox.open", "read", "Pre-check: the unanswered customer mails that no run has read within the last day, each "
+                 "named by the key its reply draft gets. KORA skips those whose draft still waits for approval.")
+def inbox_open(ctx):
     since = time.time() - DRAFT_REST
-    return rows(f"SELECT count(*) n FROM mails WHERE {NEW_MAIL}", (since, since))[0]["n"]
+    return [f"reply to mail {m['id']}" for m in rows(f"SELECT id FROM mails WHERE {NEW_MAIL} ORDER BY id", (since, since))]
 
 @mailbox.command("inbox.unanswered", "read", "Unanswered customer mails that have no reply draft from the last day.")
 def inbox_unanswered(ctx):

@@ -78,6 +78,7 @@ scheduler (cron, no AI) ──────────────────�
 - **Job queue** ([`kora/store.py`](kora/store.py)): a table in SQLite, PostgreSQL or SAP HANA Cloud (see [Databases and several instances](#databases-and-several-instances)); every job has a number, skill, task, identity, model, status, result and token count.
 - **Worker pool**: starts one worker per job below `max_workers` and `max_per_model`; prompt jobs before scheduled ones. Planning runs in at most `max_planners` threads per instance, so many questions at once queue instead of piling up.
 - **Skills** ([`demo/skills`](demo/skills)): `SKILL.md` files with front matter (`model`, `permission`, `gateways`, `precheck`, `knowledge`) and an instruction.
+- **Pre-check**: a gateway command that runs before the model and costs no tokens. It returns a number (0: nothing to do), or better the keys of the work it found: the same keys the gateway gives its drafts (`["reply to mail 7", "reply to mail 9"]`). KORA then leaves out the work whose draft still waits for a human, runs the model only if something is left, and tells it which drafts already wait.
 - **Roles** ([`demo/roles.yaml`](demo/roles.yaml)): directory group → KORA role → skills, plus data scope and the rights to approve drafts, see the monitoring and manage the skill library ([Dashboard and rights](#dashboard-and-rights)).
 - **Access** ([`kora/access.py`](kora/access.py), [`kora/accounts.py`](kora/accounts.py)): people sign in through your identity provider (OIDC: Entra ID, SAP Cloud Identity Services, Okta, Keycloak) or, where there is none, with accounts KORA keeps itself ([Users](#users-your-identity-provider-or-koras-own)); dev users for the demo; admission before a job is queued.
 - **Gateways** ([`kora/gateway.py`](kora/gateway.py), [`demo/gateways`](demo/gateways)): the only way to a system. Commands have a level (`read`, `draft`, `act`); the identity comes from the job, never from the worker; every call is audited; `draft` commands create approvals, `act` commands run directly where the skill's permission profile allows it. Whether a skill needs approval is decided per skill, and the gateway enforces it. Write gateways in Python, describe a REST/OData system in YAML ([`kora/connectors.py`](kora/connectors.py), [`examples/gateways/erp.yaml`](examples/gateways/erp.yaml)), or connect an MCP server or an A2A agent (see below).
@@ -572,18 +573,31 @@ Every model call is counted: the orchestrator when it plans and when it writes t
 - **Prompt cache.** A worker sends the same system prompt and tools with every step of a job, and every job of a skill starts with them. KORA marks where that part ends, and the platform reads it from its cache at a fraction of the price (`prompt_cache: 5m` by default; `1h` keeps it longer for a higher write price; `off`). KORA keeps nothing itself. The person stands in the task, not in the system prompt, so the prompt of a skill is the same for everyone. The page shows how much of the input came from the cache; `cache_read` and `cache_write` in the price list price it, otherwise a tenth and five quarters of the input price are assumed. Platforms that cache on their own (OpenAI-compatible) are counted by what they report.
 - **Cost per skill, and where to tune.** For every skill the page shows the runs, the model requests and tokens one run takes and what one run costs. The last column prices the same tokens at each cheaper model of your price list: a hint which skill is worth a test on a smaller model, not a forecast, because another model takes other numbers of tokens and steps. Change the model in the skill, run `kora eval routing` and your own checks, and compare the cost per run a week later.
 - **Failed runs count.** A job that fails after the model answered is counted with what it used until then.
-- **A budget is shown, not enforced.** `budget.month` adds a bar that turns amber at 80 % and red at 100 %. Nothing is stopped when it is reached: whether a late report still runs is a decision for people.
+- **A budget warns, unless you tell it to stop.** `budget.month` adds a bar that turns amber at 80 % and red at 100 %. Out of the box nothing is stopped when it is reached. `budget.at_limit` changes that: `hold_scheduled` starts no scheduled run any more and lets people ask, `stop` also refuses new questions (HTTP 402 with a sentence that says why). Work that already runs ends normally, so the month closes a little above the budget, never far. A line above every page says what is held. Work starts again with the new month, or when you raise `budget.month` and restart.
 
 ```yaml
 budget:
   currency: EUR
   month: 50
+  at_limit: hold_scheduled      # warn (default) | hold_scheduled | stop
   prices:                       # per million tokens; take the figures from your provider's price list
     haiku:  { in: 1, out: 5 }
     sonnet: { in: 3, out: 15 }
 ```
 
 With the usage by skill you can see which skill is worth moving to a smaller model: change `model:` in its `SKILL.md` (or in the skill library) and compare the next days. A call that fails before the model answers is not counted, and with `KORA_ENGINE=offline` calls are counted with no tokens, because no model is called.
+
+## When a model is not reachable
+
+A platform that is down, overloaded or refuses the key would otherwise fail one job after the other, each after its own timeout. KORA marks the model instead.
+
+- **What marks a model:** a call that fails for a reason of the platform, after the retries of the client: no connection, no answer in time, a rate limit (HTTP 429), a server error (HTTP 5xx), missing or refused credentials. A request the platform rejects as wrong (HTTP 400) marks nothing.
+- **Scheduled jobs wait.** The job that met the failure goes back into the queue, and no job of that model starts while it is marked. Nothing is lost and nothing fails for a reason that is not its own.
+- **People hear it at once.** A question whose planner or skill needs the model is answered immediately with "The AI model is not reachable right now", without a call and without waiting for a timeout.
+- **KORA tries again by itself:** after 1 minute, then 2, then every 5, with one job at a time. The first call that works clears the mark and the queue runs.
+- **You see it:** a line above every page names the model, since when, the reason and how many jobs wait; the watch lists it; the audit holds `model.down` and `model.up`, and the webhook gets the same two events.
+
+The mark lives in the database, so all instances hold back together. Models are marked one by one: with skills on two platforms, the skills of the other platform keep running.
 
 ## New versions
 
@@ -616,7 +630,8 @@ Fixed rules over numbers KORA keeps anyway. No model reads anything and no text 
 | A skill fails | 40 % or more of at least five runs in 24 hours |
 | A skill got dearer | tokens per run at 1.5 times the week before, with five runs in each week |
 | The cache is not read | a skill with two or more model requests per run reads less than 15 % of its input from the prompt cache |
-| The budget will not last | this month's cost has reached `budget.month`, or will at this pace |
+| The budget will not last | this month's cost has reached `budget.month`, or will at this pace; the finding says whether work is held (`budget.at_limit`) |
+| A model is not reachable | a model is marked; see [When a model is not reachable](#when-a-model-is-not-reachable) |
 
 `GET /v1/admin/watch` returns the findings with their numbers; it needs the monitor right.
 
@@ -696,6 +711,8 @@ KORA_TEST_DB_URL=postgresql://kora@127.0.0.1:5432/kora_test pytest    # the same
 GitHub Actions runs the tests on Python 3.11 to 3.13 and starts both containers as described above for every push and pull request.
 
 ## Status and roadmap
+
+Version 1.20.0: work that is held back instead of failing or running for nothing, from a longer test with real models. (1) A pre-check may return the keys of its work instead of a number. Work whose draft still waits for approval no longer wakes the model: before, a scheduled skill ran again a day later, paid for the run and was told by the gateway that the draft exists. The demo pre-checks are now `mailbox.inbox.open` and `warehouse.below_min.open`. (2) `budget.at_limit: hold_scheduled | stop` makes the monthly budget a limit; the default still only warns. (3) A model that is not reachable is marked: scheduled jobs wait, questions get a clear answer at once, KORA tries again by itself. (4) A line above every page of the dashboard says what is held. See [Usage and budget](#usage-and-budget) and [When a model is not reachable](#when-a-model-is-not-reachable).
 
 Version 1.19.0: prompt cache and the watch. Workers and the orchestrator mark the part of their prompt that repeats, so the platform reads it from its cache; cache reads and writes are counted per model and skill and priced (`prompt_cache`, `budget.prices.<model>.cache_read` / `cache_write`). The watch applies fixed rules to numbers and reports work that runs twice, work left lying and cost that jumped, on the page Monitor, in the audit and by webhook. See [Usage and budget](#usage-and-budget) and [The watch](#the-watch).
 

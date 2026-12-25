@@ -26,20 +26,21 @@ def test_a_draft_about_the_same_thing_waits_once_however_it_is_worded(app):
 
 
 def test_a_mail_with_a_draft_is_not_offered_to_the_next_run(app):
-    count, unanswered, draft = (find(f"mailbox.{n}")[1].fn for n in ("inbox.count", "inbox.unanswered", "reply.draft"))
-    n = count(Ctx())
-    assert n >= 2 and len(unanswered(Ctx())) == n
-    assert count(Ctx()) == 0 and len(unanswered(Ctx())) == n       # read once: no second run wakes up, a person still sees them
+    count, unanswered, draft = (find(f"mailbox.{n}")[1].fn for n in ("inbox.open", "inbox.unanswered", "reply.draft"))
+    n = len(count(Ctx()))
+    assert n >= 2 and "reply to mail 2" in count(Ctx()) and len(unanswered(Ctx())) == n
+    assert count(Ctx()) == [] and len(unanswered(Ctx())) == n       # read once: no second run wakes up, a person still sees them
     d = draft(Ctx(), mail_id=2, text="Thanks")
     assert d["key"] == "reply to mail 2"
     assert 2 not in [m["id"] for m in unanswered(Ctx())] and len(unanswered(Ctx())) == n - 1
 
 
 def test_products_with_an_order_draft_do_not_wake_the_reorder_run_again(app):
-    count, draft = find("warehouse.below_min.count")[1].fn, find("purchasing.po.draft")[1].fn
-    assert count(Ctx()) >= 1
-    assert draft(Ctx())["key"].startswith("purchase order ")
-    assert count(Ctx()) == 0 and find("warehouse.below_min")[1].fn(Ctx())       # a person still sees what is low
+    count, draft = find("warehouse.below_min.open")[1].fn, find("purchasing.po.draft")[1].fn
+    due = count(Ctx())
+    assert len(due) == 1
+    assert draft(Ctx())["key"] == due[0]                 # the pre-check names the work by the key its draft gets
+    assert count(Ctx()) == [] and find("warehouse.below_min")[1].fn(Ctx())       # a person still sees what is low
 
 
 def test_the_approver_sees_the_margin_of_a_quote(app):

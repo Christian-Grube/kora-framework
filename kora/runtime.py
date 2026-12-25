@@ -14,7 +14,7 @@ import json, logging, os, re, threading, time, uuid
 from concurrent.futures import ThreadPoolExecutor
 from croniter import croniter
 
-from . import access as access_mod, engine as engine_mod, gateway, guard as guard_mod, lint, schema, skills as skills_mod
+from . import access as access_mod, engine as engine_mod, gateway, guard as guard_mod, health as health_mod, lint, schema, skills as skills_mod
 from .config import Config
 from .store import PRIO, Store
 from .vault import answer_ttl as vault_answer_ttl
@@ -24,6 +24,8 @@ INSTANCE_TTL = 30          # seconds without heartbeat before the jobs of an ins
 LEADER_TTL = 15            # seconds a scheduler leader keeps its lease without renewing it
 REAP_EVERY = 10
 MAX_PLAN_JOBS = 12         # jobs one plan may create; a longer plan is cut and steps that wait for cut ones fail
+NOT_REACHABLE = ("The AI model is not reachable right now ({why}). Nothing was started; "
+                 "please try again in a few minutes.")
 
 ROUTER = """You are the orchestrator of KORA for {company}. You never touch data yourself and you have no tools.
 Your job: read the person's message and plan jobs for skills. Reply with JSON only:
@@ -156,6 +158,8 @@ class Kora:
         from .watch import Watch
         self.updates = Updates(self.store, cfg.updates)
         self.watch = Watch(self)
+        from .health import Models, Budget
+        self.health, self.budget = Models(self), Budget(self)   # a model that is not reachable, a budget used up (1.20)
         self._left_out: dict[int, str] = {}      # turn -> what the planner said it did not plan   # is there a newer KORA (1.17); asks only when told to
         self.library.refresh(force=True)
         from .gitmirror import Mirror
@@ -247,6 +251,10 @@ class Kora:
         """Take a request. context: earlier messages the caller wants considered ([{role: user|kora, text}],
         oldest first). In privacy mode the caller keeps the conversation and sends this along; KORA forgets it
         with the answer."""
+        held = self.budget.state()
+        if held and held["mode"] == "stop":
+            self.budget.note("budget.refused", ident.user, None)
+            raise health_mod.BudgetReached(self.budget.text(held))
         if conversation:
             c = self.store.conversation(conversation)
             if not c or c["user"] != ident.user:
@@ -306,9 +314,20 @@ class Kora:
             self._plan_wake.set()
 
     def _plan_safe(self, tid: int):
+        orch = self.cfg.orchestrator_model
         try:
+            if orch in self.health.held():          # known to be down: the person hears it now, not after a timeout
+                raise engine_mod.EngineError(f"model {orch}: not reachable")
             self._plan(tid)
         except Exception as e:
+            down = health_mod.outage(e)
+            if down:
+                if orch not in self.health.held():
+                    self.health.failed(orch, down)
+                self.store.set_turn(tid, status="failed", finished=time.time(), answer=NOT_REACHABLE.format(why=down))
+                self.store.drop_assertion(tid)
+                self.store.drop_text(tid)
+                return
             if self.store.private:                  # a traceback can carry content
                 log.error("planning of turn %s failed: %s", tid, type(e).__name__)
             else:
@@ -349,6 +368,7 @@ class Kora:
             msgs = [{"role": "user" if m["role"] == "user" else "assistant", "content": m["text"]} for m in hist]
             msgs = _alternate(msgs)
             r = self.engine.complete(system, msgs, self.cfg.orchestrator_model)
+            self.health.ok(self.cfg.orchestrator_model)
             plan, tokens = _json(r.text), r.tokens_in + r.tokens_out
             self._count("orchestrator", self.cfg.orchestrator_model, "", r)
         jobs = plan.get("jobs") if isinstance(plan, dict) else None
@@ -608,8 +628,15 @@ class Kora:
                 busy_total = sum(self._busy.values())
             if busy_total >= self.cfg.max_workers:
                 self._wake.wait(0.5); self._wake.clear(); continue
+            caps, down = self.cfg.max_per_model, self.health.down()
+            if down:                                # a model that is not reachable: its scheduled jobs wait, questions
+                now = time.time()                   # are answered now, and one job at a time tries again when due
+                held = {m for m, s in down.items() if now < s.get("next", 0)}
+                caps = {**caps, **{m: 0 if m in held else 1 for m in down}}
+                for tid in self.store.fail_waiting_prompts(held, "not started: " + NOT_REACHABLE.format(why="model " + ", ".join(sorted(held)))):
+                    self.advance(tid)
             with self._busy_lock:
-                job = self.store.claim_next(None, self.cfg.max_per_model, self.instance)
+                job = self.store.claim_next(None, caps, self.instance)
                 if job:
                     self._busy[job["model"]] = self._busy.get(job["model"], 0) + 1
             if not job:
@@ -634,10 +661,12 @@ class Kora:
                                error=f"the skill {job['skill']} " + ("is paused" if skill else "no longer exists"))
             return
         try:
+            waits: list[str] = []
             if skill.precheck:
-                n = gateway.invoke(self.store, self.skills, jid, skill.precheck, {})
-                if not n:
-                    self.store.set_job(jid, status="empty", result="pre-check: nothing to do", finished=time.time())
+                left, waits = self._open_work(skill, gateway.invoke(self.store, self.skills, jid, skill.precheck, {}))
+                if not left:
+                    self.store.set_job(jid, status="empty", finished=time.time(), result="pre-check: nothing to do" if not waits else
+                                       f"pre-check: nothing new; {len(waits)} draft(s) of this work already wait for approval")
                     return
             tools = [gateway.tool_spec(c) for c in skill.gateway_commands]
             system = WORKER.format(company=self.cfg.company, skill=skill.name, user=job["user"],
@@ -651,7 +680,11 @@ class Kora:
             # the person stands in the task, not in the system prompt: that one stays the same for every job of the
             # skill, so the platform can read it from its prompt cache
             task = f"Person: {job['user']}\n\n" + self._task_with_earlier(job)
+            if waits:                               # stated by KORA from its own approvals, so the model drafts none twice
+                task += ("\n\nDrafts that already wait for a human's approval, stated by KORA. Do not draft these again: "
+                         + "; ".join(waits[:50]) + ".")
             r = self.engine.work(system, task, tools, call, skill.model)
+            self.health.ok(skill.model)
             self.store.set_job(jid, status="done", result=r.text, tokens_in=r.tokens_in, tokens_out=r.tokens_out, finished=time.time())
             self._count("worker", skill.model, skill.name, r)
             self.store.audit(user=job["user"], job=jid, skill=skill.name, kind="job.done", model=skill.model,
@@ -665,7 +698,29 @@ class Kora:
             if used is not None and (used.tokens_in or used.tokens_out):
                 self._count("worker", skill.model, skill.name, used)
                 self.store.set_job(jid, tokens_in=used.tokens_in, tokens_out=used.tokens_out)
+            down = health_mod.outage(e)
+            if down:                                # the platform, not this job: mark the model, so the next jobs wait
+                self.health.failed(skill.model, down)
+                if job["source"] == "schedule":     # nobody waits for it: it runs when the model answers again
+                    self.store.set_job(jid, status="waiting", started=None, worker=None)
+                    return
+                self.store.set_job(jid, status="failed", finished=time.time(), error=NOT_REACHABLE.format(why=down))
+                return
             self.store.set_job(jid, status="failed", error=str(e), finished=time.time())
+
+    def _open_work(self, skill, found) -> tuple[bool, list[str]]:
+        """What a pre-check found: (is there work for the model, keys whose drafts already wait for a human).
+        A pre-check returns a number, or the keys of the work it found: the same keys the gateway gives its
+        drafts ("reply to mail 7"). Work whose draft still waits for approval is no reason to run the model."""
+        if isinstance(found, dict) and "kora_guard" in found and "data" in found:   # marked by the guard, still data
+            found = found["data"]
+        keys = found.get("keys") if isinstance(found, dict) else found
+        if not isinstance(keys, list):
+            return bool(found), []
+        named = [str(k)[:200] for k in keys if isinstance(k, (str, int)) and not isinstance(k, bool)]
+        open_keys = self.store.open_draft_keys(skill.gateway_commands) if named else set()
+        waits = [k for k in named if k in open_keys]
+        return len(keys) > len(waits), waits
 
     def _task_with_earlier(self, job: dict) -> str:
         """The task of a chained job, followed by the results of the steps it waited for, marked as data.
@@ -698,6 +753,9 @@ class Kora:
     def enqueue_scheduled(self, skill_name: str, task: str | None = None) -> int | None:
         skill = self.skills[skill_name]
         if self.store.scheduled_pending(skill_name):
+            return None
+        if self.budget.state():                     # hold_scheduled and stop: no scheduled run starts
+            self.budget.note("budget.held", None, skill_name)
             return None
         ident = self.access.scheduler_identity()
         try:
@@ -737,6 +795,9 @@ class Kora:
     def run_entry(self, n: int, by: str | None = None) -> int | None:
         """Enqueue one schedule entry now. Returns the job id, or None if the same skill is still queued or running."""
         e = self._entry(n)
+        held = self.budget.state()
+        if by and held:                             # said to the person who pressed the button
+            raise health_mod.BudgetReached(self.budget.text(held))
         jid = self.enqueue_scheduled(e["skill"], e.get("task"))
         self.store.set_schedule(n, last_run=time.time(), **({"last_job": jid} if jid else {}))
         if by:
@@ -833,6 +894,10 @@ class Kora:
         st = self._status_rows(only)
         st["private"] = self.store.private
         return self._without_text(st) if self.store.private else st
+
+    def holds(self) -> dict:
+        """What is held back right now, for the banner of the dashboard: models not reachable, budget used up."""
+        return {"models": self.health.view(), "budget": self.budget.state()}
 
     def pending_approvals(self) -> list[dict]:
         return self.store.q("SELECT id,job,user,gateway,command,summary,created,warning,(SELECT skill FROM jobs WHERE jobs.id=approvals.job) AS skill "

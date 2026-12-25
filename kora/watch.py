@@ -17,6 +17,9 @@ TEXT = {
     "planner": "In 7 days the planner left out a part of a request {left_out} times and cut a plan {cut} times.",
     "cost_jump": "One run of {skill} takes {now} tokens, {factor} times the {before} of the week before.",
     "budget_reached": "The budget of this month is used up: {spent} of {month} {currency}.",
+    "budget_held": "The budget of this month is used up: {spent} of {month} {currency}. Scheduled runs are held.",
+    "budget_stopped": "The budget of this month is used up: {spent} of {month} {currency}. New requests and scheduled runs are held.",
+    "model_down": "Model {skill} is not reachable since {minutes} min ({why}). {waiting} job(s) wait for it.",
     "budget_forecast": "At this pace the month ends at about {forecast} {currency}, above the budget of {month}.",
     "cache": "{skill} asks the model {requests} times per run, but only {share} % of what it sends is read from the prompt cache.",
     "failures": "{failed} of {runs} runs of {skill} failed in 24 hours.",
@@ -83,6 +86,11 @@ def findings(kora, now: float | None = None) -> list[dict]:
         if n >= 5 and failed / n >= 0.4:
             out.append(_finding("failures", "warn", skill, failed=failed, runs=n))
 
+    # ---- a model that is not reachable: its jobs wait
+    for m in kora.health.view():
+        out.append(_finding("model_down", "warn", m["model"], why=m["why"], waiting=m["waiting"],
+                            minutes=max(int((now - (m["since"] or now)) / 60), 0)))
+
     # ---- money: a skill that got dearer, a cache that is not read, a budget that will not last
     day = lambda t: time.strftime("%Y-%m-%d", time.gmtime(t))  # noqa: E731
     week, before = {}, {}
@@ -108,7 +116,8 @@ def findings(kora, now: float | None = None) -> list[dict]:
         forecast = spent / t.tm_mday * calendar.monthrange(t.tm_year, t.tm_mon)[1]
         cur = (budget.get("currency") or "USD").upper()
         if spent >= budget["month"]:
-            out.append(_finding("budget_reached", "warn", spent=round(spent, 2), month=budget["month"], currency=cur))
+            rule = {"hold_scheduled": "budget_held", "stop": "budget_stopped"}.get(budget.get("at_limit"), "budget_reached")
+            out.append(_finding(rule, "warn", spent=round(spent, 2), month=budget["month"], currency=cur))
         elif t.tm_mday >= 3 and forecast > budget["month"]:
             out.append(_finding("budget_forecast", "warn", forecast=round(forecast, 2), month=budget["month"], currency=cur))
     return sorted(out, key=lambda f: (f["level"] != "warn", f["rule"], f["subject"]))

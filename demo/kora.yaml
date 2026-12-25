@@ -9,9 +9,10 @@ models:                      # aliases used in SKILL.md -> model ids; any vendor
   opus: claude-opus-5-5
   gpt-mini: { engine: openai, id: gpt-4.1-mini, quality: light }   # another vendor, per skill; needs OPENAI_API_KEY once a skill uses it
 
-budget:                      # optional, for the Usage page: what the tokens cost. Shown, never enforced
+budget:                      # optional, for the Usage page: what the tokens cost. A limit only with at_limit
   currency: USD
   month: 25                  # the page shows how much of it this month has used
+  # at_limit: hold_scheduled # warn (default): nothing stops. hold_scheduled: no scheduled runs. stop: no new questions either
   prices:                    # per million tokens, by model name. Example figures: take them from your provider's price list
     haiku:    { in: 1,   out: 5 }
     sonnet:   { in: 3,   out: 15 }

@@ -20,6 +20,7 @@ from starlette.concurrency import run_in_threadpool
 from . import config, gateway
 from . import watch as watch_mod
 from .access import AccessDenied, Identity
+from .health import BudgetReached
 from .runtime import Kora
 from .store import scrub
 from . import __version__ as VERSION
@@ -530,6 +531,8 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
                                           clean_context(body.context))
         except AccessDenied as e:
             raise ask_refused(e)
+        except BudgetReached as e:
+            raise HTTPException(402, str(e))
         await wait_for_turn(ref["turn"], body.timeout_seconds)
         return await run_in_threadpool(v1_view, ref["turn"], me)
 
@@ -787,9 +790,13 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
 
     @app.post("/v1/admin/schedule/{entry_id}/run", operation_id="runScheduleNow", tags=["admin"],
               summary="Run one scheduler entry now, also while paused",
-              description="Returns the job id, or job null if the same skill is already queued or running.")
+              description="Returns the job id, or job null if the same skill is already queued or running. "
+                          "402 while budget.at_limit holds scheduled runs.")
     def v1_run(entry_id: int, me: Identity = Depends(admin)):
-        return {"entry": entry_id, "job": entry(entry_id, lambda: kora.run_entry(entry_id, me.user))}
+        try:
+            return {"entry": entry_id, "job": entry(entry_id, lambda: kora.run_entry(entry_id, me.user))}
+        except BudgetReached as e:
+            raise HTTPException(402, str(e))
 
     @app.get("/v1/admin/status", operation_id="getStatus", tags=["admin"],
              summary="Queue, running workers, pool limits, pending approvals and today's numbers")
@@ -1060,6 +1067,8 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
                                           clean_context(body.get("context")))
         except AccessDenied as e:
             raise ask_refused(e)
+        except BudgetReached as e:
+            raise HTTPException(402, str(e))
         await wait_for_turn(ref["turn"], float(wait))
         return await run_in_threadpool(turn_view, ref["turn"], me)
 
@@ -1094,8 +1103,10 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
             s["overlaps"] = []
             s["guard"] = {"mode": s["guard"]["mode"], "flagged_today": s["guard"]["flagged_today"]}
             s["view"] = "own"
+            s["holds"] = kora.holds()
             return s
         s = kora.status()
+        s["holds"] = kora.holds()
         mine = kora.store.conversations_of(me.user)
         # The load of everyone, but only the text of one's own requests: watching or running KORA needs no view into
         # what colleagues asked. Names of people are for admins; the monitor right sees numbers and skills.
@@ -1208,6 +1219,8 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
                 count_ask(me, A2A_PER_MINUTE, "a2a")
             try:
                 ref = await run_in_threadpool(kora.ask, me, text, conv)
+            except BudgetReached as e:
+                return rpc_error(mid, -32603, str(e))
             except AccessDenied as e:
                 return rpc_error(mid, -32001 if "conversation" in str(e) else -32602,
                                  "task not found" if "conversation" in str(e) else str(e))

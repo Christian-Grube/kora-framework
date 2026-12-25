@@ -891,5 +891,21 @@
  "{1} jobs have been waiting or running for more than 30 minutes, the oldest for {2} minutes.": "{1} Aufträge warten oder laufen seit mehr als 30 Minuten, der älteste seit {2} Minuten.",
  "{1} of {2} runs failed in 24 hours:": "{1} von {2} Läufen sind in 24 Stunden fehlgeschlagen:",
  "1 job has been waiting or running for {1} minutes.": "1 Auftrag wartet oder läuft seit {1} Minuten.",
- "1 draft expires in {1} hours without a decision.": "1 Entwurf verfällt in {1} Stunden ohne Entscheidung."
+ "1 draft expires in {1} hours without a decision.": "1 Entwurf verfällt in {1} Stunden ohne Entscheidung.",
+ "credentials missing or refused": "Zugangsdaten fehlen oder wurden abgelehnt",
+ "has not been reachable for {1} minutes.": "ist seit {1} Minuten nicht erreichbar.",
+ "has not been reachable since {1}.": "ist seit {1} Uhr nicht erreichbar.",
+ "New requests and scheduled runs are held until the month ends or the budget is raised.": "Neue Anfragen und geplante Läufe werden angehalten, bis der Monat endet oder das Budget erhöht wird.",
+ "New requests and scheduled runs are held. See Usage.": "Neue Anfragen und geplante Läufe werden angehalten. Siehe Verbrauch.",
+ "no answer in time": "keine Antwort in der vorgesehenen Zeit",
+ "not reachable": "nicht erreichbar",
+ "Questions get that answer at once; KORA tries again by itself.": "Wer fragt, erfährt das sofort; KORA versucht es von selbst wieder.",
+ "Scheduled runs are held until the month ends or the budget is raised. People can still ask.": "Geplante Läufe werden angehalten, bis der Monat endet oder das Budget erhöht wird. Fragen sind weiter möglich.",
+ "Scheduled runs are held; people can still ask. See Usage.": "Geplante Läufe werden angehalten; Fragen sind weiter möglich. Siehe Verbrauch.",
+ "The AI budget of this month is used up: {1} of {2} {3}.": "Das KI-Budget dieses Monats ist aufgebraucht: {1} von {2} {3}.",
+ "The model": "Das Modell",
+ "Reason:": "Grund:",
+ "{1} job waits for it.": "{1} Job wartet darauf.",
+ "{1} jobs wait for it.": "{1} Jobs warten darauf.",
+ "{1} jobs wait for it. KORA tries again by itself.": "{1} Jobs warten darauf. KORA versucht es von selbst wieder."
 }

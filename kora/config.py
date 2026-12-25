@@ -34,7 +34,7 @@ class Config:
     guard: dict = field(default_factory=lambda: {"mode": "warn"})
     updates: dict = field(default_factory=dict)            # 1.17: check (daily, default off), url of the version file
     prompt_cache: str = "5m"                               # 1.19: off | 5m | 1h, how long the platform keeps a repeated prompt start
-    budget: dict = field(default_factory=dict)             # 1.16: currency, month, prices per model; shown, never enforced
+    budget: dict = field(default_factory=dict)             # 1.16: currency, month, prices per model; enforced only with at_limit (1.20)
     connections: dict = field(default_factory=lambda: {"four_eyes": True})   # 1.13: systems and models changed in the dashboard
     file_models: dict = field(default_factory=dict)        # models and orchestrator as kora.yaml says; the dashboard's
     file_orchestrator: str = ""                            # settings are laid over them (connections.py)

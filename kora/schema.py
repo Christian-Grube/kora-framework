@@ -10,7 +10,7 @@ import difflib, re
 KORA = {"company", "engine", "models", "orchestrator_model", "pool", "auth", "dev_users", "users", "api_keys",
         "scheduler_identity", "schedule", "gateway", "approvals", "guard", "database", "skill_library", "connections", "budget", "updates", "prompt_cache"}
 UPDATES = {"check", "url"}
-BUDGET = {"currency", "month", "prices"}
+BUDGET = {"currency", "month", "prices", "at_limit"}
 SKILL_LIBRARY = {"four_eyes", "git"}
 SKILL_GIT = {"url", "branch", "user", "people", "folder"}
 CONNECTIONS = {"four_eyes"}
@@ -139,6 +139,10 @@ def kora_yaml(raw, name: str = "kora.yaml") -> dict:
         raise ValueError(f"{name}: budget.currency must be three letters, e.g. USD or EUR")
     if budget.get("month") is not None and (isinstance(budget["month"], bool) or not isinstance(budget["month"], (int, float)) or budget["month"] <= 0):
         raise ValueError(f"{name}: budget.month must be an amount above 0")
+    if budget.get("at_limit") is not None and budget["at_limit"] not in ("warn", "hold_scheduled", "stop"):
+        raise ValueError(f"{name}: budget.at_limit must be warn, hold_scheduled or stop")
+    if budget.get("at_limit") in ("hold_scheduled", "stop") and not (budget.get("month") and budget.get("prices")):
+        raise ValueError(f"{name}: budget.at_limit {budget['at_limit']} needs budget.month and budget.prices")
     prices = budget.get("prices")
     if prices is not None and not isinstance(prices, dict):
         raise ValueError(f"{name}: budget.prices must map a model name to in: and out:, the price of a million tokens")

@@ -86,7 +86,7 @@ def test_precheck_zero_tokens_when_nothing_to_do(app):
     from kora import gateway
     mb = gateway.REGISTRY["mailbox"]
     import importlib
-    db = importlib.import_module(mb.commands["inbox.count"].fn.__module__)
+    db = importlib.import_module(mb.commands["inbox.open"].fn.__module__)
     with db.db() as conn:
         conn.execute("UPDATE mails SET answered=1")
     jid = k.enqueue_scheduled("customer-mail")
