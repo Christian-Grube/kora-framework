@@ -4,13 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Skills und die Skill-Bibliothek · KORA Framework</title>
-<meta name="description" content="Ein Skill ist ein Ordner mit einer Datei. Sie sagt, wofür der Skill da ist, auf welchem Modell er läuft, welche Befehle welcher Systeme er aufrufen darf und auf welcher Stufe. Über die Bibliothek ändern Menschen Skills, während KORA läuft.">
+<meta name="description" content="Ein Skill ist ein Ordner mit einer Datei. Die Datei sagt, wofür der Skill da ist, auf welchem Modell er läuft, welche Befehle welcher Systeme er aufrufen darf…">
 <link rel="canonical" href="https://kora-framework.dev/de/guide/skills.html">
+<link rel="stylesheet" href="../../assets/fonts.css">
+<link rel="stylesheet" href="../../assets/style.css">
 <link rel="alternate" hreflang="en" href="https://kora-framework.dev/guide/skills.html">
 <link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/guide/skills.html">
 <link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/guide/skills.html">
-<link rel="stylesheet" href="../../assets/fonts.css">
-<link rel="stylesheet" href="../../assets/style.css">
+<!-- seo -->
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="KORA Framework">
+<meta property="og:title" content="Skills und die Skill-Bibliothek · KORA Framework">
+<meta property="og:description" content="Ein Skill ist ein Ordner mit einer Datei. Die Datei sagt, wofür der Skill da ist, auf welchem Modell er läuft, welche Befehle welcher Systeme er aufrufen darf…">
+<meta property="og:url" content="https://kora-framework.dev/de/guide/skills.html">
+<meta property="og:image" content="https://kora-framework.dev/assets/social-de.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="KI-Agenten führen wie ein gut geführtes Unternehmen.">
+<meta property="og:locale" content="de_DE">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Skills und die Skill-Bibliothek · KORA Framework">
+<meta name="twitter:description" content="Ein Skill ist ein Ordner mit einer Datei. Die Datei sagt, wofür der Skill da ist, auf welchem Modell er läuft, welche Befehle welcher Systeme er aufrufen darf…">
+<meta name="twitter:image" content="https://kora-framework.dev/assets/social-de.jpg">
+<meta name="author" content="Christian Grube">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0b1020">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Skills und die Skill-Bibliothek · KORA Framework","description":"Ein Skill ist ein Ordner mit einer Datei. Die Datei sagt, wofür der Skill da ist, auf welchem Modell er läuft, welche Befehle welcher Systeme er aufrufen darf…","url":"https://kora-framework.dev/de/guide/skills.html","inLanguage":"de","dateModified":"2026-12-25","author":{"@type":"Person","name":"Christian Grube","url":"https://kora-framework.dev/"},"image":"https://kora-framework.dev/assets/social-de.jpg","isPartOf":{"@id":"https://kora-framework.dev/#site"},"about":{"@id":"https://kora-framework.dev/#software"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"KORA","item":"https://kora-framework.dev/de/"},{"@type":"ListItem","position":2,"name":"Handbuch","item":"https://kora-framework.dev/de/guide/"},{"@type":"ListItem","position":3,"name":"Skills und die Skill-Bibliothek","item":"https://kora-framework.dev/de/guide/skills.html"}]}]}</script>
+<!-- /seo -->
 </head>
 <body>
 <nav><div class="wrap">
@@ -22,14 +46,14 @@
 <main class="doc guide">
 <div class="eyebrow"><a href="./">Handbuch</a></div>
 <h1>Skills und die Skill-Bibliothek</h1>
-<p class="lead">Ein Skill ist ein Ordner mit einer Datei. Sie sagt, wofür der Skill da ist, auf welchem Modell er läuft, welche Befehle welcher Systeme er aufrufen darf und auf welcher Stufe. Über die Bibliothek ändern Menschen Skills, während KORA läuft.</p>
-<figure class="shot"><a href="../demo.html?user=kim#/skills"><img src="../../assets/guide/skills-de.webp" alt="Die Skill-Bibliothek mit sechs Skills, ihrer Stufe, ihrem Modell, ihren Rollen und ihrer Nutzung"></a><figcaption><a href="../demo.html?user=kim#/skills">Diese Seite in der Live-Demo öffnen →</a></figcaption></figure>
+<p class="lead">Ein Skill ist ein Ordner mit einer Datei. Die Datei sagt, wofür der Skill da ist, auf welchem Modell er läuft, welche Befehle welcher Systeme er aufrufen darf und bis zu welcher Stufe. Über die Bibliothek ändern Menschen Skills, während KORA läuft.</p>
+<figure class="shot"><a href="../demo.html?user=kim#/skills"><img src="../../assets/guide/skills-de.webp" alt="Die Skill-Bibliothek mit sieben Skills, ihrer Stufe, ihrem Modell, ihren Rollen und ihrer Nutzung"></a><figcaption><a href="../demo.html?user=kim#/skills">Diese Seite in der Live-Demo öffnen →</a></figcaption></figure>
 <h2>Was Sie sehen</h2>
-<ul><li><b>Jeder</b> sieht die Skills, die seine Rollen umfassen.</li><li><b>Mit einer Bibliotheksrolle</b> sehen Sie jeden Skill: seine Stufe (lesen, entwerfen, ausführen), Modell und Plattform, die Befehle, die er aufrufen darf, die Rollen, die ihn umfassen, woher er kommt (eine Datei der Installation oder eine Bibliotheksversion) und wie oft er lief.</li><li><b>Der Dialog eines Skills</b> zeigt seine Definition, seine Versionen, seinen Zeitplan und den letzten Modellvergleich.</li></ul>
+<ul><li><b>Alle</b> sehen die Skills, die ihre Rollen enthalten.</li><li><b>Mit einer Bibliotheksrolle</b> sehen Sie jeden Skill: sein Berechtigungsprofil (lesen, entwerfen, handeln), Modell und Plattform, die Befehle, die er aufrufen darf, die Rollen, die ihn enthalten, woher er kommt (eine Datei der Installation oder eine Version in der Bibliothek) und wie oft er gelaufen ist.</li><li><b>Der Dialog eines Skills</b> zeigt seine Definition, seine Versionen, seinen Zeitplan und das letzte Ergebnis der Skill-Bench.</li></ul>
 <h2>Was Sie tun können</h2>
-<ul><li><b>Vorschlagen:</b> einen neuen Skill oder eine Änderung, als ganzer Text, der schon beim Tippen gegen diese Installation geprüft wird (gibt es die Befehle, ist das Modell definiert).</li><li><b>Freigeben.</b> Eine zweite Person mit demselben Recht gibt den Vorschlag frei. Erst dann nutzen Worker ihn; jede Instanz übernimmt ihn binnen Sekunden.</li><li><b>Pausieren.</b> Der Skill startet keine Jobs, bis er fortgesetzt wird.</li><li><b>Verlauf.</b> Jede freigegebene Version ist ein Commit in einem Git-Repository von Ihnen, wenn Sie eines möchten.</li></ul>
+<ul><li><b>Vorschlagen.</b> Einen neuen Skill oder eine Änderung, jeweils als vollständigen Text. Er wird schon beim Tippen gegen diese Installation geprüft: Gibt es die Befehle, ist das Modell definiert?</li><li><b>Freigeben.</b> Eine zweite Person mit demselben Recht gibt den Vorschlag frei. Erst dann nutzen Worker ihn; jede Instanz übernimmt ihn binnen Sekunden.</li><li><b>Pausieren.</b> Der Skill startet keine Jobs, bis er fortgesetzt wird.</li><li><b>Verlauf.</b> Jede freigegebene Version wird auf Wunsch ein Commit in Ihrem eigenen Git-Repository.</li></ul>
 <h2>Wer was darf</h2>
-<p><code>skill_library: view</code> liest alle Skills, <code>manage</code> pausiert zusätzlich, <code>edit</code> schlägt außerdem vor und gibt frei. Die Bibliothek ändert, was ein Skill tut, nie, wer ihn nutzen darf: Ein Skill ist für die Rollen nutzbar, die ihn in <code>roles.yaml</code> nennen, und ein neuer Skill ist für niemanden nutzbar, bis eine Rolle ihn nennt.</p>
+<p>Mit <code>skill_library: view</code> lesen Sie alle Skills, mit <code>manage</code> pausieren Sie sie zusätzlich, mit <code>edit</code> schlagen Sie außerdem Änderungen vor und geben sie frei. Die Bibliothek ändert, was ein Skill tut, nie, wer ihn nutzen darf: Ein Skill ist für die Rollen nutzbar, die ihn in <code>roles.yaml</code> nennen, und ein neuer Skill ist für niemanden nutzbar, bis eine Rolle ihn nennt.</p>
 <h2>Ein Skill in einer Datei</h2>
 <pre class="code">---
 name: stock-keeper
@@ -41,7 +65,7 @@ gateways:
 ---
 Answer stock questions. List the products asked for with their stock.</pre>
 <p class="more">Nachschlagen: <a href="https://github.com/Christian-Grube/kora-framework#skill-library">README</a></p>
-<div class="pager"><a href="approvals.html"><small>← Zurück</small>Freigaben</a><a href="./"><small>Handbuch</small>Alle Funktionen</a><a href="skill-bench.html"><small>Weiter →</small>Skill-Bench: welches Modell passt zu einem Skill</a></div>
+<div class="pager"><a href="approvals.html"><small>← Zurück</small>Freigaben</a><a href="./"><small>Handbuch</small>Alle Seiten</a><a href="skill-bench.html"><small>Weiter →</small>Skill-Bench: Welches Modell zu einem Skill passt</a></div>
 </main>
 
 <footer><div class="wrap"><div>KORA Framework · <a href="/de/">kora-framework.dev</a></div><div>Erstellt von Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/de/impressum.html">Impressum</a> · <a href="/de/datenschutz.html">Datenschutz</a></div></div></footer>

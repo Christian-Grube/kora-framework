@@ -4,14 +4,14 @@
 # Per page: slug, shot (user, route, size, optional step of the replay), and per language title, lead, alt and
 # sections. A section is {h: heading, p: [paragraphs], list: [points], code: text}. `code` in backticks.
 labels:
-  en: {guide: Guide, home: All functions, demo: Open this page in the live demo, more: Reference, prev: Back, next: Next,
-       intro_title: "The guide: every function of KORA",
-       intro: "KORA has one dashboard for the people who work with it and the people who run it. This guide goes through it page by page: what you see, what you can do there, who may do it and where it is set up. The screenshots show the example company of the demo, a fictional retailer in 1996.",
-       intro_note: "Every page here links to the same page of the live demo, which replays a recorded run in your browser. For installation and your first own skill, see Get started; for the reasoning behind the design, the concept paper."}
-  de: {guide: Handbuch, home: Alle Funktionen, demo: Diese Seite in der Live-Demo öffnen, more: Nachschlagen, prev: Zurück, next: Weiter,
-       intro_title: "Das Handbuch: jede Funktion von KORA",
-       intro: "KORA hat ein Dashboard für die Menschen, die damit arbeiten, und für die, die es betreiben. Dieses Handbuch geht es Seite für Seite durch: was Sie sehen, was Sie dort tun können, wer es darf und wo es eingerichtet wird. Die Screenshots zeigen die Beispielfirma der Demo, einen erfundenen Händler im Jahr 1996.",
-       intro_note: "Jede Seite verweist auf dieselbe Seite der Live-Demo, die einen aufgezeichneten Lauf in Ihrem Browser abspielt. Installation und der erste eigene Skill stehen unter Loslegen, die Überlegungen hinter dem Entwurf im Konzeptpapier."}
+  en: {guide: Guide, home: All pages, demo: Open this page in the live demo, more: Reference, prev: Back, next: Next,
+       intro_title: "The guide: the dashboard, page by page",
+       intro: "KORA has one dashboard for the people who work with it and the people who run it. This guide goes through it page by page: what you see, what you can do there, who may do it and where it is set up. The screenshots show the demo's example company, a fictional retailer set in 1996.",
+       intro_note: "Every page here links to the same page of the live demo, which replays a recorded run in your browser. For installation and your first skill, see Get started; for the reasoning behind the design, see the concept paper."}
+  de: {guide: Handbuch, home: Alle Seiten, demo: Diese Seite in der Live-Demo öffnen, more: Nachschlagen, prev: Zurück, next: Weiter,
+       intro_title: "Das Handbuch: das Dashboard, Seite für Seite",
+       intro: "KORA hat ein Dashboard für die Menschen, die damit arbeiten, und für die, die es betreiben. Dieses Handbuch geht es Seite für Seite durch: was Sie sehen, was Sie dort tun können, wer es darf und wo es eingerichtet wird. Die Screenshots zeigen das Demo-Unternehmen, einen erfundenen Händler aus dem Jahr 1996.",
+       intro_note: "Jede Seite verweist auf dieselbe Seite der Live-Demo, die einen aufgezeichneten Lauf in Ihrem Browser abspielt. Die Installation und der erste eigene Skill stehen unter „Loslegen“, die Überlegungen hinter der Architektur im Konzeptpapier."}
 
 pages:
   - slug: ask
@@ -25,18 +25,18 @@ pages:
       sections:
         - h: What you see
           list:
-            - "**Ask KORA.** One box for a question or an order. One message may hold several: stock, last month's sales and a quote for a customer."
-            - "**My requests.** Each request with its state: running, answered, waits for a decision, refused."
+            - "**Ask KORA.** One box for a question or a task. One message may hold several: stock, last month's sales and a quote for a customer."
+            - "**My requests.** Each request with its state: in planning, running, answered or failed. A refused step or a waiting draft is named in the answer."
             - "**Working for me.** The jobs that run for you right now, each with its skill and model."
             - "**Waiting for a decision.** Drafts from your requests that a person must approve before anything leaves the company."
-            - "**My skills.** What you may ask for, with the level of each skill: read, draft or act."
+            - "**My skills.** What you may ask for, with the permission profile of each skill: read, draft or act."
         - h: How a request runs
           p:
             - "The orchestrator reads your message and splits it into jobs, one per skill. Jobs that do not depend on each other run in parallel; a step that builds on another waits for its result. When all jobs are done, the orchestrator writes one answer."
             - "If you ask for something your roles do not include, KORA refuses before any worker starts and names the role that grants it."
         - h: What is kept
           p:
-            - "By default KORA keeps no content. The question, the tasks and the answer live in memory until you have read the answer, and the page says so (“text is not kept”). The memory of a conversation belongs to the application that asks."
+            - "By default KORA keeps no content. The question and the tasks live in memory until the answer is written; the answer until you have read it, at most 15 minutes. Only a draft that waits for approval is stored. The page says so (“text is not kept”). Remembering a conversation is the job of the application that calls KORA."
         - h: Other ways in
           p:
             - "The same request can come through the REST API (`POST /v1/ask`), from an MCP client or from another agent over A2A. The dashboard is one of several front doors, and all of them apply the same roles."
@@ -48,73 +48,73 @@ pages:
       sections:
         - h: Was Sie sehen
           list:
-            - "**KORA fragen.** Ein Feld für eine Frage oder einen Auftrag. Eine Nachricht darf mehreres enthalten: Bestand, Umsatz des letzten Monats und ein Angebot für einen Kunden."
-            - "**Meine Anfragen.** Jede Anfrage mit ihrem Stand: läuft, beantwortet, wartet auf eine Entscheidung, abgelehnt."
-            - "**Arbeitet für mich.** Die Jobs, die gerade für Sie laufen, jeweils mit Skill und Modell."
+            - "**KORA fragen.** Ein Feld für eine Frage oder eine Aufgabe. Eine Nachricht darf mehreres enthalten: Bestand, Umsatz des letzten Monats und ein Angebot für einen Kunden."
+            - "**Meine Anfragen.** Jede Anfrage mit ihrem Stand: in Planung, läuft, beantwortet oder fehlgeschlagen. Ein abgelehnter Schritt oder ein wartender Entwurf steht in der Antwort."
+            - "**Für mich in Arbeit.** Die Jobs, die gerade für Sie laufen, jeweils mit Skill und Modell."
             - "**Wartet auf eine Entscheidung.** Entwürfe aus Ihren Anfragen, die ein Mensch freigeben muss, bevor etwas das Unternehmen verlässt."
-            - "**Meine Skills.** Was Sie anfragen dürfen, mit der Stufe jedes Skills: lesen, entwerfen oder ausführen."
+            - "**Meine Skills.** Was Sie anfragen dürfen, mit dem Berechtigungsprofil jedes Skills: lesen, entwerfen oder handeln."
         - h: Wie eine Anfrage läuft
           p:
-            - "Der Orchestrator liest Ihre Nachricht und teilt sie in Jobs auf, einen je Skill. Jobs, die nicht voneinander abhängen, laufen parallel; ein Schritt, der auf einem anderen aufbaut, wartet auf dessen Ergebnis. Sind alle Jobs fertig, schreibt der Orchestrator eine Antwort."
-            - "Fragen Sie nach etwas, das Ihre Rollen nicht umfassen, lehnt KORA ab, bevor ein Worker startet, und nennt die Rolle, die es erlaubt."
+            - "Der Orchestrator liest Ihre Nachricht und teilt sie in Jobs auf, einen je Skill. Jobs, die nicht voneinander abhängen, laufen parallel; ein Schritt, der auf einem anderen aufbaut, wartet auf dessen Ergebnis. Sind alle Jobs fertig, schreibt der Orchestrator eine einzige Antwort."
+            - "Fragen Sie nach etwas, das Ihre Rollen nicht enthalten, lehnt KORA ab, bevor ein Worker startet, und nennt die Rolle, die es erlaubt."
         - h: Was gespeichert wird
           p:
-            - "In der Voreinstellung speichert KORA keine Inhalte. Frage, Aufgaben und Antwort liegen im Arbeitsspeicher, bis Sie die Antwort gelesen haben, und die Seite sagt das auch („Text wird nicht gespeichert“). Das Gedächtnis eines Gesprächs gehört der Anwendung, die fragt."
+            - "In der Voreinstellung speichert KORA keine Inhalte. Frage und Aufgaben liegen im Arbeitsspeicher, bis die Antwort geschrieben ist; die Antwort, bis Sie sie gelesen haben, höchstens 15 Minuten. Gespeichert wird nur ein Entwurf, der auf Freigabe wartet. Die Seite sagt das auch („Text wird nicht gespeichert“). Den Verlauf eines Gesprächs hält die Anwendung, die fragt; KORA merkt ihn sich nicht."
         - h: Andere Zugänge
           p:
             - "Dieselbe Anfrage kann über die REST-API kommen (`POST /v1/ask`), von einem MCP-Client oder von einem anderen Agenten über A2A. Das Dashboard ist einer von mehreren Eingängen, und für alle gelten dieselben Rollen."
 
   - slug: approvals
-    shot: {user: robin, route: approvals, size: [1360, 620], at: 12}
+    shot: {user: robin, route: approvals, size: [1360, 780], at: 12}
     ref: "#approval-gate-in-your-application"
     en:
       title: Approvals
-      short: Nothing leaves the company without a person's decision.
-      lead: Whatever would have an effect outside KORA, a mail, an order, a quote, first becomes a draft. A person reads it and decides. Only then the gateway carries it out.
+      short: Drafts wait for a person's decision before anything is sent or changed.
+      lead: A command at level draft, such as a mail, an order or a quote, is not carried out at once; it becomes a draft. A person reads it and decides. Only then does the gateway carry it out. Read commands run directly; a command at level act runs without approval only where the skill's profile allows act.
       alt: The approvals page with three waiting drafts, one of them with a guard warning
       sections:
         - h: What you see
           list:
-            - "**Waiting.** Each draft with its command, a one-line summary, who asked and since when it waits."
+            - "**Waiting.** Each draft with its command, a one-line summary, who asked and how long it has been waiting."
             - "**The draft itself.** Opening one shows exactly what would be carried out: the command and every argument, for example the full text of a reply."
-            - "**Warnings.** A draft from a job that read text which looks manipulated carries a warning and can never be approved by the person who asked."
+            - "**Warnings.** The guard checks the text a job reads for signs of manipulation, for example instructions hidden in a mail. A draft from a job that read such text carries a warning and can never be approved by the person who asked."
             - "**Decided.** The history: approved, rejected or expired, by whom and when."
         - h: What you can do
           list:
-            - "**Approve.** The action is carried out now, once. If the answer of the target system gets lost, KORA says so and a second approval cannot carry it out twice."
-            - "**Reject** with a reason. Nothing is changed."
-            - "A chain that waited for the draft goes on after the approval, with the result of the action."
+            - "**Approve.** The action is carried out now, once. If the target system's answer is lost, KORA says so, and approving again cannot carry the action out a second time."
+            - "**Reject**, with a reason if you like. Nothing is changed."
+            - "If further steps of the request were waiting for the draft, they continue after the approval, with the result of the action."
         - h: Who decides
           p:
             - "People whose role says `approver: true` decide the drafts of every skill; `approver: [quote-writer]` limits a role to the drafts of some skills. Under the four-eyes principle nobody approves a draft from their own request (`approvals.self_approval` in `kora.yaml`)."
             - "A draft is valid for seven days and then expires (`KORA_APPROVAL_TTL`). Once decided or expired, its content is deleted; who asked, who decided and the outcome stay."
         - h: In your own application
           p:
-            - "The approval gate is an API, so drafts can be decided where your people already work: `GET /v1/approvals`, `POST /v1/approvals/{id}/approve` and `/reject`, and a signed webhook when a draft is created or decided."
+            - "The approval gate is an API, so drafts can be decided where your people already work: `GET /v1/approvals`, `POST /v1/approvals/{id}/approve` and `/reject`, and a webhook when a draft is created or decided (signed, once you set a secret)."
     de:
       title: Freigaben
-      short: Nichts verlässt das Unternehmen ohne die Entscheidung eines Menschen.
-      lead: Alles, was außerhalb von KORA eine Wirkung hätte, eine Mail, eine Bestellung, ein Angebot, wird zuerst ein Entwurf. Ein Mensch liest ihn und entscheidet. Erst dann führt das Gateway ihn aus.
+      short: Entwürfe warten auf die Entscheidung eines Menschen, bevor etwas gesendet oder geändert wird.
+      lead: Ein Befehl der Stufe draft, etwa eine Mail, eine Bestellung oder ein Angebot, wird nicht sofort ausgeführt, sondern zuerst zu einem Entwurf. Ein Mensch liest ihn und entscheidet. Erst dann führt das Gateway ihn aus. Lesende Befehle laufen direkt; ein Befehl der Stufe act läuft nur dort ohne Freigabe, wo das Profil des Skills act erlaubt.
       alt: Die Seite Freigaben mit drei wartenden Entwürfen, einer davon mit einer Warnung des Guards
       sections:
         - h: Was Sie sehen
           list:
-            - "**Wartend.** Jeder Entwurf mit seinem Befehl, einer Zusammenfassung in einer Zeile, wer angefragt hat und seit wann er wartet."
+            - "**Wartend.** Jeder Entwurf mit seinem Befehl und einer Zusammenfassung in einer Zeile, dazu, wer angefragt hat und seit wann der Entwurf wartet."
             - "**Der Entwurf selbst.** Beim Öffnen sehen Sie genau, was ausgeführt würde: den Befehl und jedes Argument, zum Beispiel den ganzen Text einer Antwort."
-            - "**Warnungen.** Ein Entwurf aus einem Job, der Text gelesen hat, der manipuliert wirkt, trägt eine Warnung und kann nie von der Person freigegeben werden, die angefragt hat."
-            - "**Entschieden.** Der Verlauf: freigegeben, abgelehnt oder verfallen, von wem und wann."
+            - "**Warnungen.** Der Guard prüft, was ein Job liest, zum Beispiel auf Anweisungen, die in einer Mail versteckt sind. Findet er Text, der manipuliert wirkt, trägt der Entwurf aus diesem Job eine Warnung, und die Person, die angefragt hat, kann ihn nie selbst freigeben."
+            - "**Entschieden.** Der Verlauf: ausgeführt, abgelehnt oder abgelaufen, von wem und wann."
         - h: Was Sie tun können
           list:
-            - "**Freigeben.** Die Aktion wird jetzt ausgeführt, einmal. Geht die Antwort des Zielsystems verloren, sagt KORA das, und eine zweite Freigabe kann sie nicht doppelt ausführen."
-            - "**Ablehnen** mit Begründung. Es wird nichts geändert."
-            - "Eine Kette, die auf den Entwurf gewartet hat, läuft nach der Freigabe mit dem Ergebnis der Aktion weiter."
+            - "**Freigeben.** Die Aktion wird jetzt ausgeführt, genau einmal. Geht die Antwort des Zielsystems verloren, sagt KORA das, und eine zweite Freigabe kann die Aktion nicht noch einmal ausführen."
+            - "**Ablehnen**, auf Wunsch mit Begründung. Es wird nichts geändert."
+            - "Haben weitere Schritte der Anfrage auf den Entwurf gewartet, laufen sie nach der Freigabe mit dem Ergebnis der Aktion weiter."
         - h: Wer entscheidet
           p:
-            - "Personen, deren Rolle `approver: true` sagt, entscheiden die Entwürfe aller Skills; `approver: [quote-writer]` beschränkt eine Rolle auf die Entwürfe einzelner Skills. Nach dem Vier-Augen-Prinzip gibt niemand einen Entwurf aus der eigenen Anfrage frei (`approvals.self_approval` in `kora.yaml`)."
-            - "Ein Entwurf gilt sieben Tage und verfällt dann (`KORA_APPROVAL_TTL`). Nach der Entscheidung oder dem Verfall wird sein Inhalt gelöscht; wer angefragt hat, wer entschieden hat und das Ergebnis bleiben."
+            - "Personen, deren Rolle `approver: true` enthält, entscheiden über die Entwürfe aller Skills; `approver: [quote-writer]` beschränkt eine Rolle auf die Entwürfe einzelner Skills. Nach dem Vier-Augen-Prinzip gibt niemand einen Entwurf aus der eigenen Anfrage frei (`approvals.self_approval` in `kora.yaml`)."
+            - "Ein Entwurf gilt sieben Tage und verfällt dann (`KORA_APPROVAL_TTL`). Nach der Entscheidung oder dem Verfall wird sein Inhalt gelöscht; wer angefragt hat, wer entschieden hat und das Ergebnis bleiben erhalten."
         - h: In Ihrer eigenen Anwendung
           p:
-            - "Die Freigabe ist eine API. Entwürfe lassen sich also dort entscheiden, wo Ihre Leute ohnehin arbeiten: `GET /v1/approvals`, `POST /v1/approvals/{id}/approve` und `/reject`, dazu ein signierter Webhook, wenn ein Entwurf entsteht oder entschieden wird."
+            - "Die Freigabe ist eine API. Entwürfe lassen sich also dort entscheiden, wo Ihre Leute ohnehin arbeiten: `GET /v1/approvals`, `POST /v1/approvals/{id}/approve` und `/reject`, dazu ein Webhook, wenn ein Entwurf entsteht oder entschieden wird (signiert, sobald Sie ein Secret setzen)."
 
   - slug: skills
     shot: {user: kim, route: skills, size: [1360, 860], at: 12}
@@ -122,20 +122,20 @@ pages:
     en:
       title: Skills and the skill library
       short: What KORA can do, what each skill may call and who may use it.
-      lead: A skill is a folder with one file. It says what the skill is for, which model it runs on, which commands of which systems it may call and at which level. The library lets people change skills while KORA runs.
-      alt: The skill library with six skills, their level, model, roles and usage
+      lead: A skill is a folder with one file. The file says what the skill is for, which model it runs on, which commands of which systems it may call and up to which level. The library lets people change skills while KORA runs.
+      alt: The skill library with seven skills, their level, model, roles and usage
       sections:
         - h: What you see
           list:
             - "**Everyone** sees the skills their roles include."
-            - "**With a library role** you see every skill: its level (read, draft, act), its model and platform, the commands it may call, the roles that include it, where it comes from (a file of the installation or a library version) and how often it ran."
-            - "**The dialog of a skill** shows its definition, its versions, its schedule and the last model comparison."
+            - "**With a library role** you see every skill: its permission profile (read, draft, act), its model and platform, the commands it may call, the roles that include it, where it comes from (a file in the installation or a version in the library) and how often it has run."
+            - "**A skill's dialog** shows its definition, its versions, its schedule and the last result of the skill bench."
         - h: What you can do
           list:
             - "**Propose** a new skill or a change: the full text, checked against this installation while you type (do the commands exist, is the model defined)."
-            - "**Release.** A second person with the same right approves the proposal. Only then workers use it; every instance picks it up within seconds."
+            - "**Release.** A second person with the same right releases the proposal. Only then do workers use it; every instance picks it up within seconds."
             - "**Pause** a skill: it starts no jobs until it is resumed."
-            - "**History.** Every released version is one commit in a Git repository of yours, if you want one."
+            - "**History.** If you name a Git repository, every released version becomes one commit there."
         - h: Who may do what
           p:
             - "`skill_library: view` reads all skills, `manage` also pauses, `edit` also proposes and releases. The library changes what a skill does, never who may use it: a skill is usable by the roles that name it in `roles.yaml`, and a new skill is usable by nobody until a role names it."
@@ -153,23 +153,23 @@ pages:
     de:
       title: Skills und die Skill-Bibliothek
       short: Was KORA kann, was jeder Skill aufrufen darf und wer ihn nutzen darf.
-      lead: Ein Skill ist ein Ordner mit einer Datei. Sie sagt, wofür der Skill da ist, auf welchem Modell er läuft, welche Befehle welcher Systeme er aufrufen darf und auf welcher Stufe. Über die Bibliothek ändern Menschen Skills, während KORA läuft.
-      alt: Die Skill-Bibliothek mit sechs Skills, ihrer Stufe, ihrem Modell, ihren Rollen und ihrer Nutzung
+      lead: Ein Skill ist ein Ordner mit einer Datei. Die Datei sagt, wofür der Skill da ist, auf welchem Modell er läuft, welche Befehle welcher Systeme er aufrufen darf und bis zu welcher Stufe. Über die Bibliothek ändern Menschen Skills, während KORA läuft.
+      alt: Die Skill-Bibliothek mit sieben Skills, ihrer Stufe, ihrem Modell, ihren Rollen und ihrer Nutzung
       sections:
         - h: Was Sie sehen
           list:
-            - "**Jeder** sieht die Skills, die seine Rollen umfassen."
-            - "**Mit einer Bibliotheksrolle** sehen Sie jeden Skill: seine Stufe (lesen, entwerfen, ausführen), Modell und Plattform, die Befehle, die er aufrufen darf, die Rollen, die ihn umfassen, woher er kommt (eine Datei der Installation oder eine Bibliotheksversion) und wie oft er lief."
-            - "**Der Dialog eines Skills** zeigt seine Definition, seine Versionen, seinen Zeitplan und den letzten Modellvergleich."
+            - "**Alle** sehen die Skills, die ihre Rollen enthalten."
+            - "**Mit einer Bibliotheksrolle** sehen Sie jeden Skill: sein Berechtigungsprofil (lesen, entwerfen, handeln), Modell und Plattform, die Befehle, die er aufrufen darf, die Rollen, die ihn enthalten, woher er kommt (eine Datei der Installation oder eine Version in der Bibliothek) und wie oft er gelaufen ist."
+            - "**Der Dialog eines Skills** zeigt seine Definition, seine Versionen, seinen Zeitplan und das letzte Ergebnis der Skill-Bench."
         - h: Was Sie tun können
           list:
-            - "**Vorschlagen:** einen neuen Skill oder eine Änderung, als ganzer Text, der schon beim Tippen gegen diese Installation geprüft wird (gibt es die Befehle, ist das Modell definiert)."
+            - "**Vorschlagen.** Einen neuen Skill oder eine Änderung, jeweils als vollständigen Text. Er wird schon beim Tippen gegen diese Installation geprüft: Gibt es die Befehle, ist das Modell definiert?"
             - "**Freigeben.** Eine zweite Person mit demselben Recht gibt den Vorschlag frei. Erst dann nutzen Worker ihn; jede Instanz übernimmt ihn binnen Sekunden."
             - "**Pausieren.** Der Skill startet keine Jobs, bis er fortgesetzt wird."
-            - "**Verlauf.** Jede freigegebene Version ist ein Commit in einem Git-Repository von Ihnen, wenn Sie eines möchten."
+            - "**Verlauf.** Jede freigegebene Version wird auf Wunsch ein Commit in Ihrem eigenen Git-Repository."
         - h: Wer was darf
           p:
-            - "`skill_library: view` liest alle Skills, `manage` pausiert zusätzlich, `edit` schlägt außerdem vor und gibt frei. Die Bibliothek ändert, was ein Skill tut, nie, wer ihn nutzen darf: Ein Skill ist für die Rollen nutzbar, die ihn in `roles.yaml` nennen, und ein neuer Skill ist für niemanden nutzbar, bis eine Rolle ihn nennt."
+            - "Mit `skill_library: view` lesen Sie alle Skills, mit `manage` pausieren Sie sie zusätzlich, mit `edit` schlagen Sie außerdem Änderungen vor und geben sie frei. Die Bibliothek ändert, was ein Skill tut, nie, wer ihn nutzen darf: Ein Skill ist für die Rollen nutzbar, die ihn in `roles.yaml` nennen, und ein neuer Skill ist für niemanden nutzbar, bis eine Rolle ihn nennt."
         - h: Ein Skill in einer Datei
           code: |
             ---
@@ -188,109 +188,111 @@ pages:
     en:
       title: "Skill bench: which model fits a skill"
       short: One skill on several models, compared by quality and cost.
-      lead: Before a skill goes live, and whenever it changes, the bench runs it on several models against the same test cases. It shows which model is good enough and which of those is the cheapest.
+      lead: "Before a skill goes live, and whenever it changes, you can run it on the bench: several models against the same test cases. It shows which model is good enough and which of those is the cheapest."
       alt: The model comparison in the dialog of a skill, with quality, cases passed, tokens and cost per run for three models, one of them recommended
       sections:
         - h: What you see
           list:
             - "**Quality** from 0 to 100 for each model, **cases passed**, tokens and **cost per run**."
-            - "**Recommended**: the cheapest model at or above the bar without a hard error. Points per cent stand beside it and decide nothing, because a cheap model with wrong answers would win them."
-            - "A note when the skill changed since the measurement."
+            - "**Recommended**: the cheapest model that reaches the quality bar you set and breaks no fixed rule. Quality points per cent of cost are shown beside it and decide nothing, because a cheap model with wrong answers would score best there."
+            - "A note when the skill has changed since the measurement."
         - h: How it measures
           list:
-            - "**Test cases** are tasks the skill should handle, with fixed rules a right run must keep (which command was called, what the answer must say) and, if you want, fixed answers of the systems, so every model reads the same."
-            - "**Fixed rules first.** A run that breaks one scores 0, however good the text reads: a well written reply with the wrong price is a wrong reply."
-            - "**A judge model** grades the runs that pass, blind, by your criteria. Its score is an opinion, so you can **rate the answers blind** yourself, A against B without the model names, and see how often the judge orders them the way you do."
-            - "**Nothing takes effect.** Reading runs for real; drafts and direct actions are recorded and never passed to a system."
+            - "**Test cases** are tasks the skill should handle. Each has fixed rules that a correct run must meet (which command was called, what the answer must say) and, if you want, fixed answers from the systems, so that every model reads the same data."
+            - "**Fixed rules first.** A run that breaks one scores 0, however good the text reads: a well-written reply with the wrong price is a wrong reply."
+            - "**A judge model** grades the runs that pass, blind, by your criteria. Its score is an opinion, so you can **rate the answers blind** yourself, A against B without the model names, and see how often the judge ranks them the way you do."
+            - "**Nothing takes effect.** Read commands are really called; draft and act commands are recorded and never passed to a system."
+            - "**Whose data.** A comparison started in the dashboard runs as you. If your roles include the skill, its read commands reach the systems with your data scope, and what they return goes to every model you choose and to the judge. If they do not, nothing is read from a system: each case then needs fixed answers under `returns:`. Fixed answers also keep real data away from other platforms. Only you can rate the answers of your comparison."
         - h: What you can do
           list:
             - "Write the test cases in the dialog, choose the models and start the comparison; it runs in the background."
-            - "**Use this model** turns a model of the comparison into a proposal for the skill, with the measured numbers as its note. A second person releases it."
-            - "From the command line: `kora eval skill customer-mail --models haiku,sonnet,opus`. It ends with an error when the skill's own model falls below the bar, so it doubles as a regression test."
+            - "**Use this model** turns one of the compared models into a proposal for the skill, with the measured numbers as its note. A second person releases it."
+            - "From the command line: `kora eval skill customer-mail --models haiku,sonnet,opus`. It ends with an error when the skill's own model falls below the bar (that model must be among the compared ones), so it doubles as a regression test."
         - h: About the cost
           p:
-            - "Cost per run is given for a quiet day. In a bench the cases run one after the other and find the prompt cache still warm; a mail that arrives once an hour does not. KORA prices that part as written and shows the measured cost beside it. Only numbers are kept with the skill: no task and no answer."
+            - "Cost per run is calculated for a quiet day. In a bench the runs follow each other within seconds (four at a time by default), so a run usually finds the prompt cache still filled; a mail that arrives once an hour does not. KORA therefore prices what the first request of a run read from the cache as if it had to be written first, and shows the cost as measured beside it. Only numbers are kept with the skill, no task and no answer."
     de:
-      title: "Skill-Bench: welches Modell passt zu einem Skill"
+      title: "Skill-Bench: Welches Modell zu einem Skill passt"
       short: Ein Skill auf mehreren Modellen, verglichen nach Qualität und Kosten.
-      lead: Bevor ein Skill in Betrieb geht und immer, wenn er sich ändert, lässt die Bench ihn auf mehreren Modellen gegen dieselben Testfälle laufen. Sie zeigt, welches Modell gut genug ist und welches davon am günstigsten.
+      lead: "Bevor ein Skill in Betrieb geht und immer, wenn er sich ändert, können Sie ihn auf die Bench stellen: mehrere Modelle gegen dieselben Testfälle. Sie zeigt, welche Modelle gut genug sind und welches davon am günstigsten ist."
       alt: Der Modellvergleich im Dialog eines Skills mit Qualität, bestandenen Fällen, Tokens und Kosten je Lauf für drei Modelle, eines davon empfohlen
       sections:
         - h: Was Sie sehen
           list:
-            - "**Qualität** von 0 bis 100 je Modell, **bestandene Fälle**, Tokens und **Kosten je Lauf**."
-            - "**Empfohlen** ist das günstigste Modell, das die Schwelle ohne harten Fehler erreicht. Punkte je Cent stehen daneben und entscheiden nichts, denn ein billiges Modell mit falschen Antworten würde dort gewinnen."
+            - "**Qualität** von 0 bis 100 je Modell, **Fälle bestanden**, Tokens und **Kosten je Lauf**."
+            - "**Empfohlen** ist das günstigste Modell, das die Schwelle erreicht (die Mindestqualität, die Sie festlegen) und keinen harten Fehler hat, also keine feste Regel bricht. Punkte je Cent stehen daneben und entscheiden nichts, denn ein billiges Modell mit falschen Antworten würde dort gewinnen."
             - "Einen Hinweis, wenn der Skill seit der Messung geändert wurde."
         - h: Wie gemessen wird
           list:
-            - "**Testfälle** sind Aufgaben, die der Skill lösen soll, mit festen Regeln, die ein richtiger Lauf einhalten muss (welcher Befehl wurde aufgerufen, was muss die Antwort sagen), und auf Wunsch festen Antworten der Systeme, damit jedes Modell dasselbe liest."
+            - "**Testfälle** sind Aufgaben, die der Skill lösen soll, mit festen Regeln, die ein richtiger Lauf einhalten muss (welcher Befehl wurde aufgerufen, was muss in der Antwort stehen), und auf Wunsch festen Antworten der Systeme, damit jedes Modell dasselbe liest."
             - "**Feste Regeln zuerst.** Ein Lauf, der eine bricht, bekommt 0 Punkte, egal wie gut der Text klingt: Eine schön formulierte Antwort mit falschem Preis ist eine falsche Antwort."
-            - "**Ein Richter-Modell** bewertet die bestandenen Läufe blind nach Ihren Kriterien. Sein Score ist eine Meinung. Deshalb können Sie die **Antworten selbst blind bewerten**, A gegen B ohne Modellnamen, und sehen, wie oft der Richter sie so reiht wie Sie."
-            - "**Nichts wird wirksam.** Lesen läuft echt; Entwürfe und direkte Aktionen werden aufgezeichnet und nie an ein System gegeben."
+            - "**Ein Richter-Modell** bewertet die Läufe, die die festen Regeln bestehen, blind nach Ihren Kriterien. Sein Score ist eine Meinung. Deshalb können Sie selbst die **Antworten blind bewerten**, A gegen B ohne Modellnamen, und sehen, wie oft der Richter sie in dieselbe Reihenfolge bringt wie Sie."
+            - "**Nichts wird wirksam.** Lesende Aufrufe laufen wirklich; Entwürfe und direkte Aktionen werden nur aufgezeichnet und nie an ein System weitergegeben."
+            - "**Wessen Daten.** Ein Vergleich, den Sie im Dashboard starten, läuft in Ihrem Namen. Enthalten Ihre Rollen den Skill, erreichen seine lesenden Befehle die Systeme mit Ihrem Datenumfang, und was sie zurückgeben, geht an jedes gewählte Modell und an den Richter. Enthalten sie ihn nicht, wird aus keinem System gelesen: Jeder Fall braucht dann feste Antworten unter `returns:`. Feste Antworten halten echte Daten auch von anderen Plattformen fern. Die Antworten Ihres Vergleichs bewerten nur Sie."
         - h: Was Sie tun können
           list:
             - "Die Testfälle im Dialog schreiben, die Modelle wählen und den Vergleich starten; er läuft im Hintergrund."
             - "**Übernehmen** macht aus einem Modell des Vergleichs einen Vorschlag für den Skill, mit den gemessenen Zahlen als Notiz. Eine zweite Person gibt ihn frei."
-            - "Von der Kommandozeile: `kora eval skill customer-mail --models haiku,sonnet,opus`. Der Befehl endet mit einem Fehler, wenn das eigene Modell des Skills unter die Schwelle fällt, und taugt damit auch als Regressionstest."
+            - "Von der Kommandozeile: `kora eval skill customer-mail --models haiku,sonnet,opus`. Der Befehl endet mit einem Fehler, wenn das Modell, das im Skill eingetragen ist, unter der Schwelle bleibt (es muss unter den verglichenen sein). Er taugt damit auch als Regressionstest."
         - h: Zu den Kosten
           p:
-            - "Die Kosten je Lauf gelten für einen ruhigen Tag. In der Bench laufen die Fälle direkt nacheinander und finden den Prompt-Cache noch warm; eine Mail, die einmal pro Stunde kommt, findet ihn nicht. KORA rechnet diesen Teil als geschrieben und zeigt die gemessenen Kosten daneben. Beim Skill bleiben nur Zahlen: keine Aufgabe und keine Antwort."
+            - "Die Kosten je Lauf gelten für einen ruhigen Tag. In der Bench folgen die Läufe im Sekundenabstand aufeinander (in der Voreinstellung vier gleichzeitig), und der Prompt-Cache ist meist noch gefüllt; bei einer Mail, die einmal pro Stunde kommt, ist er es nicht. KORA berechnet deshalb, was die erste Anfrage eines Laufs aus dem Cache gelesen hat, so, als müsste es erst geschrieben werden, und zeigt die gemessenen Kosten daneben. Beim Skill werden nur Zahlen gespeichert, keine Aufgabe und keine Antwort."
 
   - slug: monitor
     shot: {user: robin, route: monitor, size: [1360, 880], at: 12}
     ref: "#the-watch"
     en:
       title: Monitor and the watch
-      short: The load of everyone, and what needs a look.
-      lead: The monitor shows the work of the whole installation in numbers. You see who asked and which skill ran, never what was asked. The watch points out what looks wrong before someone complains.
+      short: Jobs, workers and tokens of the whole installation, and warnings when something looks wrong.
+      lead: The monitor shows the work of the whole installation in numbers. You see which skill ran and how much, never what was asked. Administrators also see who asked; the `monitor` right alone shows numbers and skills without names. The watch points out what looks wrong before someone complains.
       alt: The monitor with today's numbers, the worker pool with four busy workers, the queue and the finished jobs
       sections:
         - h: What you see
           list:
-            - "**Today's numbers.** Jobs, runs a pre-check skipped, refused requests, tokens, drafts that wait and findings of the guard."
-            - "**Worker pool and queue.** Which jobs run right now, on which model and for whom, and what waits for a free worker."
+            - "**Today's numbers.** Jobs, scheduled runs skipped by a pre-check (a cheap test that finds nothing to do), refused requests, tokens, waiting drafts and guard findings."
+            - "**Worker pool and queue.** Which jobs run right now, on which model and, for administrators, for whom, and what waits for a free worker."
             - "**Finished jobs** with model, tokens and state."
-            - "**Held work.** A line above every page says when a model is not reachable or the monthly budget is used up, and what is held because of it."
+            - "**Held work.** A line at the top of every page says when a model is not reachable or the monthly budget is used up, and what is held because of it."
         - h: The watch
           p:
-            - "The watch is a set of fixed rules over these numbers. No model is involved, so it costs nothing and cannot be talked into anything. It reports, among others:"
+            - "The watch is a set of fixed rules over these numbers. No model is involved, so it costs nothing and cannot be talked into anything. It reports, among other things:"
           list:
             - "scheduled runs that repeat without anything new, and drafts created twice,"
             - "jobs that are stuck and drafts that are about to expire,"
-            - "a skill that fails often, or whose cost per run jumped,"
+            - "a skill that fails often, or whose cost per run has jumped,"
             - "a prompt cache that is not read, and a budget that will not last the month."
         - h: Who sees it
           p:
-            - "Roles with `monitor: true`, and administrators. The findings are also in the audit log, at `GET /v1/admin/watch` and, if you set one, sent to your webhook."
+            - "Roles with `monitor: true`, and administrators. The findings are also in the audit log and at `GET /v1/admin/watch`; if you set a webhook, they are sent there too."
     de:
       title: Monitor und Überwachung
-      short: Die Last aller, und was einen Blick braucht.
-      lead: Der Monitor zeigt die Arbeit der ganzen Installation in Zahlen. Sie sehen, wer gefragt hat und welcher Skill lief, nie, was gefragt wurde. Die Überwachung weist auf Auffälliges hin, bevor sich jemand beschwert.
-      alt: Der Monitor mit den Zahlen von heute, dem Worker-Pool mit vier beschäftigten Workern, der Warteschlange und den fertigen Jobs
+      short: Jobs, Worker und Tokens der ganzen Installation, und Hinweise, wenn etwas auffällt.
+      lead: Der Monitor zeigt die Arbeit der ganzen Installation in Zahlen. Sie sehen, welcher Skill lief und wie viel, nie, was gefragt wurde. Administratoren sehen zusätzlich, wer gefragt hat; das Recht `monitor` allein zeigt Zahlen und Skills ohne Namen. Die Überwachung weist auf Auffälliges hin, bevor sich jemand beschwert.
+      alt: Der Monitor mit den Zahlen von heute, dem Worker-Pool mit vier beschäftigten Workern, der Warteschlange und den abgeschlossenen Jobs
       sections:
         - h: Was Sie sehen
           list:
-            - "**Die Zahlen von heute.** Jobs, von einer Vorprüfung übersprungene Läufe, abgelehnte Anfragen, Tokens, wartende Entwürfe und Befunde des Guards."
-            - "**Worker-Pool und Warteschlange.** Welche Jobs gerade laufen, auf welchem Modell und für wen, und was auf einen freien Worker wartet."
-            - "**Fertige Jobs** mit Modell, Tokens und Stand."
-            - "**Zurückgehaltene Arbeit.** Eine Zeile über jeder Seite sagt, wenn ein Modell nicht erreichbar oder das Monatsbudget aufgebraucht ist, und was deshalb wartet."
+            - "**Die Zahlen von heute.** Jobs, geplante Läufe, die eine Vorprüfung übersprungen hat (ein günstiger Test, der nichts zu tun findet), abgelehnte Anfragen, Tokens, wartende Entwürfe und Guard-Befunde."
+            - "**Worker-Pool und Warteschlange.** Welche Jobs gerade laufen, auf welchem Modell und, für Administratoren, für wen, und was auf einen freien Worker wartet."
+            - "**Abgeschlossene Jobs** mit Modell, Tokens und Stand."
+            - "**Angehaltene Arbeit.** Eine Zeile über jeder Seite meldet, wenn ein Modell nicht erreichbar oder das Monatsbudget aufgebraucht ist, und was deshalb wartet."
         - h: Die Überwachung
           p:
-            - "Die Überwachung besteht aus festen Regeln über diese Zahlen. Es ist kein Modell beteiligt: Sie kostet nichts und lässt sich nichts einreden. Sie meldet unter anderem:"
+            - "Die Überwachung besteht aus festen Regeln, die auf diese Zahlen angewendet werden. Kein Modell ist beteiligt; die Überwachung kostet deshalb nichts und lässt sich nichts einreden. Sie meldet unter anderem:"
           list:
             - "geplante Läufe, die sich ohne Neues wiederholen, und doppelt angelegte Entwürfe,"
-            - "Jobs, die hängen, und Entwürfe, die bald verfallen,"
+            - "Jobs, die hängen, und Entwürfe, die bald ablaufen,"
             - "einen Skill, der oft scheitert oder dessen Kosten je Lauf gesprungen sind,"
             - "einen Prompt-Cache, der nicht gelesen wird, und ein Budget, das nicht bis zum Monatsende reicht."
-        - h: Wer es sieht
+        - h: Wer das sieht
           p:
-            - "Rollen mit `monitor: true` und Administratoren. Die Befunde stehen auch im Audit-Log, unter `GET /v1/admin/watch` und gehen, wenn Sie einen einrichten, an Ihren Webhook."
+            - "Rollen mit `monitor: true` und Administratoren. Die Auffälligkeiten stehen auch im Audit-Log und unter `GET /v1/admin/watch`. Haben Sie einen Webhook eingerichtet, gehen sie auch dorthin."
 
   - slug: live
     shot: {user: robin, route: live, size: [1360, 800], at: 12}
     ref: "#dashboard-and-rights"
     en:
-      title: Live
+      title: Live view
       short: Watch the work move through KORA.
       lead: One picture of the whole architecture, moving. A request comes in, the orchestrator plans it, workers pick up jobs, gateways check every call and drafts stop at the approval gate.
       alt: The live view with people, orchestrator, job queue, worker pool, gateways, approval gate and systems, connected by moving dots
@@ -305,17 +307,17 @@ pages:
             - "It explains KORA to someone in a minute: one brain plans, many hands work, and nothing reaches a system except through a gateway. During a pilot it shows at a glance whether work flows or piles up in front of the pool or the gate."
             - "The view shows skills and numbers, no names and no text. It needs the same right as the monitor."
     de:
-      title: Live
+      title: Live-Ansicht
       short: Der Arbeit zusehen, wie sie durch KORA läuft.
       lead: Ein Bild der ganzen Architektur, in Bewegung. Eine Anfrage kommt herein, der Orchestrator plant sie, Worker übernehmen Jobs, Gateways prüfen jeden Aufruf und Entwürfe halten an der Freigabe.
       alt: Die Live-Ansicht mit Menschen, Orchestrator, Job-Warteschlange, Worker-Pool, Gateways, Freigabe und Systemen, verbunden durch wandernde Punkte
       sections:
         - h: Was Sie sehen
           list:
-            - "**Die Stationen.** Menschen, Orchestrator, Scheduler, Job-Warteschlange, Worker-Pool, Gateways, Freigabe und die Systeme dahinter, darunter Skills und Wissen."
+            - "**Die Stationen.** Menschen, Orchestrator, Zeitplaner, Job-Warteschlange, Worker-Pool, Gateways, Freigabe und die Systeme dahinter, darunter Skills und Wissen."
             - "**Wandernde Punkte.** Jeder Punkt ist eine Änderung des Stands, den der Monitor zeigt: eine Anfrage, ein Job, ein Aufruf, ein Entwurf. Farben unterscheiden sie; eine abgelehnte Anfrage ist rot."
-            - "**Zähler** darüber: offene Anfragen, laufende Jobs, Wartende in der Schlange, Jobs heute und wartende Entwürfe."
-        - h: Wofür es gut ist
+            - "**Zähler** darüber: offene Anfragen, laufende Jobs, Jobs in der Warteschlange, Jobs heute und wartende Entwürfe."
+        - h: Wofür die Ansicht gut ist
           p:
             - "Die Ansicht erklärt KORA in einer Minute: Ein Kopf plant, viele Hände arbeiten, und nichts erreicht ein System außer über ein Gateway. In einem Pilotbetrieb sehen Sie auf einen Blick, ob die Arbeit fließt oder sich vor dem Pool oder der Freigabe staut."
             - "Die Ansicht zeigt Skills und Zahlen, keine Namen und keinen Text. Sie braucht dasselbe Recht wie der Monitor."
@@ -333,7 +335,7 @@ pages:
         - h: What you see
           list:
             - "**Totals** for 7, 30 or 90 days: tokens in and out, cost, and how much of the monthly budget is used."
-            - "**By model** and **by task**: what the orchestrator, the workers and the guard used."
+            - "**By model** and **by task**, that is, by part of KORA: what the orchestrator, the workers and the guard used."
             - "**By skill**: runs, model requests and tokens per run, cost per run, and what the same tokens would cost on a cheaper model."
             - "**From cache**: how much of the input the platform read from its prompt cache at a fraction of the price."
         - h: Numbers only
@@ -341,7 +343,7 @@ pages:
             - "The count holds the day, the model, the skill and the tokens. No person and no text. It is kept for 400 days."
         - h: Set it up
           p:
-            - "KORA knows no prices. Name yours in `kora.yaml`, per million tokens. A budget warns by default; `at_limit` makes it a limit."
+            - "KORA has no built-in prices. Enter yours in `kora.yaml`, per million tokens. By default a budget only warns; `at_limit` makes it a hard limit."
           code: |
             budget:
               currency: EUR
@@ -354,24 +356,24 @@ pages:
           p:
             - "The page shows which skill costs the most per run. The skill bench then tells you whether a smaller model is good enough for it."
     de:
-      title: Nutzung und Budget
-      short: Tokens und Kosten je Modell, je Skill und je Tag.
+      title: Verbrauch und Budget
+      short: Tokens und Kosten nach Modell, nach Skill und nach Tag.
       lead: Jeder Modellaufruf wird gezählt. Die Seite rechnet die Tokens mit Ihrer Preisliste in Geld um, zeigt, was ein Lauf jedes Skills kostet, und kann Arbeit zurückhalten, wenn das Monatsbudget aufgebraucht ist.
-      alt: Die Seite Nutzung mit Summen, Tokens je Tag und Tabellen je Modell und je Skill
-      note: "Die Demo auf dieser Website läuft ohne Modell. Ihre Nutzungsseite zählt deshalb Aufrufe und zeigt keine Tokens. Mit einem echten Modell füllen sich dieselben Tabellen mit Tokens und Kosten."
+      alt: Die Seite Verbrauch mit Summen, Tokens je Tag und Tabellen nach Modell und nach Skill
+      note: "Die Demo auf dieser Website läuft ohne Modell. Ihre Seite Verbrauch zählt deshalb Aufrufe und zeigt keine Tokens. Mit einem echten Modell füllen sich dieselben Tabellen mit Tokens und Kosten."
       sections:
         - h: Was Sie sehen
           list:
-            - "**Summen** für 7, 30 oder 90 Tage: Tokens hinein und heraus, Kosten und wie viel vom Monatsbudget verbraucht ist."
-            - "**Je Modell** und **je Aufgabe**: was Orchestrator, Worker und Guard verbraucht haben."
-            - "**Je Skill**: Läufe, Modellanfragen und Tokens je Lauf, Kosten je Lauf und was dieselben Tokens auf einem günstigeren Modell kosten würden."
+            - "**Summen** für 7, 30 oder 90 Tage: Tokens, die die Modelle gelesen und geschrieben haben, Kosten und wie viel vom Monatsbudget verbraucht ist."
+            - "**Nach Modell** und **nach Aufgabe**, also nach Teil von KORA: was Orchestrator, Worker und Guard verbraucht haben."
+            - "**Nach Skill**: Läufe, Modellanfragen und Tokens je Lauf, Kosten je Lauf und was dieselben Tokens auf einem günstigeren Modell kosten würden."
             - "**Aus dem Cache**: wie viel der Eingabe die Plattform zu einem Bruchteil des Preises aus ihrem Prompt-Cache gelesen hat."
         - h: Nur Zahlen
           p:
             - "Gezählt werden Tag, Modell, Skill und Tokens. Keine Person und kein Text. Die Zahlen bleiben 400 Tage erhalten."
         - h: Einrichten
           p:
-            - "KORA kennt keine Preise. Nennen Sie Ihre in `kora.yaml`, je Million Tokens. Ein Budget warnt in der Voreinstellung; `at_limit` macht daraus eine Grenze."
+            - "KORA kennt keine Preise. Tragen Sie Ihre Preise in `kora.yaml` ein, je Million Tokens. Ein Budget warnt in der Voreinstellung; `at_limit` macht daraus eine Grenze."
           code: |
             budget:
               currency: EUR
@@ -385,7 +387,7 @@ pages:
             - "Die Seite zeigt, welcher Skill je Lauf am meisten kostet. Die Skill-Bench sagt Ihnen dann, ob ein kleineres Modell für ihn gut genug ist."
 
   - slug: schedule
-    shot: {user: robin, route: schedule, size: [1360, 520], at: 12}
+    shot: {user: robin, route: schedule, size: [1360, 780], at: 12}
     ref: "#admin-tools"
     en:
       title: Schedule
@@ -395,7 +397,7 @@ pages:
       sections:
         - h: What you see
           list:
-            - "Each entry with its skill, **when** it runs, the **next** and the **last run** and how that ended."
+            - "Each entry with its skill, **when** it runs, its **next** and **last run**, and how the last run ended."
             - "`empty` as a result means the pre-check found nothing to do, so no model was called and the run cost nothing."
         - h: What you can do
           list:
@@ -408,9 +410,9 @@ pages:
                 cron: "*/10 * * * *"
         - h: Good to know
           list:
-            - "A **pre-check** is a cheap command the skill names. It runs first, without a model. It can return the keys of its work, and work whose draft still waits for approval does not wake the model again."
+            - "A **pre-check** is a cheap command the skill names. It runs first, without a model. It can also return an identifier for each item it found, for example the mail numbers. An item whose draft is still waiting for approval does not start the model again."
             - "With several instances one of them is the scheduler, so an entry never runs twice."
-            - "When the budget is used up in mode `hold_scheduled`, scheduled runs wait and people can still ask."
+            - "In `hold_scheduled` mode, scheduled runs wait once the budget is used up; people can still ask."
     de:
       title: Zeitplan
       short: Skills, die von selbst laufen.
@@ -420,7 +422,7 @@ pages:
         - h: Was Sie sehen
           list:
             - "Jeden Eintrag mit seinem Skill, **wann** er läuft, dem **nächsten** und dem **letzten Lauf** und dessen Ergebnis."
-            - "`empty` als Ergebnis heißt: Die Vorprüfung fand nichts zu tun, es wurde kein Modell aufgerufen, und der Lauf hat nichts gekostet."
+            - "`leer` als Ergebnis heißt: Die Vorprüfung fand nichts zu tun, es wurde kein Modell aufgerufen, und der Lauf hat nichts gekostet."
         - h: Was Sie tun können
           list:
             - "**Jetzt ausführen**, um einen Eintrag ohne Warten zu testen."
@@ -432,8 +434,8 @@ pages:
                 cron: "*/10 * * * *"
         - h: Gut zu wissen
           list:
-            - "Eine **Vorprüfung** ist ein billiger Befehl, den der Skill nennt. Sie läuft zuerst, ohne Modell. Sie kann die Schlüssel ihrer Arbeit zurückgeben, und Arbeit, deren Entwurf noch auf Freigabe wartet, weckt das Modell nicht erneut."
-            - "Bei mehreren Instanzen ist eine von ihnen der Scheduler. Ein Eintrag läuft also nie doppelt."
+            - "Eine **Vorprüfung** ist ein günstiger Befehl, den der Skill nennt. Sie läuft zuerst, ohne Modell. Sie kann die Kennungen der anstehenden Vorgänge zurückgeben, zum Beispiel der offenen Mails. Ein Vorgang, dessen Entwurf noch auf Freigabe wartet, startet das Modell dann nicht noch einmal."
+            - "Bei mehreren Instanzen ist eine von ihnen der Zeitplaner. Ein Eintrag läuft also nie doppelt."
             - "Ist das Budget im Modus `hold_scheduled` aufgebraucht, warten geplante Läufe, und Menschen können weiter fragen."
 
   - slug: connections
@@ -441,65 +443,65 @@ pages:
     ref: "#docking-in-the-dashboard-systems-secrets-and-models"
     en:
       title: Connections, systems and models
-      short: Which systems KORA reaches, which models answer, and docking new ones.
-      lead: A worker never talks to a system. It names a command, and a gateway checks the skill, the person and the level, calls the system with credentials the worker never sees, and writes the audit record.
+      short: Which systems KORA reaches, which models it uses, and how to dock new ones.
+      lead: "This page shows every system KORA reaches and every model it uses. A worker never talks to a system directly: it names a command, and a gateway checks the skill, the person and the level, calls the system with credentials the worker never sees, and writes the audit record."
       alt: The connections page with the systems of the demo, their calls and errors, a change that waits for a second person, and the AI engine
       sections:
         - h: What you see
           list:
-            - "**Systems.** Each gateway with its calls, drafts, errors and guard findings of the last day."
+            - "**Systems.** Each gateway with its calls, drafts, errors and guard findings of the last 24 hours."
             - "**Who comes in.** Dashboard, REST with API keys, MCP clients, other agents."
-            - "**The rights matrix.** Which skill may call which command of which system, at which level."
-            - "**AI engine.** The models, their platform and quality, and whether their key is set."
+            - "**What each skill may do where.** Which skill may call which command of which system, at which level."
+            - "**AI engine.** The models, their platform and quality class (light, standard, strong), and whether their key is set."
             - "Names of credentials and whether they are set. Never their values."
         - h: Docking a system
           p:
-            - "A company without a vault and a deployment pipeline can dock a system in the dashboard: a REST or OData service, an MCP server or an agent of another vendor. You describe its commands in YAML, starting from a template, and test it. Credentials go into KORA's own secret store, encrypted and bound to the address they are sent to; they can be replaced and removed, never read."
-            - "A change to a system or a model needs a second person."
+            - "A company without a vault or a deployment pipeline can dock a system in the dashboard: a REST or OData service, an MCP server or an agent of another vendor. You describe its commands in YAML, starting from a template, and test it. Credentials go into KORA's own secret store, encrypted and bound to the address they are sent to; they can be replaced and removed, never read."
+            - "A change to a system or a model must be released by a second person."
         - h: Any vendor's model
           p:
-            - "The model is chosen per skill. Claude through the Anthropic API or a cloud platform, OpenAI, Azure OpenAI, or any endpoint that speaks the same protocol, side by side. Only the orchestrator must run on a model you rate as strong."
+            - "The model is chosen per skill. Claude through the Anthropic API or a cloud platform, OpenAI, Azure OpenAI and any endpoint that speaks the OpenAI chat protocol can run side by side. Only the orchestrator must run on a model you rate as strong."
         - h: Who may do it
           p:
             - "Administrators read this page. `connections: manage` docks systems, enters secrets and sets models. A company that has its own vault and pipeline can switch docking off and keep everything in files."
     de:
       title: Verbindungen, Systeme und Modelle
-      short: Welche Systeme KORA erreicht, welche Modelle antworten, und neue andocken.
-      lead: Ein Worker spricht nie mit einem System. Er nennt einen Befehl, und ein Gateway prüft Skill, Person und Stufe, ruft das System mit Zugangsdaten auf, die der Worker nie sieht, und schreibt den Audit-Eintrag.
+      short: Welche Systeme KORA erreicht, welche Modelle antworten und wie Sie neue andocken.
+      lead: "Diese Seite zeigt jedes System, das KORA erreicht, und jedes Modell, das es nutzt. Ein Worker spricht nie direkt mit einem System: Er nennt einen Befehl, und ein Gateway prüft Skill, Person und Stufe, ruft das System mit Zugangsdaten auf, die der Worker nie sieht, und schreibt den Audit-Eintrag."
       alt: Die Seite Verbindungen mit den Systemen der Demo, ihren Aufrufen und Fehlern, einer Änderung, die auf eine zweite Person wartet, und der KI-Engine
       sections:
         - h: Was Sie sehen
           list:
-            - "**Systeme.** Jedes Gateway mit Aufrufen, Entwürfen, Fehlern und Guard-Befunden des letzten Tages."
+            - "**Systeme.** Jedes Gateway mit Aufrufen, Entwürfen, Fehlern und Guard-Befunden der letzten 24 Stunden."
             - "**Wer hereinkommt.** Dashboard, REST mit API-Schlüsseln, MCP-Clients, andere Agenten."
-            - "**Die Rechtematrix.** Welcher Skill welchen Befehl welches Systems aufrufen darf, auf welcher Stufe."
-            - "**KI-Engine.** Die Modelle, ihre Plattform und Qualität, und ob ihr Schlüssel gesetzt ist."
+            - "**Was jeder Skill wo darf.** Welcher Skill welchen Befehl welches Systems aufrufen darf, auf welcher Stufe."
+            - "**KI-Engine.** Die Modelle, ihre Plattform und Qualitätsklasse (light, standard, strong), und ob ihr Schlüssel gesetzt ist."
             - "Namen von Zugangsdaten und ob sie gesetzt sind. Nie ihre Werte."
         - h: Ein System andocken
           p:
-            - "Ein Unternehmen ohne Vault und Deployment-Pipeline kann ein System im Dashboard andocken: einen REST- oder OData-Dienst, einen MCP-Server oder den Agenten eines anderen Herstellers. Sie beschreiben seine Befehle in YAML, ausgehend von einer Vorlage, und testen es. Zugangsdaten kommen in KORAs eigenen Secret Store, verschlüsselt und an die Adresse gebunden, an die sie gesendet werden; sie lassen sich ersetzen und entfernen, nie lesen."
-            - "Eine Änderung an einem System oder einem Modell braucht eine zweite Person."
+            - "Ein Unternehmen ohne Vault oder Deployment-Pipeline kann ein System im Dashboard andocken: einen REST- oder OData-Dienst, einen MCP-Server oder den Agenten eines anderen Herstellers. Sie beschreiben seine Befehle in YAML, ausgehend von einer Vorlage, und testen es. Zugangsdaten kommen in KORAs eigenen Secret Store, verschlüsselt und an die Adresse gebunden, an die sie gesendet werden; sie lassen sich ersetzen und entfernen, nie lesen."
+            - "Eine Änderung an einem System oder einem Modell muss eine zweite Person freigeben."
         - h: Modelle jedes Herstellers
           p:
-            - "Das Modell wird je Skill gewählt. Claude über die Anthropic-API oder eine Cloud-Plattform, OpenAI, Azure OpenAI oder jeder Endpunkt, der dasselbe Protokoll spricht, nebeneinander. Nur der Orchestrator muss auf einem Modell laufen, das Sie als stark einstufen."
+            - "Das Modell wird je Skill gewählt. Claude über die Anthropic-API oder eine Cloud-Plattform, OpenAI, Azure OpenAI oder jeder Endpunkt, der das Chat-Format von OpenAI spricht: Alle lassen sich nebeneinander nutzen. Nur der Orchestrator muss auf einem Modell laufen, das Sie als stark einstufen."
         - h: Wer es darf
           p:
-            - "Administratoren lesen diese Seite. `connections: manage` dockt Systeme an, trägt Geheimnisse ein und setzt Modelle. Ein Unternehmen mit eigenem Vault und eigener Pipeline kann das Andocken abschalten und alles in Dateien halten."
+            - "Administratoren sehen diese Seite. Wer `connections: manage` hat, dockt Systeme an, trägt Zugangsdaten ein und legt die Modelle fest. Ein Unternehmen mit eigenem Vault und eigener Pipeline kann das Andocken abschalten und alles in Dateien halten."
 
   - slug: users
-    shot: {user: robin, route: users, size: [1360, 620], at: 12}
+    shot: {user: robin, route: users, size: [1360, 780], at: 12}
     ref: "#users-your-identity-provider-or-koras-own"
     en:
       title: Users and rights
       short: Who may sign in, and with which roles.
-      lead: KORA decides nothing about a person by itself. A person has roles, a role names skills and rights, and one file answers “who may do what”. Where the people come from is your choice.
+      lead: Everything a person may do in KORA comes from their roles. A role names skills and rights, and one file, roles.yaml, answers “who may do what”. Where the people come from is your choice.
       alt: The users page listing the people of the demo with their roles
       sections:
         - h: Three ways to sign in
           list:
-            - "**Your identity provider** (`auth.mode: oidc`). People sign in as everywhere else; their groups map to KORA roles. Entra ID, SAP Cloud Identity Services, Okta, Keycloak and others."
-            - "**KORA's own accounts** (`auth.mode: local`), for a company without an identity provider. An administrator adds people and gives roles on this page. Passwords are stored as hashes, an authenticator app can be required, and there are personal tokens for the command line and MCP."
-            - "**Demo users** (`dev`), by a header, on this machine only. That is what the demo uses."
+            - "**Your identity provider** (`auth.mode: oidc`). People sign in as they do everywhere else; their groups map to KORA roles. Entra ID, SAP Cloud Identity Services, Okta, Keycloak and others."
+            - "**KORA's own accounts** (`auth.mode: local`), for a company without an identity provider. An administrator adds people and assigns roles on this page. Passwords are stored as hashes, an authenticator app can be required, and there are personal tokens for the command line and MCP."
+            - "**Demo users** (`auth.mode: dev`): a request header names the person, and KORA accepts it only from the machine it runs on. The demo uses this."
         - h: What a role holds
           code: |
             roles:
@@ -517,21 +519,21 @@ pages:
             - "`approver` decides drafts, of all skills or of named ones."
             - "`monitor` sees the load of everyone, without names and text."
             - "`admin` runs KORA: schedule, queue, audit, users."
-            - "`skill_library` and `connections` open the library and the docking."
+            - "`skill_library` and `connections` open the skill library and docking."
         - h: Good to know
           p:
             - "The navigation of the dashboard changes with the rights: a person sees only the pages they may use. A data scope such as the region comes from the directory and is applied by the gateway, so a skill cannot widen it."
     de:
       title: Benutzer und Rechte
-      short: Wer sich anmelden darf, und mit welchen Rollen.
-      lead: KORA entscheidet nichts über einen Menschen von sich aus. Ein Mensch hat Rollen, eine Rolle nennt Skills und Rechte, und eine Datei beantwortet „wer darf was“. Woher die Menschen kommen, entscheiden Sie.
+      short: Wer sich anmelden darf und mit welchen Rollen.
+      lead: Alles, was eine Person in KORA darf, kommt aus ihren Rollen. Eine Rolle nennt Skills und Rechte, und eine Datei, roles.yaml, beantwortet die Frage „Wer darf was?“. Woher die Benutzer kommen, entscheiden Sie.
       alt: Die Seite Benutzer mit den Personen der Demo und ihren Rollen
       sections:
         - h: Drei Wege der Anmeldung
           list:
             - "**Ihr Identity Provider** (`auth.mode: oidc`). Menschen melden sich an wie überall sonst; ihre Gruppen werden auf KORA-Rollen abgebildet. Entra ID, SAP Cloud Identity Services, Okta, Keycloak und andere."
-            - "**KORAs eigene Konten** (`auth.mode: local`), für ein Unternehmen ohne Identity Provider. Ein Administrator legt auf dieser Seite Personen an und vergibt Rollen. Passwörter liegen als Hash vor, eine Authenticator-App kann Pflicht sein, und es gibt persönliche Tokens für Kommandozeile und MCP."
-            - "**Demo-Benutzer** (`dev`), über einen Header, nur auf diesem Rechner. Das nutzt die Demo."
+            - "**KORAs eigene Konten** (`auth.mode: local`), für ein Unternehmen ohne Identity Provider. Administratoren legen auf dieser Seite Personen an und vergeben Rollen. Passwörter werden nur als Hash gespeichert, eine Authenticator-App kann Pflicht sein, und es gibt persönliche Tokens für Kommandozeile und MCP."
+            - "**Demo-Benutzer** (`auth.mode: dev`): Ein Header der Anfrage nennt die Person, und KORA nimmt ihn nur von dem Rechner an, auf dem es läuft. So arbeitet die Demo."
         - h: Was eine Rolle enthält
           code: |
             roles:
@@ -546,20 +548,20 @@ pages:
                 admin: true                         # runs KORA, sees no business data by itself
         - h: Rechte neben den Skills
           list:
-            - "`approver` entscheidet Entwürfe, aller Skills oder benannter."
+            - "`approver` entscheidet über Entwürfe, entweder aller Skills oder nur der genannten."
             - "`monitor` sieht die Last aller, ohne Namen und Text."
             - "`admin` betreibt KORA: Zeitplan, Warteschlange, Audit, Benutzer."
             - "`skill_library` und `connections` öffnen die Bibliothek und das Andocken."
         - h: Gut zu wissen
           p:
-            - "Die Navigation des Dashboards ändert sich mit den Rechten: Ein Mensch sieht nur die Seiten, die er nutzen darf. Ein Datenbereich wie die Region kommt aus dem Verzeichnis und wird vom Gateway angewendet. Ein Skill kann ihn also nicht ausweiten."
+            - "Die Navigation des Dashboards ändert sich mit den Rechten: Jede Person sieht nur die Seiten, die sie nutzen darf. Ein Datenumfang wie die Region kommt aus dem Verzeichnis und wird vom Gateway angewendet. Ein Skill kann ihn also nicht ausweiten."
 
   - slug: audit
     shot: {user: robin, route: audit, size: [1360, 800], at: 12}
     ref: "#privacy-kora-keeps-no-content"
     en:
       title: Audit log
-      short: Who did what and when, without what was said.
+      short: Who did what and when, but not what was asked or answered.
       lead: Every request, every gateway call, every draft and every decision leaves an entry. The log answers who did what and when. It does not hold what people asked or what KORA answered.
       alt: The audit log with requests, gateway calls and finished jobs, each with time, person, skill and details
       sections:
@@ -571,7 +573,7 @@ pages:
             - "**For a refusal**: which skill was asked for without the right."
         - h: What it does not hold
           p:
-            - "In the default privacy mode the arguments of calls and the notes of other people are not shown, and questions and answers are not stored at all. The log is metadata."
+            - "In the default privacy mode the arguments of calls and the notes people add to their decisions are not shown, and questions and answers are not stored at all. The log holds metadata only."
         - h: What you can do
           list:
             - "Filter by kind: requests, gateway calls, approvals, refusals, guard, skill library, schedule."
@@ -579,22 +581,22 @@ pages:
             - "Read it through the API to feed your own log system."
         - h: Who sees it
           p:
-            - "Administrators. The role that runs KORA sees who used which skill, and no business data by itself."
+            - "Administrators. The role that runs KORA sees who used which skill, but grants no access to business data."
     de:
       title: Audit-Log
-      short: Wer was wann getan hat, ohne was gesagt wurde.
+      short: Wer was wann getan hat, aber nicht, was gefragt oder geantwortet wurde.
       lead: Jede Anfrage, jeder Gateway-Aufruf, jeder Entwurf und jede Entscheidung hinterlässt einen Eintrag. Das Log beantwortet, wer was wann getan hat. Was Menschen gefragt haben oder was KORA geantwortet hat, steht nicht darin.
-      alt: Das Audit-Log mit Anfragen, Gateway-Aufrufen und fertigen Jobs, jeweils mit Zeit, Person, Skill und Details
+      alt: Das Audit-Log mit Anfragen, Gateway-Aufrufen und abgeschlossenen Jobs, jeweils mit Zeit, Person, Skill und Details
       sections:
         - h: Was ein Eintrag enthält
           list:
             - "**Wann, wer, was**: die Zeit, die Person, die Art des Ereignisses, den Skill und den Job."
-            - "**Bei einem Gateway-Aufruf**: den Befehl, seine Stufe und den Datenbereich, der galt."
+            - "**Bei einem Gateway-Aufruf**: den Befehl, seine Stufe und den Datenumfang, der galt."
             - "**Bei einer Entscheidung**: wer welchen Entwurf freigegeben oder abgelehnt hat."
             - "**Bei einer Ablehnung**: welcher Skill ohne das Recht angefragt wurde."
         - h: Was es nicht enthält
           p:
-            - "Im voreingestellten Datenschutzmodus werden die Argumente von Aufrufen und die Notizen anderer nicht gezeigt, und Fragen und Antworten werden gar nicht gespeichert. Das Log besteht aus Metadaten."
+            - "Im voreingestellten Datenschutzmodus werden die Argumente von Aufrufen und die Notizen, die Menschen zu ihren Entscheidungen schreiben, nicht gezeigt, und Fragen und Antworten werden gar nicht gespeichert. Das Log enthält nur Metadaten."
         - h: Was Sie tun können
           list:
             - "Nach Art filtern: Anfragen, Gateway-Aufrufe, Freigaben, Ablehnungen, Guard, Skill-Bibliothek, Zeitplan."

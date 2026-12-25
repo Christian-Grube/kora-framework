@@ -3,14 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Nutzung und Budget · KORA Framework</title>
-<meta name="description" content="Jeder Modellaufruf wird gezählt. Die Seite rechnet die Tokens mit Ihrer Preisliste in Geld um, zeigt, was ein Lauf jedes Skills kostet, und kann Arbeit zurückhalten, wenn das Monatsbudget aufgebraucht ist.">
+<title>Verbrauch und Budget · KORA Framework</title>
+<meta name="description" content="Jeder Modellaufruf wird gezählt. Die Seite rechnet die Tokens mit Ihrer Preisliste in Geld um, zeigt, was ein Lauf jedes Skills kostet, und kann Arbeit…">
 <link rel="canonical" href="https://kora-framework.dev/de/guide/usage.html">
+<link rel="stylesheet" href="../../assets/fonts.css">
+<link rel="stylesheet" href="../../assets/style.css">
 <link rel="alternate" hreflang="en" href="https://kora-framework.dev/guide/usage.html">
 <link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/guide/usage.html">
 <link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/guide/usage.html">
-<link rel="stylesheet" href="../../assets/fonts.css">
-<link rel="stylesheet" href="../../assets/style.css">
+<!-- seo -->
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="KORA Framework">
+<meta property="og:title" content="Verbrauch und Budget · KORA Framework">
+<meta property="og:description" content="Jeder Modellaufruf wird gezählt. Die Seite rechnet die Tokens mit Ihrer Preisliste in Geld um, zeigt, was ein Lauf jedes Skills kostet, und kann Arbeit…">
+<meta property="og:url" content="https://kora-framework.dev/de/guide/usage.html">
+<meta property="og:image" content="https://kora-framework.dev/assets/social-de.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="KI-Agenten führen wie ein gut geführtes Unternehmen.">
+<meta property="og:locale" content="de_DE">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Verbrauch und Budget · KORA Framework">
+<meta name="twitter:description" content="Jeder Modellaufruf wird gezählt. Die Seite rechnet die Tokens mit Ihrer Preisliste in Geld um, zeigt, was ein Lauf jedes Skills kostet, und kann Arbeit…">
+<meta name="twitter:image" content="https://kora-framework.dev/assets/social-de.jpg">
+<meta name="author" content="Christian Grube">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0b1020">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Verbrauch und Budget · KORA Framework","description":"Jeder Modellaufruf wird gezählt. Die Seite rechnet die Tokens mit Ihrer Preisliste in Geld um, zeigt, was ein Lauf jedes Skills kostet, und kann Arbeit…","url":"https://kora-framework.dev/de/guide/usage.html","inLanguage":"de","dateModified":"2026-12-25","author":{"@type":"Person","name":"Christian Grube","url":"https://kora-framework.dev/"},"image":"https://kora-framework.dev/assets/social-de.jpg","isPartOf":{"@id":"https://kora-framework.dev/#site"},"about":{"@id":"https://kora-framework.dev/#software"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"KORA","item":"https://kora-framework.dev/de/"},{"@type":"ListItem","position":2,"name":"Handbuch","item":"https://kora-framework.dev/de/guide/"},{"@type":"ListItem","position":3,"name":"Verbrauch und Budget","item":"https://kora-framework.dev/de/guide/usage.html"}]}]}</script>
+<!-- /seo -->
 </head>
 <body>
 <nav><div class="wrap">
@@ -21,16 +45,16 @@
 
 <main class="doc guide">
 <div class="eyebrow"><a href="./">Handbuch</a></div>
-<h1>Nutzung und Budget</h1>
+<h1>Verbrauch und Budget</h1>
 <p class="lead">Jeder Modellaufruf wird gezählt. Die Seite rechnet die Tokens mit Ihrer Preisliste in Geld um, zeigt, was ein Lauf jedes Skills kostet, und kann Arbeit zurückhalten, wenn das Monatsbudget aufgebraucht ist.</p>
-<figure class="shot"><a href="../demo.html?user=robin#/usage"><img src="../../assets/guide/usage-de.webp" alt="Die Seite Nutzung mit Summen, Tokens je Tag und Tabellen je Modell und je Skill"></a><figcaption><a href="../demo.html?user=robin#/usage">Diese Seite in der Live-Demo öffnen →</a></figcaption></figure>
-<p class="note">Die Demo auf dieser Website läuft ohne Modell. Ihre Nutzungsseite zählt deshalb Aufrufe und zeigt keine Tokens. Mit einem echten Modell füllen sich dieselben Tabellen mit Tokens und Kosten.</p>
+<figure class="shot"><a href="../demo.html?user=robin#/usage"><img src="../../assets/guide/usage-de.webp" alt="Die Seite Verbrauch mit Summen, Tokens je Tag und Tabellen nach Modell und nach Skill"></a><figcaption><a href="../demo.html?user=robin#/usage">Diese Seite in der Live-Demo öffnen →</a></figcaption></figure>
+<p class="note">Die Demo auf dieser Website läuft ohne Modell. Ihre Seite Verbrauch zählt deshalb Aufrufe und zeigt keine Tokens. Mit einem echten Modell füllen sich dieselben Tabellen mit Tokens und Kosten.</p>
 <h2>Was Sie sehen</h2>
-<ul><li><b>Summen</b> für 7, 30 oder 90 Tage: Tokens hinein und heraus, Kosten und wie viel vom Monatsbudget verbraucht ist.</li><li><b>Je Modell</b> und <b>je Aufgabe</b>: was Orchestrator, Worker und Guard verbraucht haben.</li><li><b>Je Skill</b>: Läufe, Modellanfragen und Tokens je Lauf, Kosten je Lauf und was dieselben Tokens auf einem günstigeren Modell kosten würden.</li><li><b>Aus dem Cache</b>: wie viel der Eingabe die Plattform zu einem Bruchteil des Preises aus ihrem Prompt-Cache gelesen hat.</li></ul>
+<ul><li><b>Summen</b> für 7, 30 oder 90 Tage: Tokens, die die Modelle gelesen und geschrieben haben, Kosten und wie viel vom Monatsbudget verbraucht ist.</li><li><b>Nach Modell</b> und <b>nach Aufgabe</b>, also nach Teil von KORA: was Orchestrator, Worker und Guard verbraucht haben.</li><li><b>Nach Skill</b>: Läufe, Modellanfragen und Tokens je Lauf, Kosten je Lauf und was dieselben Tokens auf einem günstigeren Modell kosten würden.</li><li><b>Aus dem Cache</b>: wie viel der Eingabe die Plattform zu einem Bruchteil des Preises aus ihrem Prompt-Cache gelesen hat.</li></ul>
 <h2>Nur Zahlen</h2>
 <p>Gezählt werden Tag, Modell, Skill und Tokens. Keine Person und kein Text. Die Zahlen bleiben 400 Tage erhalten.</p>
 <h2>Einrichten</h2>
-<p>KORA kennt keine Preise. Nennen Sie Ihre in <code>kora.yaml</code>, je Million Tokens. Ein Budget warnt in der Voreinstellung; <code>at_limit</code> macht daraus eine Grenze.</p>
+<p>KORA kennt keine Preise. Tragen Sie Ihre Preise in <code>kora.yaml</code> ein, je Million Tokens. Ein Budget warnt in der Voreinstellung; <code>at_limit</code> macht daraus eine Grenze.</p>
 <pre class="code">budget:
   currency: EUR
   month: 50
@@ -41,7 +65,7 @@
 <h2>Wo sich Feinarbeit lohnt</h2>
 <p>Die Seite zeigt, welcher Skill je Lauf am meisten kostet. Die Skill-Bench sagt Ihnen dann, ob ein kleineres Modell für ihn gut genug ist.</p>
 <p class="more">Nachschlagen: <a href="https://github.com/Christian-Grube/kora-framework#usage-and-budget">README</a></p>
-<div class="pager"><a href="live.html"><small>← Zurück</small>Live</a><a href="./"><small>Handbuch</small>Alle Funktionen</a><a href="schedule.html"><small>Weiter →</small>Zeitplan</a></div>
+<div class="pager"><a href="live.html"><small>← Zurück</small>Live-Ansicht</a><a href="./"><small>Handbuch</small>Alle Seiten</a><a href="schedule.html"><small>Weiter →</small>Zeitplan</a></div>
 </main>
 
 <footer><div class="wrap"><div>KORA Framework · <a href="/de/">kora-framework.dev</a></div><div>Erstellt von Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/de/impressum.html">Impressum</a> · <a href="/de/datenschutz.html">Datenschutz</a></div></div></footer>

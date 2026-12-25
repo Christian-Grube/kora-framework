@@ -18,6 +18,8 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import seo_site  # noqa: E402
 UI, DOCS = ROOT / "kora" / "monitor", ROOT / "docs"
 OUT = DOCS / "assets" / "dashboard"
 PEOPLE = ["robin", "lee", "kim", "pat", "sam", "alex"]
@@ -34,11 +36,11 @@ BAR = {
 }
 HEAD = {
     "en": ("KORA live demo · the dashboard with a recorded run",
-           "The KORA dashboard as it ships, replaying a recorded run of a fictional 1996 retailer: worker pool, queue, approvals, "
-           "skill library, connections and audit log, each as the chosen person may see it."),
+           "The KORA dashboard as it ships, replaying a recorded run of a fictional retailer: worker pool, approvals, skill library, "
+           "connections and audit log."),
     "de": ("KORA Live-Demo · das Dashboard mit einem aufgezeichneten Lauf",
-           "Das KORA-Dashboard, wie es ausgeliefert wird, mit einem aufgezeichneten Lauf eines fiktiven Händlers von 1996: Worker-Pool, "
-           "Warteschlange, Freigaben, Skill-Bibliothek, Verbindungen und Audit-Protokoll, jeweils so, wie die gewählte Person sie sehen darf."),
+           "Das KORA-Dashboard, wie es ausgeliefert wird, mit einem aufgezeichneten Lauf eines erfundenen Händlers: Worker-Pool, "
+           "Freigaben, Skill-Bibliothek, Audit-Log."),
 }
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; "
        "base-uri 'none'; form-action 'none'")
@@ -63,7 +65,8 @@ def page(lang: str) -> str:
          f'<link rel="canonical" href="https://kora-framework.dev/{other[lang]}demo.html">\n'
          '<link rel="alternate" hreflang="en" href="https://kora-framework.dev/demo.html">\n'
          '<link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/demo.html">\n'
-         '<link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/demo.html">')
+         '<link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/demo.html">\n'
+         + seo_site.block(lang, "demo.html", title, about, "article", data=False, icons=False))   # no inline script on this page
     swap('<link rel="stylesheet" href="/assets/kora.css">',
          f'<link rel="stylesheet" href="{up}assets/dashboard/kora.css">\n<link rel="stylesheet" href="{up}assets/dashboard/demo.css">')
     swap("<body>", f'<body class="demo">\n{BAR[lang]}')

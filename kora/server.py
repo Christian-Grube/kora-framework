@@ -19,6 +19,9 @@ from starlette.concurrency import run_in_threadpool
 
 from . import config, gateway
 from . import watch as watch_mod
+from typing import Annotated
+
+from . import skillbench
 from .access import AccessDenied, Identity
 from .health import BudgetReached
 from .runtime import Kora
@@ -142,13 +145,14 @@ class SkillTextIn(BaseModel):
 
 
 class CasesIn(BaseModel):
-    content: str | None = Field(None, max_length=40_000, description="The test cases as YAML; null takes back the cases written "
+    content: str | None = Field(..., max_length=40_000, description="The test cases as YAML; null takes back the cases written "
                                                                     "in the dashboard, and a cases.yaml file applies again.")
 
 
 class BenchIn(BaseModel):
-    models: list[str] | None = Field(None, max_length=12, description="Model aliases to compare; default: every model that is reachable.")
-    judge: str | None = Field(None, max_length=80, description="The model that grades the runs; default: the orchestrator's model.")
+    models: list[Annotated[str, Field(pattern=skillbench.MODEL_NAME)]] | None = Field(
+        None, max_length=12, description="Model aliases to compare; default: every model that is reachable.")
+    judge: str | None = Field(None, pattern=skillbench.MODEL_NAME, description="The model that grades the runs; default: the orchestrator's model.")
     no_judge: bool = Field(False, description="Fixed rules only: no model grades the runs.")
 
 
@@ -158,7 +162,7 @@ class RatingsIn(BaseModel):
 
 
 class ModelIn(BaseModel):
-    model: str = Field(..., max_length=80, description="A model of the last comparison.")
+    model: str = Field(..., pattern=skillbench.MODEL_NAME, description="A model of the last comparison.")
 
 
 class DecisionIn(BaseModel):
@@ -710,10 +714,18 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
         except skillbench.BenchError as e:
             raise HTTPException(409 if "running already" in str(e) else 400, str(e))
 
-    def bench_view(name: str, skill) -> dict:
+    def bench_view(name: str, skill, me: Identity) -> dict:
         usable, skipped = skillbench.usable_models(kora, None, skill)
         prices = (kora.cfg.budget or {}).get("prices") or {}
-        return {"run": kora.bench.state(name), "last": skillbench.last(kora, name), "cases": skillbench.cases_view(kora, skill),
+        cases = skillbench.cases_view(kora, skill)
+        if not kora.access.library(me, "edit"):     # the text of the cases holds tasks and example data: for those who write them
+            cases = {**cases, "content": None}
+        try:
+            kora.access.admit(me, name)
+            reads = "systems"
+        except AccessDenied:
+            reads = "fixed"
+        return {"run": kora.bench.state(name, me.user), "last": skillbench.last(kora, name), "cases": cases, "reads": reads,
                 "models": [{"model": m, **engine_mod.where(kora.cfg, m), "priced": m in prices, "in_use": m == skill.model}
                            for m in usable],
                 "skipped": [{"model": m, "why": w} for m, w in skipped.items()],
@@ -721,9 +733,11 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
 
     @app.get("/v1/library/skills/{name}/bench", operation_id="getSkillBench", tags=["library"],
              summary="The model comparison of a skill: its test cases, the models it can run on, a running comparison and the last result",
-             description="Needs skill_library: view. Numbers only: no task and no answer. See README, Skill bench.")
+             description="Needs skill_library: view. Numbers only: no task and no answer; the text of the test cases comes "
+                         "with skill_library: edit. reads says whether a comparison you start reads from the systems (your "
+                         "roles include the skill) or only the fixed answers of the cases. See README, Skill bench.")
     def v1_bench(name: str, me: Identity = Depends(lib("view"))):
-        return bench_call(name, lambda s: bench_view(name, s))
+        return bench_call(name, lambda s: bench_view(name, s, me))
 
     @app.post("/v1/library/skills/{name}/cases", operation_id="setSkillCases", tags=["library"],
               summary="Write the test cases of a skill (needs skill_library: edit)",
@@ -736,16 +750,19 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
               summary="Run the skill on several models against its test cases (needs skill_library: edit)",
               description="Runs in the background; ask getSkillBench for the progress and the result. It calls the models, so "
                           "it costs tokens: they are counted on the Usage page under Skill bench. Nothing takes effect: draft "
-                          "and act commands are recorded, never passed to a system.")
+                          "and act commands are recorded, never passed to a system. It runs as you: read commands reach a "
+                          "system only if your roles include the skill, with your data scope; otherwise each case needs "
+                          "its fixed answers (returns).")
     def v1_bench_start(name: str, body: BenchIn | None = None, me: Identity = Depends(lib("edit"))):
         b = body or BenchIn()
-        return bench_call(name, lambda s: kora.bench.start(name, b.models or None, False if b.no_judge else b.judge, me.user))
+        return bench_call(name, lambda s: kora.bench.start(name, b.models or None, False if b.no_judge else b.judge, me))
 
     @app.get("/v1/library/skills/{name}/bench/answers", operation_id="getBenchAnswers", tags=["library"],
              summary="The answers of the last comparison without the model names, to rate them (needs skill_library: edit)",
-             description="Kept for an hour in the memory of the instance that ran the comparison, and nowhere else.")
+             description="Kept for an hour in the memory of the instance that ran the comparison, and nowhere else. "
+                         "Only for the person who started it.")
     def v1_bench_answers(name: str, me: Identity = Depends(lib("edit"))):
-        return bench_call(name, lambda s: kora.bench.answers(name))
+        return bench_call(name, lambda s: kora.bench.answers(name, me.user))
 
     @app.post("/v1/library/skills/{name}/bench/ratings", operation_id="rateBenchAnswers", tags=["library"],
               summary="Rate the blind answers from 1 to 5; says how often the judge agrees and which model wrote what")

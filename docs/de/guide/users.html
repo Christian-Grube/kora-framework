@@ -4,13 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Benutzer und Rechte · KORA Framework</title>
-<meta name="description" content="KORA entscheidet nichts über einen Menschen von sich aus. Ein Mensch hat Rollen, eine Rolle nennt Skills und Rechte, und eine Datei beantwortet „wer darf was“. Woher die Menschen kommen, entscheiden Sie.">
+<meta name="description" content="Alles, was eine Person in KORA darf, kommt aus ihren Rollen.">
 <link rel="canonical" href="https://kora-framework.dev/de/guide/users.html">
+<link rel="stylesheet" href="../../assets/fonts.css">
+<link rel="stylesheet" href="../../assets/style.css">
 <link rel="alternate" hreflang="en" href="https://kora-framework.dev/guide/users.html">
 <link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/guide/users.html">
 <link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/guide/users.html">
-<link rel="stylesheet" href="../../assets/fonts.css">
-<link rel="stylesheet" href="../../assets/style.css">
+<!-- seo -->
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="KORA Framework">
+<meta property="og:title" content="Benutzer und Rechte · KORA Framework">
+<meta property="og:description" content="Alles, was eine Person in KORA darf, kommt aus ihren Rollen.">
+<meta property="og:url" content="https://kora-framework.dev/de/guide/users.html">
+<meta property="og:image" content="https://kora-framework.dev/assets/social-de.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="KI-Agenten führen wie ein gut geführtes Unternehmen.">
+<meta property="og:locale" content="de_DE">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Benutzer und Rechte · KORA Framework">
+<meta name="twitter:description" content="Alles, was eine Person in KORA darf, kommt aus ihren Rollen.">
+<meta name="twitter:image" content="https://kora-framework.dev/assets/social-de.jpg">
+<meta name="author" content="Christian Grube">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0b1020">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Benutzer und Rechte · KORA Framework","description":"Alles, was eine Person in KORA darf, kommt aus ihren Rollen.","url":"https://kora-framework.dev/de/guide/users.html","inLanguage":"de","dateModified":"2026-12-25","author":{"@type":"Person","name":"Christian Grube","url":"https://kora-framework.dev/"},"image":"https://kora-framework.dev/assets/social-de.jpg","isPartOf":{"@id":"https://kora-framework.dev/#site"},"about":{"@id":"https://kora-framework.dev/#software"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"KORA","item":"https://kora-framework.dev/de/"},{"@type":"ListItem","position":2,"name":"Handbuch","item":"https://kora-framework.dev/de/guide/"},{"@type":"ListItem","position":3,"name":"Benutzer und Rechte","item":"https://kora-framework.dev/de/guide/users.html"}]}]}</script>
+<!-- /seo -->
 </head>
 <body>
 <nav><div class="wrap">
@@ -22,10 +46,10 @@
 <main class="doc guide">
 <div class="eyebrow"><a href="./">Handbuch</a></div>
 <h1>Benutzer und Rechte</h1>
-<p class="lead">KORA entscheidet nichts über einen Menschen von sich aus. Ein Mensch hat Rollen, eine Rolle nennt Skills und Rechte, und eine Datei beantwortet „wer darf was“. Woher die Menschen kommen, entscheiden Sie.</p>
+<p class="lead">Alles, was eine Person in KORA darf, kommt aus ihren Rollen. Eine Rolle nennt Skills und Rechte, und eine Datei, roles.yaml, beantwortet die Frage „Wer darf was?“. Woher die Benutzer kommen, entscheiden Sie.</p>
 <figure class="shot"><a href="../demo.html?user=robin#/users"><img src="../../assets/guide/users-de.webp" alt="Die Seite Benutzer mit den Personen der Demo und ihren Rollen"></a><figcaption><a href="../demo.html?user=robin#/users">Diese Seite in der Live-Demo öffnen →</a></figcaption></figure>
 <h2>Drei Wege der Anmeldung</h2>
-<ul><li><b>Ihr Identity Provider</b> (<code>auth.mode: oidc</code>). Menschen melden sich an wie überall sonst; ihre Gruppen werden auf KORA-Rollen abgebildet. Entra ID, SAP Cloud Identity Services, Okta, Keycloak und andere.</li><li><b>KORAs eigene Konten</b> (<code>auth.mode: local</code>), für ein Unternehmen ohne Identity Provider. Ein Administrator legt auf dieser Seite Personen an und vergibt Rollen. Passwörter liegen als Hash vor, eine Authenticator-App kann Pflicht sein, und es gibt persönliche Tokens für Kommandozeile und MCP.</li><li><b>Demo-Benutzer</b> (<code>dev</code>), über einen Header, nur auf diesem Rechner. Das nutzt die Demo.</li></ul>
+<ul><li><b>Ihr Identity Provider</b> (<code>auth.mode: oidc</code>). Menschen melden sich an wie überall sonst; ihre Gruppen werden auf KORA-Rollen abgebildet. Entra ID, SAP Cloud Identity Services, Okta, Keycloak und andere.</li><li><b>KORAs eigene Konten</b> (<code>auth.mode: local</code>), für ein Unternehmen ohne Identity Provider. Administratoren legen auf dieser Seite Personen an und vergeben Rollen. Passwörter werden nur als Hash gespeichert, eine Authenticator-App kann Pflicht sein, und es gibt persönliche Tokens für Kommandozeile und MCP.</li><li><b>Demo-Benutzer</b> (<code>auth.mode: dev</code>): Ein Header der Anfrage nennt die Person, und KORA nimmt ihn nur von dem Rechner an, auf dem es läuft. So arbeitet die Demo.</li></ul>
 <h2>Was eine Rolle enthält</h2>
 <pre class="code">roles:
   sales:
@@ -38,11 +62,11 @@
   kora-admin:
     admin: true                         # runs KORA, sees no business data by itself</pre>
 <h2>Rechte neben den Skills</h2>
-<ul><li><code>approver</code> entscheidet Entwürfe, aller Skills oder benannter.</li><li><code>monitor</code> sieht die Last aller, ohne Namen und Text.</li><li><code>admin</code> betreibt KORA: Zeitplan, Warteschlange, Audit, Benutzer.</li><li><code>skill_library</code> und <code>connections</code> öffnen die Bibliothek und das Andocken.</li></ul>
+<ul><li><code>approver</code> entscheidet über Entwürfe, entweder aller Skills oder nur der genannten.</li><li><code>monitor</code> sieht die Last aller, ohne Namen und Text.</li><li><code>admin</code> betreibt KORA: Zeitplan, Warteschlange, Audit, Benutzer.</li><li><code>skill_library</code> und <code>connections</code> öffnen die Bibliothek und das Andocken.</li></ul>
 <h2>Gut zu wissen</h2>
-<p>Die Navigation des Dashboards ändert sich mit den Rechten: Ein Mensch sieht nur die Seiten, die er nutzen darf. Ein Datenbereich wie die Region kommt aus dem Verzeichnis und wird vom Gateway angewendet. Ein Skill kann ihn also nicht ausweiten.</p>
+<p>Die Navigation des Dashboards ändert sich mit den Rechten: Jede Person sieht nur die Seiten, die sie nutzen darf. Ein Datenumfang wie die Region kommt aus dem Verzeichnis und wird vom Gateway angewendet. Ein Skill kann ihn also nicht ausweiten.</p>
 <p class="more">Nachschlagen: <a href="https://github.com/Christian-Grube/kora-framework#users-your-identity-provider-or-koras-own">README</a></p>
-<div class="pager"><a href="connections.html"><small>← Zurück</small>Verbindungen, Systeme und Modelle</a><a href="./"><small>Handbuch</small>Alle Funktionen</a><a href="audit.html"><small>Weiter →</small>Audit-Log</a></div>
+<div class="pager"><a href="connections.html"><small>← Zurück</small>Verbindungen, Systeme und Modelle</a><a href="./"><small>Handbuch</small>Alle Seiten</a><a href="audit.html"><small>Weiter →</small>Audit-Log</a></div>
 </main>
 
 <footer><div class="wrap"><div>KORA Framework · <a href="/de/">kora-framework.dev</a></div><div>Erstellt von Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/de/impressum.html">Impressum</a> · <a href="/de/datenschutz.html">Datenschutz</a></div></div></footer>

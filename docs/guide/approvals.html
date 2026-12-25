@@ -4,13 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Approvals · KORA Framework</title>
-<meta name="description" content="Whatever would have an effect outside KORA, a mail, an order, a quote, first becomes a draft. A person reads it and decides. Only then the gateway carries it out.">
+<meta name="description" content="A command at level draft, such as a mail, an order or a quote, is not carried out at once; it becomes a draft. A person reads it and decides.">
 <link rel="canonical" href="https://kora-framework.dev/guide/approvals.html">
 <link rel="stylesheet" href="../assets/fonts.css">
 <link rel="stylesheet" href="../assets/style.css">
 <link rel="alternate" hreflang="en" href="https://kora-framework.dev/guide/approvals.html">
 <link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/guide/approvals.html">
 <link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/guide/approvals.html">
+<!-- seo -->
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="KORA Framework">
+<meta property="og:title" content="Approvals · KORA Framework">
+<meta property="og:description" content="A command at level draft, such as a mail, an order or a quote, is not carried out at once; it becomes a draft. A person reads it and decides.">
+<meta property="og:url" content="https://kora-framework.dev/guide/approvals.html">
+<meta property="og:image" content="https://kora-framework.dev/assets/social-en.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Run AI agents like a well-run company.">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="de_DE">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Approvals · KORA Framework">
+<meta name="twitter:description" content="A command at level draft, such as a mail, an order or a quote, is not carried out at once; it becomes a draft. A person reads it and decides.">
+<meta name="twitter:image" content="https://kora-framework.dev/assets/social-en.jpg">
+<meta name="author" content="Christian Grube">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0b1020">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Approvals · KORA Framework","description":"A command at level draft, such as a mail, an order or a quote, is not carried out at once; it becomes a draft. A person reads it and decides.","url":"https://kora-framework.dev/guide/approvals.html","inLanguage":"en","dateModified":"2026-12-25","author":{"@type":"Person","name":"Christian Grube","url":"https://kora-framework.dev/"},"image":"https://kora-framework.dev/assets/social-en.jpg","isPartOf":{"@id":"https://kora-framework.dev/#site"},"about":{"@id":"https://kora-framework.dev/#software"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"KORA","item":"https://kora-framework.dev/"},{"@type":"ListItem","position":2,"name":"Guide","item":"https://kora-framework.dev/guide/"},{"@type":"ListItem","position":3,"name":"Approvals","item":"https://kora-framework.dev/guide/approvals.html"}]}]}</script>
+<!-- /seo -->
 </head>
 <body>
 <nav><div class="wrap">
@@ -22,19 +46,19 @@
 <main class="doc guide">
 <div class="eyebrow"><a href="./">Guide</a></div>
 <h1>Approvals</h1>
-<p class="lead">Whatever would have an effect outside KORA, a mail, an order, a quote, first becomes a draft. A person reads it and decides. Only then the gateway carries it out.</p>
+<p class="lead">A command at level draft, such as a mail, an order or a quote, is not carried out at once; it becomes a draft. A person reads it and decides. Only then does the gateway carry it out. Read commands run directly; a command at level act runs without approval only where the skill's profile allows act.</p>
 <figure class="shot"><a href="../demo.html?user=robin#/approvals"><img src="../assets/guide/approvals-en.webp" alt="The approvals page with three waiting drafts, one of them with a guard warning"></a><figcaption><a href="../demo.html?user=robin#/approvals">Open this page in the live demo →</a></figcaption></figure>
 <h2>What you see</h2>
-<ul><li><b>Waiting.</b> Each draft with its command, a one-line summary, who asked and since when it waits.</li><li><b>The draft itself.</b> Opening one shows exactly what would be carried out: the command and every argument, for example the full text of a reply.</li><li><b>Warnings.</b> A draft from a job that read text which looks manipulated carries a warning and can never be approved by the person who asked.</li><li><b>Decided.</b> The history: approved, rejected or expired, by whom and when.</li></ul>
+<ul><li><b>Waiting.</b> Each draft with its command, a one-line summary, who asked and how long it has been waiting.</li><li><b>The draft itself.</b> Opening one shows exactly what would be carried out: the command and every argument, for example the full text of a reply.</li><li><b>Warnings.</b> The guard checks the text a job reads for signs of manipulation, for example instructions hidden in a mail. A draft from a job that read such text carries a warning and can never be approved by the person who asked.</li><li><b>Decided.</b> The history: approved, rejected or expired, by whom and when.</li></ul>
 <h2>What you can do</h2>
-<ul><li><b>Approve.</b> The action is carried out now, once. If the answer of the target system gets lost, KORA says so and a second approval cannot carry it out twice.</li><li><b>Reject</b> with a reason. Nothing is changed.</li><li>A chain that waited for the draft goes on after the approval, with the result of the action.</li></ul>
+<ul><li><b>Approve.</b> The action is carried out now, once. If the target system's answer is lost, KORA says so, and approving again cannot carry the action out a second time.</li><li><b>Reject</b>, with a reason if you like. Nothing is changed.</li><li>If further steps of the request were waiting for the draft, they continue after the approval, with the result of the action.</li></ul>
 <h2>Who decides</h2>
 <p>People whose role says <code>approver: true</code> decide the drafts of every skill; <code>approver: [quote-writer]</code> limits a role to the drafts of some skills. Under the four-eyes principle nobody approves a draft from their own request (<code>approvals.self_approval</code> in <code>kora.yaml</code>).</p>
 <p>A draft is valid for seven days and then expires (<code>KORA_APPROVAL_TTL</code>). Once decided or expired, its content is deleted; who asked, who decided and the outcome stay.</p>
 <h2>In your own application</h2>
-<p>The approval gate is an API, so drafts can be decided where your people already work: <code>GET /v1/approvals</code>, <code>POST /v1/approvals/{id}/approve</code> and <code>/reject</code>, and a signed webhook when a draft is created or decided.</p>
+<p>The approval gate is an API, so drafts can be decided where your people already work: <code>GET /v1/approvals</code>, <code>POST /v1/approvals/{id}/approve</code> and <code>/reject</code>, and a webhook when a draft is created or decided (signed, once you set a secret).</p>
 <p class="more">Reference: <a href="https://github.com/Christian-Grube/kora-framework#approval-gate-in-your-application">README</a></p>
-<div class="pager"><a href="ask.html"><small>← Back</small>Ask and overview</a><a href="./"><small>Guide</small>All functions</a><a href="skills.html"><small>Next →</small>Skills and the skill library</a></div>
+<div class="pager"><a href="ask.html"><small>← Back</small>Ask and overview</a><a href="./"><small>Guide</small>All pages</a><a href="skills.html"><small>Next →</small>Skills and the skill library</a></div>
 </main>
 
 <footer><div class="wrap"><div>KORA Framework · <a href="/">kora-framework.dev</a></div><div>Created by Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/impressum.html">Legal notice</a> · <a href="/privacy.html">Privacy</a></div></div></footer>

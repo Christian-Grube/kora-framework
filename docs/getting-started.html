@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Get started · KORA Framework</title>
+<title>Get started with KORA: install, connect systems, add skills</title>
 <meta name="description" content="How to install KORA, connect your systems, write skills, set permissions and single sign-on, and run a first pilot in your company.">
 <link rel="canonical" href="https://kora-framework.dev/getting-started.html">
 <link rel="stylesheet" href="assets/fonts.css">
@@ -11,6 +11,30 @@
 <link rel="alternate" hreflang="en" href="https://kora-framework.dev/getting-started.html">
 <link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/getting-started.html">
 <link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/getting-started.html">
+<!-- seo -->
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="KORA Framework">
+<meta property="og:title" content="Get started with KORA: install, connect systems, add skills">
+<meta property="og:description" content="How to install KORA, connect your systems, write skills, set permissions and single sign-on, and run a first pilot in your company.">
+<meta property="og:url" content="https://kora-framework.dev/getting-started.html">
+<meta property="og:image" content="https://kora-framework.dev/assets/social-en.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Run AI agents like a well-run company.">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="de_DE">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Get started with KORA: install, connect systems, add skills">
+<meta name="twitter:description" content="How to install KORA, connect your systems, write skills, set permissions and single sign-on, and run a first pilot in your company.">
+<meta name="twitter:image" content="https://kora-framework.dev/assets/social-en.jpg">
+<meta name="author" content="Christian Grube">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0b1020">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Get started with KORA: install, connect systems, add skills","description":"How to install KORA, connect your systems, write skills, set permissions and single sign-on, and run a first pilot in your company.","url":"https://kora-framework.dev/getting-started.html","inLanguage":"en","dateModified":"2026-12-25","author":{"@type":"Person","name":"Christian Grube","url":"https://kora-framework.dev/"},"image":"https://kora-framework.dev/assets/social-en.jpg","isPartOf":{"@id":"https://kora-framework.dev/#site"},"about":{"@id":"https://kora-framework.dev/#software"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"KORA","item":"https://kora-framework.dev/"},{"@type":"ListItem","position":2,"name":"Get started","item":"https://kora-framework.dev/getting-started.html"}]}]}</script>
+<!-- /seo -->
 </head>
 <body>
 <nav><div class="wrap">
@@ -48,7 +72,7 @@ docker compose up --build</pre>
 pip install -e .
 KORA_HOME=demo KORA_ENGINE=offline kora serve
 KORA_USER=robin kora ask "Show me the stock and the sales figures for August 1996"</pre>
-<p>The dashboard is the one in the <a href="demo.html">live demo</a>, with the data of the demo company and now with your own questions: ask as different people, watch the workers run in parallel, approve drafts at the gate, and see how the pages change with the person. <code>alex</code> sees the own work, <code>pat</code> approves quotes and nothing else, <code>lee</code> sees the monitoring, <code>kim</code> writes skills that <code>lee</code> releases, <code>robin</code> runs KORA.</p>
+<p>The dashboard is the one in the <a href="demo.html">live demo</a>, with the data of the demo company and now with your own questions: ask as different people, watch the workers run in parallel, approve drafts at the gate, and see how the pages change with the person. <code>alex</code> sees only their own work, <code>pat</code> approves quotes and nothing else, <code>lee</code> sees the monitor, <code>kim</code> writes skills that <code>lee</code> releases, <code>robin</code> runs KORA.</p>
 <table>
   <tr><th>Try as</th><th>Roles</th><th>What you will see</th></tr>
   <tr><td><code>alex</code></td><td>staff</td><td>stock works; sales figures are refused before any worker starts</td></tr>
@@ -135,7 +159,7 @@ commands:
   ask:  { level: read, description: Ask about trains, flights and hotels }
   book: { level: draft, summary: "Booking request: {text}" }</pre>
 <h3>No deployment pipeline and no vault? Dock systems in the dashboard</h3>
-<p>The files above are the way of a company that deploys from Git and keeps credentials in a vault. Without that, a person whose role says <code>connections: manage</code> does the same in the dashboard while KORA runs:</p>
+<p>The files above suit a company that deploys from Git and keeps credentials in a vault. Without that, a person whose role says <code>connections: manage</code> does the same in the dashboard while KORA runs:</p>
 <ol>
   <li>Give a role the right: <code>integrator: { connections: manage, skills: [] }</code> in <code>roles.yaml</code>, and give that role to two people (a change needs a second person; <code>connections: { four_eyes: false }</code> in <code>kora.yaml</code> for a single maintainer).</li>
   <li>Open <b>Connections</b> and choose <b>Dock a system</b>. Start from one of five examples (REST with an API key, REST with OAuth 2.0, OData with user and password, MCP server, A2A agent) and write the address and the commands. The check on the right says what would be docked.</li>
@@ -144,7 +168,7 @@ commands:
   <li>Choose <b>Test connection</b>. It says which step worked and with which status the system answered.</li>
   <li>Name the new commands in a skill, and the skill in a role. A docked system grants nothing by itself.</li>
 </ol>
-<p>The same page sets the models of the AI engine under <b>Change models</b> (Claude, OpenAI, Azure OpenAI, or any endpoint with the OpenAI chat format, also a local one) and takes the key of each endpoint. A fresh installation shows under <b>Getting started</b> what it still needs. What can be docked this way is narrower than a file: addresses are written out and use https (plain http only inside the own network), no program is started, and nothing is read from the environment of the server. Keep the key of the secret store with the backup of the database: <code>KORA_SECRET_KEY</code>, or the file <code>secret.key</code> next to a SQLite database; with the gateway service it lives in that service. <code>KORA_SYSTEMS_DASHBOARD=off</code> switches docking off.</p>
+<p>The same page sets the models of the AI engine under <b>Change models</b> (Claude, OpenAI, Azure OpenAI, or any endpoint with the OpenAI chat format, including a local one) and takes the key of each endpoint. A fresh installation shows under <b>Getting started</b> what it still needs. What can be docked this way is narrower than what a file allows: addresses are written out and use https (plain http only inside your own network), no program is started, and nothing is read from the environment of the server. Keep the key of the secret store with the backup of the database: <code>KORA_SECRET_KEY</code>, or the file <code>secret.key</code> next to a SQLite database; with the gateway service it lives in that service. <code>KORA_SYSTEMS_DASHBOARD=off</code> switches docking off.</p>
 
 <h2>4. Write your first skill</h2>
 <pre class="code">---
@@ -161,7 +185,7 @@ precheck: null
 Report revenue and orders for the requested month. Name the top three products.</pre>
 <p>Start with read-only skills. Add <code>draft</code> skills once people trust the answers. Whether a skill needs approval is decided here, per skill: <code>draft</code> commands wait at the approval gate, <code>act</code> commands run directly only where the skill's <code>permission</code> allows it. The gateway enforces this.</p>
 <p>Keep each skill small, with one system and one job. You do not wire skills together yourself: if a request needs the results of one skill in the next, the orchestrator plans a chain, and every step runs with its own skill, model and rights (see <a href="concept.html">concept, section 4.12</a>).</p>
-<p>Skills written in the dashboard are kept in the skill library, version by version. To have that history in Git as well, set a repository on the page Skills under <b>History</b> (or <code>skill_library: {git: {url: ...}}</code> in <code>kora.yaml</code>): every released version becomes one commit there. Without a Git server, <code>folder: data/skills.git</code> keeps the repository in a folder; the demo company does that, and <code>git clone data/skills.git</code> reads it.</p>
+<p>Skills written in the dashboard are kept in the skill library, version by version. To have that history in Git as well, set a repository on the Skills page under <b>History</b> (or <code>skill_library: {git: {url: ...}}</code> in <code>kora.yaml</code>): every released version becomes one commit there. Without a Git server, <code>folder: data/skills.git</code> keeps the repository in a folder; the demo company does that, and <code>git clone data/skills.git</code> reads it.</p>
 
 <h2>5. Map your groups to roles</h2>
 <pre class="code">roles:
@@ -194,7 +218,7 @@ mapping:
   ENTRA-IT-Operations:       [operations]
   ENTRA-KORA-Skill-Editors:  [skill-editor]
   ENTRA-KORA-Admins:         [kora-admin]</pre>
-<p>Skills say what a person may ask for. The four rights say what a person sees in the dashboard: without any of them the own work, with <code>approver</code> the drafts to decide, with <code>monitor</code> the load of everyone, with <code>skill_library</code> the skill library, with <code>admin</code> the pages that steer KORA. Each right is its own decision; an approver does not see the monitoring, and editing the library grants no use of a skill.</p>
+<p>Skills say what a person may ask for. The rights say what a person sees in the dashboard: without any of them only their own work, with <code>approver</code> the drafts to decide, with <code>monitor</code> the load of everyone, with <code>skill_library</code> the skill library, with <code>admin</code> the pages that steer KORA. Each right is its own decision; an approver does not see the monitor, and editing the library grants no use of a skill.</p>
 <p>In the skill library, people with <code>skill_library: edit</code> write and change skills in the dashboard. A change is a proposal that a second person releases; every version is kept. A new skill is usable by nobody until a role in this file names it.</p>
 
 <h2>6. Switch on single sign-on, or KORA's own users</h2>
@@ -213,19 +237,19 @@ mapping:
 <ol>
   <li>Start KORA. While there is no user, it writes a one-time setup code to its log (valid for 60 minutes; <code>kora user setup-code</code> prints a new one).</li>
   <li>Open the dashboard. It asks for the code and creates the first administrator: name and password, authenticator app, recovery codes.</li>
-  <li>On the page Users, add the people and choose their roles. Each gets a temporary password, shown once, and chooses their own at the first sign-in.</li>
+  <li>On the Users page, add the people and choose their roles. Each gets a temporary password, shown once, and chooses their own at the first sign-in.</li>
   <li>For the command line and the MCP server, a person creates a personal token in the account dialog and sets it as <code>KORA_TOKEN</code>.</li>
 </ol>
-<p>Sign-in needs HTTPS, or the browser on the same machine (<code>localhost</code>). Behind a reverse proxy that ends TLS, name the proxy in <code>KORA_TRUSTED_PROXIES</code> (addresses or networks; a proxy on the same machine is trusted without it) and let it send <code>X-Forwarded-Proto: https</code> and overwrite <code>X-Forwarded-For</code>; KORA believes these headers from nobody else. With a database server, set <code>KORA_SECRET_KEY</code> (32 characters or more, the same on every instance); it encrypts the secrets of the authenticator apps. The command line manages accounts on the server as well: <code>kora user add</code>, <code>list</code>, <code>reset</code>, <code>roles</code>, <code>disable</code>, <code>enable</code>, <code>mfa-reset</code>, <code>delete</code>.</p>
+<p>Sign-in needs HTTPS, or the browser on the same machine (<code>localhost</code>). Behind a reverse proxy that terminates TLS, name the proxy in <code>KORA_TRUSTED_PROXIES</code> (addresses or networks; a proxy on the same machine is trusted without it) and let it send <code>X-Forwarded-Proto: https</code> and overwrite <code>X-Forwarded-For</code>; KORA accepts these headers from no one else. With a database server, set <code>KORA_SECRET_KEY</code> (32 characters or more, the same on every instance); it encrypts the secrets of the authenticator apps. The command line manages accounts on the server as well: <code>kora user add</code>, <code>list</code>, <code>reset</code>, <code>roles</code>, <code>disable</code>, <code>enable</code>, <code>mfa-reset</code>, <code>delete</code>.</p>
 
 <h2>7. Connect people</h2>
 <ul>
   <li><b>MCP:</b> add KORA to Claude Code, Claude Desktop or any MCP client: <code>{"command": "kora", "args": ["mcp"], "env": {"KORA_URL": "...", "KORA_TOKEN": "..."}}</code></li>
   <li><b>Chat or portal:</b> call <code>POST /v1/ask</code> with the person's token.</li>
-  <li><b>Any system that can call REST:</b> import <code>/openapi.json</code> as a tool or action and call <code>POST /v1/ask</code> with an API key (header <code>X-API-Key</code>). A trusted system may name the person in <code>X-KORA-On-Behalf-Of</code>; KORA then applies that person's roles. Keys are declared under <code>api_keys</code> in <code>kora.yaml</code>, the secrets stay in environment variables.</li>
+  <li><b>Any system that can call REST:</b> import <code>/openapi.json</code> as a tool or action and call <code>POST /v1/ask</code> with an API key (header <code>X-API-Key</code>). A trusted system may name the person in <code>X-KORA-On-Behalf-Of</code>; KORA then applies that person's roles. Keys are declared under <code>api_keys</code> in <code>kora.yaml</code>; the secrets stay in environment variables.</li>
   <li><b>CLI:</b> <code>kora ask</code>, <code>kora approvals</code>, <code>kora approve 12</code>.</li>
   <li><b>Agents of other vendors (A2A):</b> KORA is an A2A server. The agent card is at <code>/.well-known/agent-card.json</code>, the JSON-RPC endpoint at <code>/a2a</code> (<code>message/send</code>, <code>tasks/get</code>, <code>tasks/cancel</code>). Remote agents sign in like any other front end, with an OIDC token or an API key, and run under that identity's roles. They can ask, never approve. <code>KORA_A2A_PER_MINUTE</code> limits messages per caller (default 30).</li>
-  <li><b>Dashboard:</b> <code>http://&lt;host&gt;:8080</code> for the own work, approvals, the skill library, monitoring, schedule, connections and the audit log, each page for the people whose role carries the right.</li>
+  <li><b>Dashboard:</b> <code>http://&lt;host&gt;:8080</code> for your own work, approvals, the skill library, monitoring, schedule, connections and the audit log, each page for the people whose role carries the right.</li>
 </ul>
 <p><b>KORA keeps no content.</b> By default, questions, answers, the tasks of the workers and their results are never written to the database or the logs. The caller keeps the conversation and sends the messages that matter with each request in <code>context</code>, oldest first, at most 20 messages, of which KORA plans with the last ten:</p>
 <pre class="code">curl -s http://localhost:8080/v1/ask \
@@ -234,8 +258,8 @@ mapping:
   -d '{"question": "And the margins of those items?",
        "context": [{"role": "user", "text": "Which items run low?"},
                    {"role": "kora", "text": "Lava lamps and see-through pagers."}]}'</pre>
-<p>An answer can be fetched for 15 minutes (<code>KORA_ANSWER_TTL</code>). Drafts are the only content KORA keeps, valid for 7 days (<code>KORA_APPROVAL_TTL</code>); their content is deleted once decided or expired. A chain that waits longer than 15 minutes for a draft continues after approval as a follow-up, and its answer arrives by webhook (<code>follow_up.answered</code>). Metadata is kept for 90 days (<code>KORA_KEEP_DAYS</code>). <code>KORA_KEEP_CONTENT=1</code> stores content as before 1.8, for demos and debugging. Questions are limited to 20,000 characters, request bodies to 1 MB. See <a href="concept.html#privacy">concept section 9.9</a>.</p>
-<p>To check what is connected, open <b>Connections</b> in the dashboard (roles with <code>admin: true</code>). It shows a card per system with calls, drafts, errors and whether its credentials are set (names only), who comes in, jobs and tokens per model, the live instances and a rights matrix skill × system. The same data is at <code>GET /v1/admin/connections</code>.</p>
+<p>An answer can be fetched for 15 minutes (<code>KORA_ANSWER_TTL</code>). Drafts are the only content KORA keeps, valid for 7 days (<code>KORA_APPROVAL_TTL</code>); their content is deleted once decided or expired. A chain that waits longer than 15 minutes for a draft continues after approval as a follow-up, and its answer arrives by webhook (<code>follow_up.answered</code>). Metadata is kept for 90 days (<code>KORA_KEEP_DAYS</code>). <code>KORA_KEEP_CONTENT=1</code> stores content as versions before 1.8 did, for demos and debugging. Questions are limited to 20,000 characters, request bodies to 1 MB. See <a href="concept.html#privacy">concept section 9.9</a>.</p>
+<p>To check what is connected, open <b>Connections</b> in the dashboard (roles with <code>admin: true</code>). It shows a card per system with calls, drafts, errors and whether its credentials are set (names only), the entry points, jobs and tokens per model, the live instances and a rights matrix skill × system. The same data is at <code>GET /v1/admin/connections</code>.</p>
 
 <h2>8. Run several instances</h2>
 <p>SQLite is the default and enough for one instance. For load or availability, point several instances at the same PostgreSQL or SAP HANA Cloud database:</p>

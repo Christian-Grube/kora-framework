@@ -3,14 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Loslegen · KORA Framework</title>
-<meta name="description" content="So installieren Sie KORA, binden Ihre Systeme an, schreiben Skills, regeln Rechte und Single Sign-on und starten einen ersten Piloten in Ihrem Unternehmen.">
+<title>KORA einrichten: installieren, Systeme anbinden, Skills bauen</title>
+<meta name="description" content="So installieren Sie KORA, binden Ihre Systeme an, schreiben Skills, regeln Rechte und Single Sign-on und starten einen ersten Piloten.">
 <link rel="canonical" href="https://kora-framework.dev/de/getting-started.html">
+<link rel="stylesheet" href="../assets/fonts.css">
+<link rel="stylesheet" href="../assets/style.css">
 <link rel="alternate" hreflang="en" href="https://kora-framework.dev/getting-started.html">
 <link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/getting-started.html">
 <link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/getting-started.html">
-<link rel="stylesheet" href="../assets/fonts.css">
-<link rel="stylesheet" href="../assets/style.css">
+<!-- seo -->
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="KORA Framework">
+<meta property="og:title" content="KORA einrichten: installieren, Systeme anbinden, Skills bauen">
+<meta property="og:description" content="So installieren Sie KORA, binden Ihre Systeme an, schreiben Skills, regeln Rechte und Single Sign-on und starten einen ersten Piloten.">
+<meta property="og:url" content="https://kora-framework.dev/de/getting-started.html">
+<meta property="og:image" content="https://kora-framework.dev/assets/social-de.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="KI-Agenten führen wie ein gut geführtes Unternehmen.">
+<meta property="og:locale" content="de_DE">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="KORA einrichten: installieren, Systeme anbinden, Skills bauen">
+<meta name="twitter:description" content="So installieren Sie KORA, binden Ihre Systeme an, schreiben Skills, regeln Rechte und Single Sign-on und starten einen ersten Piloten.">
+<meta name="twitter:image" content="https://kora-framework.dev/assets/social-de.jpg">
+<meta name="author" content="Christian Grube">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0b1020">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"KORA einrichten: installieren, Systeme anbinden, Skills bauen","description":"So installieren Sie KORA, binden Ihre Systeme an, schreiben Skills, regeln Rechte und Single Sign-on und starten einen ersten Piloten.","url":"https://kora-framework.dev/de/getting-started.html","inLanguage":"de","dateModified":"2026-12-25","author":{"@type":"Person","name":"Christian Grube","url":"https://kora-framework.dev/"},"image":"https://kora-framework.dev/assets/social-de.jpg","isPartOf":{"@id":"https://kora-framework.dev/#site"},"about":{"@id":"https://kora-framework.dev/#software"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"KORA","item":"https://kora-framework.dev/de/"},{"@type":"ListItem","position":2,"name":"Loslegen","item":"https://kora-framework.dev/de/getting-started.html"}]}]}</script>
+<!-- /seo -->
 </head>
 <body>
 <nav><div class="wrap">
@@ -48,7 +72,7 @@ docker compose up --build</pre>
 pip install -e .
 KORA_HOME=demo KORA_ENGINE=offline kora serve
 KORA_USER=robin kora ask "Show me the stock and the sales figures for August 1996"</pre>
-<p>Das Dashboard ist dasselbe wie in der <a href="demo.html">Live-Demo</a>, mit den Daten des Demo-Unternehmens und jetzt mit Ihren eigenen Fragen: Fragen Sie als verschiedene Personen, sehen Sie die Worker parallel laufen, geben Sie Entwürfe am Approval Gate frei und sehen Sie, wie sich die Seiten mit der Person ändern. <code>alex</code> sieht die eigene Arbeit, <code>pat</code> gibt Angebote frei und sonst nichts, <code>lee</code> sieht das Monitoring, <code>kim</code> schreibt Skills, die <code>lee</code> freigibt, <code>robin</code> betreibt KORA.</p>
+<p>Das Dashboard ist dasselbe wie in der <a href="demo.html">Live-Demo</a>, mit den Daten des Demo-Unternehmens und jetzt mit Ihren eigenen Fragen: Fragen Sie als verschiedene Personen, sehen Sie die Worker parallel laufen, geben Sie Entwürfe frei und sehen Sie, wie sich die Seiten mit der Person ändern. <code>alex</code> sieht die eigene Arbeit, <code>pat</code> gibt Angebote frei und sonst nichts, <code>lee</code> sieht den Monitor, <code>kim</code> schreibt Skills, die <code>lee</code> freigibt, <code>robin</code> betreibt KORA.</p>
 <table>
   <tr><th>Ausprobieren als</th><th>Rollen</th><th>Was Sie sehen</th></tr>
   <tr><td><code>alex</code></td><td>staff</td><td>Lagerbestand geht, Umsatzzahlen werden abgelehnt, bevor ein Worker startet</td></tr>
@@ -69,7 +93,7 @@ KORA_USER=robin kora ask "Show me the stock and the sales figures for August 199
 <p>Mit <code>KORA_HOME=meine-firma kora check</code> prüfen Sie Skills, Rollen und Gateways.</p>
 
 <h2>3. Systeme über Gateways anbinden</h2>
-<p>Ein Gateway ist ein kleines Python-Modul mit einer festen Liste von Befehlen. Der Worker kann nur diese Befehle aufrufen und sieht nie Zugangsdaten oder Identitäten. Das Gateway holt die Identität der Person aus dem Job, wendet den Datenumfang an, schreibt das Audit-Protokoll und ruft das System auf.</p>
+<p>Ein Gateway ist ein kleines Python-Modul mit einer festen Liste von Befehlen. Der Worker kann nur diese Befehle aufrufen und sieht nie Zugangsdaten oder Identitäten. Das Gateway holt die Identität der Person aus dem Job, wendet den Datenumfang an, schreibt das Audit-Log und ruft das System auf.</p>
 <pre class="code">from kora.gateway import Gateway
 erp = Gateway("erp", "Umsatz und Aufträge aus dem ERP")
 
@@ -92,7 +116,7 @@ def quote_draft(ctx, customer, amount):
 def quote_send(payload):                 # läuft erst nach Freigabe durch einen Menschen
     ...</pre>
 <p>Systeme mit SSO werden im Namen der Person aufgerufen (bei SAP über eine BTP-Destination mit Principal Propagation). Systeme mit Basic Auth oder API-Schlüssel nutzen ein technisches Konto, dessen Zugangsdaten nur der Gateway-Dienst kennt, und das Gateway filtert nach dem Datenumfang der Person. Siehe <a href="concept.html#sap">Konzept, Abschnitt 9.7</a>.</p>
-<p>In einem YAML-Gateway ist die Anmeldung als Person ein <code>auth</code>-Block. <code>on_behalf_of</code> tauscht den Token der Person beim Identity Provider (<code>grant: jwt-bearer</code> für Microsoft Entra On-Behalf-Of sowie SAP XSUAA oder SAP Cloud Identity Services, <code>grant: token-exchange</code> für RFC 8693). <code>btp_destination</code> geht über den Destination Service, den Connectivity Service und den Cloud Connector von SAP BTP:</p>
+<p>In einem YAML-Gateway ist die Anmeldung als Person ein <code>auth</code>-Block. <code>on_behalf_of</code> tauscht das Token der Person beim Identity Provider (<code>grant: jwt-bearer</code> für Microsoft Entra On-Behalf-Of sowie SAP XSUAA oder SAP Cloud Identity Services, <code>grant: token-exchange</code> für RFC 8693). <code>btp_destination</code> geht über den Destination Service, den Connectivity Service und den Cloud Connector von SAP BTP:</p>
 <pre class="code"># gateways/erp-btp.yaml
 gateway: erp_btp
 auth:
@@ -101,15 +125,15 @@ auth:
   destination: ERP_ONPREM
   service: vcap                  # gebundener Destination Service
   connectivity: vcap             # gebundener Connectivity Service
-  # das ERP sieht die Person, keinen technischen User
+  # das ERP sieht die Person, kein technisches Konto
   principal_propagation: true
 commands:
   quotes.list:
     level: read
     method: GET
     path: /sap/opu/odata/sap/API_SALES_QUOTATION_SRV/A_SalesQuotation</pre>
-<p>Das System prüft dann die eigenen Rechte der Person; einen Rückfall auf einen technischen User gibt es nicht. Anfragen ohne Token der Person (API-Schlüssel, Dev-Modus, geplante Jobs) werden mit einer klaren Meldung abgelehnt, und ein freigegebener Entwurf läuft mit der Anmeldung der freigebenden Person. Welche Befehle ein Skill ausführen darf, entscheidet weiterhin KORA. Siehe <a href="concept.html#systems">Konzept, Abschnitt 9.6</a>.</p>
-<p>REST- und OData-Systeme lassen sich auch in YAML beschreiben, ohne Python. <b>MCP-Server und A2A-Agenten</b> binden Sie genauso an, ohne Code. Die Tools eines MCP-Servers werden zu Gateway-Befehlen; es existieren nur die Tools der Freigabeliste, jedes mit einer Stufe. Argumente unter <code>fixed:</code> setzt KORA, nicht das Modell:</p>
+<p>Das System prüft dann die eigenen Rechte der Person; einen Rückfall auf ein technisches Konto gibt es nicht. Anfragen ohne Token der Person (API-Schlüssel, Dev-Modus, geplante Jobs) werden mit einer klaren Meldung abgelehnt, und ein freigegebener Entwurf läuft mit der Anmeldung der freigebenden Person. Welche Befehle ein Skill ausführen darf, entscheidet weiterhin KORA. Siehe <a href="concept.html#systems">Konzept, Abschnitt 9.6</a>.</p>
+<p>REST- und OData-Systeme lassen sich auch in YAML beschreiben, ohne Python. <b>MCP-Server und A2A-Agenten</b> binden Sie genauso an, ohne Code. Die Tools eines MCP-Servers werden zu Gateway-Befehlen; es existieren nur die dort genannten Tools, jedes mit einer Stufe. Argumente unter <code>fixed:</code> setzt KORA, nicht das Modell:</p>
 <pre class="code"># gateways/wiki.yaml
 gateway: wiki
 type: mcp
@@ -135,16 +159,16 @@ commands:
   ask:  { level: read, description: Fragen zu Zügen, Flügen und Hotels }
   book: { level: draft, summary: "Buchungsanfrage: {text}" }</pre>
 <h3>Keine Deployment-Pipeline und kein Vault? Systeme im Dashboard andocken</h3>
-<p>Die Dateien oben sind der Weg eines Unternehmens, das aus Git ausrollt und Zugangsdaten in einem Vault hält. Ohne das erledigt eine Person, deren Rolle <code>connections: manage</code> enthält, dasselbe im Dashboard, während KORA läuft:</p>
+<p>Die Dateien oben sind der Weg eines Unternehmens, das aus Git ausrollt und Zugangsdaten in einem Vault hält. Ohne beides erledigt eine Person, deren Rolle <code>connections: manage</code> enthält, dasselbe im Dashboard, während KORA läuft:</p>
 <ol>
-  <li>Einer Rolle das Recht geben: <code>integrator: { connections: manage, skills: [] }</code> in <code>roles.yaml</code>, und diese Rolle zwei Personen geben (eine Änderung braucht eine zweite Person; <code>connections: { four_eyes: false }</code> in <code>kora.yaml</code> für eine einzelne Betreuerin oder einen einzelnen Betreuer).</li>
-  <li><b>Connections</b> öffnen und <b>Dock a system</b> wählen. Mit einer von fünf Vorlagen beginnen (REST mit API-Schlüssel, REST mit OAuth 2.0, OData mit Benutzer und Passwort, MCP-Server, A2A-Agent) und Adresse und Befehle eintragen. Die Prüfung rechts sagt, was angedockt würde.</li>
+  <li>Einer Rolle das Recht geben: <code>integrator: { connections: manage, skills: [] }</code> in <code>roles.yaml</code>, und diese Rolle zwei Personen geben (eine Änderung braucht eine zweite Person; <code>connections: { four_eyes: false }</code> in <code>kora.yaml</code> wenn nur eine Person KORA betreut).</li>
+  <li><b>Verbindungen</b> öffnen und <b>System andocken</b> wählen. Mit einer von fünf Vorlagen beginnen (REST mit API-Schlüssel, REST mit OAuth 2.0, OData mit Benutzer und Passwort, MCP-Server, A2A-Agent) und Adresse und Befehle eintragen. Die Prüfung rechts sagt, was angedockt würde.</li>
   <li>Die zweite Person sieht den Text vorher und nachher und was sich ändert, und gibt den Vorschlag frei. Das System erscheint als Karte.</li>
-  <li>Die Karte öffnen und unter <b>Credentials</b> jede Zugangsangabe eintragen. Sie liegt verschlüsselt in KORAs Geheimnisspeicher, wird nur für die Adresse dieses Systems verwendet und lässt sich ersetzen oder löschen, aber nie wieder lesen.</li>
-  <li><b>Test connection</b> wählen. Der Test sagt, welcher Schritt geklappt hat und mit welchem Status das System geantwortet hat.</li>
-  <li>Die neuen Befehle in einem Skill nennen und den Skill in einer Rolle. Ein angedocktes System gewährt für sich nichts.</li>
+  <li>Die Karte öffnen und unter <b>Zugangsdaten</b> jeden Wert eintragen. Er liegt verschlüsselt in KORAs Secret Store, wird nur für die Adresse dieses Systems verwendet und lässt sich ersetzen oder löschen, aber nie wieder lesen.</li>
+  <li><b>Verbindung testen</b> wählen. Der Test sagt, welcher Schritt geklappt hat und mit welchem Status das System geantwortet hat.</li>
+  <li>Die neuen Befehle in einem Skill nennen und den Skill in einer Rolle. Ein angedocktes System allein gewährt noch keine Rechte.</li>
 </ol>
-<p>Dieselbe Seite legt unter <b>Change models</b> die Modelle der KI-Engine fest (Claude, OpenAI, Azure OpenAI oder jeder Endpunkt mit dem OpenAI-Chatformat, auch ein lokaler) und nimmt den Schlüssel jedes Endpunkts entgegen. Eine frische Installation zeigt unter <b>Getting started</b>, was ihr noch fehlt. Was sich so andocken lässt, ist enger gefasst als eine Datei: Adressen stehen ausgeschrieben da und nutzen https (einfaches http nur im eigenen Netz), kein Programm wird gestartet, und aus der Umgebung des Servers wird nichts gelesen. Der Schlüssel des Geheimnisspeichers gehört zur Sicherung der Datenbank: <code>KORA_SECRET_KEY</code> oder die Datei <code>secret.key</code> neben einer SQLite-Datenbank; mit dem Gateway-Dienst liegt er in diesem Dienst. <code>KORA_SYSTEMS_DASHBOARD=off</code> schaltet das Andocken ab.</p>
+<p>Dieselbe Seite legt unter <b>Modelle ändern</b> die Modelle der KI-Engine fest (Claude, OpenAI, Azure OpenAI oder jeder Endpunkt mit dem OpenAI-Chatformat, auch ein lokaler) und nimmt den Schlüssel jedes Endpunkts entgegen. Eine frische Installation zeigt unter <b>Erste Schritte</b>, was ihr noch fehlt. Was sich so andocken lässt, ist enger gefasst als eine Datei: Adressen stehen ausgeschrieben da und nutzen https (einfaches http nur im eigenen Netz), kein Programm wird gestartet, und aus der Umgebung des Servers wird nichts gelesen. Der Schlüssel des Secret Store gehört zur Sicherung der Datenbank: <code>KORA_SECRET_KEY</code> oder die Datei <code>secret.key</code> neben einer SQLite-Datenbank; mit dem Gateway-Dienst liegt er in diesem Dienst. <code>KORA_SYSTEMS_DASHBOARD=off</code> schaltet das Andocken ab.</p>
 
 <h2>4. Den ersten Skill schreiben</h2>
 <pre class="code">---
@@ -159,9 +183,9 @@ knowledge: [rules.md]
 precheck: null
 ---
 Berichte Umsatz und Aufträge für den angefragten Monat. Nenne die drei stärksten Produkte.</pre>
-<p>Beginnen Sie mit Skills, die nur lesen. <code>draft</code>-Skills kommen dazu, sobald Sie den Antworten vertrauen. Ob ein Skill eine Freigabe braucht, wird hier festgelegt, je Skill: <code>draft</code>-Befehle warten am Approval Gate auf einen Menschen, <code>act</code>-Befehle laufen nur dort direkt, wo <code>permission</code> des Skills es erlaubt. Das Gateway setzt das durch.</p>
+<p>Beginnen Sie mit Skills, die nur lesen. <code>draft</code>-Skills kommen dazu, sobald Sie den Antworten vertrauen. Ob ein Skill eine Freigabe braucht, wird hier festgelegt, je Skill: <code>draft</code>-Befehle warten auf die Freigabe durch einen Menschen, <code>act</code>-Befehle laufen nur dort direkt, wo <code>permission</code> des Skills es erlaubt. Das Gateway setzt das durch.</p>
 <p>Halten Sie jeden Skill klein, mit einem System und einer Aufgabe. Verketten müssen Sie Skills nicht selbst: Braucht eine Anfrage die Ergebnisse eines Skills im nächsten, plant der Orchestrator eine Kette, und jeder Schritt läuft mit seinem eigenen Skill, Modell und seinen eigenen Rechten (siehe <a href="concept.html">Konzept, Abschnitt 4.12</a>).</p>
-<p>Skills, die im Dashboard geschrieben werden, führt die Skill-Bibliothek Fassung für Fassung. Soll diese Historie auch in Git liegen, legen Sie auf der Seite Skills unter <b>History</b> ein Repository fest (oder <code>skill_library: {git: {url: ...}}</code> in <code>kora.yaml</code>): Jede freigegebene Fassung wird dort ein Commit. Ohne Git-Server führt <code>folder: data/skills.git</code> das Repository in einem Ordner; das Demo-Unternehmen macht das so, und <code>git clone data/skills.git</code> liest es.</p>
+<p>Skills, die im Dashboard geschrieben werden, führt die Skill-Bibliothek Version für Version. Soll diese Historie auch in Git liegen, legen Sie auf der Seite Skills unter <b>Verlauf</b> ein Repository fest (oder <code>skill_library: {git: {url: ...}}</code> in <code>kora.yaml</code>): Jede freigegebene Version wird dort ein Commit. Ohne Git-Server führt <code>folder: data/skills.git</code> das Repository in einem Ordner; das Demo-Unternehmen macht das so, und <code>git clone data/skills.git</code> liest es.</p>
 
 <h2>5. Gruppen auf Rollen abbilden</h2>
 <pre class="code">roles:
@@ -183,7 +207,7 @@ Berichte Umsatz und Aufträge für den angefragten Monat. Nenne die drei stärks
     skill_library: edit             # view: alle Skills lesen, manage: auch pausieren, edit: auch vorschlagen und freigeben
     skills: []
   kora-admin:
-    admin: true                     # Scheduler, Verbindungen, Audit-Protokoll; für sich allein keine Geschäftsdaten
+    admin: true                     # Scheduler, Verbindungen, Audit-Log; für sich allein keine Geschäftsdaten
     skills: []
 
 mapping:
@@ -194,8 +218,8 @@ mapping:
   ENTRA-IT-Betrieb:         [operations]
   ENTRA-KORA-Skill-Pflege:  [skill-editor]
   ENTRA-KORA-Admins:        [kora-admin]</pre>
-<p>Skills legen fest, wonach eine Person fragen darf. Die vier Rechte legen fest, was eine Person im Dashboard sieht: ohne eines davon die eigene Arbeit, mit <code>approver</code> die Entwürfe, über die sie entscheidet, mit <code>monitor</code> die Last aller, mit <code>skill_library</code> die Skill-Bibliothek, mit <code>admin</code> die Seiten, mit denen KORA gesteuert wird. Jedes Recht ist eine eigene Entscheidung: Wer freigibt, sieht nicht das Monitoring, und wer die Bibliothek bearbeitet, darf deshalb noch keinen Skill nutzen.</p>
-<p>In der Skill-Bibliothek schreiben und ändern Personen mit <code>skill_library: edit</code> Skills im Dashboard. Eine Änderung ist ein Vorschlag, den eine zweite Person freigibt; jede Fassung bleibt erhalten. Ein neuer Skill ist für niemanden nutzbar, bis eine Rolle in dieser Datei ihn nennt.</p>
+<p>Skills legen fest, wonach eine Person fragen darf. Die Rechte legen fest, was eine Person im Dashboard sieht: ohne eines davon die eigene Arbeit, mit <code>approver</code> die Entwürfe, über die sie entscheidet, mit <code>monitor</code> die Last aller, mit <code>skill_library</code> die Skill-Bibliothek, mit <code>admin</code> die Seiten, mit denen KORA gesteuert wird. Jedes Recht ist eine eigene Entscheidung: Wer freigibt, sieht deshalb noch nicht den Monitor, und wer die Bibliothek bearbeitet, darf deshalb noch keinen Skill nutzen.</p>
+<p>In der Skill-Bibliothek schreiben und ändern Personen mit <code>skill_library: edit</code> Skills im Dashboard. Eine Änderung ist ein Vorschlag, den eine zweite Person freigibt; jede Version bleibt erhalten. Ein neuer Skill ist für niemanden nutzbar, bis eine Rolle in dieser Datei ihn nennt.</p>
 
 <h2>6. Single Sign-on einschalten, oder KORAs eigene Benutzer</h2>
 <pre class="code">auth:
@@ -212,11 +236,11 @@ mapping:
   mfa: admins          # wer eine Authenticator-App braucht: off | optional | admins | all</pre>
 <ol>
   <li>KORA starten. Solange es keinen Benutzer gibt, schreibt KORA einen einmaligen Einrichtungscode in sein Protokoll (60 Minuten gültig; <code>kora user setup-code</code> gibt einen neuen aus).</li>
-  <li>Das Dashboard öffnen. Es fragt nach dem Code und legt den ersten Administrator an: Name und Passwort, Authenticator-App, Wiederherstellungscodes.</li>
+  <li>Das Dashboard öffnen. Es fragt nach dem Code und legt das erste Administratorkonto an: Name und Passwort, Authenticator-App, Wiederherstellungscodes.</li>
   <li>Auf der Seite Users die Personen anlegen und ihre Rollen wählen. Jede Person bekommt ein vorläufiges Passwort, das einmal angezeigt wird, und wählt bei der ersten Anmeldung ihr eigenes.</li>
   <li>Für die Kommandozeile und den MCP-Server legt eine Person im Konto-Dialog ein persönliches Token an und setzt es als <code>KORA_TOKEN</code>.</li>
 </ol>
-<p>Die Anmeldung braucht HTTPS oder den Browser auf demselben Rechner (<code>localhost</code>). Hinter einem Reverse Proxy, der TLS beendet, steht der Proxy in <code>KORA_TRUSTED_PROXIES</code> (Adressen oder Netze; ein Proxy auf demselben Rechner gilt ohne Eintrag als vertraut). Er schickt <code>X-Forwarded-Proto: https</code> mit und überschreibt <code>X-Forwarded-For</code>; KORA glaubt diese Kopfzeilen sonst niemandem. Mit einem Datenbankserver ist <code>KORA_SECRET_KEY</code> zu setzen (mindestens 32 Zeichen, auf jeder Instanz gleich); damit sind die Geheimnisse der Authenticator-Apps verschlüsselt. Konten lassen sich auch auf dem Server über die Kommandozeile verwalten: <code>kora user add</code>, <code>list</code>, <code>reset</code>, <code>roles</code>, <code>disable</code>, <code>enable</code>, <code>mfa-reset</code>, <code>delete</code>.</p>
+<p>Die Anmeldung braucht HTTPS oder den Browser auf demselben Rechner (<code>localhost</code>). Hinter einem Reverse Proxy, der TLS beendet, steht der Proxy in <code>KORA_TRUSTED_PROXIES</code> (Adressen oder Netze; ein Proxy auf demselben Rechner gilt ohne Eintrag als vertraut). Er schickt <code>X-Forwarded-Proto: https</code> mit und überschreibt <code>X-Forwarded-For</code>; KORA glaubt diese Kopfzeilen sonst niemandem. Mit einem Datenbankserver ist <code>KORA_SECRET_KEY</code> zu setzen (mindestens 32 Zeichen, auf jeder Instanz gleich); damit werden die geheimen Schlüssel der Authenticator-Apps verschlüsselt. Konten lassen sich auch auf dem Server über die Kommandozeile verwalten: <code>kora user add</code>, <code>list</code>, <code>reset</code>, <code>roles</code>, <code>disable</code>, <code>enable</code>, <code>mfa-reset</code>, <code>delete</code>.</p>
 
 <h2>7. Menschen anbinden</h2>
 <ul>
@@ -225,7 +249,7 @@ mapping:
   <li><b>Jedes System, das REST aufrufen kann:</b> <code>/openapi.json</code> als Tool oder Aktion importieren und <code>POST /v1/ask</code> mit einem API-Schlüssel aufrufen (Header <code>X-API-Key</code>). Ein vertrauenswürdiges System darf die Person in <code>X-KORA-On-Behalf-Of</code> nennen; KORA wendet dann deren Rollen an. Schlüssel stehen unter <code>api_keys</code> in <code>kora.yaml</code>, die Geheimnisse selbst in Umgebungsvariablen.</li>
   <li><b>Kommandozeile:</b> <code>kora ask</code>, <code>kora approvals</code>, <code>kora approve 12</code>.</li>
   <li><b>Agenten anderer Hersteller (A2A):</b> KORA ist ein A2A-Server. Die Agent Card liegt unter <code>/.well-known/agent-card.json</code>, der JSON-RPC-Endpunkt unter <code>/a2a</code> (<code>message/send</code>, <code>tasks/get</code>, <code>tasks/cancel</code>). Agenten melden sich an wie jedes Frontend, mit OIDC-Token oder API-Schlüssel, und arbeiten mit den Rollen dieser Identität. Sie dürfen fragen, aber nie freigeben. <code>KORA_A2A_PER_MINUTE</code> begrenzt die Nachrichten je Aufrufer (Standard 30).</li>
-  <li><b>Dashboard:</b> <code>http://&lt;host&gt;:8080</code> für die eigene Arbeit, Freigaben, die Skill-Bibliothek, Monitoring, Zeitplan, Verbindungen und das Audit-Protokoll, jede Seite für die Personen, deren Rolle das Recht trägt.</li>
+  <li><b>Dashboard:</b> <code>http://&lt;host&gt;:8080</code> für die eigene Arbeit, Freigaben, die Skill-Bibliothek, Monitor, Zeitplan, Verbindungen und das Audit-Log, jede Seite für die Personen, deren Rolle das Recht trägt.</li>
 </ul>
 <p><b>KORA speichert keine Inhalte.</b> Standardmäßig landen Fragen, Antworten, die Aufgaben der Worker und ihre Ergebnisse weder in der Datenbank noch in den Logs. Den Gesprächsverlauf hält der Aufrufer und schickt die wichtigen Nachrichten mit jeder Anfrage in <code>context</code> mit, die älteste zuerst, höchstens 20; KORA plant mit den letzten zehn:</p>
 <pre class="code">curl -s http://localhost:8080/v1/ask \
@@ -234,8 +258,8 @@ mapping:
   -d '{"question": "Und die Margen dieser Artikel?",
        "context": [{"role": "user", "text": "Welche Artikel werden knapp?"},
                    {"role": "kora", "text": "Lavalampen und durchsichtige Pager."}]}'</pre>
-<p>Eine Antwort lässt sich 15 Minuten lang abholen (<code>KORA_ANSWER_TTL</code>). Entwürfe sind der einzige Inhalt, den KORA aufbewahrt, gültig für 7 Tage (<code>KORA_APPROVAL_TTL</code>); nach der Entscheidung oder dem Ablauf wird ihr Inhalt gelöscht. Eine Kette, die länger als 15 Minuten auf einen Entwurf wartet, läuft nach der Freigabe als Folgeauftrag weiter, und ihre Antwort kommt per Webhook (<code>follow_up.answered</code>). Metadaten bleiben 90 Tage (<code>KORA_KEEP_DAYS</code>). <code>KORA_KEEP_CONTENT=1</code> speichert Inhalte wie vor 1.8, für Demos und Fehlersuche. Fragen sind auf 20.000 Zeichen begrenzt, Request-Bodys auf 1 MB. Siehe <a href="concept.html#privacy">Konzept, Abschnitt 9.9</a>.</p>
-<p>Was angebunden ist, sehen Sie im Dashboard unter <b>Connections</b> (Rollen mit <code>admin: true</code>). Die Seite zeigt eine Karte je System mit Aufrufen, Entwürfen, Fehlern und der Angabe, ob die Zugangsdaten gesetzt sind (nur die Namen), wer hereinkommt, Jobs und Tokens je Modell, die laufenden Instanzen und eine Rechte-Matrix Skill × System. Dieselben Daten liefert <code>GET /v1/admin/connections</code>.</p>
+<p>Eine Antwort lässt sich 15 Minuten lang abholen (<code>KORA_ANSWER_TTL</code>). Entwürfe sind der einzige Inhalt, den KORA aufbewahrt, gültig für 7 Tage (<code>KORA_APPROVAL_TTL</code>); nach der Entscheidung oder dem Ablauf wird ihr Inhalt gelöscht. Eine Kette, die länger als 15 Minuten auf einen Entwurf wartet, läuft nach der Freigabe als Folgeauftrag weiter, und ihre Antwort kommt per Webhook (<code>follow_up.answered</code>). Metadaten bleiben 90 Tage (<code>KORA_KEEP_DAYS</code>). <code>KORA_KEEP_CONTENT=1</code> speichert Inhalte wie vor Version 1.8, für Demos und Fehlersuche. Fragen sind auf 20.000 Zeichen begrenzt, Request-Bodys auf 1 MB. Siehe <a href="concept.html#privacy">Konzept, Abschnitt 9.9</a>.</p>
+<p>Was angebunden ist, sehen Sie im Dashboard unter <b>Verbindungen</b> (Rollen mit <code>admin: true</code>). Die Seite zeigt eine Karte je System mit Aufrufen, Entwürfen, Fehlern und der Angabe, ob die Zugangsdaten gesetzt sind (nur die Namen), wer hereinkommt, Jobs und Tokens je Modell, die laufenden Instanzen und eine Rechtematrix Skill × System. Dieselben Daten liefert <code>GET /v1/admin/connections</code>.</p>
 
 <h2>8. Mehrere Instanzen betreiben</h2>
 <p>Für eine Instanz reicht SQLite. Für mehr Last oder Ausfallsicherheit zeigen alle Instanzen auf dieselbe PostgreSQL- oder SAP-HANA-Cloud-Datenbank:</p>
@@ -247,8 +271,8 @@ kora db init                     # Tabellen anlegen
 kora db copy                     # optional: data/kora.db übernehmen
 kora serve                       # auf jeder Instanz</pre>
 <p>Das Docker-Image installiert KORA ohne diese Extras; ergänzen Sie das Extra in der <code>pip install</code>-Zeile des <code>Dockerfile</code>, wenn das Image gegen PostgreSQL oder SAP HANA Cloud laufen soll.</p>
-<p>Jobs werden in der Datenbank übernommen, sodass jeder genau einmal läuft, und die Obergrenzen je Modell gelten über alle Instanzen; <code>pool.max_planners</code> begrenzt die Planung je Instanz (Standard 4). Eine Instanz hält den Scheduler; stoppt sie, übernimmt nach 15 Sekunden eine andere. Laufen mehrere Gateway-Dienste, setzen Sie <code>KORA_GATEWAY_DB</code>, damit ein freigegebener Entwurf genau einmal angewendet wird. Für einen HDI-Container gibt <code>kora db ddl --dialect hana</code> die Tabellen aus. SAP HANA Cloud ist bisher nur mit einem simulierten Treiber getestet.</p>
-<p>Weil der Text einer Anfrage nur im Arbeitsspeicher der Instanz liegt, die sie angenommen hat, plant, bearbeitet und beantwortet diese Instanz die ganze Anfrage. Die Last verteilt sich nach Anfragen, nicht nach Schritten. Wer Antworten später über <code>/v1/answers/{id}</code> abholt, muss dieselbe Instanz erreichen oder in der fragenden Anfrage auf die Antwort warten. Ein Neustart verliert die laufenden Anfragen; der Aufrufer fragt dann neu.</p>
+<p>Welche Instanz einen Job übernimmt, entscheidet die Datenbank, sodass jeder Job genau einmal läuft, und die Obergrenzen je Modell gelten über alle Instanzen; <code>pool.max_planners</code> begrenzt die Planung je Instanz (Standard 4). Eine Instanz führt den Zeitplaner; stoppt sie, übernimmt nach 15 Sekunden eine andere. Laufen mehrere Gateway-Dienste, setzen Sie <code>KORA_GATEWAY_DB</code>, damit ein freigegebener Entwurf genau einmal angewendet wird. Für einen HDI-Container gibt <code>kora db ddl --dialect hana</code> die Tabellen aus. SAP HANA Cloud ist bisher nur mit einem simulierten Treiber getestet.</p>
+<p>Weil der Text einer Anfrage nur im Arbeitsspeicher der Instanz liegt, die sie angenommen hat, plant, bearbeitet und beantwortet diese Instanz die ganze Anfrage. Die Last verteilt sich nach Anfragen, nicht nach Schritten. Wer Antworten später über <code>/v1/answers/{id}</code> abholt, muss dieselbe Instanz erreichen oder schon im Aufruf, der die Frage stellt, auf die Antwort warten. Bei einem Neustart gehen die laufenden Anfragen verloren; der Aufrufer fragt dann neu.</p>
 
 <h2>9. Pilot fahren und messen</h2>
 <p>Wählen Sie einen Bereich für vier bis sechs Wochen. Messen Sie die Antwortzeit, den Anteil der Entwürfe, die ohne Änderung freigegeben werden, die Tokens je Job (im Monitor und unter <code>/api/status</code>), den Anteil zeitgesteuerter Läufe ohne Tokenverbrauch und die abgelehnten Anfragen. In großen Unternehmen lohnt sich vorher der <a href="feasibility-check.html">Machbarkeitscheck</a>.</p>
@@ -258,7 +282,7 @@ kora serve                       # auf jeder Instanz</pre>
   <tr><th>Frage</th><th>Wo es entschieden wird</th></tr>
   <tr><td>Welches Modell nutzt eine Aufgabe?</td><td><code>model</code> im Skill, Modell-IDs in <code>kora.yaml</code></td></tr>
   <tr><td>Wer darf einen Skill nutzen?</td><td>KORA-Rollen in <code>roles.yaml</code>, abgebildet auf Verzeichnisgruppen</td></tr>
-  <tr><td>Wer sieht Freigaben, Monitoring und Skill-Bibliothek?</td><td><code>approver</code>, <code>monitor</code>, <code>skill_library</code> und <code>admin</code> in einer Rolle</td></tr>
+  <tr><td>Wer sieht Freigaben, Monitor und Skill-Bibliothek?</td><td><code>approver</code>, <code>monitor</code>, <code>skill_library</code> und <code>admin</code> in einer Rolle</td></tr>
   <tr><td>Wer darf Systeme andocken, Zugangsdaten eintragen und die Modelle festlegen?</td><td><code>connections: manage</code> in einer Rolle; eine Änderung gibt eine zweite Person frei</td></tr>
   <tr><td>Wer darf ändern, was ein Skill tut?</td><td>in Git oder in der Skill-Bibliothek: vorgeschlagen von einer Person mit <code>skill_library: edit</code>, freigegeben von einer zweiten</td></tr>
   <tr><td>Was darf ein Skill ändern?</td><td><code>permission</code> im Skill und die Stufe jedes Gateway-Befehls</td></tr>
@@ -266,8 +290,8 @@ kora serve                       # auf jeder Instanz</pre>
   <tr><td>Was braucht einen Menschen?</td><td>jeder <code>draft</code>-Befehl, je Skill; die Änderung läuft in <code>on_approve</code>. <code>act</code>-Befehle laufen direkt, wo das Profil es erlaubt</td></tr>
   <tr><td>Wie viel läuft parallel?</td><td><code>pool.max_workers</code>, <code>pool.max_per_model</code> und <code>pool.max_planners</code></td></tr>
   <tr><td>Wie viele Instanzen?</td><td>alle mit derselben <code>KORA_DB_URL</code> (PostgreSQL oder SAP HANA Cloud)</td></tr>
-  <tr><td>Was ist angebunden, und was darf jeder Skill?</td><td>die Connections-Ansicht: <code>/connections</code></td></tr>
-  <tr><td>Wer hat was getan?</td><td>das Audit-Protokoll, für Admins: <code>GET /v1/admin/audit</code></td></tr>
+  <tr><td>Was ist angebunden, und was darf jeder Skill?</td><td>die Seite Verbindungen: <code>/connections</code></td></tr>
+  <tr><td>Wer hat was getan?</td><td>das Audit-Log, für Admins: <code>GET /v1/admin/audit</code></td></tr>
 </table>
 </main>
 

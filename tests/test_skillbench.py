@@ -333,3 +333,101 @@ def test_models_of_two_vendors_are_compared_in_one_bench(app, monkeypatch):
     assert m["haiku"]["cost_bench"] == pytest.approx((100 * 1 + 900 * 0.1 + 100 * 1.25 + 30 * 5) / 1e6)
     assert m["haiku"]["cost"] == pytest.approx((100 * 1 + 500 * 0.1 + 500 * 1.25 + 30 * 5) / 1e6)
     assert r["recommended"] == "haiku"
+
+
+# ---------------------------------------------------------------------------------------------- audit of 1.22.1
+READS = """cases:
+  - name: figures
+    task: What was the revenue in March 1996?
+"""
+
+
+def test_a_comparison_in_the_dashboard_runs_as_the_person_who_starts_it(app, bench):
+    """kim edits skills but has no business role: through a bench she reads nothing from a system, in nobody's name."""
+    c, k = app
+    assert c.post("/v1/library/skills/sales-report/cases", json={"content": READS}, headers=H("kim")).status_code == 200
+    r = c.post("/v1/library/skills/sales-report/bench", json={"models": ["good"]}, headers=H("kim"))
+    assert r.status_code == 400 and "reads nothing from the systems" in r.json()["detail"] and "returns:" in r.json()["detail"]
+    as_jo = READS + "    as: jo\n"
+    c.post("/v1/library/skills/sales-report/cases", json={"content": as_jo}, headers=H("kim"))
+    r = c.post("/v1/library/skills/sales-report/bench", json={"models": ["good"]}, headers=H("kim"))
+    assert r.status_code == 400 and "as: jo is for the command line" in r.json()["detail"]
+    assert c.get("/v1/library/skills/sales-report/bench", headers=H("kim")).json()["reads"] == "fixed"
+    assert c.get("/v1/library/skills/customer-mail/bench", headers=H("robin")).json()["cases"]["content"] is None   # view only
+    assert k.store.one("SELECT count(*) n FROM audit WHERE kind='skill.bench'")["n"] == 0
+
+
+def test_the_answers_belong_to_the_person_who_started_the_comparison(app, bench):
+    c, k = app
+    c.post("/v1/library/skills/customer-mail/cases", json={"content": CASES_YAML}, headers=H("kim"))
+    assert c.post("/v1/library/skills/customer-mail/bench", json={"models": ["good", "fine"]}, headers=H("kim")).status_code == 202
+    wait(c, "customer-mail")
+    assert c.get("/v1/library/skills/customer-mail/bench", headers=H("lee")).json()["run"]["answers"] is False
+    other = c.get("/v1/library/skills/customer-mail/bench/answers", headers=H("lee"))
+    assert other.status_code == 400 and "only kim" in other.json()["detail"]
+    one = [{"case": "stock question", "label": "A", "rating": 4}]
+    r = c.post("/v1/library/skills/customer-mail/bench/ratings", json={"ratings": one}, headers=H("kim"))
+    assert r.status_code == 400 and "Rate every answer" in r.json()["detail"] and "reveal" not in r.text
+    half = [{"case": "stock question", "label": "A", "rating": 4.5}, {"case": "stock question", "label": "B", "rating": True}]
+    assert c.post("/v1/library/skills/customer-mail/bench/ratings", json={"ratings": half}, headers=H("kim")).status_code == 400
+    assert sb.last(k, "customer-mail").get("human") is None
+    row = k.store.one("SELECT detail FROM audit WHERE kind='skill.bench' ORDER BY id DESC LIMIT 1")
+    assert '"run_as": "kim"' in row["detail"] and '"reads": "fixed"' in row["detail"]
+
+
+def test_cases_have_limits_and_take_no_yaml_aliases(app, bench):
+    c, k = app
+    bomb = "cases:\n  - task: x\n    returns:\n      warehouse.stock.get: [&a [1, 2], *a, *a]\n"
+    r = c.post("/v1/library/skills/customer-mail/cases", json={"content": bomb}, headers=H("kim"))
+    assert r.status_code == 400 and "aliases" in r.json()["detail"]
+    many = "cases:\n" + "".join(f"  - task: t{i}\n" for i in range(sb.MAX_N + 1))
+    r = c.post("/v1/library/skills/customer-mail/cases", json={"content": many}, headers=H("kim"))
+    assert r.status_code == 400 and "at most 50" in r.json()["detail"]
+    r = c.post("/v1/library/skills/customer-mail/cases", json={"content": "cases: [\n  - task: x\n   bad"}, headers=H("kim"))
+    assert r.status_code == 400 and "line " in r.json()["detail"]
+    assert c.post("/v1/library/skills/customer-mail/cases", json={}, headers=H("kim")).status_code == 422       # null is said, not implied
+
+
+def test_a_model_name_is_a_name(app, monkeypatch):
+    c, k = app
+    for bad in ["a\\1b", "claude-x\nprecheck: mailbox.inbox.unanswered", "claude-haiku; rm -rf", "x" * 81]:
+        assert c.post("/v1/library/skills/customer-mail/bench", json={"models": [bad]}, headers=H("kim")).status_code == 422
+        assert c.post("/v1/library/skills/customer-mail/bench/adopt", json={"model": bad}, headers=H("kim")).status_code == 422
+    r = c.post("/v1/library/skills/customer-mail/bench", json={"models": ["gpt-99"]}, headers=H("kim"))
+    assert r.status_code == 400 and "not defined in models" in r.json()["detail"]
+
+
+def test_a_model_the_judge_did_not_grade_on_every_case_is_not_recommended(bench):
+    k = bench
+    rows = [{"model": "good", "failed": [], "quality": 100.0 if i == 0 else None, "judge_error": None if i == 0 else "x", "tokens_in": 10,
+             "tokens_out": 10, "requests": 1, "cache_read": 0, "cache_write": 0, "cache_first": 0, "seconds": 1.0, "cost": 0.01}
+            for i in range(10)]
+    m = sb.totals(k, rows, ["good"], 85, True)
+    assert m["models"][0]["ungraded"] == 9 and m["models"][0]["enough"] is False and m["recommended"] is None
+
+
+def test_a_comparison_in_which_no_run_worked_keeps_the_last_result(app, bench, monkeypatch):
+    c, k = app
+    c.post("/v1/library/skills/customer-mail/cases", json={"content": CASES_YAML}, headers=H("kim"))
+    c.post("/v1/library/skills/customer-mail/bench", json={"models": ["good", "fine"]}, headers=H("kim"))
+    before = wait(c, "customer-mail")["last"]["at"]
+
+    def broken(*a, **kw):
+        raise RuntimeError("404 model not found")
+    monkeypatch.setattr(k.engine, "work", broken)
+    c.post("/v1/library/skills/customer-mail/bench", json={"models": ["good"]}, headers=H("kim"))
+    v = wait(c, "customer-mail")
+    assert "no run worked" in v["run"]["error"] and v["last"]["at"] == before
+
+
+def test_the_result_is_stale_when_the_cases_change_and_adopt_refuses_it(app, bench):
+    c, k = app
+    c.post("/v1/library/skills/customer-mail/cases", json={"content": CASES_YAML}, headers=H("kim"))
+    c.post("/v1/library/skills/customer-mail/bench", json={"models": ["good", "fine", "cheap"]}, headers=H("kim"))
+    wait(c, "customer-mail")
+    r = c.post("/v1/library/skills/customer-mail/bench/adopt", json={"model": "cheap"}, headers=H("kim"))
+    assert r.status_code in (400, 409) and "did not reach the bar" in json.dumps(r.json())
+    c.post("/v1/library/skills/customer-mail/cases", json={"content": CASES_YAML.replace("80", "70")}, headers=H("kim"))
+    assert c.get("/v1/library/skills/customer-mail", headers=H("kim")).json()["bench"]["stale"] is True
+    r = c.post("/v1/library/skills/customer-mail/bench/adopt", json={"model": "fine"}, headers=H("kim"))
+    assert r.status_code in (400, 409) and "run it again" in json.dumps(r.json())

@@ -772,18 +772,18 @@ V.skills = {
       : (run.error ? note('bad', `The last comparison stopped: ${esc(run.error)}`) : '');
     if (!b) return cases + buttons + state + (edit ? '' : `<p class="muted">Not measured yet.</p>`);
     const best = b.recommended;         // the verdict is fixed markup: nothing typed reaches it
-    const verdict = m => m.enough ? (m.model === best ? '<span class="badge ok dot">recommended</span>' : '') : (m.hard_errors ? '<span class="badge bad">hard error</span>' : '<span class="badge warn">below the bar</span>');
+    const verdict = m => m.enough ? (m.model === best ? '<span class="badge ok dot">recommended</span>' : '') : (m.hard_errors ? '<span class="badge bad">hard error</span>' : m.ungraded ? '<span class="badge warn">not graded</span>' : '<span class="badge warn">below the bar</span>');
     const money = v => `${v.toLocaleString(shown() || 'en', {minimumFractionDigits: 4, maximumFractionDigits: 4})} ${esc(b.currency || '')}`;
     const cost = m => m.cost == null ? '<span class="muted">no price</span>' : `${money(m.cost)}${m.cost_bench != null && m.cost - m.cost_bench > 1e-6 ? `<small>${money(m.cost_bench)} with a warm cache</small>` : ''}`;
     const human = b.human || null;
-    const use = m => edit && m.enough && m.model !== s.model && !s.proposal && !run.running ? `<button class="btn small" data-act="bench-adopt" data-model="${esc(m.model)}">Use this model</button>` : '';
+    const use = m => edit && m.enough && !b.stale && m.model !== s.model && !s.proposal && !run.running ? `<button class="btn small" data-act="bench-adopt" data-model="${esc(m.model)}">Use this model</button>` : '';
     return `${cases}${buttons}${state}
-      <p class="muted"><span>${b.judge ? `${num(b.cases)} test cases, graded by ${esc(b.judge)}, bar ${num(b.threshold)}, measured ${day(b.at)}.` : `${num(b.cases)} test cases, fixed rules only, no judge, bar ${num(b.threshold)}, measured ${day(b.at)}.`}</span> <span>${c && c.share != null ? `The judge agreed with a human in ${Math.round(c.share * 100)} % of ${num(c.pairs)} pairs.` : (b.judge ? 'The judge is not calibrated against a human yet.' : '')}</span></p>
-      ${b.stale ? note('warn', 'The skill changed since this was measured. Run the comparison again.') : ''}
-      <div class="scroll"><table><thead><tr><th>Model</th><th class="num">Quality</th>${human ? '<th class="num">Your rating</th>' : ''}<th class="num">Cases passed</th><th class="num">Tokens per run</th><th class="num">Cost per run</th><th class="num">Points per cent</th><th></th></tr></thead>
+      <p class="muted"><span>${b.judge ? `${num(b.cases)} test cases, graded by ${esc(b.judge)}, bar ${num(b.threshold)}, measured ${day(b.at)}.` : `${num(b.cases)} test cases, fixed rules only, no judge, bar ${num(b.threshold)}, measured ${day(b.at)}.`}</span> <span>${c && c.share != null && c.pairs >= 3 ? `The judge agreed with a human in ${Math.round(c.share * 100)} % of ${num(c.pairs)} pairs.` : c && c.share != null ? 'A human rated the answers, but too few pairs to calibrate the judge.' : (b.judge ? 'The judge is not calibrated against a human yet.' : '')}</span></p>
+      ${b.stale ? note('warn', 'The skill, its knowledge or its test cases changed since this was measured. Run the comparison again.') : ''}
+      <div class="scroll"><table><thead><tr><th>Model</th><th class="num">Quality</th>${human ? '<th class="num">Human rating</th>' : ''}<th class="num">Cases passed</th><th class="num">Tokens per run</th><th class="num">Cost per run</th><th class="num">Points per cent</th><th></th></tr></thead>
       <tbody>${(b.models || []).map(m => `<tr><td><b class="mono">${esc(m.model)}</b>${m.model === s.model ? ' <span class="badge">in use</span>' : ''}<small>${esc(m.platform || '')}</small></td><td class="num"><b>${m.quality == null ? '–' : num(Math.round(m.quality))}</b></td>${human ? `<td class="num">${human[m.model] == null ? '–' : `${num(human[m.model])} / 5`}</td>` : ''}<td class="num">${num(m.passed)} / ${num(m.runs)}</td><td class="num">${num(m.tokens)}</td><td class="num">${cost(m)}</td><td class="num">${m.points_per_cent == null ? '–' : num(m.points_per_cent)}</td>
         <td>${verdict(m)} ${use(m)}</td></tr>`).join('')}</tbody></table></div>
-      <p class="muted">Recommended is the cheapest model at or above the bar without a hard error. Cost per run is for a quiet day, when each run writes the prompt cache anew; with a warm cache, as in the comparison itself, it is lower.</p>`;
+      <p class="muted">Recommended is the cheapest model at or above the bar without a hard error. <span>Cost per run is for a quiet day, when each run writes the prompt cache anew.</span>${b.models.some(m => m.cost_bench != null && m.cost != null && m.cost_bench < m.cost) ? ' <span>With a warm cache, as in the comparison itself, it is lower.</span>' : ''}</p>`;
   },
   async benchRefresh() {
     const el = $('#bench-sec'), s = S.skill;
@@ -817,11 +817,12 @@ V.skills = {
   async benchRun() {
     const s = S.skill, name = s.name, r = await api('GET', `/v1/library/skills/${encodeURIComponent(name)}/bench`);
     if (!r.ok) return toast(why(r), 'bad');
-    const d = r.data;
+    const d = r.data, home = (d.models.find(m => m.in_use) || d.models[0] || {}).platform;     // other platforms are a choice, not the default
     dialog(`<header><span class="skill-ic big">${icon('play')}</span><div><h2>Run comparison</h2><p>The skill runs on each model against its test cases. Nothing takes effect: drafts are recorded, never created.</p></div><div class="sp"></div><button class="x" data-act="close2" aria-label="Close">${icon('x')}</button></header>
       <div class="content"><h4>Models</h4>
-        ${d.models.map(m => `<label class="check"><input type="checkbox" class="bm" value="${esc(m.model)}" checked> <b class="mono">${esc(m.model)}</b> <span class="muted">${esc(m.platform || '')}</span>${m.in_use ? ' <span class="badge">in use</span>' : ''}${m.priced ? '' : ' <span class="badge warn">no price</span>'}</label>`).join('')}
+        ${d.models.map(m => `<label class="check"><input type="checkbox" class="bm" value="${esc(m.model)}" ${m.platform === home ? 'checked' : ''}> <b class="mono">${esc(m.model)}</b> <span class="muted">${esc(m.platform || '')}</span>${m.in_use ? ' <span class="badge">in use</span>' : ''}${m.priced ? '' : ' <span class="badge warn">no price</span>'}</label>`).join('')}
         ${d.skipped.map(m => `<p class="muted"><b class="mono">${esc(m.model)}</b> <span>is left out:</span> ${esc(m.why)}</p>`).join('')}
+        ${note('', d.reads === 'fixed' ? 'Your roles do not include this skill, so the comparison reads nothing from the systems: the models see only the fixed answers of the test cases.' : 'The comparison runs as you: what the skill reads from the systems goes to every model you choose and to the judge. Fixed answers in the test cases keep real data out.')}
         <h4>Grading</h4>
         ${d.judge ? `<label class="check"><input type="checkbox" id="bj" checked> <span>A judge model grades the runs that pass the fixed rules:</span> <b class="mono">${esc(d.judge)}</b></label>` : '<p class="muted">This installation runs offline: the fixed rules decide, no model grades.</p>'}
         ${note('', `This calls the models and costs tokens: ${num(d.cases.cases || 0)} test cases on each model, and the grading. They are counted on the page Usage under Skill bench.`)}</div>
@@ -838,7 +839,7 @@ V.skills = {
     const s = S.skill, name = s.name, r = await api('GET', `/v1/library/skills/${encodeURIComponent(name)}/bench/answers`);
     if (!r.ok) return toast(why(r), 'bad');
     const names = [...new Set(r.data.map(a => a.case))];
-    const one = a => `<div class="answer"><div class="answer-head"><b>Answer ${esc(a.label)}</b><div class="sp"></div><label>Your rating <select class="br" data-case="${esc(a.case)}" data-label="${esc(a.label)}"><option value="">–</option><option value="1">1 · useless</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5 · I would send it as it is</option></select></label></div>
+    const one = a => `<div class="banswer"><div class="answer-head"><b>Answer ${esc(a.label)}</b><div class="sp"></div><label>Your rating <select class="br" data-case="${esc(a.case)}" data-label="${esc(a.label)}"><option value="">–</option><option value="1">1 · useless</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5 · I would send it as it is</option></select></label></div>
       ${a.calls.map(c => `<div class="mono">${level(c.level)} ${esc(c.command)}</div><pre class="code">${esc(Object.entries(c.args || {}).map(([k, v]) => `${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`).join('\n'))}</pre>`).join('')}
       <pre class="code">${esc(a.answer)}</pre></div>`;
     dialog(`<header><span class="skill-ic big">${icon('check')}</span><div><h2>Rate the answers blind</h2><p>The model names are hidden. Your ratings show how far the judge can be trusted, and which model you prefer.</p></div><div class="sp"></div><button class="x" data-act="close2" aria-label="Close">${icon('x')}</button></header>
@@ -846,12 +847,12 @@ V.skills = {
       <footer><span class="muted">The answers are kept for an hour, in memory only.</span><div class="sp"></div><button class="btn" data-act="close2">Cancel</button><button class="btn primary" data-act="bench-rate-send" id="br-send">Compare with the judge</button></footer>`, 'wide', true);
   },
   async benchRateSend() {
-    const name = S.skill.name, ratings = [...document.querySelectorAll('#dialog2 select.br')].filter(x => x.value).map(x => ({case: x.dataset.case, label: x.dataset.label, rating: +x.value}));
-    if (!ratings.length) return toast('Rate at least one answer.', 'bad');
+    const name = S.skill.name, all = [...document.querySelectorAll('#dialog2 select.br')], ratings = all.filter(x => x.value).map(x => ({case: x.dataset.case, label: x.dataset.label, rating: +x.value}));
+    if (ratings.length < all.length) return toast('Rate every answer first: the names are told only once.', 'bad');
     const r = await api('POST', `/v1/library/skills/${encodeURIComponent(name)}/bench/ratings`, {ratings});
     if (!r.ok) return toast(why(r), 'bad');
     const c = r.data.calibration, h = r.data.human || {};
-    $('#br-body').innerHTML = (c && c.share != null ? note(c.share >= 0.8 ? 'ok' : 'warn', `<span>The judge ordered ${num(c.agree)} of ${num(c.pairs)} pairs of answers the way you did (${Math.round(c.share * 100)} %).</span> <span>${c.share >= 0.8 ? 'Its score is a fair stand-in for your judgement.' : 'Below about 80 % the score says little: sharpen the rubric in the test cases.'}</span>`)
+    $('#br-body').innerHTML = (c && c.share != null && c.pairs < 3 ? note('', `${num(c.pairs)} pairs of answers can be compared with the judge. That is too few to say how far its score can be trusted: add test cases.`) : c && c.share != null ? note(c.share >= 0.8 ? 'ok' : 'warn', `<span>The judge ordered ${num(c.agree)} of ${num(c.pairs)} pairs of answers the way you did (${Math.round(c.share * 100)} %).</span> <span>${c.share >= 0.8 ? 'Its score is a fair stand-in for your judgement.' : 'Below about 80 % the score says little: sharpen the rubric in the test cases.'}</span>`)
         : note('', 'There is no pair of answers that you rated differently and the judge graded, so the two cannot be compared.')) +
       `<h4>Your rating by model</h4><table><thead><tr><th>Model</th><th class="num">Your rating</th></tr></thead><tbody>${Object.keys(h).map(m => `<tr><td><b class="mono">${esc(m)}</b></td><td class="num">${num(h[m])} / 5</td></tr>`).join('')}</tbody></table>
       <h4>Who wrote what</h4><table><thead><tr><th>Test case</th><th>Answer</th><th>Model</th></tr></thead><tbody>${r.data.reveal.map(x => `<tr><td>${esc(x.case)}</td><td>${esc(x.label)}</td><td><b class="mono">${esc(x.model)}</b></td></tr>`).join('')}</tbody></table>`;

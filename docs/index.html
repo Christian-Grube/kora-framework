@@ -3,26 +3,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>KORA Framework · An open framework for running AI agents in real companies</title>
-<meta name="description" content="KORA is an open framework for running AI agents in real companies: one orchestrator, an elastic pool of workers, skills that carry their own model and permissions, a shared knowledge base, and a human approval gate.">
+<title>KORA · Open-source framework for AI agents in companies</title>
+<meta name="description" content="KORA runs AI agents like a well-run company: one orchestrator, a pool of workers, skills with their own model and rights, and human approval. Open source.">
 <meta name="keywords" content="AI agents, agent orchestration, multi-agent, agent framework, agent skills, SKILL.md, worker pool, job queue, permissions, human in the loop, Claude Code, MCP, SAP BTP, enterprise AI">
 <link rel="canonical" href="https://kora-framework.dev/">
-<meta property="og:title" content="KORA Framework">
-<meta property="og:description" content="One orchestrator. An elastic crew of workers. Skills with their own permissions. Nothing leaves without a human, unless you allow it per skill.">
-<meta property="og:image" content="https://kora-framework.dev/assets/hero.webp">
-<meta property="og:url" content="https://kora-framework.dev/">
-<meta property="og:locale" content="en_US">
-<meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" type="text/plain" href="/llms.txt" title="LLM summary">
 <link rel="stylesheet" href="assets/fonts.css">
 <link rel="stylesheet" href="assets/style.css">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1020'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%2338e8ff'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%238b5cf6' stroke-width='2'/%3E%3C/svg%3E">
-<script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"KORA Framework","alternateName":"Knowledge-Orchestrated Runtime for Agents","description":"An open framework for running AI agents in real companies: orchestrator, elastic worker pool, skills with permissions, knowledge base, human approval gate.","url":"https://kora-framework.dev/","author":{"@type":"Person","name":"Christian Grube"},"programmingLanguage":"Python","keywords":"AI agents, agent orchestration, agent skills, permissions, human in the loop"}
-</script>
 <link rel="alternate" hreflang="en" href="https://kora-framework.dev/">
 <link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/">
 <link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/">
+<!-- seo -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="KORA Framework">
+<meta property="og:title" content="KORA · Open-source framework for AI agents in companies">
+<meta property="og:description" content="KORA runs AI agents like a well-run company: one orchestrator, a pool of workers, skills with their own model and rights, and human approval. Open source.">
+<meta property="og:url" content="https://kora-framework.dev/">
+<meta property="og:image" content="https://kora-framework.dev/assets/social-en.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Run AI agents like a well-run company.">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="de_DE">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="KORA · Open-source framework for AI agents in companies">
+<meta name="twitter:description" content="KORA runs AI agents like a well-run company: one orchestrator, a pool of workers, skills with their own model and rights, and human approval. Open source.">
+<meta name="twitter:image" content="https://kora-framework.dev/assets/social-en.jpg">
+<meta name="author" content="Christian Grube">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0b1020">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://kora-framework.dev/#site","name":"KORA Framework","alternateName":"KORA","url":"https://kora-framework.dev/","inLanguage":["en","de"]},{"@type":"SoftwareApplication","@id":"https://kora-framework.dev/#software","name":"KORA Framework","alternateName":"Knowledge-Orchestrated Runtime for Agents","description":"KORA runs AI agents like a well-run company: one orchestrator, a pool of workers, skills with their own model and rights, and human approval. Open source.","url":"https://kora-framework.dev/","applicationCategory":"DeveloperApplication","operatingSystem":"Linux, macOS, Windows","softwareVersion":"1.22.2","dateModified":"2026-12-25","license":"https://www.apache.org/licenses/LICENSE-2.0","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"author":{"@type":"Person","name":"Christian Grube","url":"https://kora-framework.dev/"},"image":"https://kora-framework.dev/assets/social-en.jpg"},{"@type":"SoftwareSourceCode","name":"KORA Framework","codeRepository":"https://github.com/Christian-Grube/kora-framework","programmingLanguage":"Python","license":"https://www.apache.org/licenses/LICENSE-2.0","author":{"@type":"Person","name":"Christian Grube","url":"https://kora-framework.dev/"}}]}</script>
+<!-- /seo -->
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -94,7 +108,7 @@
 <section id="demo"><div class="wrap wide">
   <div class="eyebrow">See it run</div>
   <h2>A day at Totally Rad Trading Co.</h2>
-  <p class="lead"><b>This is the dashboard that ships with KORA, replaying a recorded run: questions come in, the pool works them in parallel, each job with its own model and rights, and drafts wait for a decision.</b> The page <b>Live</b> draws that run as a flow: every dot is a request, a job, a call to a system or a draft on its way to the approval gate. A fictional 1996 retailer with lava lamps, slap bracelets, floppy disks and see-through pagers in stock. Switch the person at the top right and the dashboard changes with the rights: <b>robin</b> runs KORA and approves, <b>pat</b> approves quotes and nothing else, <b>lee</b> sees the monitoring without names, <b>kim</b> writes skills that a second person releases, <b>alex</b> sees the own work. As in privacy mode, the monitoring shows jobs, models, status and tokens, not what was asked or found.</p>
+  <p class="lead"><b>This is the dashboard that ships with KORA, replaying a recorded run: questions come in, the pool works on them in parallel, each job with its own model and rights, and drafts wait for a decision.</b> The <b>Live</b> page draws that run as a flow: every dot is a request, a job, a call to a system or a draft on its way to the approval gate. A fictional 1996 retailer with lava lamps, slap bracelets, floppy disks and see-through pagers in stock. Switch the person at the top right and the dashboard changes with the rights: <b>robin</b> runs KORA and approves, <b>pat</b> approves quotes and nothing else, <b>lee</b> sees the monitor without names, <b>kim</b> writes skills that a second person releases, <b>alex</b> sees only their own work. As in privacy mode, the monitor shows jobs, models, status and tokens, not what was asked or found.</p>
   <p class="demo-link"><a class="btn primary" href="demo.html#/live">▶ Open the live demo</a></p>
   <div class="demo-frame" style="margin-top:32px;border-radius:20px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 80px rgba(139,92,246,.15)">
     <iframe src="demo.html?theme=dark#/live" title="KORA live demo: the dashboard with a recorded run" loading="lazy" style="display:block;width:100%;height:960px;border:0;background:#0b101b"></iframe>
@@ -143,7 +157,7 @@
     <li><b>The orchestrator splits it.</b> Two independent questions become two jobs, each assigned to the right skill. If one step needs the results of others, the orchestrator plans a chain: read stock and sales, then check margins on what runs low. The orchestrator itself has no data access.</li>
     <li><b>The pool runs them in parallel.</b> Each worker starts with exactly one skill, one model and one permission profile, then disappears. A step in a chain starts once the steps it needs are done and receives their results as data.</li>
     <li><b>The orchestrator gathers.</b> When all jobs are done, you get one answer, with anything you need to decide in its own last paragraph.</li>
-    <li><b>The gate holds what goes outside.</b> Emails are drafts, bookings are proposals. A human approves; only then do they leave. Only commands a skill's profile allows as <code>act</code> run directly.</li>
+    <li><b>The gate holds what goes outside.</b> Emails are drafts, bookings are proposals. A human approves; only then do they leave. Only commands that a skill's profile allows at level <code>act</code> run directly.</li>
   </ol>
 </div></section>
 
@@ -196,7 +210,7 @@ You are the customer mail worker. …</pre>
     <ul class="check">
       <li><b>Ceiling per pool</b> protects your budget, your token quota and the rate limits of the systems behind it.</li>
       <li><b>Ceiling per model</b> keeps the expensive model rare, for example at most one large-model worker at a time.</li>
-      <li><b>Pre-checks without AI</b> end a scheduled job in milliseconds when there is nothing to do. Most scheduled runs cost zero tokens.</li>
+      <li><b>Pre-checks without AI</b> end a scheduled job in milliseconds when there is nothing to do. Such a run costs zero tokens.</li>
       <li><b>Same pattern, any size.</b> On one small server it is a thread pool. On Kubernetes it is pods with an autoscaler.</li>
       <li><b>Several instances, one database.</b> For load or availability, point them at the same PostgreSQL or SAP HANA Cloud database. Claims, model ceilings and the scheduler are decided in the database, so every job runs once; if the instance with the scheduler stops, another takes over after 15 seconds. In privacy mode a request stays on the instance that took it, so load spreads by requests.</li>
     </ul>
@@ -244,7 +258,7 @@ You are the customer mail worker. …</pre>
     <ul class="check">
       <li><b>Small context per worker</b>: only what the skill needs, so it stays fast and cheap.</li>
       <li><b>Reviewable</b>: every change to a rule is a diff someone can read.</li>
-      <li><b>Built to grow</b>: a missing capability becomes a new skill, one folder with its own profile. Tooling to propose, test and promote skills is on the roadmap.</li>
+      <li><b>Built to grow</b>: a missing capability becomes a new skill, one folder with its own profile. The skill library lets people propose and release skills in the dashboard, and the skill bench tests a skill on several models.</li>
     </ul>
   </div>
   <img src="assets/knowledge.webp" alt="A shared knowledge library connected by light threads to workers and a central core" width="1024" height="1024" loading="lazy">
@@ -258,7 +272,7 @@ You are the customer mail worker. …</pre>
     <div class="card c1"><div class="ico">01</div><h3>MCP servers as gateways</h3><p>An MCP server becomes one more system; KORA is the MCP client. Only tools on the allowlist exist for KORA, each with a level: <code>read</code>, <code>draft</code> or <code>act</code>. Fixed arguments such as the data scope are set by KORA, not by the model.</p></div>
     <div class="card c2"><div class="ico">02</div><h3>Asking agents of other vendors</h3><p>An agent that speaks A2A becomes a gateway. Its answers go through the guard. A message with level <code>draft</code> is sent only after a person approves it.</p></div>
     <div class="card c3"><div class="ico">03</div><h3>KORA as an A2A server</h3><p>Agents of other vendors ask KORA over A2A, through its agent card and A2A endpoint. They sign in like any front end and run under that identity's roles. They can ask, never approve: drafts wait for a person in KORA.</p></div>
-    <div class="card c4"><div class="ico">04</div><h3>Everything on one map</h3><p>The connections view shows entry points, KORA and every connected system with health, calls, drafts, errors and guard hits of the last 24 hours. Of credentials only the names, never the values.</p></div>
+    <div class="card c4"><div class="ico">04</div><h3>Everything on one map</h3><p>The connections view shows entry points, KORA and every connected system with health, calls, drafts, errors and guard findings of the last 24 hours. Credentials appear by name only, never by value.</p></div>
   </div>
 </div></section>
 
@@ -275,7 +289,7 @@ You are the customer mail worker. …</pre>
     <tr><td data-th="Building block">Approval</td><td data-th="Small business today">web page and phone</td><td data-th="Enterprise on SAP BTP">Build Process Automation, Teams</td><td data-th="Other clouds">Teams, Slack, email</td></tr>
     <tr><td data-th="Building block">Front end</td><td data-th="Small business today">any MCP client, REST, A2A agents</td><td data-th="Enterprise on SAP BTP">Joule, internal chat, Teams, A2A agents</td><td data-th="Other clouds">any MCP client, A2A agents</td></tr>
   </table>
-  <p class="note">Status: the small-business setup is in daily production. The open-source release 1.22.1 runs without an identity provider, a vault or a deployment pipeline if you have none (KORA keeps the users, the systems are docked and their credentials entered in the dashboard), writes every released skill version as a commit to a Git repository of yours or a folder of its own, keeps no questions, answers or results in its database, signs in to systems as the person where they support it, plans chains of steps that build on each other, chooses the model per skill from any vendor (Claude on four platforms, or any model behind the OpenAI interface: OpenAI, Azure OpenAI, Mistral, local models), lets the orchestrator plan only on a model rated strong, and runs with several instances on PostgreSQL or SAP HANA Cloud. SAP HANA Cloud and the model platforms other than the Anthropic API are tested with simulated endpoints so far. Use the <a href="feasibility-check.html">feasibility check</a> to see what your platform already offers.</p>
+  <p class="note">Status: the small-business setup is in daily production. The open-source release 1.22.2 runs without an identity provider, a vault or a deployment pipeline if you have none (KORA keeps the users, the systems are docked and their credentials entered in the dashboard), writes every released skill version as a commit to a Git repository of yours or a folder of its own, keeps no questions, answers or results in its database, signs in to systems as the person where they support it, plans chains of steps that build on each other, chooses the model per skill from any vendor (Claude on four platforms, or any model behind the OpenAI interface: OpenAI, Azure OpenAI, Mistral, local models), lets the orchestrator plan only on a model rated strong, and runs with several instances on PostgreSQL or SAP HANA Cloud. SAP HANA Cloud and the model platforms other than the Anthropic API are tested with simulated endpoints so far. Use the <a href="feasibility-check.html">feasibility check</a> to see what your platform already offers.</p>
 </div></section>
 
 <section id="field"><div class="wrap">
@@ -288,7 +302,7 @@ You are the customer mail worker. …</pre>
 <section id="start"><div class="wrap">
   <div class="eyebrow">Get involved</div>
   <h2>Open source, early, and looking for practitioners.</h2>
-  <p class="lead">Concept, code and demo company are on GitHub under the Apache 2.0 licence. The current version is 1.22.1 of 25 December 2026. Start the demo in five minutes; no API key needed with the offline engine. If you run agents in a real organisation, your experience is the most valuable contribution.</p>
+  <p class="lead">Concept, code and demo company are on GitHub under the Apache 2.0 licence. The current version is 1.22.2 of 25 December 2026. Start the demo in five minutes; no API key needed with the offline engine. If you run agents in a real organisation, your experience is the most valuable contribution.</p>
   <pre class="code" style="margin-top:20px">git clone https://github.com/Christian-Grube/kora-framework
 cd kora-framework
 cp .env.example .env &amp;&amp; cp .env.gateway.example .env.gateway

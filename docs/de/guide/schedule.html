@@ -4,13 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Zeitplan · KORA Framework</title>
-<meta name="description" content="Manche Arbeit fragt niemand an. Alle zehn Minuten in den Posteingang sehen, jede Stunde auf den Bestand. Der Zeitplan lässt solche Skills unter einer technischen Identität mit eigenen, engen Rollen laufen.">
+<meta name="description" content="Manche Arbeit fragt niemand an. Alle zehn Minuten in den Posteingang sehen, jede Stunde auf den Bestand.">
 <link rel="canonical" href="https://kora-framework.dev/de/guide/schedule.html">
+<link rel="stylesheet" href="../../assets/fonts.css">
+<link rel="stylesheet" href="../../assets/style.css">
 <link rel="alternate" hreflang="en" href="https://kora-framework.dev/guide/schedule.html">
 <link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/guide/schedule.html">
 <link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/guide/schedule.html">
-<link rel="stylesheet" href="../../assets/fonts.css">
-<link rel="stylesheet" href="../../assets/style.css">
+<!-- seo -->
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="KORA Framework">
+<meta property="og:title" content="Zeitplan · KORA Framework">
+<meta property="og:description" content="Manche Arbeit fragt niemand an. Alle zehn Minuten in den Posteingang sehen, jede Stunde auf den Bestand.">
+<meta property="og:url" content="https://kora-framework.dev/de/guide/schedule.html">
+<meta property="og:image" content="https://kora-framework.dev/assets/social-de.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="KI-Agenten führen wie ein gut geführtes Unternehmen.">
+<meta property="og:locale" content="de_DE">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Zeitplan · KORA Framework">
+<meta name="twitter:description" content="Manche Arbeit fragt niemand an. Alle zehn Minuten in den Posteingang sehen, jede Stunde auf den Bestand.">
+<meta name="twitter:image" content="https://kora-framework.dev/assets/social-de.jpg">
+<meta name="author" content="Christian Grube">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0b1020">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Zeitplan · KORA Framework","description":"Manche Arbeit fragt niemand an. Alle zehn Minuten in den Posteingang sehen, jede Stunde auf den Bestand.","url":"https://kora-framework.dev/de/guide/schedule.html","inLanguage":"de","dateModified":"2026-12-25","author":{"@type":"Person","name":"Christian Grube","url":"https://kora-framework.dev/"},"image":"https://kora-framework.dev/assets/social-de.jpg","isPartOf":{"@id":"https://kora-framework.dev/#site"},"about":{"@id":"https://kora-framework.dev/#software"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"KORA","item":"https://kora-framework.dev/de/"},{"@type":"ListItem","position":2,"name":"Handbuch","item":"https://kora-framework.dev/de/guide/"},{"@type":"ListItem","position":3,"name":"Zeitplan","item":"https://kora-framework.dev/de/guide/schedule.html"}]}]}</script>
+<!-- /seo -->
 </head>
 <body>
 <nav><div class="wrap">
@@ -25,7 +49,7 @@
 <p class="lead">Manche Arbeit fragt niemand an. Alle zehn Minuten in den Posteingang sehen, jede Stunde auf den Bestand. Der Zeitplan lässt solche Skills unter einer technischen Identität mit eigenen, engen Rollen laufen.</p>
 <figure class="shot"><a href="../demo.html?user=robin#/schedule"><img src="../../assets/guide/schedule-de.webp" alt="Der Zeitplan mit zwei Einträgen, ihrem Cron-Ausdruck, nächstem und letztem Lauf und den Schaltflächen Jetzt ausführen und Pausieren"></a><figcaption><a href="../demo.html?user=robin#/schedule">Diese Seite in der Live-Demo öffnen →</a></figcaption></figure>
 <h2>Was Sie sehen</h2>
-<ul><li>Jeden Eintrag mit seinem Skill, <b>wann</b> er läuft, dem <b>nächsten</b> und dem <b>letzten Lauf</b> und dessen Ergebnis.</li><li><code>empty</code> als Ergebnis heißt: Die Vorprüfung fand nichts zu tun, es wurde kein Modell aufgerufen, und der Lauf hat nichts gekostet.</li></ul>
+<ul><li>Jeden Eintrag mit seinem Skill, <b>wann</b> er läuft, dem <b>nächsten</b> und dem <b>letzten Lauf</b> und dessen Ergebnis.</li><li><code>leer</code> als Ergebnis heißt: Die Vorprüfung fand nichts zu tun, es wurde kein Modell aufgerufen, und der Lauf hat nichts gekostet.</li></ul>
 <h2>Was Sie tun können</h2>
 <ul><li><b>Jetzt ausführen</b>, um einen Eintrag ohne Warten zu testen.</li><li><b>Pausieren</b> und fortsetzen. Die Pause übersteht einen Neustart.</li></ul>
 <h2>Einrichten</h2>
@@ -33,9 +57,9 @@
   - skill: customer-mail
     cron: "*/10 * * * *"</pre>
 <h2>Gut zu wissen</h2>
-<ul><li>Eine <b>Vorprüfung</b> ist ein billiger Befehl, den der Skill nennt. Sie läuft zuerst, ohne Modell. Sie kann die Schlüssel ihrer Arbeit zurückgeben, und Arbeit, deren Entwurf noch auf Freigabe wartet, weckt das Modell nicht erneut.</li><li>Bei mehreren Instanzen ist eine von ihnen der Scheduler. Ein Eintrag läuft also nie doppelt.</li><li>Ist das Budget im Modus <code>hold_scheduled</code> aufgebraucht, warten geplante Läufe, und Menschen können weiter fragen.</li></ul>
+<ul><li>Eine <b>Vorprüfung</b> ist ein günstiger Befehl, den der Skill nennt. Sie läuft zuerst, ohne Modell. Sie kann die Kennungen der anstehenden Vorgänge zurückgeben, zum Beispiel der offenen Mails. Ein Vorgang, dessen Entwurf noch auf Freigabe wartet, startet das Modell dann nicht noch einmal.</li><li>Bei mehreren Instanzen ist eine von ihnen der Zeitplaner. Ein Eintrag läuft also nie doppelt.</li><li>Ist das Budget im Modus <code>hold_scheduled</code> aufgebraucht, warten geplante Läufe, und Menschen können weiter fragen.</li></ul>
 <p class="more">Nachschlagen: <a href="https://github.com/Christian-Grube/kora-framework#admin-tools">README</a></p>
-<div class="pager"><a href="usage.html"><small>← Zurück</small>Nutzung und Budget</a><a href="./"><small>Handbuch</small>Alle Funktionen</a><a href="connections.html"><small>Weiter →</small>Verbindungen, Systeme und Modelle</a></div>
+<div class="pager"><a href="usage.html"><small>← Zurück</small>Verbrauch und Budget</a><a href="./"><small>Handbuch</small>Alle Seiten</a><a href="connections.html"><small>Weiter →</small>Verbindungen, Systeme und Modelle</a></div>
 </main>
 
 <footer><div class="wrap"><div>KORA Framework · <a href="/de/">kora-framework.dev</a></div><div>Erstellt von Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/de/impressum.html">Impressum</a> · <a href="/de/datenschutz.html">Datenschutz</a></div></div></footer>

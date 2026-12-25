@@ -4,13 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Schedule · KORA Framework</title>
-<meta name="description" content="Some work has no one asking for it. Checking the inbox every ten minutes, looking at the stock every hour. The schedule runs such skills under a technical identity with its own, narrow roles.">
+<meta name="description" content="Some work has no one asking for it. Checking the inbox every ten minutes, looking at the stock every hour.">
 <link rel="canonical" href="https://kora-framework.dev/guide/schedule.html">
 <link rel="stylesheet" href="../assets/fonts.css">
 <link rel="stylesheet" href="../assets/style.css">
 <link rel="alternate" hreflang="en" href="https://kora-framework.dev/guide/schedule.html">
 <link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/guide/schedule.html">
 <link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/guide/schedule.html">
+<!-- seo -->
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="KORA Framework">
+<meta property="og:title" content="Schedule · KORA Framework">
+<meta property="og:description" content="Some work has no one asking for it. Checking the inbox every ten minutes, looking at the stock every hour.">
+<meta property="og:url" content="https://kora-framework.dev/guide/schedule.html">
+<meta property="og:image" content="https://kora-framework.dev/assets/social-en.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Run AI agents like a well-run company.">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="de_DE">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Schedule · KORA Framework">
+<meta name="twitter:description" content="Some work has no one asking for it. Checking the inbox every ten minutes, looking at the stock every hour.">
+<meta name="twitter:image" content="https://kora-framework.dev/assets/social-en.jpg">
+<meta name="author" content="Christian Grube">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0b1020">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Schedule · KORA Framework","description":"Some work has no one asking for it. Checking the inbox every ten minutes, looking at the stock every hour.","url":"https://kora-framework.dev/guide/schedule.html","inLanguage":"en","dateModified":"2026-12-25","author":{"@type":"Person","name":"Christian Grube","url":"https://kora-framework.dev/"},"image":"https://kora-framework.dev/assets/social-en.jpg","isPartOf":{"@id":"https://kora-framework.dev/#site"},"about":{"@id":"https://kora-framework.dev/#software"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"KORA","item":"https://kora-framework.dev/"},{"@type":"ListItem","position":2,"name":"Guide","item":"https://kora-framework.dev/guide/"},{"@type":"ListItem","position":3,"name":"Schedule","item":"https://kora-framework.dev/guide/schedule.html"}]}]}</script>
+<!-- /seo -->
 </head>
 <body>
 <nav><div class="wrap">
@@ -25,7 +49,7 @@
 <p class="lead">Some work has no one asking for it. Checking the inbox every ten minutes, looking at the stock every hour. The schedule runs such skills under a technical identity with its own, narrow roles.</p>
 <figure class="shot"><a href="../demo.html?user=robin#/schedule"><img src="../assets/guide/schedule-en.webp" alt="The schedule with two entries, their cron expression, next and last run and the buttons Run now and Pause"></a><figcaption><a href="../demo.html?user=robin#/schedule">Open this page in the live demo →</a></figcaption></figure>
 <h2>What you see</h2>
-<ul><li>Each entry with its skill, <b>when</b> it runs, the <b>next</b> and the <b>last run</b> and how that ended.</li><li><code>empty</code> as a result means the pre-check found nothing to do, so no model was called and the run cost nothing.</li></ul>
+<ul><li>Each entry with its skill, <b>when</b> it runs, its <b>next</b> and <b>last run</b>, and how the last run ended.</li><li><code>empty</code> as a result means the pre-check found nothing to do, so no model was called and the run cost nothing.</li></ul>
 <h2>What you can do</h2>
 <ul><li><b>Run now</b>, to test an entry without waiting.</li><li><b>Pause</b> and resume. The pause survives a restart.</li></ul>
 <h2>Set it up</h2>
@@ -33,9 +57,9 @@
   - skill: customer-mail
     cron: "*/10 * * * *"</pre>
 <h2>Good to know</h2>
-<ul><li>A <b>pre-check</b> is a cheap command the skill names. It runs first, without a model. It can return the keys of its work, and work whose draft still waits for approval does not wake the model again.</li><li>With several instances one of them is the scheduler, so an entry never runs twice.</li><li>When the budget is used up in mode <code>hold_scheduled</code>, scheduled runs wait and people can still ask.</li></ul>
+<ul><li>A <b>pre-check</b> is a cheap command the skill names. It runs first, without a model. It can also return an identifier for each item it found, for example the mail numbers. An item whose draft is still waiting for approval does not start the model again.</li><li>With several instances one of them is the scheduler, so an entry never runs twice.</li><li>In <code>hold_scheduled</code> mode, scheduled runs wait once the budget is used up; people can still ask.</li></ul>
 <p class="more">Reference: <a href="https://github.com/Christian-Grube/kora-framework#admin-tools">README</a></p>
-<div class="pager"><a href="usage.html"><small>← Back</small>Usage and budget</a><a href="./"><small>Guide</small>All functions</a><a href="connections.html"><small>Next →</small>Connections, systems and models</a></div>
+<div class="pager"><a href="usage.html"><small>← Back</small>Usage and budget</a><a href="./"><small>Guide</small>All pages</a><a href="connections.html"><small>Next →</small>Connections, systems and models</a></div>
 </main>
 
 <footer><div class="wrap"><div>KORA Framework · <a href="/">kora-framework.dev</a></div><div>Created by Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/impressum.html">Legal notice</a> · <a href="/privacy.html">Privacy</a></div></div></footer>

@@ -4,13 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Freigaben · KORA Framework</title>
-<meta name="description" content="Alles, was außerhalb von KORA eine Wirkung hätte, eine Mail, eine Bestellung, ein Angebot, wird zuerst ein Entwurf. Ein Mensch liest ihn und entscheidet. Erst dann führt das Gateway ihn aus.">
+<meta name="description" content="Ein Befehl der Stufe draft, etwa eine Mail, eine Bestellung oder ein Angebot, wird nicht sofort ausgeführt, sondern zuerst zu einem Entwurf.">
 <link rel="canonical" href="https://kora-framework.dev/de/guide/approvals.html">
+<link rel="stylesheet" href="../../assets/fonts.css">
+<link rel="stylesheet" href="../../assets/style.css">
 <link rel="alternate" hreflang="en" href="https://kora-framework.dev/guide/approvals.html">
 <link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/guide/approvals.html">
 <link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/guide/approvals.html">
-<link rel="stylesheet" href="../../assets/fonts.css">
-<link rel="stylesheet" href="../../assets/style.css">
+<!-- seo -->
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="KORA Framework">
+<meta property="og:title" content="Freigaben · KORA Framework">
+<meta property="og:description" content="Ein Befehl der Stufe draft, etwa eine Mail, eine Bestellung oder ein Angebot, wird nicht sofort ausgeführt, sondern zuerst zu einem Entwurf.">
+<meta property="og:url" content="https://kora-framework.dev/de/guide/approvals.html">
+<meta property="og:image" content="https://kora-framework.dev/assets/social-de.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="KI-Agenten führen wie ein gut geführtes Unternehmen.">
+<meta property="og:locale" content="de_DE">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Freigaben · KORA Framework">
+<meta name="twitter:description" content="Ein Befehl der Stufe draft, etwa eine Mail, eine Bestellung oder ein Angebot, wird nicht sofort ausgeführt, sondern zuerst zu einem Entwurf.">
+<meta name="twitter:image" content="https://kora-framework.dev/assets/social-de.jpg">
+<meta name="author" content="Christian Grube">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0b1020">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Freigaben · KORA Framework","description":"Ein Befehl der Stufe draft, etwa eine Mail, eine Bestellung oder ein Angebot, wird nicht sofort ausgeführt, sondern zuerst zu einem Entwurf.","url":"https://kora-framework.dev/de/guide/approvals.html","inLanguage":"de","dateModified":"2026-12-25","author":{"@type":"Person","name":"Christian Grube","url":"https://kora-framework.dev/"},"image":"https://kora-framework.dev/assets/social-de.jpg","isPartOf":{"@id":"https://kora-framework.dev/#site"},"about":{"@id":"https://kora-framework.dev/#software"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"KORA","item":"https://kora-framework.dev/de/"},{"@type":"ListItem","position":2,"name":"Handbuch","item":"https://kora-framework.dev/de/guide/"},{"@type":"ListItem","position":3,"name":"Freigaben","item":"https://kora-framework.dev/de/guide/approvals.html"}]}]}</script>
+<!-- /seo -->
 </head>
 <body>
 <nav><div class="wrap">
@@ -22,19 +46,19 @@
 <main class="doc guide">
 <div class="eyebrow"><a href="./">Handbuch</a></div>
 <h1>Freigaben</h1>
-<p class="lead">Alles, was außerhalb von KORA eine Wirkung hätte, eine Mail, eine Bestellung, ein Angebot, wird zuerst ein Entwurf. Ein Mensch liest ihn und entscheidet. Erst dann führt das Gateway ihn aus.</p>
+<p class="lead">Ein Befehl der Stufe draft, etwa eine Mail, eine Bestellung oder ein Angebot, wird nicht sofort ausgeführt, sondern zuerst zu einem Entwurf. Ein Mensch liest ihn und entscheidet. Erst dann führt das Gateway ihn aus. Lesende Befehle laufen direkt; ein Befehl der Stufe act läuft nur dort ohne Freigabe, wo das Profil des Skills act erlaubt.</p>
 <figure class="shot"><a href="../demo.html?user=robin#/approvals"><img src="../../assets/guide/approvals-de.webp" alt="Die Seite Freigaben mit drei wartenden Entwürfen, einer davon mit einer Warnung des Guards"></a><figcaption><a href="../demo.html?user=robin#/approvals">Diese Seite in der Live-Demo öffnen →</a></figcaption></figure>
 <h2>Was Sie sehen</h2>
-<ul><li><b>Wartend.</b> Jeder Entwurf mit seinem Befehl, einer Zusammenfassung in einer Zeile, wer angefragt hat und seit wann er wartet.</li><li><b>Der Entwurf selbst.</b> Beim Öffnen sehen Sie genau, was ausgeführt würde: den Befehl und jedes Argument, zum Beispiel den ganzen Text einer Antwort.</li><li><b>Warnungen.</b> Ein Entwurf aus einem Job, der Text gelesen hat, der manipuliert wirkt, trägt eine Warnung und kann nie von der Person freigegeben werden, die angefragt hat.</li><li><b>Entschieden.</b> Der Verlauf: freigegeben, abgelehnt oder verfallen, von wem und wann.</li></ul>
+<ul><li><b>Wartend.</b> Jeder Entwurf mit seinem Befehl und einer Zusammenfassung in einer Zeile, dazu, wer angefragt hat und seit wann der Entwurf wartet.</li><li><b>Der Entwurf selbst.</b> Beim Öffnen sehen Sie genau, was ausgeführt würde: den Befehl und jedes Argument, zum Beispiel den ganzen Text einer Antwort.</li><li><b>Warnungen.</b> Der Guard prüft, was ein Job liest, zum Beispiel auf Anweisungen, die in einer Mail versteckt sind. Findet er Text, der manipuliert wirkt, trägt der Entwurf aus diesem Job eine Warnung, und die Person, die angefragt hat, kann ihn nie selbst freigeben.</li><li><b>Entschieden.</b> Der Verlauf: ausgeführt, abgelehnt oder abgelaufen, von wem und wann.</li></ul>
 <h2>Was Sie tun können</h2>
-<ul><li><b>Freigeben.</b> Die Aktion wird jetzt ausgeführt, einmal. Geht die Antwort des Zielsystems verloren, sagt KORA das, und eine zweite Freigabe kann sie nicht doppelt ausführen.</li><li><b>Ablehnen</b> mit Begründung. Es wird nichts geändert.</li><li>Eine Kette, die auf den Entwurf gewartet hat, läuft nach der Freigabe mit dem Ergebnis der Aktion weiter.</li></ul>
+<ul><li><b>Freigeben.</b> Die Aktion wird jetzt ausgeführt, genau einmal. Geht die Antwort des Zielsystems verloren, sagt KORA das, und eine zweite Freigabe kann die Aktion nicht noch einmal ausführen.</li><li><b>Ablehnen</b>, auf Wunsch mit Begründung. Es wird nichts geändert.</li><li>Haben weitere Schritte der Anfrage auf den Entwurf gewartet, laufen sie nach der Freigabe mit dem Ergebnis der Aktion weiter.</li></ul>
 <h2>Wer entscheidet</h2>
-<p>Personen, deren Rolle <code>approver: true</code> sagt, entscheiden die Entwürfe aller Skills; <code>approver: [quote-writer]</code> beschränkt eine Rolle auf die Entwürfe einzelner Skills. Nach dem Vier-Augen-Prinzip gibt niemand einen Entwurf aus der eigenen Anfrage frei (<code>approvals.self_approval</code> in <code>kora.yaml</code>).</p>
-<p>Ein Entwurf gilt sieben Tage und verfällt dann (<code>KORA_APPROVAL_TTL</code>). Nach der Entscheidung oder dem Verfall wird sein Inhalt gelöscht; wer angefragt hat, wer entschieden hat und das Ergebnis bleiben.</p>
+<p>Personen, deren Rolle <code>approver: true</code> enthält, entscheiden über die Entwürfe aller Skills; <code>approver: [quote-writer]</code> beschränkt eine Rolle auf die Entwürfe einzelner Skills. Nach dem Vier-Augen-Prinzip gibt niemand einen Entwurf aus der eigenen Anfrage frei (<code>approvals.self_approval</code> in <code>kora.yaml</code>).</p>
+<p>Ein Entwurf gilt sieben Tage und verfällt dann (<code>KORA_APPROVAL_TTL</code>). Nach der Entscheidung oder dem Verfall wird sein Inhalt gelöscht; wer angefragt hat, wer entschieden hat und das Ergebnis bleiben erhalten.</p>
 <h2>In Ihrer eigenen Anwendung</h2>
-<p>Die Freigabe ist eine API. Entwürfe lassen sich also dort entscheiden, wo Ihre Leute ohnehin arbeiten: <code>GET /v1/approvals</code>, <code>POST /v1/approvals/{id}/approve</code> und <code>/reject</code>, dazu ein signierter Webhook, wenn ein Entwurf entsteht oder entschieden wird.</p>
+<p>Die Freigabe ist eine API. Entwürfe lassen sich also dort entscheiden, wo Ihre Leute ohnehin arbeiten: <code>GET /v1/approvals</code>, <code>POST /v1/approvals/{id}/approve</code> und <code>/reject</code>, dazu ein Webhook, wenn ein Entwurf entsteht oder entschieden wird (signiert, sobald Sie ein Secret setzen).</p>
 <p class="more">Nachschlagen: <a href="https://github.com/Christian-Grube/kora-framework#approval-gate-in-your-application">README</a></p>
-<div class="pager"><a href="ask.html"><small>← Zurück</small>Fragen und Übersicht</a><a href="./"><small>Handbuch</small>Alle Funktionen</a><a href="skills.html"><small>Weiter →</small>Skills und die Skill-Bibliothek</a></div>
+<div class="pager"><a href="ask.html"><small>← Zurück</small>Fragen und Übersicht</a><a href="./"><small>Handbuch</small>Alle Seiten</a><a href="skills.html"><small>Weiter →</small>Skills und die Skill-Bibliothek</a></div>
 </main>
 
 <footer><div class="wrap"><div>KORA Framework · <a href="/de/">kora-framework.dev</a></div><div>Erstellt von Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/de/impressum.html">Impressum</a> · <a href="/de/datenschutz.html">Datenschutz</a></div></div></footer>

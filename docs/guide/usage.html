@@ -4,13 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Usage and budget · KORA Framework</title>
-<meta name="description" content="Every model call is counted. The page turns the tokens into money with your price list, shows what one run of each skill costs, and can hold work back when the month&#x27;s budget is used up.">
+<meta name="description" content="Every model call is counted. The page turns the tokens into money with your price list, shows what one run of each skill costs, and can hold work back when…">
 <link rel="canonical" href="https://kora-framework.dev/guide/usage.html">
 <link rel="stylesheet" href="../assets/fonts.css">
 <link rel="stylesheet" href="../assets/style.css">
 <link rel="alternate" hreflang="en" href="https://kora-framework.dev/guide/usage.html">
 <link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/guide/usage.html">
 <link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/guide/usage.html">
+<!-- seo -->
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="KORA Framework">
+<meta property="og:title" content="Usage and budget · KORA Framework">
+<meta property="og:description" content="Every model call is counted. The page turns the tokens into money with your price list, shows what one run of each skill costs, and can hold work back when…">
+<meta property="og:url" content="https://kora-framework.dev/guide/usage.html">
+<meta property="og:image" content="https://kora-framework.dev/assets/social-en.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Run AI agents like a well-run company.">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="de_DE">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Usage and budget · KORA Framework">
+<meta name="twitter:description" content="Every model call is counted. The page turns the tokens into money with your price list, shows what one run of each skill costs, and can hold work back when…">
+<meta name="twitter:image" content="https://kora-framework.dev/assets/social-en.jpg">
+<meta name="author" content="Christian Grube">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0b1020">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Usage and budget · KORA Framework","description":"Every model call is counted. The page turns the tokens into money with your price list, shows what one run of each skill costs, and can hold work back when…","url":"https://kora-framework.dev/guide/usage.html","inLanguage":"en","dateModified":"2026-12-25","author":{"@type":"Person","name":"Christian Grube","url":"https://kora-framework.dev/"},"image":"https://kora-framework.dev/assets/social-en.jpg","isPartOf":{"@id":"https://kora-framework.dev/#site"},"about":{"@id":"https://kora-framework.dev/#software"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"KORA","item":"https://kora-framework.dev/"},{"@type":"ListItem","position":2,"name":"Guide","item":"https://kora-framework.dev/guide/"},{"@type":"ListItem","position":3,"name":"Usage and budget","item":"https://kora-framework.dev/guide/usage.html"}]}]}</script>
+<!-- /seo -->
 </head>
 <body>
 <nav><div class="wrap">
@@ -26,11 +50,11 @@
 <figure class="shot"><a href="../demo.html?user=robin#/usage"><img src="../assets/guide/usage-en.webp" alt="The usage page with totals, tokens per day, and tables by model and by skill"></a><figcaption><a href="../demo.html?user=robin#/usage">Open this page in the live demo →</a></figcaption></figure>
 <p class="note">The demo on this site runs without a model, so its usage page counts calls and shows no tokens. With a real model the same tables fill with tokens and cost.</p>
 <h2>What you see</h2>
-<ul><li><b>Totals</b> for 7, 30 or 90 days: tokens in and out, cost, and how much of the monthly budget is used.</li><li><b>By model</b> and <b>by task</b>: what the orchestrator, the workers and the guard used.</li><li><b>By skill</b>: runs, model requests and tokens per run, cost per run, and what the same tokens would cost on a cheaper model.</li><li><b>From cache</b>: how much of the input the platform read from its prompt cache at a fraction of the price.</li></ul>
+<ul><li><b>Totals</b> for 7, 30 or 90 days: tokens in and out, cost, and how much of the monthly budget is used.</li><li><b>By model</b> and <b>by task</b>, that is, by part of KORA: what the orchestrator, the workers and the guard used.</li><li><b>By skill</b>: runs, model requests and tokens per run, cost per run, and what the same tokens would cost on a cheaper model.</li><li><b>From cache</b>: how much of the input the platform read from its prompt cache at a fraction of the price.</li></ul>
 <h2>Numbers only</h2>
 <p>The count holds the day, the model, the skill and the tokens. No person and no text. It is kept for 400 days.</p>
 <h2>Set it up</h2>
-<p>KORA knows no prices. Name yours in <code>kora.yaml</code>, per million tokens. A budget warns by default; <code>at_limit</code> makes it a limit.</p>
+<p>KORA has no built-in prices. Enter yours in <code>kora.yaml</code>, per million tokens. By default a budget only warns; <code>at_limit</code> makes it a hard limit.</p>
 <pre class="code">budget:
   currency: EUR
   month: 50
@@ -41,7 +65,7 @@
 <h2>Where to tune</h2>
 <p>The page shows which skill costs the most per run. The skill bench then tells you whether a smaller model is good enough for it.</p>
 <p class="more">Reference: <a href="https://github.com/Christian-Grube/kora-framework#usage-and-budget">README</a></p>
-<div class="pager"><a href="live.html"><small>← Back</small>Live</a><a href="./"><small>Guide</small>All functions</a><a href="schedule.html"><small>Next →</small>Schedule</a></div>
+<div class="pager"><a href="live.html"><small>← Back</small>Live view</a><a href="./"><small>Guide</small>All pages</a><a href="schedule.html"><small>Next →</small>Schedule</a></div>
 </main>
 
 <footer><div class="wrap"><div>KORA Framework · <a href="/">kora-framework.dev</a></div><div>Created by Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/impressum.html">Legal notice</a> · <a href="/privacy.html">Privacy</a></div></div></footer>

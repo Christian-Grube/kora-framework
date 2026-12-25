@@ -3,14 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Skill-Bench: welches Modell passt zu einem Skill · KORA Framework</title>
-<meta name="description" content="Bevor ein Skill in Betrieb geht und immer, wenn er sich ändert, lässt die Bench ihn auf mehreren Modellen gegen dieselben Testfälle laufen. Sie zeigt, welches Modell gut genug ist und welches davon am günstigsten.">
+<title>Skill-Bench: Welches Modell zu einem Skill passt · KORA Framework</title>
+<meta name="description" content="Bevor ein Skill in Betrieb geht und immer, wenn er sich ändert, können Sie ihn auf die Bench stellen: mehrere Modelle gegen dieselben Testfälle.">
 <link rel="canonical" href="https://kora-framework.dev/de/guide/skill-bench.html">
+<link rel="stylesheet" href="../../assets/fonts.css">
+<link rel="stylesheet" href="../../assets/style.css">
 <link rel="alternate" hreflang="en" href="https://kora-framework.dev/guide/skill-bench.html">
 <link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/guide/skill-bench.html">
 <link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/guide/skill-bench.html">
-<link rel="stylesheet" href="../../assets/fonts.css">
-<link rel="stylesheet" href="../../assets/style.css">
+<!-- seo -->
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="KORA Framework">
+<meta property="og:title" content="Skill-Bench: Welches Modell zu einem Skill passt · KORA Framework">
+<meta property="og:description" content="Bevor ein Skill in Betrieb geht und immer, wenn er sich ändert, können Sie ihn auf die Bench stellen: mehrere Modelle gegen dieselben Testfälle.">
+<meta property="og:url" content="https://kora-framework.dev/de/guide/skill-bench.html">
+<meta property="og:image" content="https://kora-framework.dev/assets/social-de.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="KI-Agenten führen wie ein gut geführtes Unternehmen.">
+<meta property="og:locale" content="de_DE">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Skill-Bench: Welches Modell zu einem Skill passt · KORA Framework">
+<meta name="twitter:description" content="Bevor ein Skill in Betrieb geht und immer, wenn er sich ändert, können Sie ihn auf die Bench stellen: mehrere Modelle gegen dieselben Testfälle.">
+<meta name="twitter:image" content="https://kora-framework.dev/assets/social-de.jpg">
+<meta name="author" content="Christian Grube">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0b1020">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Skill-Bench: Welches Modell zu einem Skill passt · KORA Framework","description":"Bevor ein Skill in Betrieb geht und immer, wenn er sich ändert, können Sie ihn auf die Bench stellen: mehrere Modelle gegen dieselben Testfälle.","url":"https://kora-framework.dev/de/guide/skill-bench.html","inLanguage":"de","dateModified":"2026-12-25","author":{"@type":"Person","name":"Christian Grube","url":"https://kora-framework.dev/"},"image":"https://kora-framework.dev/assets/social-de.jpg","isPartOf":{"@id":"https://kora-framework.dev/#site"},"about":{"@id":"https://kora-framework.dev/#software"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"KORA","item":"https://kora-framework.dev/de/"},{"@type":"ListItem","position":2,"name":"Handbuch","item":"https://kora-framework.dev/de/guide/"},{"@type":"ListItem","position":3,"name":"Skill-Bench: Welches Modell zu einem Skill passt","item":"https://kora-framework.dev/de/guide/skill-bench.html"}]}]}</script>
+<!-- /seo -->
 </head>
 <body>
 <nav><div class="wrap">
@@ -21,19 +45,19 @@
 
 <main class="doc guide">
 <div class="eyebrow"><a href="./">Handbuch</a></div>
-<h1>Skill-Bench: welches Modell passt zu einem Skill</h1>
-<p class="lead">Bevor ein Skill in Betrieb geht und immer, wenn er sich ändert, lässt die Bench ihn auf mehreren Modellen gegen dieselben Testfälle laufen. Sie zeigt, welches Modell gut genug ist und welches davon am günstigsten.</p>
+<h1>Skill-Bench: Welches Modell zu einem Skill passt</h1>
+<p class="lead">Bevor ein Skill in Betrieb geht und immer, wenn er sich ändert, können Sie ihn auf die Bench stellen: mehrere Modelle gegen dieselben Testfälle. Sie zeigt, welche Modelle gut genug sind und welches davon am günstigsten ist.</p>
 <figure class="shot"><a href="../demo.html?user=kim#/skills/customer-mail"><img src="../../assets/guide/skill-bench-de.webp" alt="Der Modellvergleich im Dialog eines Skills mit Qualität, bestandenen Fällen, Tokens und Kosten je Lauf für drei Modelle, eines davon empfohlen"></a><figcaption><a href="../demo.html?user=kim#/skills/customer-mail">Diese Seite in der Live-Demo öffnen →</a></figcaption></figure>
 <h2>Was Sie sehen</h2>
-<ul><li><b>Qualität</b> von 0 bis 100 je Modell, <b>bestandene Fälle</b>, Tokens und <b>Kosten je Lauf</b>.</li><li><b>Empfohlen</b> ist das günstigste Modell, das die Schwelle ohne harten Fehler erreicht. Punkte je Cent stehen daneben und entscheiden nichts, denn ein billiges Modell mit falschen Antworten würde dort gewinnen.</li><li>Einen Hinweis, wenn der Skill seit der Messung geändert wurde.</li></ul>
+<ul><li><b>Qualität</b> von 0 bis 100 je Modell, <b>Fälle bestanden</b>, Tokens und <b>Kosten je Lauf</b>.</li><li><b>Empfohlen</b> ist das günstigste Modell, das die Schwelle erreicht (die Mindestqualität, die Sie festlegen) und keinen harten Fehler hat, also keine feste Regel bricht. Punkte je Cent stehen daneben und entscheiden nichts, denn ein billiges Modell mit falschen Antworten würde dort gewinnen.</li><li>Einen Hinweis, wenn der Skill seit der Messung geändert wurde.</li></ul>
 <h2>Wie gemessen wird</h2>
-<ul><li><b>Testfälle</b> sind Aufgaben, die der Skill lösen soll, mit festen Regeln, die ein richtiger Lauf einhalten muss (welcher Befehl wurde aufgerufen, was muss die Antwort sagen), und auf Wunsch festen Antworten der Systeme, damit jedes Modell dasselbe liest.</li><li><b>Feste Regeln zuerst.</b> Ein Lauf, der eine bricht, bekommt 0 Punkte, egal wie gut der Text klingt: Eine schön formulierte Antwort mit falschem Preis ist eine falsche Antwort.</li><li><b>Ein Richter-Modell</b> bewertet die bestandenen Läufe blind nach Ihren Kriterien. Sein Score ist eine Meinung. Deshalb können Sie die <b>Antworten selbst blind bewerten</b>, A gegen B ohne Modellnamen, und sehen, wie oft der Richter sie so reiht wie Sie.</li><li><b>Nichts wird wirksam.</b> Lesen läuft echt; Entwürfe und direkte Aktionen werden aufgezeichnet und nie an ein System gegeben.</li></ul>
+<ul><li><b>Testfälle</b> sind Aufgaben, die der Skill lösen soll, mit festen Regeln, die ein richtiger Lauf einhalten muss (welcher Befehl wurde aufgerufen, was muss in der Antwort stehen), und auf Wunsch festen Antworten der Systeme, damit jedes Modell dasselbe liest.</li><li><b>Feste Regeln zuerst.</b> Ein Lauf, der eine bricht, bekommt 0 Punkte, egal wie gut der Text klingt: Eine schön formulierte Antwort mit falschem Preis ist eine falsche Antwort.</li><li><b>Ein Richter-Modell</b> bewertet die Läufe, die die festen Regeln bestehen, blind nach Ihren Kriterien. Sein Score ist eine Meinung. Deshalb können Sie selbst die <b>Antworten blind bewerten</b>, A gegen B ohne Modellnamen, und sehen, wie oft der Richter sie in dieselbe Reihenfolge bringt wie Sie.</li><li><b>Nichts wird wirksam.</b> Lesende Aufrufe laufen wirklich; Entwürfe und direkte Aktionen werden nur aufgezeichnet und nie an ein System weitergegeben.</li><li><b>Wessen Daten.</b> Ein Vergleich, den Sie im Dashboard starten, läuft in Ihrem Namen. Enthalten Ihre Rollen den Skill, erreichen seine lesenden Befehle die Systeme mit Ihrem Datenumfang, und was sie zurückgeben, geht an jedes gewählte Modell und an den Richter. Enthalten sie ihn nicht, wird aus keinem System gelesen: Jeder Fall braucht dann feste Antworten unter <code>returns:</code>. Feste Antworten halten echte Daten auch von anderen Plattformen fern. Die Antworten Ihres Vergleichs bewerten nur Sie.</li></ul>
 <h2>Was Sie tun können</h2>
-<ul><li>Die Testfälle im Dialog schreiben, die Modelle wählen und den Vergleich starten; er läuft im Hintergrund.</li><li><b>Übernehmen</b> macht aus einem Modell des Vergleichs einen Vorschlag für den Skill, mit den gemessenen Zahlen als Notiz. Eine zweite Person gibt ihn frei.</li><li>Von der Kommandozeile: <code>kora eval skill customer-mail --models haiku,sonnet,opus</code>. Der Befehl endet mit einem Fehler, wenn das eigene Modell des Skills unter die Schwelle fällt, und taugt damit auch als Regressionstest.</li></ul>
+<ul><li>Die Testfälle im Dialog schreiben, die Modelle wählen und den Vergleich starten; er läuft im Hintergrund.</li><li><b>Übernehmen</b> macht aus einem Modell des Vergleichs einen Vorschlag für den Skill, mit den gemessenen Zahlen als Notiz. Eine zweite Person gibt ihn frei.</li><li>Von der Kommandozeile: <code>kora eval skill customer-mail --models haiku,sonnet,opus</code>. Der Befehl endet mit einem Fehler, wenn das Modell, das im Skill eingetragen ist, unter der Schwelle bleibt (es muss unter den verglichenen sein). Er taugt damit auch als Regressionstest.</li></ul>
 <h2>Zu den Kosten</h2>
-<p>Die Kosten je Lauf gelten für einen ruhigen Tag. In der Bench laufen die Fälle direkt nacheinander und finden den Prompt-Cache noch warm; eine Mail, die einmal pro Stunde kommt, findet ihn nicht. KORA rechnet diesen Teil als geschrieben und zeigt die gemessenen Kosten daneben. Beim Skill bleiben nur Zahlen: keine Aufgabe und keine Antwort.</p>
+<p>Die Kosten je Lauf gelten für einen ruhigen Tag. In der Bench folgen die Läufe im Sekundenabstand aufeinander (in der Voreinstellung vier gleichzeitig), und der Prompt-Cache ist meist noch gefüllt; bei einer Mail, die einmal pro Stunde kommt, ist er es nicht. KORA berechnet deshalb, was die erste Anfrage eines Laufs aus dem Cache gelesen hat, so, als müsste es erst geschrieben werden, und zeigt die gemessenen Kosten daneben. Beim Skill werden nur Zahlen gespeichert, keine Aufgabe und keine Antwort.</p>
 <p class="more">Nachschlagen: <a href="https://github.com/Christian-Grube/kora-framework#skill-bench-which-model-fits-a-skill">README</a></p>
-<div class="pager"><a href="skills.html"><small>← Zurück</small>Skills und die Skill-Bibliothek</a><a href="./"><small>Handbuch</small>Alle Funktionen</a><a href="monitor.html"><small>Weiter →</small>Monitor und Überwachung</a></div>
+<div class="pager"><a href="skills.html"><small>← Zurück</small>Skills und die Skill-Bibliothek</a><a href="./"><small>Handbuch</small>Alle Seiten</a><a href="monitor.html"><small>Weiter →</small>Monitor und Überwachung</a></div>
 </main>
 
 <footer><div class="wrap"><div>KORA Framework · <a href="/de/">kora-framework.dev</a></div><div>Erstellt von Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/de/impressum.html">Impressum</a> · <a href="/de/datenschutz.html">Datenschutz</a></div></div></footer>

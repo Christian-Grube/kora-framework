@@ -4,13 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Monitor and the watch · KORA Framework</title>
-<meta name="description" content="The monitor shows the work of the whole installation in numbers. You see who asked and which skill ran, never what was asked. The watch points out what looks wrong before someone complains.">
+<meta name="description" content="The monitor shows the work of the whole installation in numbers. You see which skill ran and how much, never what was asked.">
 <link rel="canonical" href="https://kora-framework.dev/guide/monitor.html">
 <link rel="stylesheet" href="../assets/fonts.css">
 <link rel="stylesheet" href="../assets/style.css">
 <link rel="alternate" hreflang="en" href="https://kora-framework.dev/guide/monitor.html">
 <link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/guide/monitor.html">
 <link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/guide/monitor.html">
+<!-- seo -->
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="KORA Framework">
+<meta property="og:title" content="Monitor and the watch · KORA Framework">
+<meta property="og:description" content="The monitor shows the work of the whole installation in numbers. You see which skill ran and how much, never what was asked.">
+<meta property="og:url" content="https://kora-framework.dev/guide/monitor.html">
+<meta property="og:image" content="https://kora-framework.dev/assets/social-en.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Run AI agents like a well-run company.">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="de_DE">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Monitor and the watch · KORA Framework">
+<meta name="twitter:description" content="The monitor shows the work of the whole installation in numbers. You see which skill ran and how much, never what was asked.">
+<meta name="twitter:image" content="https://kora-framework.dev/assets/social-en.jpg">
+<meta name="author" content="Christian Grube">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0b1020">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Monitor and the watch · KORA Framework","description":"The monitor shows the work of the whole installation in numbers. You see which skill ran and how much, never what was asked.","url":"https://kora-framework.dev/guide/monitor.html","inLanguage":"en","dateModified":"2026-12-25","author":{"@type":"Person","name":"Christian Grube","url":"https://kora-framework.dev/"},"image":"https://kora-framework.dev/assets/social-en.jpg","isPartOf":{"@id":"https://kora-framework.dev/#site"},"about":{"@id":"https://kora-framework.dev/#software"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"KORA","item":"https://kora-framework.dev/"},{"@type":"ListItem","position":2,"name":"Guide","item":"https://kora-framework.dev/guide/"},{"@type":"ListItem","position":3,"name":"Monitor and the watch","item":"https://kora-framework.dev/guide/monitor.html"}]}]}</script>
+<!-- /seo -->
 </head>
 <body>
 <nav><div class="wrap">
@@ -22,17 +46,17 @@
 <main class="doc guide">
 <div class="eyebrow"><a href="./">Guide</a></div>
 <h1>Monitor and the watch</h1>
-<p class="lead">The monitor shows the work of the whole installation in numbers. You see who asked and which skill ran, never what was asked. The watch points out what looks wrong before someone complains.</p>
+<p class="lead">The monitor shows the work of the whole installation in numbers. You see which skill ran and how much, never what was asked. Administrators also see who asked; the <code>monitor</code> right alone shows numbers and skills without names. The watch points out what looks wrong before someone complains.</p>
 <figure class="shot"><a href="../demo.html?user=robin#/monitor"><img src="../assets/guide/monitor-en.webp" alt="The monitor with today&#x27;s numbers, the worker pool with four busy workers, the queue and the finished jobs"></a><figcaption><a href="../demo.html?user=robin#/monitor">Open this page in the live demo →</a></figcaption></figure>
 <h2>What you see</h2>
-<ul><li><b>Today's numbers.</b> Jobs, runs a pre-check skipped, refused requests, tokens, drafts that wait and findings of the guard.</li><li><b>Worker pool and queue.</b> Which jobs run right now, on which model and for whom, and what waits for a free worker.</li><li><b>Finished jobs</b> with model, tokens and state.</li><li><b>Held work.</b> A line above every page says when a model is not reachable or the monthly budget is used up, and what is held because of it.</li></ul>
+<ul><li><b>Today's numbers.</b> Jobs, scheduled runs skipped by a pre-check (a cheap test that finds nothing to do), refused requests, tokens, waiting drafts and guard findings.</li><li><b>Worker pool and queue.</b> Which jobs run right now, on which model and, for administrators, for whom, and what waits for a free worker.</li><li><b>Finished jobs</b> with model, tokens and state.</li><li><b>Held work.</b> A line at the top of every page says when a model is not reachable or the monthly budget is used up, and what is held because of it.</li></ul>
 <h2>The watch</h2>
-<p>The watch is a set of fixed rules over these numbers. No model is involved, so it costs nothing and cannot be talked into anything. It reports, among others:</p>
-<ul><li>scheduled runs that repeat without anything new, and drafts created twice,</li><li>jobs that are stuck and drafts that are about to expire,</li><li>a skill that fails often, or whose cost per run jumped,</li><li>a prompt cache that is not read, and a budget that will not last the month.</li></ul>
+<p>The watch is a set of fixed rules over these numbers. No model is involved, so it costs nothing and cannot be talked into anything. It reports, among other things:</p>
+<ul><li>scheduled runs that repeat without anything new, and drafts created twice,</li><li>jobs that are stuck and drafts that are about to expire,</li><li>a skill that fails often, or whose cost per run has jumped,</li><li>a prompt cache that is not read, and a budget that will not last the month.</li></ul>
 <h2>Who sees it</h2>
-<p>Roles with <code>monitor: true</code>, and administrators. The findings are also in the audit log, at <code>GET /v1/admin/watch</code> and, if you set one, sent to your webhook.</p>
+<p>Roles with <code>monitor: true</code>, and administrators. The findings are also in the audit log and at <code>GET /v1/admin/watch</code>; if you set a webhook, they are sent there too.</p>
 <p class="more">Reference: <a href="https://github.com/Christian-Grube/kora-framework#the-watch">README</a></p>
-<div class="pager"><a href="skill-bench.html"><small>← Back</small>Skill bench: which model fits a skill</a><a href="./"><small>Guide</small>All functions</a><a href="live.html"><small>Next →</small>Live</a></div>
+<div class="pager"><a href="skill-bench.html"><small>← Back</small>Skill bench: which model fits a skill</a><a href="./"><small>Guide</small>All pages</a><a href="live.html"><small>Next →</small>Live view</a></div>
 </main>
 
 <footer><div class="wrap"><div>KORA Framework · <a href="/">kora-framework.dev</a></div><div>Created by Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/impressum.html">Legal notice</a> · <a href="/privacy.html">Privacy</a></div></div></footer>

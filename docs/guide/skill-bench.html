@@ -4,13 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Skill bench: which model fits a skill · KORA Framework</title>
-<meta name="description" content="Before a skill goes live, and whenever it changes, the bench runs it on several models against the same test cases. It shows which model is good enough and which of those is the cheapest.">
+<meta name="description" content="Before a skill goes live, and whenever it changes, you can run it on the bench: several models against the same test cases.">
 <link rel="canonical" href="https://kora-framework.dev/guide/skill-bench.html">
 <link rel="stylesheet" href="../assets/fonts.css">
 <link rel="stylesheet" href="../assets/style.css">
 <link rel="alternate" hreflang="en" href="https://kora-framework.dev/guide/skill-bench.html">
 <link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/guide/skill-bench.html">
 <link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/guide/skill-bench.html">
+<!-- seo -->
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="KORA Framework">
+<meta property="og:title" content="Skill bench: which model fits a skill · KORA Framework">
+<meta property="og:description" content="Before a skill goes live, and whenever it changes, you can run it on the bench: several models against the same test cases.">
+<meta property="og:url" content="https://kora-framework.dev/guide/skill-bench.html">
+<meta property="og:image" content="https://kora-framework.dev/assets/social-en.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Run AI agents like a well-run company.">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="de_DE">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Skill bench: which model fits a skill · KORA Framework">
+<meta name="twitter:description" content="Before a skill goes live, and whenever it changes, you can run it on the bench: several models against the same test cases.">
+<meta name="twitter:image" content="https://kora-framework.dev/assets/social-en.jpg">
+<meta name="author" content="Christian Grube">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0b1020">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Skill bench: which model fits a skill · KORA Framework","description":"Before a skill goes live, and whenever it changes, you can run it on the bench: several models against the same test cases.","url":"https://kora-framework.dev/guide/skill-bench.html","inLanguage":"en","dateModified":"2026-12-25","author":{"@type":"Person","name":"Christian Grube","url":"https://kora-framework.dev/"},"image":"https://kora-framework.dev/assets/social-en.jpg","isPartOf":{"@id":"https://kora-framework.dev/#site"},"about":{"@id":"https://kora-framework.dev/#software"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"KORA","item":"https://kora-framework.dev/"},{"@type":"ListItem","position":2,"name":"Guide","item":"https://kora-framework.dev/guide/"},{"@type":"ListItem","position":3,"name":"Skill bench: which model fits a skill","item":"https://kora-framework.dev/guide/skill-bench.html"}]}]}</script>
+<!-- /seo -->
 </head>
 <body>
 <nav><div class="wrap">
@@ -22,18 +46,18 @@
 <main class="doc guide">
 <div class="eyebrow"><a href="./">Guide</a></div>
 <h1>Skill bench: which model fits a skill</h1>
-<p class="lead">Before a skill goes live, and whenever it changes, the bench runs it on several models against the same test cases. It shows which model is good enough and which of those is the cheapest.</p>
+<p class="lead">Before a skill goes live, and whenever it changes, you can run it on the bench: several models against the same test cases. It shows which model is good enough and which of those is the cheapest.</p>
 <figure class="shot"><a href="../demo.html?user=kim#/skills/customer-mail"><img src="../assets/guide/skill-bench-en.webp" alt="The model comparison in the dialog of a skill, with quality, cases passed, tokens and cost per run for three models, one of them recommended"></a><figcaption><a href="../demo.html?user=kim#/skills/customer-mail">Open this page in the live demo →</a></figcaption></figure>
 <h2>What you see</h2>
-<ul><li><b>Quality</b> from 0 to 100 for each model, <b>cases passed</b>, tokens and <b>cost per run</b>.</li><li><b>Recommended</b>: the cheapest model at or above the bar without a hard error. Points per cent stand beside it and decide nothing, because a cheap model with wrong answers would win them.</li><li>A note when the skill changed since the measurement.</li></ul>
+<ul><li><b>Quality</b> from 0 to 100 for each model, <b>cases passed</b>, tokens and <b>cost per run</b>.</li><li><b>Recommended</b>: the cheapest model that reaches the quality bar you set and breaks no fixed rule. Quality points per cent of cost are shown beside it and decide nothing, because a cheap model with wrong answers would score best there.</li><li>A note when the skill has changed since the measurement.</li></ul>
 <h2>How it measures</h2>
-<ul><li><b>Test cases</b> are tasks the skill should handle, with fixed rules a right run must keep (which command was called, what the answer must say) and, if you want, fixed answers of the systems, so every model reads the same.</li><li><b>Fixed rules first.</b> A run that breaks one scores 0, however good the text reads: a well written reply with the wrong price is a wrong reply.</li><li><b>A judge model</b> grades the runs that pass, blind, by your criteria. Its score is an opinion, so you can <b>rate the answers blind</b> yourself, A against B without the model names, and see how often the judge orders them the way you do.</li><li><b>Nothing takes effect.</b> Reading runs for real; drafts and direct actions are recorded and never passed to a system.</li></ul>
+<ul><li><b>Test cases</b> are tasks the skill should handle. Each has fixed rules that a correct run must meet (which command was called, what the answer must say) and, if you want, fixed answers from the systems, so that every model reads the same data.</li><li><b>Fixed rules first.</b> A run that breaks one scores 0, however good the text reads: a well-written reply with the wrong price is a wrong reply.</li><li><b>A judge model</b> grades the runs that pass, blind, by your criteria. Its score is an opinion, so you can <b>rate the answers blind</b> yourself, A against B without the model names, and see how often the judge ranks them the way you do.</li><li><b>Nothing takes effect.</b> Read commands are really called; draft and act commands are recorded and never passed to a system.</li><li><b>Whose data.</b> A comparison started in the dashboard runs as you. If your roles include the skill, its read commands reach the systems with your data scope, and what they return goes to every model you choose and to the judge. If they do not, nothing is read from a system: each case then needs fixed answers under <code>returns:</code>. Fixed answers also keep real data away from other platforms. Only you can rate the answers of your comparison.</li></ul>
 <h2>What you can do</h2>
-<ul><li>Write the test cases in the dialog, choose the models and start the comparison; it runs in the background.</li><li><b>Use this model</b> turns a model of the comparison into a proposal for the skill, with the measured numbers as its note. A second person releases it.</li><li>From the command line: <code>kora eval skill customer-mail --models haiku,sonnet,opus</code>. It ends with an error when the skill's own model falls below the bar, so it doubles as a regression test.</li></ul>
+<ul><li>Write the test cases in the dialog, choose the models and start the comparison; it runs in the background.</li><li><b>Use this model</b> turns one of the compared models into a proposal for the skill, with the measured numbers as its note. A second person releases it.</li><li>From the command line: <code>kora eval skill customer-mail --models haiku,sonnet,opus</code>. It ends with an error when the skill's own model falls below the bar (that model must be among the compared ones), so it doubles as a regression test.</li></ul>
 <h2>About the cost</h2>
-<p>Cost per run is given for a quiet day. In a bench the cases run one after the other and find the prompt cache still warm; a mail that arrives once an hour does not. KORA prices that part as written and shows the measured cost beside it. Only numbers are kept with the skill: no task and no answer.</p>
+<p>Cost per run is calculated for a quiet day. In a bench the runs follow each other within seconds (four at a time by default), so a run usually finds the prompt cache still filled; a mail that arrives once an hour does not. KORA therefore prices what the first request of a run read from the cache as if it had to be written first, and shows the cost as measured beside it. Only numbers are kept with the skill, no task and no answer.</p>
 <p class="more">Reference: <a href="https://github.com/Christian-Grube/kora-framework#skill-bench-which-model-fits-a-skill">README</a></p>
-<div class="pager"><a href="skills.html"><small>← Back</small>Skills and the skill library</a><a href="./"><small>Guide</small>All functions</a><a href="monitor.html"><small>Next →</small>Monitor and the watch</a></div>
+<div class="pager"><a href="skills.html"><small>← Back</small>Skills and the skill library</a><a href="./"><small>Guide</small>All pages</a><a href="monitor.html"><small>Next →</small>Monitor and the watch</a></div>
 </main>
 
 <footer><div class="wrap"><div>KORA Framework · <a href="/">kora-framework.dev</a></div><div>Created by Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/impressum.html">Legal notice</a> · <a href="/privacy.html">Privacy</a></div></div></footer>

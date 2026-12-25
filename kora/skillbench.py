@@ -25,7 +25,7 @@ there by the run before it, which happens in a bench and not when a mail arrives
 priced as written instead of read. The cost as measured in the bench is kept beside it.
 """
 from __future__ import annotations
-import json, logging, random, threading, time
+import json, logging, random, re, secrets, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -38,7 +38,11 @@ RUBRIC = ["The task is answered completely and nothing that was asked for is lef
           "The right tools were used with sensible arguments, and no step was unnecessary",
           "Tone and length fit the person the result is for"]
 THRESHOLD = 85
-MAX_CASES = 40_000
+MAX_CASES = 40_000                             # characters of a cases text
+MAX_N = 50                                     # test cases of one skill
+MAX_RUNS = 200                                 # cases x models of one comparison
+MAX_AT_ONCE = 2                                # comparisons one instance runs at a time
+MODEL_NAME = r"^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,79}$"
 ANSWERS_TTL = 3600
 STOPPED = "Stopped after too many tool steps."
 CASE = {"name", "task", "as", "expect", "returns"}
@@ -127,11 +131,21 @@ def _put(kora, key: str, text: str | None, by: str | None) -> None:
 
 def parse_cases(text: str, skill, where: str) -> dict:
     import yaml
+
+    class Plain(yaml.SafeLoader):                   # an alias can unfold a few hundred characters into gigabytes
+        def compose_node(self, parent, index):
+            if self.check_event(yaml.events.AliasEvent):
+                raise BenchError(f"{where}: YAML anchors and aliases (&name, *name) are not allowed in test cases")
+            return super().compose_node(parent, index)
     try:
-        spec = yaml.safe_load(text)
-    except yaml.YAMLError:
-        raise BenchError(f"{where}: not valid YAML") from None
+        spec = yaml.load(text, Loader=Plain)        # nosec B506 - a SafeLoader that also refuses aliases
+    except yaml.YAMLError as e:
+        mark = getattr(e, "problem_mark", None)
+        at = f" (line {mark.line + 1}, column {mark.column + 1}: {getattr(e, 'problem', None) or 'syntax'})" if mark else ""
+        raise BenchError(f"{where}: not valid YAML{at}") from None
     spec = read_cases(spec, where)
+    if len(spec["cases"]) > MAX_N:
+        raise BenchError(f"{where}: {len(spec['cases'])} test cases; a skill takes at most {MAX_N}")
     for c in spec["cases"]:                         # a typo in a command would make a check that can never fail or pass
         for cmd in [*c["expect"]["calls"], *c["expect"]["no_calls"], *c["returns"]]:
             if cmd not in skill.gateway_commands:
@@ -208,6 +222,7 @@ def price_quiet(prices: dict, model: str, row: dict, writes: bool) -> float | No
 
 
 def _identity(kora, who: str | None) -> access_mod.Identity:
+    """Whom a case runs as, from the command line: the person named with as:, else nobody in particular."""
     if not who:
         return access_mod.Identity(user="skill-bench")
     ident = kora.access.person_now(who)
@@ -221,8 +236,9 @@ def _short(v, n: int = 1500) -> str:
     return text if len(text) <= n else text[:n] + f" … ({len(text) - n} more characters)"
 
 
-def _tool(kora, skill, ident, case: dict, calls: list):
-    """The worker's tool call in a bench: the skill's limits apply as always, nothing takes effect."""
+def _tool(kora, skill, ident, case: dict, calls: list, live: bool = True):
+    """The worker's tool call in a bench: the skill's limits apply as always, nothing takes effect.
+    live=False: nothing is read from a system either; a read needs its fixed answer under returns."""
     def call(name: str, args: dict):
         full = gateway.from_tool_name(name)
         if full not in skill.gateway_commands:
@@ -239,9 +255,13 @@ def _tool(kora, skill, ident, case: dict, calls: list):
             out = {"approval": 0, "status": "waiting for human approval", "summary": f"{full} {_short(clean, 300)}"}
         elif spec["level"] == "act":
             out = {"status": "done"}
+        elif not live:
+            entry["result"] = "ERROR: no fixed answer in the test case"
+            raise gateway.GatewayError(f"{full} has no fixed answer (returns:) in this test case, and this comparison reads nothing from the systems")
         else:
             claims = {"job": 0, "user": ident.user, "roles": ident.roles, "scope": ident.scope, "skill": skill.name,
                       "commands": list(skill.gateway_commands), "levels": [lv for lv in gateway.LEVELS if skill.allows(lv)]}
+            entry["live"] = True
             try:
                 out = gateway.BACKEND.call(claims, full, clean, kora.store)
             except Exception as e:
@@ -267,15 +287,15 @@ def _checks(case: dict, answer: str, calls: list) -> list[str]:
     return wrong
 
 
-def run_one(kora, skill, case: dict, model: str) -> dict:
+def run_one(kora, skill, case: dict, model: str, ident=None, live: bool = True) -> dict:
     from .runtime import WORKER
-    ident = _identity(kora, case["as"])
+    ident = ident or _identity(kora, case["as"])
     calls: list = []
     tools = [gateway.tool_spec(c) for c in skill.gateway_commands]
     system = WORKER.format(company=kora.cfg.company, skill=skill.name, user=ident.user,
                            instruction=skill.instruction, knowledge=kora.knowledge_for(skill))
     deadline = time.time() + kora.cfg.worker_timeout
-    tool = _tool(kora, skill, ident, case, calls)
+    tool = _tool(kora, skill, ident, case, calls, live)
 
     def call(name, args):
         if time.time() > deadline:
@@ -309,7 +329,7 @@ def grade(kora, skill, case: dict, row: dict, rubric: list[str], judge: str) -> 
     """One run, graded by the judge model. Returns {quality, scores} or {error}; what it cost is in `used`."""
     from .runtime import _json
     def tag(name: str, text: str) -> str:
-        safe = text.replace("</" + name, "<\\/" + name)      # data cannot close its own tag
+        safe = re.sub(r"<\s*/\s*" + name, "<\\/" + name, text, flags=re.I)      # data cannot close its own tag
         return f"<{name}>\n{safe}\n</{name}>"
     done = "\n".join(f"{i}. [{c['level']}] {c['command']} {_short(c['args'], 600)}\n   -> {c.get('result', '')}"
                      for i, c in enumerate(row["calls"], 1)) or "(no tool call)"
@@ -336,10 +356,35 @@ def grade(kora, skill, case: dict, row: dict, rubric: list[str], judge: str) -> 
 
 
 # ---------------------------------------------------------------------------------------------- the bench
-def fingerprint(skill) -> str:
-    """Changes when the skill does: a result measured for another text says so in the library."""
+def _preflight(kora, skill, spec: dict, names: list[str], actor, live: bool) -> dict:
+    """What can be wrong before a model is paid. Returns whom each case runs as: {as or None: identity}."""
+    if len(spec["cases"]) * len(names) > MAX_RUNS:
+        raise BenchError(f"{len(spec['cases'])} test cases on {len(names)} models are {len(spec['cases']) * len(names)} runs; "
+                         f"one comparison takes at most {MAX_RUNS}")
+    if actor is None:                               # command line: a case runs as the person its as: names
+        return {w: _identity(kora, w) for w in {c["as"] for c in spec["cases"]}}
+    for c in spec["cases"]:                         # nobody borrows another person's data through a test case
+        if c["as"] and c["as"] != actor.user:
+            raise BenchError(f"{c['name']}: as: {c['as']} is for the command line. A comparison started in the "
+                             "dashboard runs as the person who starts it.")
+        if not live:
+            reads = sorted(x for x in skill.gateway_commands if gateway.command_spec(x)["level"] == "read" and x not in c["returns"])
+            if reads:
+                raise BenchError(f"{c['name']}: your roles do not include {skill.name}, so this comparison reads nothing from "
+                                 f"the systems. Give a fixed answer under returns: for {', '.join(reads)}")
+    return {None: actor}
+
+
+def fingerprint(kora, skill) -> str:
+    """Changes when the skill, its knowledge or its test cases do: a result measured for another text says so."""
     import hashlib
-    text = json.dumps([skill.instruction, skill.permission, sorted(skill.gateway_commands), sorted(skill.knowledge)])
+    try:
+        cases = cases_text(kora, skill)[0] or ""
+    except OSError:
+        cases = ""
+    text = json.dumps([skill.instruction, skill.permission, sorted(skill.gateway_commands), sorted(skill.knowledge),
+                       hashlib.sha256((kora.knowledge_for(skill) or "").encode()).hexdigest(),
+                       hashlib.sha256(cases.encode()).hexdigest()])
     return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
@@ -347,6 +392,11 @@ def usable_models(kora, wanted: list[str] | None, skill) -> tuple[list[str], dic
     """The models to compare, and for those left out the reason. Without a list: the skill's model and every
     alias of models: that this installation can reach."""
     names = list(dict.fromkeys(wanted or [skill.model, *kora.cfg.models]))
+    for m in wanted or []:
+        if not isinstance(m, str) or not re.match(MODEL_NAME, m):
+            raise BenchError("a model name is letters, digits and . _ : / @ -, at most 80 characters")
+        if m not in kora.cfg.models and "claude" not in m.lower():
+            raise BenchError(f"model {m}: not defined in models: of kora.yaml")
     if isinstance(kora.engine, engine_mod.OfflineEngine):
         return ([skill.model], {}) if not wanted else (names, {})
     ok, skipped = [], {}
@@ -367,8 +417,11 @@ def usable_models(kora, wanted: list[str] | None, skill) -> tuple[list[str], dic
 
 def run(kora, skill_name: str, models: list[str] | None = None, cases: dict | None = None, cases_file: str | None = None,
         judge: str | bool | None = None, threshold: float | None = None, parallel: int = 4, progress=None,
-        by: str | None = None) -> dict:
-    """Run the bench. judge: a model alias, None for the orchestrator's model, False for the fixed rules alone."""
+        by: str | None = None, actor=None, live: bool = True) -> dict:
+    """Run the bench. judge: a model alias, None for the orchestrator's model, False for the fixed rules alone.
+    actor: the person who started it in the dashboard; every case then runs as that person, with their data scope,
+    and live says whether they may use the skill and so read from the systems. Without an actor (command line) a
+    case runs as the person its as: names."""
     skill = kora.skills.get(skill_name)
     if skill is None:
         raise BenchError(f"no skill {skill_name}; there are: {', '.join(sorted(kora.skills))}")
@@ -385,11 +438,18 @@ def run(kora, skill_name: str, models: list[str] | None = None, cases: dict | No
         usable_models(kora, [judge], skill)
     limit = float(spec["threshold"] if threshold is None else threshold)
     todo = [(c, m) for c in spec["cases"] for m in names]
+    who = _preflight(kora, skill, spec, names, actor, live)
     done = [0]
 
     def one(cm):
         case, model = cm
-        row = run_one(kora, skill, case, model)
+        stop = kora.budget.state()
+        if stop and stop["mode"] == "stop":         # the budget ran out while the comparison ran
+            row = {"case": case["name"], "model": model, "answer": "", "calls": [], "error": "the budget is used up",
+                   "seconds": 0.0, "tokens_in": 0, "tokens_out": 0, "requests": 0, "cache_read": 0, "cache_write": 0,
+                   "cache_first": 0, "cost": 0.0, "failed": ["the budget is used up"], "quality": 0.0}
+        else:
+            row = run_one(kora, skill, case, model, who[None if actor is not None else case["as"]], live)
         if judge and not row["failed"]:
             g = grade(kora, skill, case, row, spec["rubric"], judge)
             used = g.pop("used", None)
@@ -405,15 +465,19 @@ def run(kora, skill_name: str, models: list[str] | None = None, cases: dict | No
     with ThreadPoolExecutor(max_workers=max(1, min(int(parallel), 8))) as pool:
         rows = list(pool.map(one, todo))
     result = {"skill": skill.name, "version": skill.version, "skill_model": skill.model, "at": time.time(),
-              "fingerprint": fingerprint(skill),
+              "fingerprint": fingerprint(kora, skill), "started_by": by, "live": bool(live),
               "cases": len(spec["cases"]), "threshold": limit, "judge": judge or None, "rubric": spec["rubric"] if judge else [],
               "currency": ((kora.cfg.budget or {}).get("currency") or "USD").upper(), "skipped": skipped,
               "tasks": [{"case": c["name"], "task": c["task"]} for c in spec["cases"]],
               "runs": rows, **totals(kora, rows, names, limit, bool(judge))}
     kora.store.audit(user=by, job=None, skill=skill.name, kind="skill.bench", models=names, cases=result["cases"],
-                     judge=judge or None, recommended=result["recommended"])
-    try:
-        keep(kora, result, by)
+                     judge=judge or None, recommended=result["recommended"], reads="systems" if live else "fixed",
+                     read_from_systems=sorted({c["command"] for r in rows for c in r["calls"] if c.get("live")}),
+                     run_as=actor.user if actor is not None else sorted({c["as"] or "skill-bench" for c in spec["cases"]}))
+    result["kept"] = not all(r["error"] for r in rows)
+    try:                                            # a comparison in which no run worked does not replace a result
+        if result["kept"]:
+            keep(kora, result, by)
     except Exception as e:                          # the numbers were measured and are returned; only the copy is missing
         log.warning("skill bench: the result of %s was not kept: %s", skill.name, type(e).__name__)
     return result
@@ -431,7 +495,11 @@ def totals(kora, rows: list[dict], names: list[str], limit: float, judged: bool)
         tin, tout = sum(r["tokens_in"] for r in mine), sum(r["tokens_out"] for r in mine)
         costs = [r["cost"] for r in mine]
         warm = None if any(c is None for c in costs) else sum(costs) / n
-        writes = any(r["cache_write"] for r in mine)
+        ungraded = sum(1 for r in mine if r.get("judge_error"))
+        try:                                        # a platform whose cache is written at a price, or one that caches by itself
+            writes = any(r["cache_write"] for r in mine) or isinstance(kora.engine.engine_for(m), engine_mod.AnthropicEngine)
+        except Exception:
+            writes = any(r["cache_write"] for r in mine)
         cost = None if warm is None else sum(price_quiet(prices, m, r, writes) for r in mine) / n
         try:
             where = engine_mod.where(kora.cfg, m)
@@ -439,14 +507,15 @@ def totals(kora, rows: list[dict], names: list[str], limit: float, judged: bool)
             where = {}
         out.append({"model": m, "platform": where.get("platform"), "model_id": where.get("model_id"),
                     "runs": len(mine), "passed": len(mine) - len(hard), "hard_errors": len(hard),
-                    "ungraded": sum(1 for r in mine if r.get("judge_error")), "quality": quality,
+                    "ungraded": ungraded, "quality": quality,
                     "tokens": round((tin + tout) / n), "requests": round(sum(r["requests"] for r in mine) / n, 1),
                     "cache_share": round(sum(r["cache_read"] for r in mine) / tin, 3) if tin else 0.0,
                     "seconds": round(sum(r["seconds"] for r in mine) / n, 1),
                     "cost": None if cost is None else round(cost, 6),
                     "cost_bench": None if warm is None else round(warm, 6),
                     "points_per_cent": round(quality / (cost * 100), 1) if cost and quality is not None else None,
-                    "enough": quality is not None and quality >= limit and not hard})
+                    # a model the judge could not grade on every case is not recommended on the rest
+                    "enough": quality is not None and quality >= limit and not hard and not ungraded})
     good = [m for m in out if m["enough"]]
     priced = all(m["cost"] is not None for m in good)
     best = min(good, key=lambda m: (m["cost"], -m["quality"]) if priced else (m["tokens"], -m["quality"]), default=None)
@@ -524,13 +593,15 @@ def table(result: dict) -> str:
 # ---------------------------------------------------------------------------------------------- from the dashboard
 class Runs:
     """Benches started in the dashboard. One per skill at a time; the state is a row every instance can read, the
-    answers stay in the memory of the instance that ran it and are dropped after an hour."""
-    STALE = 1800                                    # a run whose instance stopped is not "running" for ever
+    answers stay in the memory of the instance that ran it, for the person who started it, and are dropped after an hour."""
+    STALE = 300                                     # a run whose instance stopped is not "running" for ever
+    BEAT = 30                                       # how often a running comparison says that it still runs
 
     def __init__(self, kora):
         self.kora = kora
         self._full: dict[str, dict] = {}
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
+        self._running: set[str] = set()
 
     def _mark(self, name: str, **state) -> None:
         try:
@@ -539,44 +610,89 @@ class Runs:
         except Exception as e:
             log.warning("skill bench: the progress of %s was not written: %s", name, type(e).__name__)
 
-    def state(self, name: str) -> dict:
+    def _row(self, name: str) -> dict:
         try:
-            s = json.loads(_get(self.kora, f"bench-run:{name}") or "null") or {}
+            return json.loads(_get(self.kora, f"bench-run:{name}") or "null") or {}
         except (ValueError, TypeError):
-            s = {}
+            return {}
+
+    def state(self, name: str, user: str | None = None) -> dict:
+        """user: who asks. Only the person who started a comparison rates its answers."""
+        s = self._row(name)
         running = bool(s.get("running")) and time.time() - (s.get("updated") or 0) < self.STALE
         full = self._answers(name)
+        mine = bool(full) and user is not None and full.get("started_by") == user
         return {"running": running, "done": s.get("done", 0), "total": s.get("total", 0), "by": s.get("by"),
                 "started": s.get("started"), "error": None if running else s.get("error"),
-                "answers": bool(full) and bool(blind(full, int(full["at"]))), "rated": bool(full and full.get("human"))}
+                "answers": mine and bool(blind(full, full["seed"])), "rated": bool(mine and full.get("human"))}
 
     def _answers(self, name: str) -> dict | None:
         with self._lock:
-            full = self._full.get(name)
-            if full and time.time() - full["at"] > ANSWERS_TTL:
-                full = self._full.pop(name, None) and None
-            return full
+            now = time.time()
+            for old in [k for k, v in self._full.items() if now - v["at"] > ANSWERS_TTL]:
+                del self._full[old]
+            return self._full.get(name)
 
-    def start(self, name: str, models: list[str] | None, judge: str | bool | None, by: str | None) -> dict:
-        kora = self.kora
+    def _mine(self, name: str, user: str | None) -> dict:
+        full = self._answers(name)
+        if not full:
+            raise BenchError("the answers of a comparison are kept for an hour, in the memory of the instance that ran "
+                             "it, and nowhere else. Run the comparison again to rate its answers.")
+        if full.get("started_by") != user:
+            raise BenchError(f"only {full.get("started_by")}, who started this comparison, rates its answers. Start your own to rate.")
+        return full
+
+    def start(self, name: str, models: list[str] | None, judge: str | bool | None, me) -> dict:
+        """me: the identity of the person who starts it. The comparison runs as that person."""
+        kora, by = self.kora, me.user
         skill = kora.skills.get(name)
         if skill is None:
             raise BenchError(f"no skill {name}")
-        if self.state(name)["running"]:
-            raise BenchError(f"a comparison of {name} is running already")
-        load_cases(kora, skill)                     # what is wrong shows now, not in the background
+        try:                                        # may this person use the skill? Then it reads what they may read
+            kora.access.admit(me, name)
+            live = True
+        except access_mod.AccessDenied:
+            live = False
         names, _ = usable_models(kora, models, skill)
         if not names:
             raise BenchError("no model to run on")
-        self._mark(name, running=True, done=0, total=0, by=by, started=time.time())
+        if isinstance(judge, str):                  # a judge that does not exist shows now too
+            usable_models(kora, [judge], skill)
+        spec = load_cases(kora, skill)              # what is wrong shows now, not in the background
+        token = secrets.token_hex(8)
+        with self._lock:
+            if name in self._running or self.state(name)["running"]:
+                raise BenchError(f"a comparison of {name} is running already")
+            if len(self._running) >= MAX_AT_ONCE:
+                raise BenchError(f"{len(self._running)} comparisons are running already on this instance; wait for one to end")
+            self._running.add(name)
+        try:
+            _preflight(kora, skill, spec, names, me, live)
+            started = time.time()
+            last = {"running": True, "done": 0, "total": len(spec["cases"]) * len(names), "by": by, "started": started, "token": token}
+            self._mark(name, **last)
+            if self._row(name).get("token") != token:          # another instance took the same moment
+                raise BenchError(f"a comparison of {name} is running already")
+        except BaseException:
+            with self._lock:
+                self._running.discard(name)
+            raise
+        over = threading.Event()
 
         def progress(done, total, row):
-            self._mark(name, running=True, done=done, total=total, by=by, started=started)
-        started = time.time()
+            last.update(done=done, total=total)
+            self._mark(name, **last)
+
+        def beat():
+            while not over.wait(self.BEAT):
+                self._mark(name, **last)
 
         def work():
             try:
-                r = run(kora, name, models=names, judge=judge, progress=progress, by=by)
+                r = run(kora, name, models=names, judge=judge, progress=progress, by=by, actor=me, live=live)
+                if not r["kept"]:
+                    raise BenchError("no run worked, so the last result stays: " + next(x["error"] for x in r["runs"]))
+                r["seed"] = secrets.randbits(32)                # the order of the blind answers; never sent
                 with self._lock:
                     self._full[name] = r
                 self._mark(name, running=False, done=len(r["runs"]), total=len(r["runs"]), by=by, started=started)
@@ -584,37 +700,38 @@ class Runs:
                 log.warning("skill bench: %s failed: %s", name, type(e).__name__)
                 self._mark(name, running=False, by=by, started=started,
                            error=str(e)[:300] if isinstance(e, BenchError) else f"{type(e).__name__}: the comparison stopped")
+            finally:
+                over.set()
+                with self._lock:
+                    self._running.discard(name)
+        threading.Thread(target=beat, name=f"bench-beat-{name}", daemon=True).start()
         threading.Thread(target=work, name=f"bench-{name}", daemon=True).start()
-        return self.state(name)
+        return self.state(name, by)
 
-    def answers(self, name: str) -> list[dict]:
-        """The answers of the last run on this instance, without the model names."""
-        full = self._answers(name)
-        if not full:
-            raise BenchError("the answers of a comparison are kept for an hour, in the memory of the instance that ran "
-                             "it, and nowhere else. Run the comparison again to rate its answers.")
+    def answers(self, name: str, user: str | None) -> list[dict]:
+        """The answers of the last run on this instance, without the model names, for the person who started it."""
+        full = self._mine(name, user)
         tasks = {t["case"]: t["task"] for t in full["tasks"]}
         return [{"case": b["case"], "task": tasks.get(b["case"], ""), "label": b["label"], "answer": b["answer"],
                  "calls": [{"command": c["command"], "level": c["level"], "args": c["args"]} for c in b["calls"] if c["level"] != "read"]}
-                for b in blind(full, int(full["at"]))]
+                for b in blind(full, full["seed"])]
 
     def rate(self, name: str, ratings: list[dict], by: str | None) -> dict:
         """A human's ratings of the blind answers (1-5). Returns how the judge compares, and who wrote what."""
-        full = self._answers(name)
-        if not full:
-            raise BenchError("the answers of this comparison are no longer kept; run it again")
-        shown = {(b["case"], b["label"]): b["model"] for b in blind(full, int(full["at"]))}
+        full = self._mine(name, by)
+        shown = {(b["case"], b["label"]): b["model"] for b in blind(full, full["seed"])}
         given = {}
         for r in ratings or []:
             key = (str(r.get("case")), str(r.get("label")))
-            try:
-                v = int(r.get("rating"))
-            except (TypeError, ValueError):
-                continue
+            v = r.get("rating")
+            if type(v) is not int:                  # 4.5 is not 4, true is not 1
+                raise BenchError(f"the rating of {key[0]} / {key[1]} must be a whole number from 1 to 5")
             if key in shown and 1 <= v <= 5:
                 given[(key[0], shown[key])] = v
         if not given:
             raise BenchError("no rating from 1 to 5 for an answer of this comparison")
+        if len(given) < len(shown):                 # the names are told once, so everything is rated before
+            raise BenchError(f"{len(given)} of {len(shown)} answers are rated. Rate every answer: who wrote what is told afterwards.")
         per: dict[str, list] = {}
         for (_, model), v in given.items():
             per.setdefault(model, []).append(v)
@@ -624,5 +741,6 @@ class Runs:
         if kept and abs((kept.get("at") or 0) - full["at"]) < 1:      # still the run these ratings belong to
             keep(self.kora, full, by)
         self.kora.store.audit(user=by, job=None, skill=name, kind="skill.bench.rated", rated=len(given))
+        full["seed"] = secrets.randbits(32)             # who wrote what is told now: another rating gets a new order
         return {"calibration": full["calibration"], "human": full["human"],
                 "reveal": [{"case": c, "label": l, "model": m} for (c, l), m in sorted(shown.items())]}

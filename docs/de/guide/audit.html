@@ -4,13 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Audit-Log · KORA Framework</title>
-<meta name="description" content="Jede Anfrage, jeder Gateway-Aufruf, jeder Entwurf und jede Entscheidung hinterlässt einen Eintrag. Das Log beantwortet, wer was wann getan hat. Was Menschen gefragt haben oder was KORA geantwortet hat, steht nicht darin.">
+<meta name="description" content="Jede Anfrage, jeder Gateway-Aufruf, jeder Entwurf und jede Entscheidung hinterlässt einen Eintrag. Das Log beantwortet, wer was wann getan hat.">
 <link rel="canonical" href="https://kora-framework.dev/de/guide/audit.html">
+<link rel="stylesheet" href="../../assets/fonts.css">
+<link rel="stylesheet" href="../../assets/style.css">
 <link rel="alternate" hreflang="en" href="https://kora-framework.dev/guide/audit.html">
 <link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/guide/audit.html">
 <link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/guide/audit.html">
-<link rel="stylesheet" href="../../assets/fonts.css">
-<link rel="stylesheet" href="../../assets/style.css">
+<!-- seo -->
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="KORA Framework">
+<meta property="og:title" content="Audit-Log · KORA Framework">
+<meta property="og:description" content="Jede Anfrage, jeder Gateway-Aufruf, jeder Entwurf und jede Entscheidung hinterlässt einen Eintrag. Das Log beantwortet, wer was wann getan hat.">
+<meta property="og:url" content="https://kora-framework.dev/de/guide/audit.html">
+<meta property="og:image" content="https://kora-framework.dev/assets/social-de.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="KI-Agenten führen wie ein gut geführtes Unternehmen.">
+<meta property="og:locale" content="de_DE">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Audit-Log · KORA Framework">
+<meta name="twitter:description" content="Jede Anfrage, jeder Gateway-Aufruf, jeder Entwurf und jede Entscheidung hinterlässt einen Eintrag. Das Log beantwortet, wer was wann getan hat.">
+<meta name="twitter:image" content="https://kora-framework.dev/assets/social-de.jpg">
+<meta name="author" content="Christian Grube">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0b1020">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Audit-Log · KORA Framework","description":"Jede Anfrage, jeder Gateway-Aufruf, jeder Entwurf und jede Entscheidung hinterlässt einen Eintrag. Das Log beantwortet, wer was wann getan hat.","url":"https://kora-framework.dev/de/guide/audit.html","inLanguage":"de","dateModified":"2026-12-25","author":{"@type":"Person","name":"Christian Grube","url":"https://kora-framework.dev/"},"image":"https://kora-framework.dev/assets/social-de.jpg","isPartOf":{"@id":"https://kora-framework.dev/#site"},"about":{"@id":"https://kora-framework.dev/#software"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"KORA","item":"https://kora-framework.dev/de/"},{"@type":"ListItem","position":2,"name":"Handbuch","item":"https://kora-framework.dev/de/guide/"},{"@type":"ListItem","position":3,"name":"Audit-Log","item":"https://kora-framework.dev/de/guide/audit.html"}]}]}</script>
+<!-- /seo -->
 </head>
 <body>
 <nav><div class="wrap">
@@ -23,17 +47,17 @@
 <div class="eyebrow"><a href="./">Handbuch</a></div>
 <h1>Audit-Log</h1>
 <p class="lead">Jede Anfrage, jeder Gateway-Aufruf, jeder Entwurf und jede Entscheidung hinterlässt einen Eintrag. Das Log beantwortet, wer was wann getan hat. Was Menschen gefragt haben oder was KORA geantwortet hat, steht nicht darin.</p>
-<figure class="shot"><a href="../demo.html?user=robin#/audit"><img src="../../assets/guide/audit-de.webp" alt="Das Audit-Log mit Anfragen, Gateway-Aufrufen und fertigen Jobs, jeweils mit Zeit, Person, Skill und Details"></a><figcaption><a href="../demo.html?user=robin#/audit">Diese Seite in der Live-Demo öffnen →</a></figcaption></figure>
+<figure class="shot"><a href="../demo.html?user=robin#/audit"><img src="../../assets/guide/audit-de.webp" alt="Das Audit-Log mit Anfragen, Gateway-Aufrufen und abgeschlossenen Jobs, jeweils mit Zeit, Person, Skill und Details"></a><figcaption><a href="../demo.html?user=robin#/audit">Diese Seite in der Live-Demo öffnen →</a></figcaption></figure>
 <h2>Was ein Eintrag enthält</h2>
-<ul><li><b>Wann, wer, was</b>: die Zeit, die Person, die Art des Ereignisses, den Skill und den Job.</li><li><b>Bei einem Gateway-Aufruf</b>: den Befehl, seine Stufe und den Datenbereich, der galt.</li><li><b>Bei einer Entscheidung</b>: wer welchen Entwurf freigegeben oder abgelehnt hat.</li><li><b>Bei einer Ablehnung</b>: welcher Skill ohne das Recht angefragt wurde.</li></ul>
+<ul><li><b>Wann, wer, was</b>: die Zeit, die Person, die Art des Ereignisses, den Skill und den Job.</li><li><b>Bei einem Gateway-Aufruf</b>: den Befehl, seine Stufe und den Datenumfang, der galt.</li><li><b>Bei einer Entscheidung</b>: wer welchen Entwurf freigegeben oder abgelehnt hat.</li><li><b>Bei einer Ablehnung</b>: welcher Skill ohne das Recht angefragt wurde.</li></ul>
 <h2>Was es nicht enthält</h2>
-<p>Im voreingestellten Datenschutzmodus werden die Argumente von Aufrufen und die Notizen anderer nicht gezeigt, und Fragen und Antworten werden gar nicht gespeichert. Das Log besteht aus Metadaten.</p>
+<p>Im voreingestellten Datenschutzmodus werden die Argumente von Aufrufen und die Notizen, die Menschen zu ihren Entscheidungen schreiben, nicht gezeigt, und Fragen und Antworten werden gar nicht gespeichert. Das Log enthält nur Metadaten.</p>
 <h2>Was Sie tun können</h2>
 <ul><li>Nach Art filtern: Anfragen, Gateway-Aufrufe, Freigaben, Ablehnungen, Guard, Skill-Bibliothek, Zeitplan.</li><li>Nach Person filtern.</li><li>Es über die API lesen und in Ihr eigenes Log-System übernehmen.</li></ul>
 <h2>Wer es sieht</h2>
 <p>Administratoren. Die Rolle, die KORA betreibt, sieht, wer welchen Skill genutzt hat, und von sich aus keine Geschäftsdaten.</p>
 <p class="more">Nachschlagen: <a href="https://github.com/Christian-Grube/kora-framework#privacy-kora-keeps-no-content">README</a></p>
-<div class="pager"><a href="users.html"><small>← Zurück</small>Benutzer und Rechte</a><a href="./"><small>Handbuch</small>Alle Funktionen</a><span></span></div>
+<div class="pager"><a href="users.html"><small>← Zurück</small>Benutzer und Rechte</a><a href="./"><small>Handbuch</small>Alle Seiten</a><span></span></div>
 </main>
 
 <footer><div class="wrap"><div>KORA Framework · <a href="/de/">kora-framework.dev</a></div><div>Erstellt von Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/de/impressum.html">Impressum</a> · <a href="/de/datenschutz.html">Datenschutz</a></div></div></footer>

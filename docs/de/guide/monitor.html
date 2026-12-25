@@ -4,13 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Monitor und Überwachung · KORA Framework</title>
-<meta name="description" content="Der Monitor zeigt die Arbeit der ganzen Installation in Zahlen. Sie sehen, wer gefragt hat und welcher Skill lief, nie, was gefragt wurde. Die Überwachung weist auf Auffälliges hin, bevor sich jemand beschwert.">
+<meta name="description" content="Der Monitor zeigt die Arbeit der ganzen Installation in Zahlen. Sie sehen, welcher Skill lief und wie viel, nie, was gefragt wurde.">
 <link rel="canonical" href="https://kora-framework.dev/de/guide/monitor.html">
+<link rel="stylesheet" href="../../assets/fonts.css">
+<link rel="stylesheet" href="../../assets/style.css">
 <link rel="alternate" hreflang="en" href="https://kora-framework.dev/guide/monitor.html">
 <link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/guide/monitor.html">
 <link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/guide/monitor.html">
-<link rel="stylesheet" href="../../assets/fonts.css">
-<link rel="stylesheet" href="../../assets/style.css">
+<!-- seo -->
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="KORA Framework">
+<meta property="og:title" content="Monitor und Überwachung · KORA Framework">
+<meta property="og:description" content="Der Monitor zeigt die Arbeit der ganzen Installation in Zahlen. Sie sehen, welcher Skill lief und wie viel, nie, was gefragt wurde.">
+<meta property="og:url" content="https://kora-framework.dev/de/guide/monitor.html">
+<meta property="og:image" content="https://kora-framework.dev/assets/social-de.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="KI-Agenten führen wie ein gut geführtes Unternehmen.">
+<meta property="og:locale" content="de_DE">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Monitor und Überwachung · KORA Framework">
+<meta name="twitter:description" content="Der Monitor zeigt die Arbeit der ganzen Installation in Zahlen. Sie sehen, welcher Skill lief und wie viel, nie, was gefragt wurde.">
+<meta name="twitter:image" content="https://kora-framework.dev/assets/social-de.jpg">
+<meta name="author" content="Christian Grube">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0b1020">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Monitor und Überwachung · KORA Framework","description":"Der Monitor zeigt die Arbeit der ganzen Installation in Zahlen. Sie sehen, welcher Skill lief und wie viel, nie, was gefragt wurde.","url":"https://kora-framework.dev/de/guide/monitor.html","inLanguage":"de","dateModified":"2026-12-25","author":{"@type":"Person","name":"Christian Grube","url":"https://kora-framework.dev/"},"image":"https://kora-framework.dev/assets/social-de.jpg","isPartOf":{"@id":"https://kora-framework.dev/#site"},"about":{"@id":"https://kora-framework.dev/#software"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"KORA","item":"https://kora-framework.dev/de/"},{"@type":"ListItem","position":2,"name":"Handbuch","item":"https://kora-framework.dev/de/guide/"},{"@type":"ListItem","position":3,"name":"Monitor und Überwachung","item":"https://kora-framework.dev/de/guide/monitor.html"}]}]}</script>
+<!-- /seo -->
 </head>
 <body>
 <nav><div class="wrap">
@@ -22,17 +46,17 @@
 <main class="doc guide">
 <div class="eyebrow"><a href="./">Handbuch</a></div>
 <h1>Monitor und Überwachung</h1>
-<p class="lead">Der Monitor zeigt die Arbeit der ganzen Installation in Zahlen. Sie sehen, wer gefragt hat und welcher Skill lief, nie, was gefragt wurde. Die Überwachung weist auf Auffälliges hin, bevor sich jemand beschwert.</p>
-<figure class="shot"><a href="../demo.html?user=robin#/monitor"><img src="../../assets/guide/monitor-de.webp" alt="Der Monitor mit den Zahlen von heute, dem Worker-Pool mit vier beschäftigten Workern, der Warteschlange und den fertigen Jobs"></a><figcaption><a href="../demo.html?user=robin#/monitor">Diese Seite in der Live-Demo öffnen →</a></figcaption></figure>
+<p class="lead">Der Monitor zeigt die Arbeit der ganzen Installation in Zahlen. Sie sehen, welcher Skill lief und wie viel, nie, was gefragt wurde. Administratoren sehen zusätzlich, wer gefragt hat; das Recht <code>monitor</code> allein zeigt Zahlen und Skills ohne Namen. Die Überwachung weist auf Auffälliges hin, bevor sich jemand beschwert.</p>
+<figure class="shot"><a href="../demo.html?user=robin#/monitor"><img src="../../assets/guide/monitor-de.webp" alt="Der Monitor mit den Zahlen von heute, dem Worker-Pool mit vier beschäftigten Workern, der Warteschlange und den abgeschlossenen Jobs"></a><figcaption><a href="../demo.html?user=robin#/monitor">Diese Seite in der Live-Demo öffnen →</a></figcaption></figure>
 <h2>Was Sie sehen</h2>
-<ul><li><b>Die Zahlen von heute.</b> Jobs, von einer Vorprüfung übersprungene Läufe, abgelehnte Anfragen, Tokens, wartende Entwürfe und Befunde des Guards.</li><li><b>Worker-Pool und Warteschlange.</b> Welche Jobs gerade laufen, auf welchem Modell und für wen, und was auf einen freien Worker wartet.</li><li><b>Fertige Jobs</b> mit Modell, Tokens und Stand.</li><li><b>Zurückgehaltene Arbeit.</b> Eine Zeile über jeder Seite sagt, wenn ein Modell nicht erreichbar oder das Monatsbudget aufgebraucht ist, und was deshalb wartet.</li></ul>
+<ul><li><b>Die Zahlen von heute.</b> Jobs, geplante Läufe, die eine Vorprüfung übersprungen hat (ein günstiger Test, der nichts zu tun findet), abgelehnte Anfragen, Tokens, wartende Entwürfe und Guard-Befunde.</li><li><b>Worker-Pool und Warteschlange.</b> Welche Jobs gerade laufen, auf welchem Modell und, für Administratoren, für wen, und was auf einen freien Worker wartet.</li><li><b>Abgeschlossene Jobs</b> mit Modell, Tokens und Stand.</li><li><b>Angehaltene Arbeit.</b> Eine Zeile über jeder Seite meldet, wenn ein Modell nicht erreichbar oder das Monatsbudget aufgebraucht ist, und was deshalb wartet.</li></ul>
 <h2>Die Überwachung</h2>
-<p>Die Überwachung besteht aus festen Regeln über diese Zahlen. Es ist kein Modell beteiligt: Sie kostet nichts und lässt sich nichts einreden. Sie meldet unter anderem:</p>
-<ul><li>geplante Läufe, die sich ohne Neues wiederholen, und doppelt angelegte Entwürfe,</li><li>Jobs, die hängen, und Entwürfe, die bald verfallen,</li><li>einen Skill, der oft scheitert oder dessen Kosten je Lauf gesprungen sind,</li><li>einen Prompt-Cache, der nicht gelesen wird, und ein Budget, das nicht bis zum Monatsende reicht.</li></ul>
-<h2>Wer es sieht</h2>
-<p>Rollen mit <code>monitor: true</code> und Administratoren. Die Befunde stehen auch im Audit-Log, unter <code>GET /v1/admin/watch</code> und gehen, wenn Sie einen einrichten, an Ihren Webhook.</p>
+<p>Die Überwachung besteht aus festen Regeln, die auf diese Zahlen angewendet werden. Kein Modell ist beteiligt; die Überwachung kostet deshalb nichts und lässt sich nichts einreden. Sie meldet unter anderem:</p>
+<ul><li>geplante Läufe, die sich ohne Neues wiederholen, und doppelt angelegte Entwürfe,</li><li>Jobs, die hängen, und Entwürfe, die bald ablaufen,</li><li>einen Skill, der oft scheitert oder dessen Kosten je Lauf gesprungen sind,</li><li>einen Prompt-Cache, der nicht gelesen wird, und ein Budget, das nicht bis zum Monatsende reicht.</li></ul>
+<h2>Wer das sieht</h2>
+<p>Rollen mit <code>monitor: true</code> und Administratoren. Die Auffälligkeiten stehen auch im Audit-Log und unter <code>GET /v1/admin/watch</code>. Haben Sie einen Webhook eingerichtet, gehen sie auch dorthin.</p>
 <p class="more">Nachschlagen: <a href="https://github.com/Christian-Grube/kora-framework#the-watch">README</a></p>
-<div class="pager"><a href="skill-bench.html"><small>← Zurück</small>Skill-Bench: welches Modell passt zu einem Skill</a><a href="./"><small>Handbuch</small>Alle Funktionen</a><a href="live.html"><small>Weiter →</small>Live</a></div>
+<div class="pager"><a href="skill-bench.html"><small>← Zurück</small>Skill-Bench: Welches Modell zu einem Skill passt</a><a href="./"><small>Handbuch</small>Alle Seiten</a><a href="live.html"><small>Weiter →</small>Live-Ansicht</a></div>
 </main>
 
 <footer><div class="wrap"><div>KORA Framework · <a href="/de/">kora-framework.dev</a></div><div>Erstellt von Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/de/impressum.html">Impressum</a> · <a href="/de/datenschutz.html">Datenschutz</a></div></div></footer>

@@ -3,13 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>The KORA concept · KORA Framework</title>
-<meta name="description" content="The KORA concept in full: orchestrator, job queue, scheduler, elastic worker pool, skills with model and permissions, knowledge base, approval gate, engines, scaling limits and deployment patterns.">
+<title>KORA concept paper: orchestrating AI agents in a company</title>
+<meta name="description" content="The concept in full: orchestrator, job queue, elastic worker pool, skills with model and permissions, shared knowledge, approval gate, scaling and deployment.">
 <link rel="canonical" href="https://kora-framework.dev/concept.html">
 <link rel="stylesheet" href="assets/fonts.css">
 <link rel="stylesheet" href="assets/style.css">
 <link rel="alternate" hreflang="en" href="https://kora-framework.dev/concept.html">
 <link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/concept.html">
+<link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/concept.html">
+<!-- seo -->
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="KORA Framework">
+<meta property="og:title" content="KORA concept paper: orchestrating AI agents in a company">
+<meta property="og:description" content="The concept in full: orchestrator, job queue, elastic worker pool, skills with model and permissions, shared knowledge, approval gate, scaling and deployment.">
+<meta property="og:url" content="https://kora-framework.dev/concept.html">
+<meta property="og:image" content="https://kora-framework.dev/assets/social-en.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Run AI agents like a well-run company.">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="de_DE">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="KORA concept paper: orchestrating AI agents in a company">
+<meta name="twitter:description" content="The concept in full: orchestrator, job queue, elastic worker pool, skills with model and permissions, shared knowledge, approval gate, scaling and deployment.">
+<meta name="twitter:image" content="https://kora-framework.dev/assets/social-en.jpg">
+<meta name="author" content="Christian Grube">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0b1020">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"KORA concept paper: orchestrating AI agents in a company","description":"The concept in full: orchestrator, job queue, elastic worker pool, skills with model and permissions, shared knowledge, approval gate, scaling and deployment.","url":"https://kora-framework.dev/concept.html","inLanguage":"en","dateModified":"2026-12-25","author":{"@type":"Person","name":"Christian Grube","url":"https://kora-framework.dev/"},"image":"https://kora-framework.dev/assets/social-en.jpg","isPartOf":{"@id":"https://kora-framework.dev/#site"},"about":{"@id":"https://kora-framework.dev/#software"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"KORA","item":"https://kora-framework.dev/"},{"@type":"ListItem","position":2,"name":"Concept","item":"https://kora-framework.dev/concept.html"}]}]}</script>
+<!-- /seo -->
 </head>
 <body>
 <nav><div class="wrap">
@@ -20,14 +45,14 @@
 
 <main class="doc">
 <section class="cover print-only">
-  <div class="cover-top"><span>KORA FRAMEWORK</span><span>CONCEPT PAPER · VERSION 1.22.1</span></div>
+  <div class="cover-top"><span>KORA FRAMEWORK</span><span>CONCEPT PAPER · VERSION 1.22.2</span></div>
   <div class="cover-title">
     <div class="cover-kicker">Knowledge-Orchestrated Runtime for Agents</div>
-    <h1>Run AI agents like a well&#8209;run company.</h1>
+    <p class="cover-h">Run AI agents like a well&#8209;run company.</p>
     <p>An open framework for putting AI agents to productive work in real organisations: one orchestrator, an elastic pool of workers, skills with their own model and permissions, and a human approval gate.</p>
   </div>
   <img class="cover-img" src="assets/hero.webp" alt="">
-  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>25 December 2026</b><br>Version 1.22.1</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
+  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>25 December 2026</b><br>Version 1.22.2</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
 </section>
 
 <section class="toc print-only">
@@ -47,7 +72,7 @@
   </div>
 </section>
 <header class="screen-only">
-<div class="eyebrow">Concept · version 1.22.1 · 25 December 2026</div>
+<div class="eyebrow">Concept · version 1.22.2 · 25 December 2026</div>
 <h1>KORA: Knowledge-Orchestrated Runtime for Agents</h1>
 <p class="lead">An open framework for running AI agents in real companies. Author: Christian Grube.</p>
 </header>
@@ -55,7 +80,7 @@
 <h2>1. Summary</h2>
 <p>KORA is an architecture for putting AI agents to productive work in an organisation. It separates the conversation from the work: one orchestrator talks to people and splits requests into jobs; an elastic pool of short-lived workers executes them in parallel. Every worker is started for exactly one skill, and that skill declares the model it runs on and the permission profile it runs with. Permissions are enforced by a separate gateway service and the platform, not by instructions in a prompt. A shared, versioned knowledge base gives every worker the rules it needs, and nothing that affects the outside world happens unless the skill's profile allows it; drafts wait for a person to approve them.</p>
 <p>KORA is a pattern first and an implementation second. The building blocks are well known: queues, worker pools, scheduling, least privilege, gateways and approvals. What is new is that they work together in one open, vendor-neutral framework that a company can run itself. The pattern runs in the daily operations of a small online retailer.</p>
-<p>The open source version 1.22.1 is licensed under Apache 2.0. It contains the orchestrator with chains of steps that build on each other's results, worker pool, scheduler, roles from the company directory, a separate gateway service, an approval API, admin tools, a dashboard whose pages follow the rights of the person (approvals, monitoring, skill library, connections, audit log), detection of manipulated text and a fictional demo company. It connects MCP servers and agents of other vendors over A2A, answers other agents as an A2A server itself, and runs as several instances on one PostgreSQL or SAP HANA Cloud database. By default it keeps no questions, answers or results in its database or logs (section 9.9), and where a system supports it, the gateway signs in as the person who asks (section 9.6). Each building block is the one the company has, or KORA's own: without an identity provider KORA keeps the users (section 9.1), and without a vault and a deployment pipeline, systems, their credentials and the models are entered in the dashboard (section 9.6). The containers run in your own data centre or on any cloud that runs containers, such as SAP BTP, Azure, AWS or Google Cloud. The model is chosen per skill and can come from any vendor: Claude through the Anthropic API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry, or any model behind the OpenAI chat completions interface, such as OpenAI, Azure OpenAI, Mistral, local models or an AI gateway like the SAP Generative AI Hub. So a company uses the model contract it already has. The orchestrator runs only on a model rated strong. Runs against real endpoints of these vendors and ready-made Kubernetes manifests are still open (section 11). Section 10 openly names its limits.</p>
+<p>The open source version 1.22.2 is licensed under Apache 2.0. It contains the orchestrator with chains of steps that build on each other's results, worker pool, scheduler, roles from the company directory, a separate gateway service, an approval API, admin tools, a dashboard whose pages follow the rights of the person (approvals, monitoring, skill library, connections, audit log), detection of manipulated text and a fictional demo company. It connects MCP servers and agents of other vendors over A2A, answers other agents as an A2A server itself, and runs as several instances on one PostgreSQL or SAP HANA Cloud database. By default it keeps no questions, answers or results in its database or logs (section 9.9), and where a system supports it, the gateway signs in as the person who asks (section 9.6). Each building block is the one the company has, or KORA's own: without an identity provider KORA keeps the users (section 9.1), and without a vault and a deployment pipeline, systems, their credentials and the models are entered in the dashboard (section 9.6). The containers run in your own data centre or on any cloud that runs containers, such as SAP BTP, Azure, AWS or Google Cloud. The model is chosen per skill and can come from any vendor: Claude through the Anthropic API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry, or any model behind the OpenAI chat completions interface, such as OpenAI, Azure OpenAI, Mistral, local models or an AI gateway like the SAP Generative AI Hub. So a company uses the model contract it already has. The orchestrator runs only on a model rated strong. Runs against real endpoints of these vendors and ready-made Kubernetes manifests are still open (section 11). Section 10 openly names its limits.</p>
 
 <h2>2. The problem</h2>
 <p>Most organisations start with one agent, and it works. Then the next team builds its own, and the next. By agent number ten the same three problems show up everywhere:</p>
@@ -133,7 +158,7 @@
 <h3>4.11 Dashboard and skill library</h3>
 <p>KORA has one dashboard. It asks the API as the signed-in person, so the server decides what a page contains; the navigation only mirrors the rights (section 9.2). The pages:</p>
 <ul>
-  <li><b>Overview:</b> ask KORA, the own running jobs and requests, drafts that wait for a decision, the own skills.</li>
+  <li><b>Overview:</b> ask KORA, your own running jobs and requests, drafts that wait for a decision, your own skills.</li>
   <li><b>Approvals:</b> waiting and decided drafts, each with the draft as the system receives it, the warning of the guard and the note of the decision.</li>
   <li><b>Skills:</b> the skill library, see below. Every skill names its model and the platform that model runs on.</li>
   <li><b>Monitor:</b> worker pool, queue and finished jobs with model, status and tokens, without names and without text.</li>
@@ -283,7 +308,7 @@ mapping:
   <tr><td><code>connections: manage</code></td><td>dock systems in the dashboard, enter their credentials into KORA's secret store and set the models; a change needs a second person with the right</td></tr>
   <tr><td><code>admin: true</code></td><td>steer KORA: scheduler, audit log, the monitoring with names, and the connections page to read. No business data by itself, and no change to connections</td></tr>
 </table>
-<p>Without any of these a person sees the own work: the own jobs and requests, the drafts from the own requests and the skills the roles include.</p>
+<p>Without any of these a person sees only their own work: their own jobs and requests, the drafts from their own requests and the skills their roles include.</p>
 
 <h3>9.3 Walkthrough: from the chat window to the data</h3>
 <p>An employee opens the company's internal chat assistant and types "Get my finance figures". How does KORA know who is asking, where do the data come from, and how is everything linked?</p>
@@ -340,7 +365,7 @@ mapping:
 </table>
 <p>Secrets live in the platform's vault (for example HashiCorp Vault, Azure Key Vault or the SAP BTP Credential Store) and are injected into the gateway process only. Rotating a password means changing one entry, not ten agent configurations.</p>
 <p><b>Without a vault and without a deployment pipeline.</b> Since 1.13 the same can be done in the dashboard, by a person whose role says <code>connections: manage</code>; administrators see the page, they do not change it. A system is docked with the same YAML as a gateway file: a REST or OData service, an MCP server over HTTP, or an agent of another vendor. Its credentials go into KORA's own secret store: entered once, kept encrypted with AES-256-GCM, replaceable and removable, never readable. Each secret is bound to the address it was entered for, and the binding is part of the encryption. A secret is therefore never sent to another host, and when a system moves to another address its secrets are entered again. Client id and client secret of an OAuth sign-in are bound to the token endpoint and to the system, so they buy no token for a system that moved. With the gateway service, docked systems and their secrets live in that service; the core passes a new secret on once, with a ticket the service carries out a single time, and keeps nothing. The models of the AI engine are set the same way, with the key of each endpoint in the secret store, and a test per system and per model says whether the connection works, without showing what was answered.</p>
-<p>A web page is reached more easily than the file system of a server, so what can be docked there is narrower than what a file may say. No Python and no program to start. Addresses are written out and checked: https, plain http only inside the own network, never the metadata service of a cloud platform; for every call the name is resolved once and the connection goes to exactly the addresses that were looked at. A command that changes or deletes (PUT, PATCH, DELETE) is never a read. Nothing is read from an environment variable, so a name typed into a page cannot send a variable of the server anywhere. Docking, changing and removing a system and changing the models need a second person (four-eyes principle), who sees the text before and after and what changes: commands, levels, the address calls go to and the address of the sign-in. A command that a skill uses cannot be taken away. A docked system grants nothing by itself: skills, roles and the level of every command decide as before. The audit log names every step with the person and the addresses, never a value. The key of the secret store belongs into the backup of the database; without it nobody can open the stored secrets.</p>
+<p>A web page is reached more easily than the file system of a server, so what can be docked there is narrower than what a file may say. No Python and no program to start. Addresses are written out and checked: https, plain http only inside your own network, never the metadata service of a cloud platform; for every call the name is resolved once and the connection goes to exactly the addresses that were looked at. A command that changes or deletes (PUT, PATCH, DELETE) is never a read. Nothing is read from an environment variable, so a name typed into a page cannot send a variable of the server anywhere. Docking, changing and removing a system and changing the models need a second person (four-eyes principle), who sees the text before and after and what changes: commands, levels, the address calls go to and the address of the sign-in. A command that a skill uses cannot be taken away. A docked system grants nothing by itself: skills, roles and the level of every command decide as before. The audit log names every step with the person and the addresses, never a value. The key of the secret store belongs into the backup of the database; without it nobody can open the stored secrets.</p>
 <p><b>Signing in as the person (principal propagation).</b> With a technical user, a system sees KORA and trusts KORA's checks. With principal propagation it sees the person who asked and checks that person's own rights as well. Since version 1.7 a YAML gateway chooses this in its <code>auth</code> block; skills and roles stay the same.</p>
 <ul>
   <li><code>on_behalf_of</code> exchanges the person's token at the identity provider: <code>grant: jwt-bearer</code> for Microsoft Entra on-behalf-of and SAP XSUAA or SAP Cloud Identity Services, <code>grant: token-exchange</code> for RFC 8693 (Keycloak, Okta and others). Exchanged tokens are cached per person until shortly before they expire.</li>
@@ -499,7 +524,7 @@ mapping:
 </ul>
 
 <h2>11. Roadmap</h2>
-<p><b>Done</b> (versions 1.0 to 1.22.1):</p>
+<p><b>Done</b> (versions 1.0 to 1.22.2):</p>
 <ul>
   <li>Open source release with a fictional demo company (shop, warehouse, books, mailbox) and a live demo in the browser.</li>
   <li>REST API with OpenAPI description, MCP server and command line.</li>

@@ -11,6 +11,30 @@
 <link rel="alternate" hreflang="en" href="https://kora-framework.dev/guide/ask.html">
 <link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/guide/ask.html">
 <link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/guide/ask.html">
+<!-- seo -->
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="KORA Framework">
+<meta property="og:title" content="Ask and overview · KORA Framework">
+<meta property="og:description" content="The first page for everyone. You ask in plain language; KORA plans the work, runs it with the skills your roles include and shows what waits for a decision.">
+<meta property="og:url" content="https://kora-framework.dev/guide/ask.html">
+<meta property="og:image" content="https://kora-framework.dev/assets/social-en.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Run AI agents like a well-run company.">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="de_DE">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Ask and overview · KORA Framework">
+<meta name="twitter:description" content="The first page for everyone. You ask in plain language; KORA plans the work, runs it with the skills your roles include and shows what waits for a decision.">
+<meta name="twitter:image" content="https://kora-framework.dev/assets/social-en.jpg">
+<meta name="author" content="Christian Grube">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0b1020">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Ask and overview · KORA Framework","description":"The first page for everyone. You ask in plain language; KORA plans the work, runs it with the skills your roles include and shows what waits for a decision.","url":"https://kora-framework.dev/guide/ask.html","inLanguage":"en","dateModified":"2026-12-25","author":{"@type":"Person","name":"Christian Grube","url":"https://kora-framework.dev/"},"image":"https://kora-framework.dev/assets/social-en.jpg","isPartOf":{"@id":"https://kora-framework.dev/#site"},"about":{"@id":"https://kora-framework.dev/#software"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"KORA","item":"https://kora-framework.dev/"},{"@type":"ListItem","position":2,"name":"Guide","item":"https://kora-framework.dev/guide/"},{"@type":"ListItem","position":3,"name":"Ask and overview","item":"https://kora-framework.dev/guide/ask.html"}]}]}</script>
+<!-- /seo -->
 </head>
 <body>
 <nav><div class="wrap">
@@ -25,16 +49,16 @@
 <p class="lead">The first page for everyone. You ask in plain language; KORA plans the work, runs it with the skills your roles include and shows what waits for a decision.</p>
 <figure class="shot"><a href="../demo.html?user=sam#/overview"><img src="../assets/guide/ask-en.webp" alt="The overview page with the question box, the person&#x27;s requests, running jobs and a draft that waits for a decision"></a><figcaption><a href="../demo.html?user=sam#/overview">Open this page in the live demo →</a></figcaption></figure>
 <h2>What you see</h2>
-<ul><li><b>Ask KORA.</b> One box for a question or an order. One message may hold several: stock, last month's sales and a quote for a customer.</li><li><b>My requests.</b> Each request with its state: running, answered, waits for a decision, refused.</li><li><b>Working for me.</b> The jobs that run for you right now, each with its skill and model.</li><li><b>Waiting for a decision.</b> Drafts from your requests that a person must approve before anything leaves the company.</li><li><b>My skills.</b> What you may ask for, with the level of each skill: read, draft or act.</li></ul>
+<ul><li><b>Ask KORA.</b> One box for a question or a task. One message may hold several: stock, last month's sales and a quote for a customer.</li><li><b>My requests.</b> Each request with its state: in planning, running, answered or failed. A refused step or a waiting draft is named in the answer.</li><li><b>Working for me.</b> The jobs that run for you right now, each with its skill and model.</li><li><b>Waiting for a decision.</b> Drafts from your requests that a person must approve before anything leaves the company.</li><li><b>My skills.</b> What you may ask for, with the permission profile of each skill: read, draft or act.</li></ul>
 <h2>How a request runs</h2>
 <p>The orchestrator reads your message and splits it into jobs, one per skill. Jobs that do not depend on each other run in parallel; a step that builds on another waits for its result. When all jobs are done, the orchestrator writes one answer.</p>
 <p>If you ask for something your roles do not include, KORA refuses before any worker starts and names the role that grants it.</p>
 <h2>What is kept</h2>
-<p>By default KORA keeps no content. The question, the tasks and the answer live in memory until you have read the answer, and the page says so (“text is not kept”). The memory of a conversation belongs to the application that asks.</p>
+<p>By default KORA keeps no content. The question and the tasks live in memory until the answer is written; the answer until you have read it, at most 15 minutes. Only a draft that waits for approval is stored. The page says so (“text is not kept”). Remembering a conversation is the job of the application that calls KORA.</p>
 <h2>Other ways in</h2>
 <p>The same request can come through the REST API (<code>POST /v1/ask</code>), from an MCP client or from another agent over A2A. The dashboard is one of several front doors, and all of them apply the same roles.</p>
 <p class="more">Reference: <a href="https://github.com/Christian-Grube/kora-framework#use-kora-in-your-company">README</a></p>
-<div class="pager"><span></span><a href="./"><small>Guide</small>All functions</a><a href="approvals.html"><small>Next →</small>Approvals</a></div>
+<div class="pager"><span></span><a href="./"><small>Guide</small>All pages</a><a href="approvals.html"><small>Next →</small>Approvals</a></div>
 </main>
 
 <footer><div class="wrap"><div>KORA Framework · <a href="/">kora-framework.dev</a></div><div>Created by Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/impressum.html">Legal notice</a> · <a href="/privacy.html">Privacy</a></div></div></footer>

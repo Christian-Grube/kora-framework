@@ -18,6 +18,9 @@ from pathlib import Path
 
 import yaml
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import seo_site  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 SOURCE = ROOT / "tools" / "inhalt" / "guide.yaml"
@@ -50,8 +53,10 @@ def shell(lang: str) -> tuple[str, str]:
     return head, foot
 
 
-def head_for(lang: str, base: str, name: str, title: str, description: str) -> str:
+def head_for(lang: str, base: str, name: str, title: str, description: str, guide: str) -> str:
+    """The head of a page of the guide. guide: the word for the guide in this language, for the path of crumbs."""
     head = base
+    description = seo_site.clip(description)
     head = re.sub(r"<title>.*?</title>", f"<title>{html.escape(title)} · KORA Framework</title>", head, count=1, flags=re.S)
     head = re.sub(r'<meta name="description" content="[^"]*">', f'<meta name="description" content="{html.escape(description)}">', head, count=1)
     head = re.sub(r'<link rel="canonical" href="[^"]*">', f'<link rel="canonical" href="{SITE}/{LANGS[lang]}guide/{name}">', head, count=1)
@@ -59,7 +64,11 @@ def head_for(lang: str, base: str, name: str, title: str, description: str) -> s
         head = re.sub(rf'<link rel="alternate" hreflang="{code}" href="[^"]*">', f'<link rel="alternate" hreflang="{code}" href="{where}">', head, count=1)
     other = "../de/guide/" if lang == "en" else "../../guide/"       # the language switch leads to the same page
     head = re.sub(r'<a href="[^"]*" class="lang">(DE|EN)</a>', lambda m: f'<a href="{other}{name}" class="lang">{m.group(1)}</a>', head, count=1)
-    return head
+    path = "guide/" + (name or "index.html")
+    here = seo_site.urls(path)[lang]
+    crumbs = [seo_site.home(lang), (guide, seo_site.urls("guide/index.html")[lang])] + ([(title, here)] if name else [])
+    full = html.unescape(re.search(r"<title>(.*?)</title>", head, flags=re.S).group(1))
+    return seo_site.put(head, seo_site.block(lang, path, full, description, "article", crumbs))
 
 
 def section(sec: dict) -> str:
@@ -99,7 +108,7 @@ def one(lang: str, data: dict, i: int, base: str, foot: str) -> str:
                 + (f'<a href="{nxt["slug"]}.html"><small>{text(lab["next"])} →</small>{text(nxt[lang]["title"])}</a>' if nxt else "<span></span>")
                 + "</div>")
     body.append("</main>")
-    return head_for(lang, base, name, t["title"], t["lead"]) + "\n".join(body) + foot
+    return head_for(lang, base, name, t["title"], t["lead"], lab["guide"]) + "\n".join(body) + foot
 
 
 def index(lang: str, data: dict, base: str, foot: str) -> str:
@@ -109,7 +118,7 @@ def index(lang: str, data: dict, base: str, foot: str) -> str:
         f'<b>{text(p[lang]["title"])}</b><span>{text(p[lang]["short"])}</span></a>' for p in data["pages"])
     body = (f'<main class="doc guide">\n<div class="eyebrow">{text(lab["guide"])}</div>\n<h1>{text(lab["intro_title"])}</h1>\n'
             f'<p class="lead">{text(lab["intro"])}</p>\n<div class="guide-grid">{cards}</div>\n<p class="note">{text(lab["intro_note"])}</p>\n</main>')
-    return head_for(lang, base, "", lab["intro_title"], lab["intro"]) + body + foot
+    return head_for(lang, base, "", lab["intro_title"], lab["intro"], lab["guide"]) + body + foot
 
 
 def pages_of(lang: str, data: dict) -> dict[str, str]:

@@ -4,13 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Verbindungen, Systeme und Modelle · KORA Framework</title>
-<meta name="description" content="Ein Worker spricht nie mit einem System. Er nennt einen Befehl, und ein Gateway prüft Skill, Person und Stufe, ruft das System mit Zugangsdaten auf, die der Worker nie sieht, und schreibt den Audit-Eintrag.">
+<meta name="description" content="Diese Seite zeigt jedes System, das KORA erreicht, und jedes Modell, das es nutzt.">
 <link rel="canonical" href="https://kora-framework.dev/de/guide/connections.html">
+<link rel="stylesheet" href="../../assets/fonts.css">
+<link rel="stylesheet" href="../../assets/style.css">
 <link rel="alternate" hreflang="en" href="https://kora-framework.dev/guide/connections.html">
 <link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/guide/connections.html">
 <link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/guide/connections.html">
-<link rel="stylesheet" href="../../assets/fonts.css">
-<link rel="stylesheet" href="../../assets/style.css">
+<!-- seo -->
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="KORA Framework">
+<meta property="og:title" content="Verbindungen, Systeme und Modelle · KORA Framework">
+<meta property="og:description" content="Diese Seite zeigt jedes System, das KORA erreicht, und jedes Modell, das es nutzt.">
+<meta property="og:url" content="https://kora-framework.dev/de/guide/connections.html">
+<meta property="og:image" content="https://kora-framework.dev/assets/social-de.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="KI-Agenten führen wie ein gut geführtes Unternehmen.">
+<meta property="og:locale" content="de_DE">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Verbindungen, Systeme und Modelle · KORA Framework">
+<meta name="twitter:description" content="Diese Seite zeigt jedes System, das KORA erreicht, und jedes Modell, das es nutzt.">
+<meta name="twitter:image" content="https://kora-framework.dev/assets/social-de.jpg">
+<meta name="author" content="Christian Grube">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0b1020">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Verbindungen, Systeme und Modelle · KORA Framework","description":"Diese Seite zeigt jedes System, das KORA erreicht, und jedes Modell, das es nutzt.","url":"https://kora-framework.dev/de/guide/connections.html","inLanguage":"de","dateModified":"2026-12-25","author":{"@type":"Person","name":"Christian Grube","url":"https://kora-framework.dev/"},"image":"https://kora-framework.dev/assets/social-de.jpg","isPartOf":{"@id":"https://kora-framework.dev/#site"},"about":{"@id":"https://kora-framework.dev/#software"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"KORA","item":"https://kora-framework.dev/de/"},{"@type":"ListItem","position":2,"name":"Handbuch","item":"https://kora-framework.dev/de/guide/"},{"@type":"ListItem","position":3,"name":"Verbindungen, Systeme und Modelle","item":"https://kora-framework.dev/de/guide/connections.html"}]}]}</script>
+<!-- /seo -->
 </head>
 <body>
 <nav><div class="wrap">
@@ -22,19 +46,19 @@
 <main class="doc guide">
 <div class="eyebrow"><a href="./">Handbuch</a></div>
 <h1>Verbindungen, Systeme und Modelle</h1>
-<p class="lead">Ein Worker spricht nie mit einem System. Er nennt einen Befehl, und ein Gateway prüft Skill, Person und Stufe, ruft das System mit Zugangsdaten auf, die der Worker nie sieht, und schreibt den Audit-Eintrag.</p>
+<p class="lead">Diese Seite zeigt jedes System, das KORA erreicht, und jedes Modell, das es nutzt. Ein Worker spricht nie direkt mit einem System: Er nennt einen Befehl, und ein Gateway prüft Skill, Person und Stufe, ruft das System mit Zugangsdaten auf, die der Worker nie sieht, und schreibt den Audit-Eintrag.</p>
 <figure class="shot"><a href="../demo.html?user=robin#/connections"><img src="../../assets/guide/connections-de.webp" alt="Die Seite Verbindungen mit den Systemen der Demo, ihren Aufrufen und Fehlern, einer Änderung, die auf eine zweite Person wartet, und der KI-Engine"></a><figcaption><a href="../demo.html?user=robin#/connections">Diese Seite in der Live-Demo öffnen →</a></figcaption></figure>
 <h2>Was Sie sehen</h2>
-<ul><li><b>Systeme.</b> Jedes Gateway mit Aufrufen, Entwürfen, Fehlern und Guard-Befunden des letzten Tages.</li><li><b>Wer hereinkommt.</b> Dashboard, REST mit API-Schlüsseln, MCP-Clients, andere Agenten.</li><li><b>Die Rechtematrix.</b> Welcher Skill welchen Befehl welches Systems aufrufen darf, auf welcher Stufe.</li><li><b>KI-Engine.</b> Die Modelle, ihre Plattform und Qualität, und ob ihr Schlüssel gesetzt ist.</li><li>Namen von Zugangsdaten und ob sie gesetzt sind. Nie ihre Werte.</li></ul>
+<ul><li><b>Systeme.</b> Jedes Gateway mit Aufrufen, Entwürfen, Fehlern und Guard-Befunden der letzten 24 Stunden.</li><li><b>Wer hereinkommt.</b> Dashboard, REST mit API-Schlüsseln, MCP-Clients, andere Agenten.</li><li><b>Was jeder Skill wo darf.</b> Welcher Skill welchen Befehl welches Systems aufrufen darf, auf welcher Stufe.</li><li><b>KI-Engine.</b> Die Modelle, ihre Plattform und Qualitätsklasse (light, standard, strong), und ob ihr Schlüssel gesetzt ist.</li><li>Namen von Zugangsdaten und ob sie gesetzt sind. Nie ihre Werte.</li></ul>
 <h2>Ein System andocken</h2>
-<p>Ein Unternehmen ohne Vault und Deployment-Pipeline kann ein System im Dashboard andocken: einen REST- oder OData-Dienst, einen MCP-Server oder den Agenten eines anderen Herstellers. Sie beschreiben seine Befehle in YAML, ausgehend von einer Vorlage, und testen es. Zugangsdaten kommen in KORAs eigenen Secret Store, verschlüsselt und an die Adresse gebunden, an die sie gesendet werden; sie lassen sich ersetzen und entfernen, nie lesen.</p>
-<p>Eine Änderung an einem System oder einem Modell braucht eine zweite Person.</p>
+<p>Ein Unternehmen ohne Vault oder Deployment-Pipeline kann ein System im Dashboard andocken: einen REST- oder OData-Dienst, einen MCP-Server oder den Agenten eines anderen Herstellers. Sie beschreiben seine Befehle in YAML, ausgehend von einer Vorlage, und testen es. Zugangsdaten kommen in KORAs eigenen Secret Store, verschlüsselt und an die Adresse gebunden, an die sie gesendet werden; sie lassen sich ersetzen und entfernen, nie lesen.</p>
+<p>Eine Änderung an einem System oder einem Modell muss eine zweite Person freigeben.</p>
 <h2>Modelle jedes Herstellers</h2>
-<p>Das Modell wird je Skill gewählt. Claude über die Anthropic-API oder eine Cloud-Plattform, OpenAI, Azure OpenAI oder jeder Endpunkt, der dasselbe Protokoll spricht, nebeneinander. Nur der Orchestrator muss auf einem Modell laufen, das Sie als stark einstufen.</p>
+<p>Das Modell wird je Skill gewählt. Claude über die Anthropic-API oder eine Cloud-Plattform, OpenAI, Azure OpenAI oder jeder Endpunkt, der das Chat-Format von OpenAI spricht: Alle lassen sich nebeneinander nutzen. Nur der Orchestrator muss auf einem Modell laufen, das Sie als stark einstufen.</p>
 <h2>Wer es darf</h2>
-<p>Administratoren lesen diese Seite. <code>connections: manage</code> dockt Systeme an, trägt Geheimnisse ein und setzt Modelle. Ein Unternehmen mit eigenem Vault und eigener Pipeline kann das Andocken abschalten und alles in Dateien halten.</p>
+<p>Administratoren sehen diese Seite. Wer <code>connections: manage</code> hat, dockt Systeme an, trägt Zugangsdaten ein und legt die Modelle fest. Ein Unternehmen mit eigenem Vault und eigener Pipeline kann das Andocken abschalten und alles in Dateien halten.</p>
 <p class="more">Nachschlagen: <a href="https://github.com/Christian-Grube/kora-framework#docking-in-the-dashboard-systems-secrets-and-models">README</a></p>
-<div class="pager"><a href="schedule.html"><small>← Zurück</small>Zeitplan</a><a href="./"><small>Handbuch</small>Alle Funktionen</a><a href="users.html"><small>Weiter →</small>Benutzer und Rechte</a></div>
+<div class="pager"><a href="schedule.html"><small>← Zurück</small>Zeitplan</a><a href="./"><small>Handbuch</small>Alle Seiten</a><a href="users.html"><small>Weiter →</small>Benutzer und Rechte</a></div>
 </main>
 
 <footer><div class="wrap"><div>KORA Framework · <a href="/de/">kora-framework.dev</a></div><div>Erstellt von Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/de/impressum.html">Impressum</a> · <a href="/de/datenschutz.html">Datenschutz</a></div></div></footer>

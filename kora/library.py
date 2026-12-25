@@ -247,8 +247,14 @@ class Library:
             raise LibraryError(f"{model} is not part of the last comparison of {name}", status=400)
         if model == s.model:
             raise LibraryError(f"{name} already runs on {model}")
+        if not re.match(skillbench.MODEL_NAME, model):
+            raise LibraryError("a model name is letters, digits and . _ : / @ -")
+        if b.get("fingerprint") != skillbench.fingerprint(self.kora, s):
+            raise LibraryError(f"{name}, its knowledge or its test cases changed since the comparison; run it again first")
+        if not m.get("enough") or m.get("quality") is None:
+            raise LibraryError(f"{model} did not reach the bar in the last comparison of {name}")
         _, head, body = text.split("---", 2)
-        head, n = re.subn(r"(?m)^model:.*$", f"model: {model}", head, count=1)
+        head, n = re.subn(r"(?m)^model:.*$", lambda _: f"model: {model}", head, count=1)
         if not n:
             head = head.rstrip("\n") + f"\nmodel: {model}\n"
         cost = "" if m.get("cost") is None else f", {m['cost']:.4f} {b.get('currency', '')} per run"
@@ -317,10 +323,10 @@ class Library:
             from . import skillbench
             row["bench"] = skillbench.last(self.kora, name)       # the numbers of the last model comparison, if any
             if row["bench"] and name in self.kora.skills:
-                row["bench"]["stale"] = row["bench"].get("fingerprint") != skillbench.fingerprint(self.kora.skills[name])
+                row["bench"]["stale"] = row["bench"].get("fingerprint") != skillbench.fingerprint(self.kora, self.kora.skills[name])
             if name in self.kora.skills:
                 c = skillbench.cases_view(self.kora, self.kora.skills[name])
-                row["bench_run"] = {**self.kora.bench.state(name), "cases": c["cases"], "cases_source": c["source"],
+                row["bench_run"] = {**self.kora.bench.state(name, me.user), "cases": c["cases"], "cases_source": c["source"],
                                     "cases_problem": c["problem"]}
             row["versions"] = self.store.q("SELECT id, version, action, status, proposed_by, proposed, decided_by, decided, note, reason "
                                            "FROM skill_versions WHERE name=? ORDER BY id DESC LIMIT 50", (name,))

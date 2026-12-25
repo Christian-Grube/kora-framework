@@ -4,13 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Users and rights · KORA Framework</title>
-<meta name="description" content="KORA decides nothing about a person by itself. A person has roles, a role names skills and rights, and one file answers “who may do what”. Where the people come from is your choice.">
+<meta name="description" content="Everything a person may do in KORA comes from their roles. A role names skills and rights, and one file, roles.yaml, answers “who may do what”.">
 <link rel="canonical" href="https://kora-framework.dev/guide/users.html">
 <link rel="stylesheet" href="../assets/fonts.css">
 <link rel="stylesheet" href="../assets/style.css">
 <link rel="alternate" hreflang="en" href="https://kora-framework.dev/guide/users.html">
 <link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/guide/users.html">
 <link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/guide/users.html">
+<!-- seo -->
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="KORA Framework">
+<meta property="og:title" content="Users and rights · KORA Framework">
+<meta property="og:description" content="Everything a person may do in KORA comes from their roles. A role names skills and rights, and one file, roles.yaml, answers “who may do what”.">
+<meta property="og:url" content="https://kora-framework.dev/guide/users.html">
+<meta property="og:image" content="https://kora-framework.dev/assets/social-en.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Run AI agents like a well-run company.">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="de_DE">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Users and rights · KORA Framework">
+<meta name="twitter:description" content="Everything a person may do in KORA comes from their roles. A role names skills and rights, and one file, roles.yaml, answers “who may do what”.">
+<meta name="twitter:image" content="https://kora-framework.dev/assets/social-en.jpg">
+<meta name="author" content="Christian Grube">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0b1020">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Users and rights · KORA Framework","description":"Everything a person may do in KORA comes from their roles. A role names skills and rights, and one file, roles.yaml, answers “who may do what”.","url":"https://kora-framework.dev/guide/users.html","inLanguage":"en","dateModified":"2026-12-25","author":{"@type":"Person","name":"Christian Grube","url":"https://kora-framework.dev/"},"image":"https://kora-framework.dev/assets/social-en.jpg","isPartOf":{"@id":"https://kora-framework.dev/#site"},"about":{"@id":"https://kora-framework.dev/#software"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"KORA","item":"https://kora-framework.dev/"},{"@type":"ListItem","position":2,"name":"Guide","item":"https://kora-framework.dev/guide/"},{"@type":"ListItem","position":3,"name":"Users and rights","item":"https://kora-framework.dev/guide/users.html"}]}]}</script>
+<!-- /seo -->
 </head>
 <body>
 <nav><div class="wrap">
@@ -22,10 +46,10 @@
 <main class="doc guide">
 <div class="eyebrow"><a href="./">Guide</a></div>
 <h1>Users and rights</h1>
-<p class="lead">KORA decides nothing about a person by itself. A person has roles, a role names skills and rights, and one file answers “who may do what”. Where the people come from is your choice.</p>
+<p class="lead">Everything a person may do in KORA comes from their roles. A role names skills and rights, and one file, roles.yaml, answers “who may do what”. Where the people come from is your choice.</p>
 <figure class="shot"><a href="../demo.html?user=robin#/users"><img src="../assets/guide/users-en.webp" alt="The users page listing the people of the demo with their roles"></a><figcaption><a href="../demo.html?user=robin#/users">Open this page in the live demo →</a></figcaption></figure>
 <h2>Three ways to sign in</h2>
-<ul><li><b>Your identity provider</b> (<code>auth.mode: oidc</code>). People sign in as everywhere else; their groups map to KORA roles. Entra ID, SAP Cloud Identity Services, Okta, Keycloak and others.</li><li><b>KORA's own accounts</b> (<code>auth.mode: local</code>), for a company without an identity provider. An administrator adds people and gives roles on this page. Passwords are stored as hashes, an authenticator app can be required, and there are personal tokens for the command line and MCP.</li><li><b>Demo users</b> (<code>dev</code>), by a header, on this machine only. That is what the demo uses.</li></ul>
+<ul><li><b>Your identity provider</b> (<code>auth.mode: oidc</code>). People sign in as they do everywhere else; their groups map to KORA roles. Entra ID, SAP Cloud Identity Services, Okta, Keycloak and others.</li><li><b>KORA's own accounts</b> (<code>auth.mode: local</code>), for a company without an identity provider. An administrator adds people and assigns roles on this page. Passwords are stored as hashes, an authenticator app can be required, and there are personal tokens for the command line and MCP.</li><li><b>Demo users</b> (<code>auth.mode: dev</code>): a request header names the person, and KORA accepts it only from the machine it runs on. The demo uses this.</li></ul>
 <h2>What a role holds</h2>
 <pre class="code">roles:
   sales:
@@ -38,11 +62,11 @@
   kora-admin:
     admin: true                         # runs KORA, sees no business data by itself</pre>
 <h2>Rights besides skills</h2>
-<ul><li><code>approver</code> decides drafts, of all skills or of named ones.</li><li><code>monitor</code> sees the load of everyone, without names and text.</li><li><code>admin</code> runs KORA: schedule, queue, audit, users.</li><li><code>skill_library</code> and <code>connections</code> open the library and the docking.</li></ul>
+<ul><li><code>approver</code> decides drafts, of all skills or of named ones.</li><li><code>monitor</code> sees the load of everyone, without names and text.</li><li><code>admin</code> runs KORA: schedule, queue, audit, users.</li><li><code>skill_library</code> and <code>connections</code> open the skill library and docking.</li></ul>
 <h2>Good to know</h2>
 <p>The navigation of the dashboard changes with the rights: a person sees only the pages they may use. A data scope such as the region comes from the directory and is applied by the gateway, so a skill cannot widen it.</p>
 <p class="more">Reference: <a href="https://github.com/Christian-Grube/kora-framework#users-your-identity-provider-or-koras-own">README</a></p>
-<div class="pager"><a href="connections.html"><small>← Back</small>Connections, systems and models</a><a href="./"><small>Guide</small>All functions</a><a href="audit.html"><small>Next →</small>Audit log</a></div>
+<div class="pager"><a href="connections.html"><small>← Back</small>Connections, systems and models</a><a href="./"><small>Guide</small>All pages</a><a href="audit.html"><small>Next →</small>Audit log</a></div>
 </main>
 
 <footer><div class="wrap"><div>KORA Framework · <a href="/">kora-framework.dev</a></div><div>Created by Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/impressum.html">Legal notice</a> · <a href="/privacy.html">Privacy</a></div></div></footer>

@@ -4,13 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Connections, systems and models · KORA Framework</title>
-<meta name="description" content="A worker never talks to a system. It names a command, and a gateway checks the skill, the person and the level, calls the system with credentials the worker never sees, and writes the audit record.">
+<meta name="description" content="This page shows every system KORA reaches and every model it uses.">
 <link rel="canonical" href="https://kora-framework.dev/guide/connections.html">
 <link rel="stylesheet" href="../assets/fonts.css">
 <link rel="stylesheet" href="../assets/style.css">
 <link rel="alternate" hreflang="en" href="https://kora-framework.dev/guide/connections.html">
 <link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/guide/connections.html">
 <link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/guide/connections.html">
+<!-- seo -->
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="KORA Framework">
+<meta property="og:title" content="Connections, systems and models · KORA Framework">
+<meta property="og:description" content="This page shows every system KORA reaches and every model it uses.">
+<meta property="og:url" content="https://kora-framework.dev/guide/connections.html">
+<meta property="og:image" content="https://kora-framework.dev/assets/social-en.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Run AI agents like a well-run company.">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="de_DE">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Connections, systems and models · KORA Framework">
+<meta name="twitter:description" content="This page shows every system KORA reaches and every model it uses.">
+<meta name="twitter:image" content="https://kora-framework.dev/assets/social-en.jpg">
+<meta name="author" content="Christian Grube">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0b1020">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Connections, systems and models · KORA Framework","description":"This page shows every system KORA reaches and every model it uses.","url":"https://kora-framework.dev/guide/connections.html","inLanguage":"en","dateModified":"2026-12-25","author":{"@type":"Person","name":"Christian Grube","url":"https://kora-framework.dev/"},"image":"https://kora-framework.dev/assets/social-en.jpg","isPartOf":{"@id":"https://kora-framework.dev/#site"},"about":{"@id":"https://kora-framework.dev/#software"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"KORA","item":"https://kora-framework.dev/"},{"@type":"ListItem","position":2,"name":"Guide","item":"https://kora-framework.dev/guide/"},{"@type":"ListItem","position":3,"name":"Connections, systems and models","item":"https://kora-framework.dev/guide/connections.html"}]}]}</script>
+<!-- /seo -->
 </head>
 <body>
 <nav><div class="wrap">
@@ -22,19 +46,19 @@
 <main class="doc guide">
 <div class="eyebrow"><a href="./">Guide</a></div>
 <h1>Connections, systems and models</h1>
-<p class="lead">A worker never talks to a system. It names a command, and a gateway checks the skill, the person and the level, calls the system with credentials the worker never sees, and writes the audit record.</p>
+<p class="lead">This page shows every system KORA reaches and every model it uses. A worker never talks to a system directly: it names a command, and a gateway checks the skill, the person and the level, calls the system with credentials the worker never sees, and writes the audit record.</p>
 <figure class="shot"><a href="../demo.html?user=robin#/connections"><img src="../assets/guide/connections-en.webp" alt="The connections page with the systems of the demo, their calls and errors, a change that waits for a second person, and the AI engine"></a><figcaption><a href="../demo.html?user=robin#/connections">Open this page in the live demo →</a></figcaption></figure>
 <h2>What you see</h2>
-<ul><li><b>Systems.</b> Each gateway with its calls, drafts, errors and guard findings of the last day.</li><li><b>Who comes in.</b> Dashboard, REST with API keys, MCP clients, other agents.</li><li><b>The rights matrix.</b> Which skill may call which command of which system, at which level.</li><li><b>AI engine.</b> The models, their platform and quality, and whether their key is set.</li><li>Names of credentials and whether they are set. Never their values.</li></ul>
+<ul><li><b>Systems.</b> Each gateway with its calls, drafts, errors and guard findings of the last 24 hours.</li><li><b>Who comes in.</b> Dashboard, REST with API keys, MCP clients, other agents.</li><li><b>What each skill may do where.</b> Which skill may call which command of which system, at which level.</li><li><b>AI engine.</b> The models, their platform and quality class (light, standard, strong), and whether their key is set.</li><li>Names of credentials and whether they are set. Never their values.</li></ul>
 <h2>Docking a system</h2>
-<p>A company without a vault and a deployment pipeline can dock a system in the dashboard: a REST or OData service, an MCP server or an agent of another vendor. You describe its commands in YAML, starting from a template, and test it. Credentials go into KORA's own secret store, encrypted and bound to the address they are sent to; they can be replaced and removed, never read.</p>
-<p>A change to a system or a model needs a second person.</p>
+<p>A company without a vault or a deployment pipeline can dock a system in the dashboard: a REST or OData service, an MCP server or an agent of another vendor. You describe its commands in YAML, starting from a template, and test it. Credentials go into KORA's own secret store, encrypted and bound to the address they are sent to; they can be replaced and removed, never read.</p>
+<p>A change to a system or a model must be released by a second person.</p>
 <h2>Any vendor's model</h2>
-<p>The model is chosen per skill. Claude through the Anthropic API or a cloud platform, OpenAI, Azure OpenAI, or any endpoint that speaks the same protocol, side by side. Only the orchestrator must run on a model you rate as strong.</p>
+<p>The model is chosen per skill. Claude through the Anthropic API or a cloud platform, OpenAI, Azure OpenAI and any endpoint that speaks the OpenAI chat protocol can run side by side. Only the orchestrator must run on a model you rate as strong.</p>
 <h2>Who may do it</h2>
 <p>Administrators read this page. <code>connections: manage</code> docks systems, enters secrets and sets models. A company that has its own vault and pipeline can switch docking off and keep everything in files.</p>
 <p class="more">Reference: <a href="https://github.com/Christian-Grube/kora-framework#docking-in-the-dashboard-systems-secrets-and-models">README</a></p>
-<div class="pager"><a href="schedule.html"><small>← Back</small>Schedule</a><a href="./"><small>Guide</small>All functions</a><a href="users.html"><small>Next →</small>Users and rights</a></div>
+<div class="pager"><a href="schedule.html"><small>← Back</small>Schedule</a><a href="./"><small>Guide</small>All pages</a><a href="users.html"><small>Next →</small>Users and rights</a></div>
 </main>
 
 <footer><div class="wrap"><div>KORA Framework · <a href="/">kora-framework.dev</a></div><div>Created by Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/impressum.html">Legal notice</a> · <a href="/privacy.html">Privacy</a></div></div></footer>
