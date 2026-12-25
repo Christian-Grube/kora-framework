@@ -293,6 +293,10 @@ class Library:
             raise LibraryError(f"no skill {name}", status=404)
         if self.kora.access.library(me, "view"):
             row["content"] = self.text(name)
+            from . import skillbench
+            row["bench"] = skillbench.last(self.kora, name)       # the numbers of the last model comparison, if any
+            if row["bench"] and name in self.kora.skills:
+                row["bench"]["stale"] = row["bench"].get("fingerprint") != skillbench.fingerprint(self.kora.skills[name])
             row["versions"] = self.store.q("SELECT id, version, action, status, proposed_by, proposed, decided_by, decided, note, reason "
                                            "FROM skill_versions WHERE name=? ORDER BY id DESC LIMIT 50", (name,))
         return row

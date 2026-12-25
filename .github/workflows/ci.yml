@@ -27,6 +27,8 @@ jobs:
         run: |
           kora eval guard
           KORA_HOME=demo KORA_ENGINE=offline kora eval routing
+          KORA_HOME=demo KORA_ENGINE=offline kora eval skill stock-keeper
+          KORA_HOME=demo KORA_ENGINE=offline kora eval skill customer-mail
           ERP_URL=https://erp.example.com/api kora contracts examples/gateways
           kora bench --users 100 --questions 2
           kora bench --users 100 --questions 2 --model-seconds 2 --workers 50

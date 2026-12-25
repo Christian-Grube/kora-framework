@@ -330,7 +330,7 @@ V.usage = {
     const share = x => `<div class="share" title="${Math.round(x.tokens / (t.tokens || 1) * 100)} %"><i data-w="${(x.tokens / (t.tokens || 1) * 100).toFixed(1)}"></i></div>`;
     const nums = x => `<td class="num">${num(x.requests)}</td><td class="num">${num(x.tokens_in)}</td><td class="num">${x.tokens_in ? Math.round((x.cache_read || 0) / x.tokens_in * 100) + ' %' : '–'}</td><td class="num">${num(x.tokens_out)}</td><td class="num"><b>${num(x.tokens)}</b></td>`;
     const headRow = first => `<thead><tr>${first}<th class="num">Requests</th><th class="num">Input</th><th class="num">From cache</th><th class="num">Output</th><th class="num">Tokens</th><th>Share</th><th class="num">Cost</th></tr></thead>`;
-    const KIND = {orchestrator: ['Orchestrator', 'plans the request and writes the answer'], worker: ['Workers', 'do the jobs of the skills'], guard: ['Guard', 'second look at text that seems manipulated']};
+    const KIND = {orchestrator: ['Orchestrator', 'plans the request and writes the answer'], worker: ['Workers', 'do the jobs of the skills'], guard: ['Guard', 'second look at text that seems manipulated'], bench: ['Skill bench', 'model comparison of a skill, started by hand']};
     $('#us').innerHTML = `${off}
       <section class="card section"><header><h2>By day</h2><div class="sp"></div><small class="legend"><span><i class="pip in"></i>input</span><span><i class="pip out"></i>output</span></small></header><div class="body">${chart}</div></section>
       <section class="card section"><header><h2>By model</h2><div class="sp"></div><small>${u.priced ? 'prices per million tokens, from kora.yaml' : 'set budget.prices in kora.yaml to see cost'}</small></header><div class="body flush scroll"><table>
@@ -755,6 +755,22 @@ V.skills = {
     const bad = r.data.error || [r.data.remote, r.data.folder_state].filter(x => x && x.ok === false).map(x => x.error)[0];
     toast(bad || 'The history is written.', bad ? 'bad' : 'ok');
   },
+  bench(s) {
+    const b = s.bench;
+    if (!can.library('view')) return '';
+    if (!b) return `<h4>Model comparison</h4><p class="muted">Not measured yet. <span class="mono">kora eval skill ${esc(s.name)}</span> on the server runs this skill on several models against its test cases and shows which one is good enough and cheapest.</p>`;
+    const c = b.calibration, old = !!b.stale;
+    const best = b.recommended;         // the verdict is fixed markup: nothing typed reaches it
+    const verdict = m => m.enough ? (m.model === best ? '<span class="badge ok dot">recommended</span>' : '') : (m.hard_errors ? '<span class="badge bad">hard error</span>' : '<span class="badge warn">below the bar</span>');
+    const cost = m => m.cost == null ? '<span class="muted">no price</span>' : `${m.cost.toLocaleString(shown() || 'en', {minimumFractionDigits: 4, maximumFractionDigits: 4})} ${esc(b.currency || '')}`;
+    return `<h4>Model comparison</h4>
+      <p class="muted"><span>${b.judge ? `${num(b.cases)} test cases, graded by ${esc(b.judge)}, bar ${num(b.threshold)}, measured ${day(b.at)}.` : `${num(b.cases)} test cases, fixed rules only, no judge, bar ${num(b.threshold)}, measured ${day(b.at)}.`}</span> <span>${c && c.share != null ? `The judge agreed with a human in ${Math.round(c.share * 100)} % of ${num(c.pairs)} pairs.` : (b.judge ? 'The judge is not calibrated against a human yet.' : '')}</span></p>
+      ${old ? note('warn', 'The skill changed since this was measured. Run the comparison again.') : ''}
+      <div class="scroll"><table><thead><tr><th>Model</th><th class="num">Quality</th><th class="num">Cases passed</th><th class="num">Tokens per run</th><th class="num">Cost per run</th><th class="num">Points per cent</th><th></th></tr></thead>
+      <tbody>${(b.models || []).map(m => `<tr><td><b class="mono">${esc(m.model)}</b>${m.model === s.model ? ' <span class="badge">in use</span>' : ''}<small>${esc(m.platform || '')}</small></td><td class="num"><b>${m.quality == null ? '–' : num(Math.round(m.quality))}</b></td><td class="num">${num(m.passed)} / ${num(m.runs)}</td><td class="num">${num(m.tokens)}</td><td class="num">${cost(m)}</td><td class="num">${m.points_per_cent == null ? '–' : num(m.points_per_cent)}</td>
+        <td>${verdict(m)}</td></tr>`).join('')}</tbody></table></div>
+      <p class="muted">Recommended is the cheapest model at or above the bar without a hard error. Cost per run is as measured in the bench, where more comes from the prompt cache than on a quiet day.</p>`;
+  },
   async open(name) {
     const r = await api('GET', '/v1/library/skills/' + encodeURIComponent(name));
     if (!r.ok) return toast(why(r), 'bad');
@@ -781,6 +797,7 @@ V.skills = {
             <dt>Source</dt><dd>${s.source === 'library' ? `Library version ${s.version}, released by ${esc(s.released_by || '–')} on ${day(s.released)}` : 'File in the skills folder of the installation'}</dd></dl>
         </div><div><h4>Versions</h4>${(s.versions || []).length ? `<ul class="timeline">${s.versions.map(v => `<li class="${esc(v.status)}"><b>v${v.version} · ${term(v.action === 'remove' ? 'removal' : v.status)}</b><small>proposed by ${esc(v.proposed_by)}, ${day(v.proposed)}</small>${v.decided_by ? `<small>${v.status === 'withdrawn' ? `withdrawn by ${esc(v.decided_by)}, ${day(v.decided)}` : `decided by ${esc(v.decided_by)}, ${day(v.decided)}`}</small>` : ''}${v.note ? `<small>“${esc(v.note)}”</small>` : ''}</li>`).join('')}</ul>`
             : '<p class="muted">No library versions. This skill is as the installation delivered it.</p>'}</div></div>
+        ${this.bench(s)}
         <h4>Definition</h4><pre class="code">${esc(s.content || '')}</pre>
       </div><footer>${can.library('manage') ? `<button class="btn" data-act="skill-pause" data-name="${esc(s.name)}" data-on="${s.paused ? '0' : '1'}">${icon(s.paused ? 'play' : 'pause')}${s.paused ? 'Resume' : 'Pause'}</button>` : ''}
         ${can.library('edit') && s.source === 'library' ? `<button class="btn danger" data-act="skill-remove" data-name="${esc(s.name)}">Remove library version</button>` : ''}<div class="sp"></div>

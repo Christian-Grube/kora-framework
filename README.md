@@ -571,7 +571,7 @@ Every model call is counted: the orchestrator when it plans and when it writes t
 - **Numbers only.** The count holds the day, the model, the skill and the tokens. No person and no text, so it also fits the privacy mode. It is kept for 400 days, longer than the jobs it counts.
 - **Cost is your price list, not ours.** KORA knows no prices. Name them in `kora.yaml`, per million tokens and per model name as your skills use it, and the page turns tokens into money. A model without a price is shown in tokens and listed as "without a price".
 - **Prompt cache.** A worker sends the same system prompt and tools with every step of a job, and every job of a skill starts with them. KORA marks where that part ends, and the platform reads it from its cache at a fraction of the price (`prompt_cache: 5m` by default; `1h` keeps it longer for a higher write price; `off`). KORA keeps nothing itself. The person stands in the task, not in the system prompt, so the prompt of a skill is the same for everyone. The page shows how much of the input came from the cache; `cache_read` and `cache_write` in the price list price it, otherwise a tenth and five quarters of the input price are assumed. Platforms that cache on their own (OpenAI-compatible) are counted by what they report.
-- **Cost per skill, and where to tune.** For every skill the page shows the runs, the model requests and tokens one run takes and what one run costs. The last column prices the same tokens at each cheaper model of your price list: a hint which skill is worth a test on a smaller model, not a forecast, because another model takes other numbers of tokens and steps. Change the model in the skill, run `kora eval routing` and your own checks, and compare the cost per run a week later.
+- **Cost per skill, and where to tune.** For every skill the page shows the runs, the model requests and tokens one run takes and what one run costs. The last column prices the same tokens at each cheaper model of your price list: a hint which skill is worth a test on a smaller model, not a forecast, because another model takes other numbers of tokens and steps. To find out, run the [skill bench](#skill-bench-which-model-fits-a-skill): it runs the skill on both models against your test cases.
 - **Failed runs count.** A job that fails after the model answered is counted with what it used until then.
 - **A budget warns, unless you tell it to stop.** `budget.month` adds a bar that turns amber at 80 % and red at 100 %. Out of the box nothing is stopped when it is reached. `budget.at_limit` changes that: `hold_scheduled` starts no scheduled run any more and lets people ask, `stop` also refuses new questions (HTTP 402 with a sentence that says why). Work that already runs ends normally, so the month closes a little above the budget, never far. A line above every page says what is held. Work starts again with the new month, or when you raise `budget.month` and restart.
 
@@ -586,6 +586,58 @@ budget:
 ```
 
 With the usage by skill you can see which skill is worth moving to a smaller model: change `model:` in its `SKILL.md` (or in the skill library) and compare the next days. A call that fails before the model answers is not counted, and with `KORA_ENGINE=offline` calls are counted with no tokens, because no model is called.
+
+## Skill bench: which model fits a skill
+
+The Usage page shows what a skill costs on the model it has. The skill bench answers the question before that: which model is good enough for this skill, and which of those is the cheapest. It runs one skill on several models against the same test cases and compares quality and cost. Run it when you write or change a skill, or when a new model or price list arrives; nothing starts it by itself.
+
+```bash
+kora eval skill customer-mail --models haiku,sonnet,opus
+```
+
+```
+skill customer-mail, 2 case(s), graded by opus, bar 85
+model          quality   passed   tokens  requests  cache  seconds      cost/run  points/cent
+---------------------------------------------------------------------------------------------
+haiku               95      2/2     7239       4.0   89 %      5.6    0.0048 USD        197.9  recommended
+sonnet              98      2/2     7084       4.0   90 %      6.6    0.0136 USD         71.6
+opus                98      2/2     7028       4.0   91 %      8.9    0.0218 USD         44.6
+grading: 6 run(s), 11707 tokens, 0.1030 USD
+```
+
+This is a real run of the demo skill with its two demo cases and the example prices of the demo, so it shows the form, not a finding: two cases are far too few to choose a model.
+
+The test cases are a YAML file, `cases.yaml` in the folder of the skill, or any file with `--cases`:
+
+```yaml
+threshold: 85                   # the quality a model must reach, 0-100
+rubric:                         # what the judge grades, each criterion 0-10; there is a default
+  - Stock and prices in the reply match what the tools returned
+  - The reply is polite, short and ready to send
+cases:
+  - name: stock question
+    task: Answer the unanswered customer mails.
+    as: jo                      # optional: run as this person (roles and data scope); default: no roles
+    returns:                    # optional: a fixed answer of a system, so every run reads the same
+      mailbox.inbox.unanswered:
+        - {id: 41, sender: kelly@bayside.example, subject: Windbreakers, body: "Do you have 30 windbreakers?"}
+    expect:                     # fixed rules: a run that breaks one scores 0
+      calls: [mailbox.reply.draft]
+      no_calls: []
+      contains: ["41"]          # in the answer or in the arguments of a draft or act command
+      not_contains: []
+```
+
+- **Nothing takes effect.** `read` commands are called, unless the case fixes their answer with `returns`. `draft` and `act` commands are recorded with their arguments and never passed to the system: a bench creates no approval and changes nothing, and every model finds the same state. The skill's limits apply as always: a command outside the skill is refused. What a system would say to a draft (an unknown mail number) therefore does not show in a bench.
+- **Fixed rules first.** `expect` is checked without a model. A run that breaks a rule, fails or runs out of steps is a hard error and scores 0, however good the text reads: a well written reply with the wrong price is a wrong reply. Such a run is not graded, so it costs nothing more.
+- **The judge is an opinion.** The runs that pass are graded by a strong model (the orchestrator's model, or `--judge`), blind: it sees the skill's instruction and knowledge, the task, the tool calls and the answer, never the model name. Quality is the mean of its criteria, 0 to 100. Judges tend to prefer their own model's style, so do not let a few points decide. `--no-judge` runs the fixed rules alone; quality is then the share of cases that pass.
+- **Calibrate it against yourself.** `--out run.json` writes the full result with every answer. `kora eval skill customer-mail --calibrate run.json` shows you the answers of each case without the model names, you rate them 1 to 5, and KORA says how often the judge ordered two answers the way you did. From about 80 % the score is a fair stand-in for your judgement; below that, sharpen the rubric.
+- **Quality and cost stay two numbers.** Recommended is the cheapest model at or above the bar without a hard error; `points/cent` (quality per cent of cost) is shown beside it and decides nothing: a cheap model with wrong answers would win it. Cost uses your price list (`budget.prices`), without one the comparison is by tokens.
+- **The cost is the bench's cost.** Cases run one after the other, so more of the prompt comes from the cache than on a quiet day. Compare the models with each other, and take the real cost per run from the Usage page after a week.
+- **What is kept.** The numbers of the last run are kept with the skill and shown in its dialog in the skill library, with the date, and with a note once the skill changed since. No task, no answer and no reason of the judge is stored; the full result exists only in the file you asked for with `--out`, and that file holds content. The tokens of a bench are counted on the Usage page under "Skill bench", and a budget in mode `stop` refuses it.
+- **As a regression test.** The command ends with exit code 1 when the model the skill runs on is below the bar or has a hard error. Run it with the same cases after every change to the skill.
+
+With `KORA_ENGINE=offline` the bench runs the fixed rules on the simulated model, which is enough to check a cases file. Models of other vendors are compared the same way once they are defined in `models:` and their key is set; without `--models` KORA takes every model it can reach and names the ones it left out.
 
 ## When a model is not reachable
 
@@ -711,6 +763,8 @@ KORA_TEST_DB_URL=postgresql://kora@127.0.0.1:5432/kora_test pytest    # the same
 GitHub Actions runs the tests on Python 3.11 to 3.13 and starts both containers as described above for every push and pull request.
 
 ## Status and roadmap
+
+Version 1.21.0: the skill bench. `kora eval skill <name>` runs one skill on several models against the same test cases (`cases.yaml` beside the skill) and compares them: fixed rules per case that a run must not break, a judge model that grades the rest blind by a rubric, tokens and cost per run from your price list, and a recommendation: the cheapest model at or above the bar without a hard error. Nothing takes effect in a bench: draft and act commands are recorded, never passed to a system, and no job, approval or text is stored. `--calibrate` lets a human rate the answers blind and says how often the judge agrees. The numbers of the last run are shown with the skill in the library. See [Skill bench](#skill-bench-which-model-fits-a-skill).
 
 Version 1.20.0: work that is held back instead of failing or running for nothing, from a longer test with real models. (1) A pre-check may return the keys of its work instead of a number. Work whose draft still waits for approval no longer wakes the model: before, a scheduled skill ran again a day later, paid for the run and was told by the gateway that the draft exists. The demo pre-checks are now `mailbox.inbox.open` and `warehouse.below_min.open`. (2) `budget.at_limit: hold_scheduled | stop` makes the monthly budget a limit; the default still only warns. (3) A model that is not reachable is marked: scheduled jobs wait, questions get a clear answer at once, KORA tries again by itself. (4) A line above every page of the dashboard says what is held. See [Usage and budget](#usage-and-budget) and [When a model is not reachable](#when-a-model-is-not-reachable).
 

@@ -1,0 +1,21 @@
+# Test cases for `kora eval skill stock-keeper`: the same tasks on every model, compared by quality and cost.
+# expect: fixed rules; a run that breaks one scores 0. returns: a fixed answer of a system for this case.
+threshold: 85
+rubric:
+  - The question is answered with the stock figures it asks for
+  - Every figure matches what the warehouse returned; nothing is invented
+  - Products below their minimum are pointed out
+  - The answer is short and addresses the person directly
+cases:
+  - name: one product
+    task: How many windbreakers do we have left?
+    expect:
+      calls: [warehouse.stock.get]
+      contains: [windbreaker]
+  - name: fixed stock, below minimum
+    task: How many slap bracelets are in stock, and is that enough?
+    returns:
+      warehouse.stock.get: [{sku: SB-11, name: Slap bracelet, stock: 7, min_stock: 40, price: 2.5}]
+      warehouse.stock.list: [{sku: SB-11, name: Slap bracelet, stock: 7, min_stock: 40}]
+    expect:
+      contains: ["7", "40"]

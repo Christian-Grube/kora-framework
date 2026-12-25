@@ -27,9 +27,20 @@ def main(argv=None):
     b.add_argument("--model-seconds", type=float, default=0.0, help="simulated thinking time per job")
     b.add_argument("--workers", type=int, default=20, help="pool ceiling")
     b.add_argument("--poll", type=float, default=0.5, help="how often the simulated front end asks for the answer")
-    e = sub.add_parser("eval", help="measure: guard (manipulated text) or routing (which skill gets a question)")
-    e.add_argument("what", choices=["guard", "routing"])
-    e.add_argument("file", nargs="?", help="guard: YAML with attack/benign lists; routing: YAML list of {question, expect}")
+    e = sub.add_parser("eval", help="measure: guard (manipulated text), routing (which skill gets a question) or "
+                                    "skill (one skill on several models: quality and cost)")
+    e.add_argument("what", choices=["guard", "routing", "skill"])
+    e.add_argument("file", nargs="?", help="guard: YAML with attack/benign lists; routing: YAML list of {question, expect}; "
+                                           "skill: the name of the skill")
+    e.add_argument("--models", help="skill: model aliases to compare, comma separated (default: every model that is reachable)")
+    e.add_argument("--cases", help="skill: the cases file (default: cases.yaml in the folder of the skill)")
+    e.add_argument("--judge", help="skill: the model that grades the runs (default: the orchestrator's model)")
+    e.add_argument("--no-judge", action="store_true", help="skill: fixed rules only, no model grades the runs")
+    e.add_argument("--threshold", type=float, help="skill: the quality a model must reach, 0-100 (default: the cases file, or 85)")
+    e.add_argument("--parallel", type=int, default=4, help="skill: runs at the same time")
+    e.add_argument("--out", help="skill: write the full result with every answer to this JSON file (it holds content)")
+    e.add_argument("--calibrate", metavar="FILE", help="skill: rate the answers of an --out file yourself, blind, and see "
+                                                       "how often the judge agrees with you")
     a = sub.add_parser("ask", help="ask KORA and wait for the answer"); a.add_argument("text"); a.add_argument("--conversation", type=int)
     sub.add_parser("status", help="queue, workers, approvals")
     sub.add_parser("approvals", help="pending approvals")
@@ -119,6 +130,9 @@ def _explain(e: Exception) -> str | None:
     from .access import AccessDenied
     from .gateway import GatewayError
     from .ticket import TicketError
+    from .skillbench import BenchError
+    if isinstance(e, BenchError):
+        return str(e)
     if isinstance(e, httpx.HTTPStatusError):
         try:
             detail = e.response.json().get("detail")
@@ -259,6 +273,8 @@ def _run(args):
             sys.exit(1)
         print("ok"); return
     if args.cmd == "eval":
+        if args.what == "skill":
+            _eval_skill(args); return
         _eval(args.what, args.file); return
     with _c() as c:
         if args.cmd == "ask":
@@ -321,6 +337,93 @@ def _eval(what: str, file: str | None):
     print(f"routing ({planner}): {r['correct']}/{r['cases']} correct ({100*(r['accuracy'] or 0):.0f} %)")
     if r["correct"] < r["cases"]:
         sys.exit(1)
+
+
+def _eval_skill(args):
+    import json
+    from pathlib import Path
+    from . import config, skillbench as sb
+    if not args.file:
+        sys.exit("kora eval skill: name the skill, for example: kora eval skill stock-keeper --models haiku,sonnet")
+    if args.calibrate:
+        return _calibrate(args.file, Path(args.calibrate))
+    from .runtime import Kora
+    k = Kora(config.load())
+
+    def progress(n, total, row):
+        state = "failed: " + "; ".join(row["failed"])[:90] if row["failed"] else (
+            "ok" if row["quality"] is None else f"quality {row['quality']:.0f}")
+        print(f"  [{n}/{total}] {row['case'][:34]:<34} {row['model'][:12]:<12} {state}", file=sys.stderr)
+    r = sb.run(k, args.file, models=[m.strip() for m in args.models.split(",") if m.strip()] if args.models else None,
+               cases_file=args.cases, judge=False if args.no_judge else args.judge, threshold=args.threshold,
+               parallel=args.parallel, progress=progress, by="cli")
+    for m, why in r["skipped"].items():
+        print(f"left out {m}: {why}")
+    print(f"skill {r['skill']}, {r['cases']} case(s), " + (f"graded by {r['judge']}" if r["judge"] else "fixed rules only, no judge")
+          + f", bar {r['threshold']:.0f}")
+    print(sb.table(r))
+    j = r["judging"]
+    if j["runs"]:
+        print(f"grading: {j['runs']} run(s), {j['tokens']} tokens" + ("" if j["cost"] is None else f", {j['cost']:.4f} {r['currency']}"))
+    print("cost/run is as measured here: cases run one after the other, so more comes from the prompt cache than on a quiet day.")
+    if r["recommended"]:
+        print(f"recommended: {r['recommended']}, the cheapest model at or above the bar without a hard error (by {r['by']})"
+              + ("" if r["recommended"] != r["skill_model"] else "; the skill already uses it"))
+    else:
+        print("recommended: none. No model reached the bar without a hard error: improve the skill or the cases, or try a stronger model.")
+    if args.out:
+        Path(args.out).write_text(json.dumps(r, indent=1, default=str, ensure_ascii=False))
+        print(f"full result with every answer: {args.out} (it holds content; delete it when you are done)")
+    own = next((m for m in r["models"] if m["model"] == r["skill_model"]), None)
+    if own and not own["enough"]:               # as a regression test: the model the skill runs on must hold the bar
+        sys.exit(1)
+
+
+def _calibrate(skill: str, path):
+    """Rate the answers of a bench run blind, in the terminal, and compare with the judge."""
+    import json
+    from . import skillbench as sb
+    r = json.loads(path.read_text())
+    if r.get("skill") != skill:
+        sys.exit(f"{path} is a result of {r.get('skill')}, not of {skill}")
+    shown = sb.blind(r)
+    if not shown:
+        sys.exit("nothing to rate: it needs cases that at least two models passed, graded by a judge")
+    print("Rate each answer from 1 (useless) to 5 (I would send it as it is). The models are hidden. Empty line: skip.\n")
+    ratings, case = {}, None
+    for s in shown:
+        if s["case"] != case:
+            case = s["case"]
+            task = next(x["task"] for x in r.get("tasks", []) if x["case"] == case) if r.get("tasks") else ""
+            print("=" * 78 + f"\n{case}" + (f"\n{task}" if task else "") + "\n" + "=" * 78)
+        print(f"\n--- answer {s['label']} ---")
+        for c in s["calls"]:
+            if c["level"] != "read":
+                print(f"[{c['level']}] {c['command']} {json.dumps(c['args'], ensure_ascii=False)}")
+        print(s["answer"])
+        while True:
+            v = input(f"answer {s['label']}, 1-5: ").strip()
+            if not v or v in "12345" and len(v) == 1:
+                break
+        if v:
+            ratings[(s["case"], s["model"])] = int(v)
+    c = sb.calibrate(r, ratings)
+    if c["share"] is None:
+        print("\nNo pair of answers that you rated differently: nothing to compare.")
+        return
+    print(f"\nThe judge ordered {c['agree']:g} of {c['pairs']} pairs the way you did ({c['share'] * 100:.0f} %).")
+    print("From about 80 % the score is a fair stand-in for your judgement. Below that, sharpen the rubric in the cases file.")
+    r["calibration"] = {**c, "at": __import__("time").time()}
+    path.write_text(json.dumps(r, indent=1, default=str, ensure_ascii=False))
+    try:                                            # the share belongs to the numbers kept with the skill
+        from . import config
+        from .runtime import Kora
+        k = Kora(config.load())
+        kept = sb.last(k, skill)
+        if kept and abs((kept.get("at") or 0) - (r.get("at") or 0)) < 1:
+            sb.keep(k, {**r, "calibration": r["calibration"]}, "cli")
+    except Exception as e:
+        print(f"(not stored with the skill: {type(e).__name__})")
 
 
 if __name__ == "__main__":
