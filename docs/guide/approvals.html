@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Approvals · KORA Framework</title>
+<meta name="description" content="Whatever would have an effect outside KORA, a mail, an order, a quote, first becomes a draft. A person reads it and decides. Only then the gateway carries it out.">
+<link rel="canonical" href="https://kora-framework.dev/guide/approvals.html">
+<link rel="stylesheet" href="../assets/fonts.css">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="alternate" hreflang="en" href="https://kora-framework.dev/guide/approvals.html">
+<link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/guide/approvals.html">
+<link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/guide/approvals.html">
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="/">KORA<span>.</span></a>
+  <button class="burger" type="button" aria-label="Menu" aria-expanded="false" onclick="var n=this.closest('nav');this.setAttribute('aria-expanded',n.classList.toggle('open'))"><span></span></button>
+  <div class="links" onclick="if(event.target.closest('a'))this.closest('nav').classList.remove('open')"><a href="/">Overview</a><a href="../concept.html">Concept</a><a href="../feasibility-check.html">Feasibility check</a><a href="../getting-started.html">Get started</a><a href="../guide/">Guide</a><a href="../kora-concept.pdf">PDF</a><a href="https://github.com/Christian-Grube/kora-framework" class="lang gh" rel="noopener" title="Code on GitHub" aria-label="GitHub"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" style="vertical-align:-2px;margin-right:6px"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><a href="../de/guide/approvals.html" class="lang">DE</a></div>
+</div></nav>
+
+<main class="doc guide">
+<div class="eyebrow"><a href="./">Guide</a></div>
+<h1>Approvals</h1>
+<p class="lead">Whatever would have an effect outside KORA, a mail, an order, a quote, first becomes a draft. A person reads it and decides. Only then the gateway carries it out.</p>
+<figure class="shot"><a href="../demo.html?user=robin#/approvals"><img src="../assets/guide/approvals-en.webp" alt="The approvals page with three waiting drafts, one of them with a guard warning"></a><figcaption><a href="../demo.html?user=robin#/approvals">Open this page in the live demo →</a></figcaption></figure>
+<h2>What you see</h2>
+<ul><li><b>Waiting.</b> Each draft with its command, a one-line summary, who asked and since when it waits.</li><li><b>The draft itself.</b> Opening one shows exactly what would be carried out: the command and every argument, for example the full text of a reply.</li><li><b>Warnings.</b> A draft from a job that read text which looks manipulated carries a warning and can never be approved by the person who asked.</li><li><b>Decided.</b> The history: approved, rejected or expired, by whom and when.</li></ul>
+<h2>What you can do</h2>
+<ul><li><b>Approve.</b> The action is carried out now, once. If the answer of the target system gets lost, KORA says so and a second approval cannot carry it out twice.</li><li><b>Reject</b> with a reason. Nothing is changed.</li><li>A chain that waited for the draft goes on after the approval, with the result of the action.</li></ul>
+<h2>Who decides</h2>
+<p>People whose role says <code>approver: true</code> decide the drafts of every skill; <code>approver: [quote-writer]</code> limits a role to the drafts of some skills. Under the four-eyes principle nobody approves a draft from their own request (<code>approvals.self_approval</code> in <code>kora.yaml</code>).</p>
+<p>A draft is valid for seven days and then expires (<code>KORA_APPROVAL_TTL</code>). Once decided or expired, its content is deleted; who asked, who decided and the outcome stay.</p>
+<h2>In your own application</h2>
+<p>The approval gate is an API, so drafts can be decided where your people already work: <code>GET /v1/approvals</code>, <code>POST /v1/approvals/{id}/approve</code> and <code>/reject</code>, and a signed webhook when a draft is created or decided.</p>
+<p class="more">Reference: <a href="https://github.com/Christian-Grube/kora-framework#approval-gate-in-your-application">README</a></p>
+<div class="pager"><a href="ask.html"><small>← Back</small>Ask and overview</a><a href="./"><small>Guide</small>All functions</a><a href="skills.html"><small>Next →</small>Skills and the skill library</a></div>
+</main>
+
+<footer><div class="wrap"><div>KORA Framework · <a href="/">kora-framework.dev</a></div><div>Created by Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/impressum.html">Legal notice</a> · <a href="/privacy.html">Privacy</a></div></div></footer>
+</body>
+</html>

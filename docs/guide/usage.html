@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Usage and budget · KORA Framework</title>
+<meta name="description" content="Every model call is counted. The page turns the tokens into money with your price list, shows what one run of each skill costs, and can hold work back when the month&#x27;s budget is used up.">
+<link rel="canonical" href="https://kora-framework.dev/guide/usage.html">
+<link rel="stylesheet" href="../assets/fonts.css">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="alternate" hreflang="en" href="https://kora-framework.dev/guide/usage.html">
+<link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/guide/usage.html">
+<link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/guide/usage.html">
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="/">KORA<span>.</span></a>
+  <button class="burger" type="button" aria-label="Menu" aria-expanded="false" onclick="var n=this.closest('nav');this.setAttribute('aria-expanded',n.classList.toggle('open'))"><span></span></button>
+  <div class="links" onclick="if(event.target.closest('a'))this.closest('nav').classList.remove('open')"><a href="/">Overview</a><a href="../concept.html">Concept</a><a href="../feasibility-check.html">Feasibility check</a><a href="../getting-started.html">Get started</a><a href="../guide/">Guide</a><a href="../kora-concept.pdf">PDF</a><a href="https://github.com/Christian-Grube/kora-framework" class="lang gh" rel="noopener" title="Code on GitHub" aria-label="GitHub"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" style="vertical-align:-2px;margin-right:6px"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><a href="../de/guide/usage.html" class="lang">DE</a></div>
+</div></nav>
+
+<main class="doc guide">
+<div class="eyebrow"><a href="./">Guide</a></div>
+<h1>Usage and budget</h1>
+<p class="lead">Every model call is counted. The page turns the tokens into money with your price list, shows what one run of each skill costs, and can hold work back when the month's budget is used up.</p>
+<figure class="shot"><a href="../demo.html?user=robin#/usage"><img src="../assets/guide/usage-en.webp" alt="The usage page with totals, tokens per day, and tables by model and by skill"></a><figcaption><a href="../demo.html?user=robin#/usage">Open this page in the live demo →</a></figcaption></figure>
+<p class="note">The demo on this site runs without a model, so its usage page counts calls and shows no tokens. With a real model the same tables fill with tokens and cost.</p>
+<h2>What you see</h2>
+<ul><li><b>Totals</b> for 7, 30 or 90 days: tokens in and out, cost, and how much of the monthly budget is used.</li><li><b>By model</b> and <b>by task</b>: what the orchestrator, the workers and the guard used.</li><li><b>By skill</b>: runs, model requests and tokens per run, cost per run, and what the same tokens would cost on a cheaper model.</li><li><b>From cache</b>: how much of the input the platform read from its prompt cache at a fraction of the price.</li></ul>
+<h2>Numbers only</h2>
+<p>The count holds the day, the model, the skill and the tokens. No person and no text. It is kept for 400 days.</p>
+<h2>Set it up</h2>
+<p>KORA knows no prices. Name yours in <code>kora.yaml</code>, per million tokens. A budget warns by default; <code>at_limit</code> makes it a limit.</p>
+<pre class="code">budget:
+  currency: EUR
+  month: 50
+  at_limit: hold_scheduled      # warn (default) | hold_scheduled | stop
+  prices:
+    haiku:  { in: 1, out: 5 }
+    sonnet: { in: 3, out: 15 }</pre>
+<h2>Where to tune</h2>
+<p>The page shows which skill costs the most per run. The skill bench then tells you whether a smaller model is good enough for it.</p>
+<p class="more">Reference: <a href="https://github.com/Christian-Grube/kora-framework#usage-and-budget">README</a></p>
+<div class="pager"><a href="live.html"><small>← Back</small>Live</a><a href="./"><small>Guide</small>All functions</a><a href="schedule.html"><small>Next →</small>Schedule</a></div>
+</main>
+
+<footer><div class="wrap"><div>KORA Framework · <a href="/">kora-framework.dev</a></div><div>Created by Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/impressum.html">Legal notice</a> · <a href="/privacy.html">Privacy</a></div></div></footer>
+</body>
+</html>

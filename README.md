@@ -4,7 +4,7 @@
 
 **Run AI agents like a well-run company.** KORA (Knowledge-Orchestrated Runtime for Agents) is an open-source framework for putting AI agents to productive work in real organisations: one orchestrator, an elastic pool of parallel workers, skills that carry their own model and permissions, role-based access from your identity provider, gateways to business systems, and a human approval gate.
 
-[Website](https://kora-framework.dev) · [Concept](https://kora-framework.dev/concept.html) · [Get started](https://kora-framework.dev/getting-started.html) · [Live demo](https://kora-framework.dev/demo.html) · [Feasibility check](https://kora-framework.dev/feasibility-check.html) · [Deutsch](https://kora-framework.dev/de/)
+[Website](https://kora-framework.dev) · [Concept](https://kora-framework.dev/concept.html) · [Get started](https://kora-framework.dev/getting-started.html) · [Guide](https://kora-framework.dev/guide/) · [Live demo](https://kora-framework.dev/demo.html) · [Feasibility check](https://kora-framework.dev/feasibility-check.html) · [Deutsch](https://kora-framework.dev/de/)
 
 > *"Don't build agents, build skills instead."* (Barry Zhang and Mahesh Murag, Anthropic, [talk](https://www.youtube.com/watch?v=CEvIs9y1uog)). KORA builds on this idea and turns it into an operating model: many skills, run in parallel, safely, within budget and under human control.
 
@@ -764,6 +764,8 @@ KORA_TEST_DB_URL=postgresql://kora@127.0.0.1:5432/kora_test pytest    # the same
 GitHub Actions runs the tests on Python 3.11 to 3.13 and starts both containers as described above for every push and pull request.
 
 ## Status and roadmap
+
+Version 1.22.1: the guide. The website has one page per function of the dashboard, each with a screenshot from the demo: [English](https://kora-framework.dev/guide/), [German](https://kora-framework.dev/de/guide/). The pages are written from one file, `tools/inhalt/guide.yaml`, with `python tools/guide_site.py build`; `shots` takes the screenshots again from the recorded demo. In the German dashboard the button that adopts a model of a comparison no longer runs out of the dialog.
 
 Version 1.22.0: the skill bench in the dashboard. (1) People with `skill_library: edit` write the test cases of a skill in its dialog, start the comparison there and watch it run. (2) They rate the answers blind, A against B without the model names, and see how often the judge agrees with them and which model they prefer themselves. (3) A model of the comparison becomes a proposal for the skill with one click; a second person releases it. (4) Cost per run is now given for a quiet day: what a run found in the prompt cache only because the bench ran the case before is priced as written, and the cost as measured stands beside it. See [Skill bench](#skill-bench-which-model-fits-a-skill).
 

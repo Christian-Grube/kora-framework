@@ -8,3 +8,6 @@
 body.demo .app{min-height:calc(100vh - 36px)}
 body.demo .side{top:0;height:calc(100vh - 36px)}
 @media (max-width:860px){.demo-bar span{display:none}}
+.shot .demo-bar{display:none}
+.shot body.demo .app{min-height:100vh}
+.shot body.demo .side{height:100vh}

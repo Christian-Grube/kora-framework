@@ -964,7 +964,7 @@
  "This is a proposal like any change to a skill: workers use the model once a second person has released it.": "Das ist ein Vorschlag wie jede Änderung an einem Skill: Worker nutzen das Modell, sobald eine zweite Person ihn freigegeben hat.",
  "This skill has no test cases yet. A comparison needs tasks the skill should handle and what a right run must show.": "Dieser Skill hat noch keine Testfälle. Ein Vergleich braucht Aufgaben, die der Skill lösen soll, und woran ein richtiger Lauf zu erkennen ist.",
  "threshold: 85 cases: - name: first case task: What the skill is asked to do in this case. expect: calls: [{1}] contains: []": "",
- "Use this model": "Dieses Modell nutzen",
+ "Use this model": "Übernehmen",
  "Who wrote what": "Wer hat was geschrieben",
  "Your rating": "Ihre Bewertung",
  "Your rating by model": "Ihre Bewertung je Modell",

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fragen und Übersicht · KORA Framework</title>
+<meta name="description" content="Die erste Seite für alle. Sie fragen in normaler Sprache; KORA plant die Arbeit, erledigt sie mit den Skills Ihrer Rollen und zeigt, was auf eine Entscheidung wartet.">
+<link rel="canonical" href="https://kora-framework.dev/de/guide/ask.html">
+<link rel="alternate" hreflang="en" href="https://kora-framework.dev/guide/ask.html">
+<link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/guide/ask.html">
+<link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/guide/ask.html">
+<link rel="stylesheet" href="../../assets/fonts.css">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="/de/">KORA<span>.</span></a>
+  <button class="burger" type="button" aria-label="Menü" aria-expanded="false" onclick="var n=this.closest('nav');this.setAttribute('aria-expanded',n.classList.toggle('open'))"><span></span></button>
+  <div class="links" onclick="if(event.target.closest('a'))this.closest('nav').classList.remove('open')"><a href="/de/">Überblick</a><a href="../concept.html">Konzept</a><a href="../feasibility-check.html">Machbarkeitscheck</a><a href="../getting-started.html">Loslegen</a><a href="../guide/">Handbuch</a><a href="../kora-konzept.pdf">PDF</a><a href="https://github.com/Christian-Grube/kora-framework" class="lang gh" rel="noopener" title="Code on GitHub" aria-label="GitHub"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" style="vertical-align:-2px;margin-right:6px"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><a href="../../guide/ask.html" class="lang">EN</a></div>
+</div></nav>
+
+<main class="doc guide">
+<div class="eyebrow"><a href="./">Handbuch</a></div>
+<h1>Fragen und Übersicht</h1>
+<p class="lead">Die erste Seite für alle. Sie fragen in normaler Sprache; KORA plant die Arbeit, erledigt sie mit den Skills Ihrer Rollen und zeigt, was auf eine Entscheidung wartet.</p>
+<figure class="shot"><a href="../demo.html?user=sam#/overview"><img src="../../assets/guide/ask-de.webp" alt="Die Übersichtsseite mit dem Fragefeld, den eigenen Anfragen, laufenden Jobs und einem Entwurf, der auf eine Entscheidung wartet"></a><figcaption><a href="../demo.html?user=sam#/overview">Diese Seite in der Live-Demo öffnen →</a></figcaption></figure>
+<h2>Was Sie sehen</h2>
+<ul><li><b>KORA fragen.</b> Ein Feld für eine Frage oder einen Auftrag. Eine Nachricht darf mehreres enthalten: Bestand, Umsatz des letzten Monats und ein Angebot für einen Kunden.</li><li><b>Meine Anfragen.</b> Jede Anfrage mit ihrem Stand: läuft, beantwortet, wartet auf eine Entscheidung, abgelehnt.</li><li><b>Arbeitet für mich.</b> Die Jobs, die gerade für Sie laufen, jeweils mit Skill und Modell.</li><li><b>Wartet auf eine Entscheidung.</b> Entwürfe aus Ihren Anfragen, die ein Mensch freigeben muss, bevor etwas das Unternehmen verlässt.</li><li><b>Meine Skills.</b> Was Sie anfragen dürfen, mit der Stufe jedes Skills: lesen, entwerfen oder ausführen.</li></ul>
+<h2>Wie eine Anfrage läuft</h2>
+<p>Der Orchestrator liest Ihre Nachricht und teilt sie in Jobs auf, einen je Skill. Jobs, die nicht voneinander abhängen, laufen parallel; ein Schritt, der auf einem anderen aufbaut, wartet auf dessen Ergebnis. Sind alle Jobs fertig, schreibt der Orchestrator eine Antwort.</p>
+<p>Fragen Sie nach etwas, das Ihre Rollen nicht umfassen, lehnt KORA ab, bevor ein Worker startet, und nennt die Rolle, die es erlaubt.</p>
+<h2>Was gespeichert wird</h2>
+<p>In der Voreinstellung speichert KORA keine Inhalte. Frage, Aufgaben und Antwort liegen im Arbeitsspeicher, bis Sie die Antwort gelesen haben, und die Seite sagt das auch („Text wird nicht gespeichert“). Das Gedächtnis eines Gesprächs gehört der Anwendung, die fragt.</p>
+<h2>Andere Zugänge</h2>
+<p>Dieselbe Anfrage kann über die REST-API kommen (<code>POST /v1/ask</code>), von einem MCP-Client oder von einem anderen Agenten über A2A. Das Dashboard ist einer von mehreren Eingängen, und für alle gelten dieselben Rollen.</p>
+<p class="more">Nachschlagen: <a href="https://github.com/Christian-Grube/kora-framework#use-kora-in-your-company">README</a></p>
+<div class="pager"><span></span><a href="./"><small>Handbuch</small>Alle Funktionen</a><a href="approvals.html"><small>Weiter →</small>Freigaben</a></div>
+</main>
+
+<footer><div class="wrap"><div>KORA Framework · <a href="/de/">kora-framework.dev</a></div><div>Erstellt von Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/de/impressum.html">Impressum</a> · <a href="/de/datenschutz.html">Datenschutz</a></div></div></footer>
+</body>
+</html>

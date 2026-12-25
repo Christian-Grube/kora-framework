@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Audit-Log · KORA Framework</title>
+<meta name="description" content="Jede Anfrage, jeder Gateway-Aufruf, jeder Entwurf und jede Entscheidung hinterlässt einen Eintrag. Das Log beantwortet, wer was wann getan hat. Was Menschen gefragt haben oder was KORA geantwortet hat, steht nicht darin.">
+<link rel="canonical" href="https://kora-framework.dev/de/guide/audit.html">
+<link rel="alternate" hreflang="en" href="https://kora-framework.dev/guide/audit.html">
+<link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/guide/audit.html">
+<link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/guide/audit.html">
+<link rel="stylesheet" href="../../assets/fonts.css">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="/de/">KORA<span>.</span></a>
+  <button class="burger" type="button" aria-label="Menü" aria-expanded="false" onclick="var n=this.closest('nav');this.setAttribute('aria-expanded',n.classList.toggle('open'))"><span></span></button>
+  <div class="links" onclick="if(event.target.closest('a'))this.closest('nav').classList.remove('open')"><a href="/de/">Überblick</a><a href="../concept.html">Konzept</a><a href="../feasibility-check.html">Machbarkeitscheck</a><a href="../getting-started.html">Loslegen</a><a href="../guide/">Handbuch</a><a href="../kora-konzept.pdf">PDF</a><a href="https://github.com/Christian-Grube/kora-framework" class="lang gh" rel="noopener" title="Code on GitHub" aria-label="GitHub"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" style="vertical-align:-2px;margin-right:6px"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><a href="../../guide/audit.html" class="lang">EN</a></div>
+</div></nav>
+
+<main class="doc guide">
+<div class="eyebrow"><a href="./">Handbuch</a></div>
+<h1>Audit-Log</h1>
+<p class="lead">Jede Anfrage, jeder Gateway-Aufruf, jeder Entwurf und jede Entscheidung hinterlässt einen Eintrag. Das Log beantwortet, wer was wann getan hat. Was Menschen gefragt haben oder was KORA geantwortet hat, steht nicht darin.</p>
+<figure class="shot"><a href="../demo.html?user=robin#/audit"><img src="../../assets/guide/audit-de.webp" alt="Das Audit-Log mit Anfragen, Gateway-Aufrufen und fertigen Jobs, jeweils mit Zeit, Person, Skill und Details"></a><figcaption><a href="../demo.html?user=robin#/audit">Diese Seite in der Live-Demo öffnen →</a></figcaption></figure>
+<h2>Was ein Eintrag enthält</h2>
+<ul><li><b>Wann, wer, was</b>: die Zeit, die Person, die Art des Ereignisses, den Skill und den Job.</li><li><b>Bei einem Gateway-Aufruf</b>: den Befehl, seine Stufe und den Datenbereich, der galt.</li><li><b>Bei einer Entscheidung</b>: wer welchen Entwurf freigegeben oder abgelehnt hat.</li><li><b>Bei einer Ablehnung</b>: welcher Skill ohne das Recht angefragt wurde.</li></ul>
+<h2>Was es nicht enthält</h2>
+<p>Im voreingestellten Datenschutzmodus werden die Argumente von Aufrufen und die Notizen anderer nicht gezeigt, und Fragen und Antworten werden gar nicht gespeichert. Das Log besteht aus Metadaten.</p>
+<h2>Was Sie tun können</h2>
+<ul><li>Nach Art filtern: Anfragen, Gateway-Aufrufe, Freigaben, Ablehnungen, Guard, Skill-Bibliothek, Zeitplan.</li><li>Nach Person filtern.</li><li>Es über die API lesen und in Ihr eigenes Log-System übernehmen.</li></ul>
+<h2>Wer es sieht</h2>
+<p>Administratoren. Die Rolle, die KORA betreibt, sieht, wer welchen Skill genutzt hat, und von sich aus keine Geschäftsdaten.</p>
+<p class="more">Nachschlagen: <a href="https://github.com/Christian-Grube/kora-framework#privacy-kora-keeps-no-content">README</a></p>
+<div class="pager"><a href="users.html"><small>← Zurück</small>Benutzer und Rechte</a><a href="./"><small>Handbuch</small>Alle Funktionen</a><span></span></div>
+</main>
+
+<footer><div class="wrap"><div>KORA Framework · <a href="/de/">kora-framework.dev</a></div><div>Erstellt von Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/de/impressum.html">Impressum</a> · <a href="/de/datenschutz.html">Datenschutz</a></div></div></footer>
+</body>
+</html>

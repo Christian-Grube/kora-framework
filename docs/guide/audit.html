@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Audit log · KORA Framework</title>
+<meta name="description" content="Every request, every gateway call, every draft and every decision leaves an entry. The log answers who did what and when. It does not hold what people asked or what KORA answered.">
+<link rel="canonical" href="https://kora-framework.dev/guide/audit.html">
+<link rel="stylesheet" href="../assets/fonts.css">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="alternate" hreflang="en" href="https://kora-framework.dev/guide/audit.html">
+<link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/guide/audit.html">
+<link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/guide/audit.html">
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="/">KORA<span>.</span></a>
+  <button class="burger" type="button" aria-label="Menu" aria-expanded="false" onclick="var n=this.closest('nav');this.setAttribute('aria-expanded',n.classList.toggle('open'))"><span></span></button>
+  <div class="links" onclick="if(event.target.closest('a'))this.closest('nav').classList.remove('open')"><a href="/">Overview</a><a href="../concept.html">Concept</a><a href="../feasibility-check.html">Feasibility check</a><a href="../getting-started.html">Get started</a><a href="../guide/">Guide</a><a href="../kora-concept.pdf">PDF</a><a href="https://github.com/Christian-Grube/kora-framework" class="lang gh" rel="noopener" title="Code on GitHub" aria-label="GitHub"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" style="vertical-align:-2px;margin-right:6px"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><a href="../de/guide/audit.html" class="lang">DE</a></div>
+</div></nav>
+
+<main class="doc guide">
+<div class="eyebrow"><a href="./">Guide</a></div>
+<h1>Audit log</h1>
+<p class="lead">Every request, every gateway call, every draft and every decision leaves an entry. The log answers who did what and when. It does not hold what people asked or what KORA answered.</p>
+<figure class="shot"><a href="../demo.html?user=robin#/audit"><img src="../assets/guide/audit-en.webp" alt="The audit log with requests, gateway calls and finished jobs, each with time, person, skill and details"></a><figcaption><a href="../demo.html?user=robin#/audit">Open this page in the live demo →</a></figcaption></figure>
+<h2>What an entry holds</h2>
+<ul><li><b>When, who, what</b>: the time, the person, the kind of event, the skill and the job.</li><li><b>For a gateway call</b>: the command, its level and the data scope that applied.</li><li><b>For a decision</b>: who approved or rejected which draft.</li><li><b>For a refusal</b>: which skill was asked for without the right.</li></ul>
+<h2>What it does not hold</h2>
+<p>In the default privacy mode the arguments of calls and the notes of other people are not shown, and questions and answers are not stored at all. The log is metadata.</p>
+<h2>What you can do</h2>
+<ul><li>Filter by kind: requests, gateway calls, approvals, refusals, guard, skill library, schedule.</li><li>Filter by person.</li><li>Read it through the API to feed your own log system.</li></ul>
+<h2>Who sees it</h2>
+<p>Administrators. The role that runs KORA sees who used which skill, and no business data by itself.</p>
+<p class="more">Reference: <a href="https://github.com/Christian-Grube/kora-framework#privacy-kora-keeps-no-content">README</a></p>
+<div class="pager"><a href="users.html"><small>← Back</small>Users and rights</a><a href="./"><small>Guide</small>All functions</a><span></span></div>
+</main>
+
+<footer><div class="wrap"><div>KORA Framework · <a href="/">kora-framework.dev</a></div><div>Created by Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/impressum.html">Legal notice</a> · <a href="/privacy.html">Privacy</a></div></div></footer>
+</body>
+</html>

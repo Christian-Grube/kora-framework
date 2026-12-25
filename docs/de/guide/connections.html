@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Verbindungen, Systeme und Modelle · KORA Framework</title>
+<meta name="description" content="Ein Worker spricht nie mit einem System. Er nennt einen Befehl, und ein Gateway prüft Skill, Person und Stufe, ruft das System mit Zugangsdaten auf, die der Worker nie sieht, und schreibt den Audit-Eintrag.">
+<link rel="canonical" href="https://kora-framework.dev/de/guide/connections.html">
+<link rel="alternate" hreflang="en" href="https://kora-framework.dev/guide/connections.html">
+<link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/guide/connections.html">
+<link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/guide/connections.html">
+<link rel="stylesheet" href="../../assets/fonts.css">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="/de/">KORA<span>.</span></a>
+  <button class="burger" type="button" aria-label="Menü" aria-expanded="false" onclick="var n=this.closest('nav');this.setAttribute('aria-expanded',n.classList.toggle('open'))"><span></span></button>
+  <div class="links" onclick="if(event.target.closest('a'))this.closest('nav').classList.remove('open')"><a href="/de/">Überblick</a><a href="../concept.html">Konzept</a><a href="../feasibility-check.html">Machbarkeitscheck</a><a href="../getting-started.html">Loslegen</a><a href="../guide/">Handbuch</a><a href="../kora-konzept.pdf">PDF</a><a href="https://github.com/Christian-Grube/kora-framework" class="lang gh" rel="noopener" title="Code on GitHub" aria-label="GitHub"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" style="vertical-align:-2px;margin-right:6px"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><a href="../../guide/connections.html" class="lang">EN</a></div>
+</div></nav>
+
+<main class="doc guide">
+<div class="eyebrow"><a href="./">Handbuch</a></div>
+<h1>Verbindungen, Systeme und Modelle</h1>
+<p class="lead">Ein Worker spricht nie mit einem System. Er nennt einen Befehl, und ein Gateway prüft Skill, Person und Stufe, ruft das System mit Zugangsdaten auf, die der Worker nie sieht, und schreibt den Audit-Eintrag.</p>
+<figure class="shot"><a href="../demo.html?user=robin#/connections"><img src="../../assets/guide/connections-de.webp" alt="Die Seite Verbindungen mit den Systemen der Demo, ihren Aufrufen und Fehlern, einer Änderung, die auf eine zweite Person wartet, und der KI-Engine"></a><figcaption><a href="../demo.html?user=robin#/connections">Diese Seite in der Live-Demo öffnen →</a></figcaption></figure>
+<h2>Was Sie sehen</h2>
+<ul><li><b>Systeme.</b> Jedes Gateway mit Aufrufen, Entwürfen, Fehlern und Guard-Befunden des letzten Tages.</li><li><b>Wer hereinkommt.</b> Dashboard, REST mit API-Schlüsseln, MCP-Clients, andere Agenten.</li><li><b>Die Rechtematrix.</b> Welcher Skill welchen Befehl welches Systems aufrufen darf, auf welcher Stufe.</li><li><b>KI-Engine.</b> Die Modelle, ihre Plattform und Qualität, und ob ihr Schlüssel gesetzt ist.</li><li>Namen von Zugangsdaten und ob sie gesetzt sind. Nie ihre Werte.</li></ul>
+<h2>Ein System andocken</h2>
+<p>Ein Unternehmen ohne Vault und Deployment-Pipeline kann ein System im Dashboard andocken: einen REST- oder OData-Dienst, einen MCP-Server oder den Agenten eines anderen Herstellers. Sie beschreiben seine Befehle in YAML, ausgehend von einer Vorlage, und testen es. Zugangsdaten kommen in KORAs eigenen Secret Store, verschlüsselt und an die Adresse gebunden, an die sie gesendet werden; sie lassen sich ersetzen und entfernen, nie lesen.</p>
+<p>Eine Änderung an einem System oder einem Modell braucht eine zweite Person.</p>
+<h2>Modelle jedes Herstellers</h2>
+<p>Das Modell wird je Skill gewählt. Claude über die Anthropic-API oder eine Cloud-Plattform, OpenAI, Azure OpenAI oder jeder Endpunkt, der dasselbe Protokoll spricht, nebeneinander. Nur der Orchestrator muss auf einem Modell laufen, das Sie als stark einstufen.</p>
+<h2>Wer es darf</h2>
+<p>Administratoren lesen diese Seite. <code>connections: manage</code> dockt Systeme an, trägt Geheimnisse ein und setzt Modelle. Ein Unternehmen mit eigenem Vault und eigener Pipeline kann das Andocken abschalten und alles in Dateien halten.</p>
+<p class="more">Nachschlagen: <a href="https://github.com/Christian-Grube/kora-framework#docking-in-the-dashboard-systems-secrets-and-models">README</a></p>
+<div class="pager"><a href="schedule.html"><small>← Zurück</small>Zeitplan</a><a href="./"><small>Handbuch</small>Alle Funktionen</a><a href="users.html"><small>Weiter →</small>Benutzer und Rechte</a></div>
+</main>
+
+<footer><div class="wrap"><div>KORA Framework · <a href="/de/">kora-framework.dev</a></div><div>Erstellt von Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/de/impressum.html">Impressum</a> · <a href="/de/datenschutz.html">Datenschutz</a></div></div></footer>
+</body>
+</html>

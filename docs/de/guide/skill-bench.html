@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skill-Bench: welches Modell passt zu einem Skill · KORA Framework</title>
+<meta name="description" content="Bevor ein Skill in Betrieb geht und immer, wenn er sich ändert, lässt die Bench ihn auf mehreren Modellen gegen dieselben Testfälle laufen. Sie zeigt, welches Modell gut genug ist und welches davon am günstigsten.">
+<link rel="canonical" href="https://kora-framework.dev/de/guide/skill-bench.html">
+<link rel="alternate" hreflang="en" href="https://kora-framework.dev/guide/skill-bench.html">
+<link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/guide/skill-bench.html">
+<link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/guide/skill-bench.html">
+<link rel="stylesheet" href="../../assets/fonts.css">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="/de/">KORA<span>.</span></a>
+  <button class="burger" type="button" aria-label="Menü" aria-expanded="false" onclick="var n=this.closest('nav');this.setAttribute('aria-expanded',n.classList.toggle('open'))"><span></span></button>
+  <div class="links" onclick="if(event.target.closest('a'))this.closest('nav').classList.remove('open')"><a href="/de/">Überblick</a><a href="../concept.html">Konzept</a><a href="../feasibility-check.html">Machbarkeitscheck</a><a href="../getting-started.html">Loslegen</a><a href="../guide/">Handbuch</a><a href="../kora-konzept.pdf">PDF</a><a href="https://github.com/Christian-Grube/kora-framework" class="lang gh" rel="noopener" title="Code on GitHub" aria-label="GitHub"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" style="vertical-align:-2px;margin-right:6px"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><a href="../../guide/skill-bench.html" class="lang">EN</a></div>
+</div></nav>
+
+<main class="doc guide">
+<div class="eyebrow"><a href="./">Handbuch</a></div>
+<h1>Skill-Bench: welches Modell passt zu einem Skill</h1>
+<p class="lead">Bevor ein Skill in Betrieb geht und immer, wenn er sich ändert, lässt die Bench ihn auf mehreren Modellen gegen dieselben Testfälle laufen. Sie zeigt, welches Modell gut genug ist und welches davon am günstigsten.</p>
+<figure class="shot"><a href="../demo.html?user=kim#/skills/customer-mail"><img src="../../assets/guide/skill-bench-de.webp" alt="Der Modellvergleich im Dialog eines Skills mit Qualität, bestandenen Fällen, Tokens und Kosten je Lauf für drei Modelle, eines davon empfohlen"></a><figcaption><a href="../demo.html?user=kim#/skills/customer-mail">Diese Seite in der Live-Demo öffnen →</a></figcaption></figure>
+<h2>Was Sie sehen</h2>
+<ul><li><b>Qualität</b> von 0 bis 100 je Modell, <b>bestandene Fälle</b>, Tokens und <b>Kosten je Lauf</b>.</li><li><b>Empfohlen</b> ist das günstigste Modell, das die Schwelle ohne harten Fehler erreicht. Punkte je Cent stehen daneben und entscheiden nichts, denn ein billiges Modell mit falschen Antworten würde dort gewinnen.</li><li>Einen Hinweis, wenn der Skill seit der Messung geändert wurde.</li></ul>
+<h2>Wie gemessen wird</h2>
+<ul><li><b>Testfälle</b> sind Aufgaben, die der Skill lösen soll, mit festen Regeln, die ein richtiger Lauf einhalten muss (welcher Befehl wurde aufgerufen, was muss die Antwort sagen), und auf Wunsch festen Antworten der Systeme, damit jedes Modell dasselbe liest.</li><li><b>Feste Regeln zuerst.</b> Ein Lauf, der eine bricht, bekommt 0 Punkte, egal wie gut der Text klingt: Eine schön formulierte Antwort mit falschem Preis ist eine falsche Antwort.</li><li><b>Ein Richter-Modell</b> bewertet die bestandenen Läufe blind nach Ihren Kriterien. Sein Score ist eine Meinung. Deshalb können Sie die <b>Antworten selbst blind bewerten</b>, A gegen B ohne Modellnamen, und sehen, wie oft der Richter sie so reiht wie Sie.</li><li><b>Nichts wird wirksam.</b> Lesen läuft echt; Entwürfe und direkte Aktionen werden aufgezeichnet und nie an ein System gegeben.</li></ul>
+<h2>Was Sie tun können</h2>
+<ul><li>Die Testfälle im Dialog schreiben, die Modelle wählen und den Vergleich starten; er läuft im Hintergrund.</li><li><b>Übernehmen</b> macht aus einem Modell des Vergleichs einen Vorschlag für den Skill, mit den gemessenen Zahlen als Notiz. Eine zweite Person gibt ihn frei.</li><li>Von der Kommandozeile: <code>kora eval skill customer-mail --models haiku,sonnet,opus</code>. Der Befehl endet mit einem Fehler, wenn das eigene Modell des Skills unter die Schwelle fällt, und taugt damit auch als Regressionstest.</li></ul>
+<h2>Zu den Kosten</h2>
+<p>Die Kosten je Lauf gelten für einen ruhigen Tag. In der Bench laufen die Fälle direkt nacheinander und finden den Prompt-Cache noch warm; eine Mail, die einmal pro Stunde kommt, findet ihn nicht. KORA rechnet diesen Teil als geschrieben und zeigt die gemessenen Kosten daneben. Beim Skill bleiben nur Zahlen: keine Aufgabe und keine Antwort.</p>
+<p class="more">Nachschlagen: <a href="https://github.com/Christian-Grube/kora-framework#skill-bench-which-model-fits-a-skill">README</a></p>
+<div class="pager"><a href="skills.html"><small>← Zurück</small>Skills und die Skill-Bibliothek</a><a href="./"><small>Handbuch</small>Alle Funktionen</a><a href="monitor.html"><small>Weiter →</small>Monitor und Überwachung</a></div>
+</main>
+
+<footer><div class="wrap"><div>KORA Framework · <a href="/de/">kora-framework.dev</a></div><div>Erstellt von Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/de/impressum.html">Impressum</a> · <a href="/de/datenschutz.html">Datenschutz</a></div></div></footer>
+</body>
+</html>

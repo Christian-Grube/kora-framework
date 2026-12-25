@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skills und die Skill-Bibliothek · KORA Framework</title>
+<meta name="description" content="Ein Skill ist ein Ordner mit einer Datei. Sie sagt, wofür der Skill da ist, auf welchem Modell er läuft, welche Befehle welcher Systeme er aufrufen darf und auf welcher Stufe. Über die Bibliothek ändern Menschen Skills, während KORA läuft.">
+<link rel="canonical" href="https://kora-framework.dev/de/guide/skills.html">
+<link rel="alternate" hreflang="en" href="https://kora-framework.dev/guide/skills.html">
+<link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/guide/skills.html">
+<link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/guide/skills.html">
+<link rel="stylesheet" href="../../assets/fonts.css">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="/de/">KORA<span>.</span></a>
+  <button class="burger" type="button" aria-label="Menü" aria-expanded="false" onclick="var n=this.closest('nav');this.setAttribute('aria-expanded',n.classList.toggle('open'))"><span></span></button>
+  <div class="links" onclick="if(event.target.closest('a'))this.closest('nav').classList.remove('open')"><a href="/de/">Überblick</a><a href="../concept.html">Konzept</a><a href="../feasibility-check.html">Machbarkeitscheck</a><a href="../getting-started.html">Loslegen</a><a href="../guide/">Handbuch</a><a href="../kora-konzept.pdf">PDF</a><a href="https://github.com/Christian-Grube/kora-framework" class="lang gh" rel="noopener" title="Code on GitHub" aria-label="GitHub"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" style="vertical-align:-2px;margin-right:6px"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><a href="../../guide/skills.html" class="lang">EN</a></div>
+</div></nav>
+
+<main class="doc guide">
+<div class="eyebrow"><a href="./">Handbuch</a></div>
+<h1>Skills und die Skill-Bibliothek</h1>
+<p class="lead">Ein Skill ist ein Ordner mit einer Datei. Sie sagt, wofür der Skill da ist, auf welchem Modell er läuft, welche Befehle welcher Systeme er aufrufen darf und auf welcher Stufe. Über die Bibliothek ändern Menschen Skills, während KORA läuft.</p>
+<figure class="shot"><a href="../demo.html?user=kim#/skills"><img src="../../assets/guide/skills-de.webp" alt="Die Skill-Bibliothek mit sechs Skills, ihrer Stufe, ihrem Modell, ihren Rollen und ihrer Nutzung"></a><figcaption><a href="../demo.html?user=kim#/skills">Diese Seite in der Live-Demo öffnen →</a></figcaption></figure>
+<h2>Was Sie sehen</h2>
+<ul><li><b>Jeder</b> sieht die Skills, die seine Rollen umfassen.</li><li><b>Mit einer Bibliotheksrolle</b> sehen Sie jeden Skill: seine Stufe (lesen, entwerfen, ausführen), Modell und Plattform, die Befehle, die er aufrufen darf, die Rollen, die ihn umfassen, woher er kommt (eine Datei der Installation oder eine Bibliotheksversion) und wie oft er lief.</li><li><b>Der Dialog eines Skills</b> zeigt seine Definition, seine Versionen, seinen Zeitplan und den letzten Modellvergleich.</li></ul>
+<h2>Was Sie tun können</h2>
+<ul><li><b>Vorschlagen:</b> einen neuen Skill oder eine Änderung, als ganzer Text, der schon beim Tippen gegen diese Installation geprüft wird (gibt es die Befehle, ist das Modell definiert).</li><li><b>Freigeben.</b> Eine zweite Person mit demselben Recht gibt den Vorschlag frei. Erst dann nutzen Worker ihn; jede Instanz übernimmt ihn binnen Sekunden.</li><li><b>Pausieren.</b> Der Skill startet keine Jobs, bis er fortgesetzt wird.</li><li><b>Verlauf.</b> Jede freigegebene Version ist ein Commit in einem Git-Repository von Ihnen, wenn Sie eines möchten.</li></ul>
+<h2>Wer was darf</h2>
+<p><code>skill_library: view</code> liest alle Skills, <code>manage</code> pausiert zusätzlich, <code>edit</code> schlägt außerdem vor und gibt frei. Die Bibliothek ändert, was ein Skill tut, nie, wer ihn nutzen darf: Ein Skill ist für die Rollen nutzbar, die ihn in <code>roles.yaml</code> nennen, und ein neuer Skill ist für niemanden nutzbar, bis eine Rolle ihn nennt.</p>
+<h2>Ein Skill in einer Datei</h2>
+<pre class="code">---
+name: stock-keeper
+description: Stock levels of products, what is low, how many of an item are left.
+model: haiku
+permission: read
+gateways:
+  warehouse: [stock.list, stock.get]
+---
+Answer stock questions. List the products asked for with their stock.</pre>
+<p class="more">Nachschlagen: <a href="https://github.com/Christian-Grube/kora-framework#skill-library">README</a></p>
+<div class="pager"><a href="approvals.html"><small>← Zurück</small>Freigaben</a><a href="./"><small>Handbuch</small>Alle Funktionen</a><a href="skill-bench.html"><small>Weiter →</small>Skill-Bench: welches Modell passt zu einem Skill</a></div>
+</main>
+
+<footer><div class="wrap"><div>KORA Framework · <a href="/de/">kora-framework.dev</a></div><div>Erstellt von Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/de/impressum.html">Impressum</a> · <a href="/de/datenschutz.html">Datenschutz</a></div></div></footer>
+</body>
+</html>
