@@ -44,3 +44,12 @@ def test_an_anonymous_report_names_no_skill_model_or_command(app):
     for name in [*k.skills, *k.cfg.models, "shop.quote", "warehouse", "haiku", "sonnet"]:
         assert f'"{name}' not in text, name
     assert '"skill-1"' in text and '"command-1"' in text
+
+
+def test_the_report_command_leaves_the_other_commands_alone(tmp_path, monkeypatch, capsys):
+    """Its `import json` inside main() once made json a local name there, and `kora bench` ended with an error."""
+    import sys
+    from kora import cli
+    monkeypatch.setattr(sys, "argv", ["kora", "bench", "--users", "3", "--questions", "1"])
+    cli.main()
+    assert '"users": 3' in capsys.readouterr().out

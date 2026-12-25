@@ -281,7 +281,6 @@ def _run(args):
             sys.exit(1)
         print("ok"); return
     if args.cmd == "report":
-        import json
         from . import config as config_mod, report
         from .runtime import Kora
         k = Kora(config_mod.load())
@@ -297,7 +296,6 @@ def _run(args):
             _eval_skill(args); return
         if args.what == "attacks":
             from . import attacks
-            import json
             r = attacks.run()
             print(attacks.table(r))
             if args.out:
