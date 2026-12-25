@@ -639,7 +639,7 @@ class Runs:
             raise BenchError("the answers of a comparison are kept for an hour, in the memory of the instance that ran "
                              "it, and nowhere else. Run the comparison again to rate its answers.")
         if full.get("started_by") != user:
-            raise BenchError(f"only {full.get("started_by")}, who started this comparison, rates its answers. Start your own to rate.")
+            raise BenchError(f"only {full.get('started_by')}, who started this comparison, rates its answers. Start your own to rate.")
         return full
 
     def start(self, name: str, models: list[str] | None, judge: str | bool | None, me) -> dict:
