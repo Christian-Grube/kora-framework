@@ -54,7 +54,7 @@ jobs:
             -d '{"question":"sales figures","timeout_seconds":60}' | j "assert d['jobs'][0]['status']=='rejected', d"
           curl -sf localhost:8080/v1/ask -H 'Content-Type: application/json' -H 'X-KORA-User: sam' \
             -d '{"question":"make a quote for Bayside High","timeout_seconds":60}' >/dev/null
-          ID=$(curl -sf localhost:8080/v1/approvals -H 'X-KORA-User: robin' | j "print(d[0]['id'])")
+          ID=$(curl -sf localhost:8080/v1/approvals -H 'X-KORA-User: robin' | j "print([a for a in d if a['action']=='shop.quote.draft'][0]['id'])")   # a scheduled run may have drafted first
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:8080/v1/approvals/$ID/approve -H 'X-KORA-User: sam')" = 403
           curl -sf -X POST localhost:8080/v1/approvals/$ID/approve -H 'X-KORA-User: robin' | j "assert d['status']=='applied', d"
           curl -sf localhost:8080/v1/admin/schedule -H 'X-KORA-User: robin' | j "assert len(d)==2, d"
