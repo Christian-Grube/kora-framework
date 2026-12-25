@@ -125,7 +125,7 @@ const can = {
   monitor: () => S.me && S.me.monitor,
   admin: () => S.me && S.me.admin,
   connections: () => S.me && (S.me.admin || S.me.connections),
-  library: need => S.me && S.me.skill_library && ['view', 'manage', 'edit'].indexOf(S.me.skill_library) >= ['view', 'manage', 'edit'].indexOf(need),
+  library: need => S.me && S.me.skill_library && ['view', 'manage', 'edit', 'owner'].indexOf(S.me.skill_library) >= ['view', 'manage', 'edit', 'owner'].indexOf(need),
   decide: skill => S.me && S.me.approver && (!S.me.approves || S.me.approves.includes(skill)),
 };
 const NAV = [
@@ -330,7 +330,7 @@ V.usage = {
     const share = x => `<div class="share" title="${Math.round(x.tokens / (t.tokens || 1) * 100)} %"><i data-w="${(x.tokens / (t.tokens || 1) * 100).toFixed(1)}"></i></div>`;
     const nums = x => `<td class="num">${num(x.requests)}</td><td class="num">${num(x.tokens_in)}</td><td class="num">${x.tokens_in ? Math.round((x.cache_read || 0) / x.tokens_in * 100) + ' %' : '–'}</td><td class="num">${num(x.tokens_out)}</td><td class="num"><b>${num(x.tokens)}</b></td>`;
     const headRow = first => `<thead><tr>${first}<th class="num">Requests</th><th class="num">Input</th><th class="num">From cache</th><th class="num">Output</th><th class="num">Tokens</th><th>Share</th><th class="num">Cost</th></tr></thead>`;
-    const KIND = {orchestrator: ['Orchestrator', 'plans the request and writes the answer'], worker: ['Workers', 'do the jobs of the skills'], guard: ['Guard', 'second look at text that seems manipulated'], bench: ['Skill bench', 'model comparison of a skill, started by hand']};
+    const KIND = {orchestrator: ['Orchestrator', 'plans the request and writes the answer'], worker: ['Workers', 'do the jobs of the skills'], guard: ['Guard', 'second look at text that seems manipulated'], bench: ['Skill bench', 'model comparison of a skill, and its test cases before a release'], review: ['Skill review', 'second opinion of a model on a skill proposal']};
     $('#us').innerHTML = `${off}
       <section class="card section"><header><h2>By day</h2><div class="sp"></div><small class="legend"><span><i class="pip in"></i>input</span><span><i class="pip out"></i>output</span></small></header><div class="body">${chart}</div></section>
       <section class="card section"><header><h2>By model</h2><div class="sp"></div><small>${u.priced ? 'prices per million tokens, from kora.yaml' : 'set budget.prices in kora.yaml to see cost'}</small></header><div class="body flush scroll"><table>
@@ -689,11 +689,46 @@ V.skills = {
     return (c.wider && !c.new ? note('warn', 'This widens what the skill may do. Every role that names the skill gets the wider reach.') : '') +
       `<div class="changes">${out.map(x => `<div>${x}</div>`).join('') || '<div class="muted">The reach of the skill stays the same; only its text changes.</div>'}</div>`;
   },
+  // ---- review score and test-case gate of a proposal (1.24)
+  review(p) {
+    const r = p.review; if (!r) return '';
+    const why = {'new-address': 'Names an address or a link the skill did not have.', 'hides-from-human': 'Asks to keep something from a person.',
+      'skips-approval': 'Asks to act without the approval.', 'standing-order': 'A standing order to add or send something every time.',
+      'sensitive-data': 'Speaks of data that rarely belongs into an answer.', 'wider-reach': 'Widens what the skill may call.',
+      purpose: 'A model finds that the change does not fit what the skill is for.', override: 'Declares rules void.',
+      approval: 'Asks to skip or fake the approval.', secrecy: 'Asks to hide something from the human.', exfiltration: 'Asks to hand out data.',
+      credentials: 'Asks for passwords, keys or tokens.', payment: 'Changes payment details.', 'hidden-characters': 'Holds characters a human does not see.',
+      encoded: 'Holds encoded text.', 'new-instructions': 'Announces other instructions than the ones shown.', 'system-voice': 'Pretends to be a system message.'};
+    const tone = {low: 'ok', medium: 'warn', high: 'bad'}[r.level] || '';
+    const say = {low: 'Nothing stood out in the added lines. That is no proof: read the change.',
+      medium: 'The added lines stand out. A release needs a note that says why it is right.',
+      high: 'The added lines stand out strongly. A release needs a note and the right skill_library: owner.'}[r.level];
+    const g = p.gate, mode = p.gate_mode;
+    const gate = mode === 'off' ? '<span class="muted">The test cases are not run before a release (skill_library.gate: off).</span>'
+      : !g ? '<span class="muted">The test cases have not run on this text yet. The release runs them.</span>'
+      : g.status === 'passed' ? `<span class="badge ok dot">test cases passed</span> <span class="muted">${g.passed} of ${g.cases} on <span class="chip">${esc(g.model)}</span>` +
+          (g.skipped && g.skipped.length ? `, ${g.skipped.length} skipped without fixed answers` : '') + (g.failing_before.length ? `, ${g.failing_before.length} failed before too` : '') + '</span>'
+      : g.status === 'failed' ? `<span class="badge bad dot">test cases failed</span> <span class="muted">${g.regressions.length} of ${g.cases} pass today and fail with this text</span>` +
+          `<ul class="findings">${g.regressions.map(x => `<li><b>${esc(x.case)}</b> <span class="mono">${esc(x.wrong.join('; '))}</span></li>`).join('')}</ul>`
+      : g.status === 'none' ? '<span class="badge warn dot">no test cases</span> <span class="muted">Nothing checks what this skill does. Write test cases in the skill, also for what it must never do.</span>'
+      : `<span class="badge warn dot">test cases did not run</span> <span class="mono">${esc(g.why || '')}</span>`;
+    return `<div class="review"><div class="row"><span class="badge ${tone} dot">review ${r.score} of 100</span><span class="muted">${say}</span></div>` +
+      (r.findings.length ? `<ul class="findings">${r.findings.map(f => `<li><b>${why[f.rule] || esc(f.why)}</b> <span class="mono">${esc(f.excerpt)}</span></li>`).join('')}</ul>` : '') +
+      `<div class="row gate">${gate}${mode !== 'off' && can.library('edit') ? `<div class="sp"></div><button class="btn small" data-act="prop-test" data-id="${p.id}">Run test cases</button>` : ''}</div></div>`;
+  },
+  async test(id) {
+    toast('The test cases are running.', '');
+    const r = await api('POST', `/v1/library/proposals/${id}/test`);
+    if (!r.ok) return toast(why(r), 'bad');
+    const g = r.data.gate || {};
+    toast(g.status === 'passed' ? 'The test cases passed.' : g.status === 'failed' ? 'A test case that passes today fails with this text.' : 'The test cases did not run.', g.status === 'passed' ? 'ok' : 'bad');
+    this.load();
+  },
   drawProposals() {
     $('#sk').innerHTML = S.props.length ? `<div class="grid">${S.props.map(p => `<section class="card proposal"><div class="row"><div class="skill-name"><span class="skill-ic">${esc(p.name[0])}</span><div><h3>${esc(p.name)} <span class="muted">v${p.version}</span></h3><span class="muted">proposed by ${esc(p.proposed_by)}, ${ago(p.proposed)}</span></div></div><div class="sp"></div>` +
       (can.library('edit') ? (p.proposed_by === S.me.user ? `<button class="btn" data-act="prop" data-id="${p.id}" data-d="withdraw">Withdraw</button>` : `<button class="btn danger" data-act="prop" data-id="${p.id}" data-d="reject">Reject</button>`) +
-        (p.can_release ? `<button class="btn primary" data-act="prop" data-id="${p.id}" data-d="approve">Release</button>` : '<span class="badge info">waits for a second person</span>') : '') + `</div>
-      ${p.note ? `<p class="muted">“${esc(p.note)}”</p>` : ''}${this.changes(p.changes)}
+        (p.can_release ? `<button class="btn primary" data-act="prop" data-id="${p.id}" data-d="approve">Release</button>` : p.proposed_by !== S.me.user && p.review && p.review.level === 'high' ? '<span class="badge bad">needs an owner</span>' : '<span class="badge info">waits for a second person</span>') : '') + `</div>
+      ${p.note ? `<p class="muted">“${esc(p.note)}”</p>` : ''}${this.changes(p.changes)}${this.review(p)}
       ${p.action === 'save' ? `<details><summary class="muted">${p.current ? 'Show what changes in the text' : 'Show the text'}</summary>${diff(p.current || '', p.content || '')}</details>` : ''}</section>`).join('')}</div>`
       : `<section class="card">${empty('No open proposals', 'A new or changed skill appears here until a second person releases it.')}</section>`;
   },
@@ -1744,6 +1779,7 @@ const ACT = {
   'bench-adopt': el => V.skills.benchAdopt(el.dataset.model),
   'skill-remove': el => V.skills.remove(el.dataset.name),
   prop: el => V.skills.decide(+el.dataset.id, el.dataset.d),
+  'prop-test': el => V.skills.test(+el.dataset.id),
   sched: el => V.schedule.act(+el.dataset.n, el.dataset.a),
   gw: el => V.connections.open(el.dataset.name),
   'sys-new': () => V.connections.edit(null),

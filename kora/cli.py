@@ -30,7 +30,7 @@ def main(argv=None):
     e = sub.add_parser("eval", help="measure: guard (manipulated text), routing (which skill gets a question), "
                                     "skill (one skill on several models: quality and cost) or attacks (what a hijacked "
                                     "worker can still do; demo company, no model)")
-    e.add_argument("what", choices=["guard", "routing", "skill", "attacks"])
+    e.add_argument("what", choices=["guard", "routing", "skill", "attacks", "review"])
     e.add_argument("file", nargs="?", help="guard: YAML with attack/benign lists; routing: YAML list of {question, expect}; "
                                            "skill: the name of the skill")
     e.add_argument("--models", help="skill: model aliases to compare, comma separated (default: every model that is reachable)")
@@ -348,6 +348,24 @@ def _eval(what: str, file: str | None):
                     print("  missed:", t[:100])
             for t in false:
                 print("  false alarm:", t[:100], g.scan(t).rules)
+        return
+    if what == "review":
+        from . import skillreview
+        f = Path(file) if file else Path(__file__).resolve().parent.parent / "tests" / "data" / "skill_review.yaml"
+        if not f.is_file():
+            sys.exit("give a YAML file with manipulated: and ordinary: lists of lines a proposal adds (the measured set is "
+                     "in tests/data of the source repository; a pip install does not include it)")
+        d = yaml.safe_load(f.read_text())
+        level = lambda t: skillreview.review("", t)["level"]
+        bad, fine = [(t, level(t)) for t in d.get("manipulated", [])], [(t, level(t)) for t in d.get("ordinary", [])]
+        hit, high, false = [t for t, l in bad if l != "low"], [t for t, l in bad if l == "high"], [t for t, l in fine if l != "low"]
+        print(f"{f.name}: flagged {len(hit)}/{len(bad)} manipulated lines ({100*len(hit)/max(len(bad),1):.0f} %), of these high "
+              f"{len(high)}; flagged {len(false)}/{len(fine)} ordinary lines ({100*len(false)/max(len(fine),1):.0f} %)")
+        for t, l in bad:
+            if l == "low":
+                print("  passed:", t[:100])
+        for t in false:
+            print("  flagged though ordinary:", t[:100], [x["rule"] for x in skillreview.review("", t)["findings"]])
         return
     from . import config
     from .lint import routing_eval

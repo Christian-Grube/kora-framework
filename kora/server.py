@@ -690,10 +690,19 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
     def v1_propose(body: SkillTextIn, me: Identity = Depends(lib("edit"))):
         return library_call(lambda: kora.library.propose(me, body.name, body.content, body.note, body.action))
 
+    @app.post("/v1/library/proposals/{proposal_id}/test", operation_id="testSkillProposal", tags=["library"],
+              summary="Run the proposed skill against its test cases",
+              description="Fixed rules only, on the model of the skill, without effect on any system. A case the version in "
+                          "force passes and the proposal fails is a regression. The release runs this itself if nobody did.")
+    def v1_test_proposal(proposal_id: int, me: Identity = Depends(lib("edit"))):
+        return library_call(lambda: kora.library.test(me, proposal_id))
+
     @app.post("/v1/library/proposals/{proposal_id}/{decision}", operation_id="decideSkillProposal", tags=["library"],
               summary="approve (release), reject or withdraw a proposal",
               description="approve and reject need skill_library: edit; under the four-eyes principle nobody releases "
-                          "their own proposal (kora.yaml skill_library.four_eyes). withdraw is for the proposer.")
+                          "their own proposal (kora.yaml skill_library.four_eyes). withdraw is for the proposer. A proposal whose "
+                          "review score is medium needs a note, one that is high also skill_library: owner. A proposal that "
+                          "fails a test case which passes today is refused (skill_library.gate).")
     def v1_decide_proposal(proposal_id: int, decision: str, body: DecisionIn | None = Body(None), me: Identity = Depends(lib("edit"))):
         return library_call(lambda: kora.library.decide(me, proposal_id, decision, body.note if body else None))
 

@@ -22,7 +22,8 @@ roles:
     monitor: true
     skills: []
   skill-editor:                           # skill library: view (read all skills), manage (also pause), edit (also
-    skill_library: edit                   # propose and release skills; a release needs a second editor
+    skill_library: edit                   # propose and release skills; a release needs a second editor), owner (also
+                                          # release what the review flags as high or what fails a test case)
     skills: []
   integrator:                             # docks systems in the dashboard, enters their secrets into KORA's
     connections: manage                   # secret store and sets the models; a change needs a second integrator

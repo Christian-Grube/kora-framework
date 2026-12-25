@@ -260,6 +260,11 @@ pre.code{margin:0;background:var(--surface-2);border:1px solid var(--line);borde
 .proposal{padding:16px}
 .proposal h3{font:600 15px/1.3 var(--sans)}
 .changes{display:grid;gap:6px;margin:12px 0;font-size:13px}
+.review{display:grid;gap:8px;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:13px}
+.review .row{gap:8px;align-items:center;flex-wrap:wrap}
+.review .findings{margin:0;padding-left:18px;display:grid;gap:4px}
+.review .findings .mono{color:var(--muted);overflow-wrap:anywhere}
+.review .gate{border-top:1px solid var(--line);padding-top:8px}
 
 /* ---------- dialog, toast */
 dialog{border:1px solid var(--line-2);border-radius:14px;background:var(--surface);color:var(--text);padding:0;width:min(760px,calc(100vw - 32px));max-height:calc(100vh - 48px);box-shadow:var(--shadow)}

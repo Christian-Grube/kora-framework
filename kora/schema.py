@@ -11,7 +11,7 @@ KORA = {"company", "engine", "models", "orchestrator_model", "pool", "auth", "de
         "scheduler_identity", "schedule", "gateway", "approvals", "guard", "database", "skill_library", "connections", "budget", "updates", "prompt_cache"}
 UPDATES = {"check", "url"}
 BUDGET = {"currency", "month", "prices", "at_limit"}
-SKILL_LIBRARY = {"four_eyes", "git"}
+SKILL_LIBRARY = {"four_eyes", "git", "gate", "review_model"}
 SKILL_GIT = {"url", "branch", "user", "people", "folder"}
 CONNECTIONS = {"four_eyes"}
 POOL = {"max_workers", "max_per_model", "max_planners", "worker_timeout"}
@@ -28,7 +28,7 @@ GUARD = {"mode", "classifier", "extra_patterns"}
 CLASSIFIER = {"model", "when"}
 ROLES_FILE = {"roles", "mapping"}
 ROLE = {"skills", "scope", "approver", "admin", "monitor", "skill_library", "connections", "description"}
-LIBRARY = ("view", "manage", "edit")
+LIBRARY = ("view", "manage", "edit", "owner")
 # name, description, license, compatibility, metadata and allowed-tools are the keys of the Agent Skills format
 SKILL = {"name", "description", "not_for", "model", "permission", "gateways", "knowledge", "precheck", "activity",
          "keywords", "license", "compatibility", "metadata", "allowed-tools"}
@@ -154,6 +154,12 @@ def kora_yaml(raw, name: str = "kora.yaml") -> dict:
     lib = known(f"{name}: skill_library", raw.get("skill_library"), SKILL_LIBRARY)
     if lib.get("four_eyes") is not None and not isinstance(lib["four_eyes"], bool):
         raise ValueError(f"{name}: skill_library.four_eyes must be true or false")
+    if lib.get("gate") is True or lib.get("gate") is False:      # YAML reads on and off as true and false
+        lib["gate"] = "on" if lib["gate"] else "off"
+    if lib.get("gate") is not None and lib["gate"] not in ("on", "required", "off"):
+        raise ValueError(f"{name}: skill_library.gate must be on, required or off")
+    if lib.get("review_model") is not None and not isinstance(lib["review_model"], str):
+        raise ValueError(f"{name}: skill_library.review_model must be the name of a model, e.g. haiku")
     git = known(f"{name}: skill_library.git", lib.get("git"), SKILL_GIT)
     if git:
         from .gitmirror import USER, address_problems, branch_problem

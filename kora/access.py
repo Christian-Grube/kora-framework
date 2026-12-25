@@ -31,7 +31,7 @@ class Identity:
     # kept only for gateways that sign in as the person (principal propagation); never logged or stored in clear
 
 
-LIBRARY = ("view", "manage", "edit")                # each includes the ones before it
+LIBRARY = ("view", "manage", "edit", "owner")       # each includes the ones before it; owner also releases what the review flags
 
 
 class Access:

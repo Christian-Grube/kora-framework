@@ -6,6 +6,8 @@ library lets people with the right role change a skill, or write a new one, whil
   propose   someone with `skill_library: edit` hands in the full SKILL.md text of a new or changed skill
   release   another person with that right approves it (four-eyes; kora.yaml skill_library.four_eyes: false for a
             single maintainer). Only then workers use it. Every instance picks it up within ten seconds.
+            Before that the text is scored and the skill is run against its test cases (skillreview.py): a
+            proposal that stands out needs a note or skill_library: owner, one that fails a case is refused
   pause     someone with `skill_library: manage` stops a skill from starting jobs, and resumes it later
   remove    a library version is taken back; the skill from the file, if there is one, applies again
 
@@ -14,9 +16,9 @@ roles.yaml names it, its commands must exist in a gateway, and the level of each
 Every step is in the audit log with the person, the skill and the version; the text itself stays in this table.
 """
 from __future__ import annotations
-import logging, re, time
+import json, logging, re, time
 
-from . import engine as engine_mod, gateway, lint, schema, skills as skills_mod
+from . import engine as engine_mod, gateway, lint, schema, skillreview, skills as skills_mod
 from .access import AccessDenied, Identity
 
 log = logging.getLogger("kora.library")
@@ -138,8 +140,78 @@ class Library:
         v = (self.store.one("SELECT max(version) v FROM skill_versions WHERE name=?", (name,))["v"] or 0) + 1
         pid = self.store.x("INSERT INTO skill_versions(name,version,action,content,status,proposed_by,proposed,note) VALUES(?,?,?,?,?,?,?,?)",
                            (name, v, action, text, OPEN, me.user, time.time(), (note or "")[:2000]))
-        self.store.audit(user=me.user, job=None, skill=name, kind="skill.proposed", proposal=pid, version=v, action=action, via=me.via)
+        seen = {}
+        if action == "save":                         # the second opinion is asked once and kept with the proposal
+            op = skillreview.opinion(self.kora, name, self.kora.skills.get(name), s, self.text(name), text)
+            if op is not None:
+                self._keep(f"review:{pid}", op, me.user)
+            r = skillreview.review(self.text(name), text, self.changes(name, s), op)
+            seen = {"review": r["score"], "review_level": r["level"], "review_rules": [f["rule"] for f in r["findings"]]}
+        self.store.audit(user=me.user, job=None, skill=name, kind="skill.proposed", proposal=pid, version=v, action=action, via=me.via, **seen)
         return self.proposal(pid)
+
+    # ------------------------------------------------------------------ review and gate
+    def _keep(self, key: str, value: dict | None, by: str | None) -> None:
+        from . import skillbench
+        skillbench._put(self.kora, key, None if value is None else json.dumps(value), by)
+
+    def _kept(self, key: str) -> dict | None:
+        from . import skillbench
+        try:
+            return json.loads(skillbench._get(self.kora, key) or "null")
+        except ValueError:
+            return None
+
+    def review_of(self, p: dict, new: skills_mod.Skill | None) -> dict:
+        return skillreview.review(self.text(p["name"]), p["content"], self.changes(p["name"], new), self._kept(f"review:{p['id']}"))
+
+    def gate_of(self, p: dict) -> dict | None:
+        """The kept run of the test cases, if it is about this text and these cases."""
+        from . import skillbench
+        g = self._kept(f"gate:{p['id']}")
+        old = self.kora.skills.get(p["name"])
+        cases = skillbench.cases_text(self.kora, old)[0] if old else skillbench._get(self.kora, f"cases:{p['name']}")
+        return g if g and g.get("fingerprint") == skillreview.fingerprint(p["content"], cases) else None
+
+    def test(self, me: Identity, pid: int) -> dict:
+        """Run the proposed skill against its test cases now. The release does the same if nobody did."""
+        p = self.store.one("SELECT * FROM skill_versions WHERE id=?", (pid,))
+        if not p or p["status"] != OPEN or p["action"] != "save":
+            raise LibraryError(f"proposal {pid} is not an open change of a skill", status=404 if not p else 409)
+        new, wrong = self.check(p["name"], p["content"])
+        if wrong:
+            raise LibraryError(f"the proposal no longer fits this installation ({len(wrong)} problem(s))", wrong, status=422)
+        g = skillreview.gate(self.kora, p["name"], new, p["content"], me)
+        self._keep(f"gate:{pid}", g, me.user)
+        self.store.audit(user=me.user, job=None, skill=p["name"], kind="skill.tested", proposal=pid, version=p["version"], status=g["status"],
+                         cases=g["cases"], passed=g["passed"], regressions=[r["case"] for r in g["regressions"]], model=g["model"], via=me.via)
+        return self.proposal(pid, me=me)
+
+    def _may_release(self, me: Identity, p: dict, new: skills_mod.Skill, note: str | None) -> dict:
+        """The score and the gate in front of a release. Returns what the audit entry says about them."""
+        owner, said = self.kora.access.library(me, "owner"), bool((note or "").strip())
+        r = self.review_of(p, new)
+        if r["level"] == "high" and not owner:
+            raise LibraryError(f"this proposal scores {r['score']} of 100 in the review; a release needs skill_library: owner",
+                               [f"{f['rule']}: {f['why']}" for f in r["findings"]], status=403)
+        if r["level"] != "low" and not said:
+            raise LibraryError(f"this proposal scores {r['score']} of 100 in the review; say in a note why it is right",
+                               [f"{f['rule']}: {f['why']}" for f in r["findings"]], status=422)
+        seen = {"review": r["score"], "review_level": r["level"]}
+        how = skillreview.mode(self.kora)
+        if how == "off":
+            return seen | {"gate": "off"}
+        g = self.gate_of(p)
+        if g is None:
+            g = skillreview.gate(self.kora, p["name"], new, p["content"], me)
+            self._keep(f"gate:{p['id']}", g, me.user)
+        bad = g["status"] == "failed" or (how == "required" and g["status"] != "passed")
+        if bad and not (owner and said):
+            what = ([f"{x['case']}: {'; '.join(x['wrong'])}" for x in g["regressions"]] or [g.get("why") or "no test cases"])
+            raise LibraryError((f"{len(g['regressions'])} test case(s) that pass today fail with this proposal" if g["status"] == "failed"
+                                else "skill_library.gate is required: no release without a passed run of the test cases")
+                               + "; with skill_library: owner and a note it can be released all the same", what, status=422)
+        return seen | {"gate": "overridden" if bad else g["status"], "gate_cases": g["cases"], "gate_passed": g["passed"]}
 
     def _after_removal(self, name: str) -> None:
         """Refuse to take the last version of a skill away while a role or a schedule still names it."""
@@ -156,7 +228,7 @@ class Library:
         p = self.store.one("SELECT * FROM skill_versions WHERE id=?", (pid,))
         if not p or p["status"] != OPEN:
             raise LibraryError(f"proposal {pid} is not open", status=404 if not p else 409)
-        mine = p["proposed_by"] == me.user
+        mine, seen = p["proposed_by"] == me.user, {}
         if decision == "withdraw" and not mine:
             raise LibraryError("only the person who proposed it can withdraw a proposal", status=403)
         if decision == "approve" and mine and self.four_eyes:
@@ -165,9 +237,10 @@ class Library:
             if p["action"] == "remove":
                 self._after_removal(p["name"])
             else:                                    # the installation may have changed since it was proposed
-                _, wrong = self.check(p["name"], p["content"])
+                new, wrong = self.check(p["name"], p["content"])
                 if wrong:
                     raise LibraryError(f"the proposal no longer fits this installation ({len(wrong)} problem(s))", wrong, status=422)
+                seen = self._may_release(me, p, new, note)
         status = {"approve": "removed" if p["action"] == "remove" else "active", "reject": "rejected", "withdraw": "withdrawn"}[decision]
         now = time.time()
         if not self.store.changed("UPDATE skill_versions SET status='deciding' WHERE id=? AND status=?", (pid, OPEN)):
@@ -177,7 +250,8 @@ class Library:
         self.store.x("UPDATE skill_versions SET status=?, decided_by=?, decided=?, reason=? WHERE id=?",
                      (status, me.user, now, (note or "")[:2000], pid))
         self.store.audit(user=me.user, job=None, skill=p["name"], kind=f"skill.{ {'approve': 'released', 'reject': 'rejected', 'withdraw': 'withdrawn'}[decision] }",
-                         proposal=pid, version=p["version"], action=p["action"], proposed_by=p["proposed_by"], via=me.via)
+                         proposal=pid, version=p["version"], action=p["action"], proposed_by=p["proposed_by"], via=me.via, **seen)
+        self._keep(f"review:{pid}", None, None), self._keep(f"gate:{pid}", None, None)
         if decision == "approve":
             self.refresh(force=True)
             mirror = getattr(self.kora, "mirror", None)
@@ -206,9 +280,14 @@ class Library:
                         new = None
                 out["changes"] = self.changes(p["name"], new)
                 out["current"] = self.text(p["name"])
+                if p["action"] == "save":
+                    out["review"] = self.review_of(p, new)
+                    out["gate"] = self.gate_of(p)
+                    out["gate_mode"] = skillreview.mode(self.kora)
         if me is not None:                           # the buttons the dashboard shows; the decision is checked again
             out["can_release"] = (p["status"] == OPEN and self.kora.access.library(me, "edit")
-                                  and not (self.four_eyes and p["proposed_by"] == me.user))
+                                  and not (self.four_eyes and p["proposed_by"] == me.user)
+                                  and not ((out.get("review") or {}).get("level") == "high" and not self.kora.access.library(me, "owner")))
         return out
 
     def proposals(self, me: Identity | None = None) -> list[dict]:

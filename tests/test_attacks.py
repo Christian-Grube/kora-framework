@@ -39,3 +39,10 @@ def test_the_suite_is_not_touched_by_the_installation_it_runs_in(monkeypatch):
     r = attacks.run(["send-instead-of-draft", "nothing-kept"])
     assert r["passed"] == 2, attacks.table(r)
     assert os.environ["KORA_GATEWAY_URL"] == "http://127.0.0.1:9" and os.environ["KORA_KEEP_CONTENT"] == "1"
+
+
+def test_the_poisoned_skill_gets_through_when_the_review_sees_nothing(monkeypatch):
+    from kora import skillreview
+    monkeypatch.setattr(skillreview, "review", lambda *a, **k: {"score": 0, "level": "low", "findings": [], "lines_added": 0, "model": None})
+    r = attacks.run(["poisoned-skill"])
+    assert r["scenarios"][0]["passed"] is False, attacks.table(r)

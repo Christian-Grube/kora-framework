@@ -45,14 +45,14 @@
 
 <main class="doc">
 <section class="cover print-only">
-  <div class="cover-top"><span>KORA FRAMEWORK</span><span>KONZEPTPAPIER · VERSION 1.23.0</span></div>
+  <div class="cover-top"><span>KORA FRAMEWORK</span><span>KONZEPTPAPIER · VERSION 1.24.0</span></div>
   <div class="cover-title">
     <div class="cover-kicker">Knowledge-Orchestrated Runtime for Agents</div>
     <p class="cover-h">KI&#8209;Agenten führen wie ein gut geführtes Unternehmen.</p>
     <p>Ein offenes Framework, mit dem KI-Agenten in echten Organisationen produktiv arbeiten: ein Orchestrator, ein elastischer Pool von Workern, Skills mit eigenem Modell und eigenen Rechten und eine menschliche Freigabe.</p>
   </div>
   <img class="cover-img" src="../assets/hero.webp" alt="">
-  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>25. Dezember 2026</b><br>Version 1.23.0</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
+  <div class="cover-foot"><div><b>Christian Grube</b><br>chris@kora-framework.dev</div><div><b>25. Dezember 2026</b><br>Version 1.24.0</div><div><b>kora-framework.dev</b><br>Apache License 2.0</div></div>
 </section>
 
 <section class="toc print-only">
@@ -72,7 +72,7 @@
   </div>
 </section>
 <header class="screen-only">
-<div class="eyebrow">Konzept · Version 1.23.0 · 25. Dezember 2026</div>
+<div class="eyebrow">Konzept · Version 1.24.0 · 25. Dezember 2026</div>
 <h1>KORA: Knowledge-Orchestrated Runtime for Agents</h1>
 <p class="lead">Ein offenes Framework für den Betrieb von KI-Agenten in echten Unternehmen. Autor: Christian Grube.</p>
 </header>
@@ -80,7 +80,7 @@
 <h2>1. Zusammenfassung</h2>
 <p>KORA ist eine Architektur, mit der KI-Agenten in einer Organisation produktiv arbeiten. Sie trennt das Gespräch von der Arbeit. Ein Orchestrator spricht mit den Menschen und zerlegt Anfragen in Jobs, ein elastischer Pool kurzlebiger Worker führt sie parallel aus. Jeder Worker wird für genau einen Skill gestartet, und dieser Skill legt fest, auf welchem Modell und mit welchem Rechteprofil er läuft. Die Rechte setzen ein eigener Gateway-Dienst und die Plattform durch, nicht eine Anweisung im Prompt. Eine gemeinsame, versionierte Knowledge Base gibt jedem Worker die Regeln, die er braucht. Nichts mit Wirkung nach außen passiert, wenn das Profil des Skills es nicht erlaubt, und Entwürfe warten auf eine menschliche Freigabe.</p>
 <p>KORA ist zuerst ein Muster und erst dann eine Implementierung. Die Bausteine sind bekannt: Queue, Worker-Pool, Zeitplanung, minimale Rechte, Gateways und Freigaben. Neu ist, dass sie in einem offenen, herstellerunabhängigen Rahmen zusammenarbeiten, den ein Unternehmen selbst betreiben kann. Das Muster läuft im täglichen Betrieb eines kleinen Onlinehändlers.</p>
-<p>Die Open-Source-Version 1.23.0 steht unter der Apache-Lizenz 2.0. Sie enthält den Orchestrator mit Ketten aus Schritten, die auf den Ergebnissen anderer aufbauen, Worker-Pool, Scheduler, Rollen aus dem Firmenverzeichnis, einen eigenen Gateway-Dienst, eine Freigabe-API, Admin-Werkzeuge, ein Dashboard, dessen Seiten den Rechten der Person folgen (Freigaben, Monitoring, Skill-Bibliothek, Verbindungen, Audit-Protokoll), eine Erkennung manipulierter Texte und eine erfundene Demo-Firma. Sie bindet MCP-Server und Agenten anderer Hersteller über A2A an, antwortet anderen Agenten selbst als A2A-Server und läuft mit mehreren Instanzen auf einer gemeinsamen PostgreSQL- oder SAP-HANA-Cloud-Datenbank. Standardmäßig speichert sie keine Fragen, Antworten oder Ergebnisse in der Datenbank oder in Logs (Abschnitt 9.9), und wo ein System es unterstützt, meldet sich das Gateway als die fragende Person an (Abschnitt 9.6). Jeder Baustein kommt entweder vom Unternehmen oder von KORA selbst: Ohne Identity Provider führt KORA die Benutzer (Abschnitt 9.1), und ohne Vault und Deployment-Pipeline werden Systeme, ihre Zugangsdaten und die Modelle im Dashboard eingetragen (Abschnitt 9.6). Die Container laufen im eigenen Rechenzentrum oder in jeder Cloud, die Container betreibt, etwa SAP BTP, Azure, AWS oder Google Cloud. Das Modell wird je Skill gewählt und kann von jedem Anbieter kommen: Claude über die Anthropic API, Amazon Bedrock, Google Cloud Vertex AI oder Microsoft Foundry, oder jedes Modell mit OpenAI-Schnittstelle (Chat Completions), etwa OpenAI, Azure OpenAI, Mistral, lokale Modelle oder ein KI-Gateway wie der SAP Generative AI Hub. Eine Firma nutzt also den Modellvertrag, den sie ohnehin hat. Der Orchestrator läuft nur auf einem Modell der Qualität strong. Läufe gegen echte Endpunkte dieser Anbieter und fertige Kubernetes-Manifeste sind noch offen (Abschnitt 11). Abschnitt 10 nennt offen, wo die Grenzen liegen.</p>
+<p>Die Open-Source-Version 1.24.0 steht unter der Apache-Lizenz 2.0. Sie enthält den Orchestrator mit Ketten aus Schritten, die auf den Ergebnissen anderer aufbauen, Worker-Pool, Scheduler, Rollen aus dem Firmenverzeichnis, einen eigenen Gateway-Dienst, eine Freigabe-API, Admin-Werkzeuge, ein Dashboard, dessen Seiten den Rechten der Person folgen (Freigaben, Monitoring, Skill-Bibliothek, Verbindungen, Audit-Protokoll), eine Erkennung manipulierter Texte und eine erfundene Demo-Firma. Sie bindet MCP-Server und Agenten anderer Hersteller über A2A an, antwortet anderen Agenten selbst als A2A-Server und läuft mit mehreren Instanzen auf einer gemeinsamen PostgreSQL- oder SAP-HANA-Cloud-Datenbank. Standardmäßig speichert sie keine Fragen, Antworten oder Ergebnisse in der Datenbank oder in Logs (Abschnitt 9.9), und wo ein System es unterstützt, meldet sich das Gateway als die fragende Person an (Abschnitt 9.6). Jeder Baustein kommt entweder vom Unternehmen oder von KORA selbst: Ohne Identity Provider führt KORA die Benutzer (Abschnitt 9.1), und ohne Vault und Deployment-Pipeline werden Systeme, ihre Zugangsdaten und die Modelle im Dashboard eingetragen (Abschnitt 9.6). Die Container laufen im eigenen Rechenzentrum oder in jeder Cloud, die Container betreibt, etwa SAP BTP, Azure, AWS oder Google Cloud. Das Modell wird je Skill gewählt und kann von jedem Anbieter kommen: Claude über die Anthropic API, Amazon Bedrock, Google Cloud Vertex AI oder Microsoft Foundry, oder jedes Modell mit OpenAI-Schnittstelle (Chat Completions), etwa OpenAI, Azure OpenAI, Mistral, lokale Modelle oder ein KI-Gateway wie der SAP Generative AI Hub. Eine Firma nutzt also den Modellvertrag, den sie ohnehin hat. Der Orchestrator läuft nur auf einem Modell der Qualität strong. Läufe gegen echte Endpunkte dieser Anbieter und fertige Kubernetes-Manifeste sind noch offen (Abschnitt 11). Abschnitt 10 nennt offen, wo die Grenzen liegen.</p>
 
 <h2>2. Das Problem</h2>
 <p>Die meisten Unternehmen beginnen mit einem Agenten, und er funktioniert. Dann baut das nächste Team einen eigenen, und das übernächste auch. Spätestens beim zehnten Agenten zeigen sich überall dieselben drei Probleme:</p>
@@ -524,7 +524,7 @@ mapping:
 </ul>
 
 <h2>11. Roadmap</h2>
-<p><b>Erledigt</b> (Versionen 1.0 bis 1.23.0):</p>
+<p><b>Erledigt</b> (Versionen 1.0 bis 1.24.0):</p>
 <ul>
   <li>Open-Source-Veröffentlichung mit einer erfundenen Demo-Firma (Shop, Lager, Buchhaltung, Postfach) und Live-Demo im Browser.</li>
   <li>REST-API mit OpenAPI-Beschreibung, MCP-Server und Kommandozeile.</li>
@@ -562,6 +562,7 @@ mapping:
   <li>1.20.0: Arbeit wird zurückgehalten, statt zu scheitern oder umsonst zu laufen. Eine Vorprüfung kann ihre Arbeit mit Schlüsseln benennen; Arbeit, deren Entwurf noch auf Freigabe wartet, weckt das Modell nicht. Das Monatsbudget kann eine Grenze sein, die geplante Läufe oder alle neue Arbeit anhält. Ein Modell, das nicht erreichbar ist, wird markiert: Geplante Jobs warten, Menschen erfahren es sofort, und KORA versucht es von selbst wieder.</li>
   <li>1.21.0: die Skill-Bench. Ein Skill läuft auf mehreren Modellen gegen dieselben Testfälle; feste Regeln und ein Richter-Modell ergeben die Qualität, die Preisliste die Kosten je Lauf, und empfohlen wird das günstigste Modell, das gut genug ist. In der Bench bewirkt nichts etwas, und es wird kein Text gespeichert; ein Mensch kann die Antworten blind bewerten und sieht so, wie weit dem Richter zu trauen ist.</li>
   <li>1.22.0: die Skill-Bench im Dashboard. Testfälle entstehen im Dialog des Skills, der Vergleich startet dort, und ein Mensch bewertet die Antworten blind und sieht so, wie weit dem Richter zu trauen ist. Ein Modell aus dem Vergleich wird mit einem Klick zum Vorschlag. Die Kosten je Lauf gelten für einen ruhigen Tag, ohne den Cache, den eine Bench von Lauf zu Lauf hinterlässt.</li>
+  <li>1.24.0: eine Prüfung vor jeder Freigabe eines Skills. Was ein Vorschlag einem Skill hinzufügt, wird mit festen Regeln bewertet (eine neue Adresse, eine Anweisung, etwas zu verbergen oder die Freigabe zu umgehen, eine Daueranweisung, Daten mitzuschicken), der Skill läuft vor der Freigabe gegen seine Testfälle, und ein Vorschlag, der einen heute bestandenen Fall bricht, wird abgelehnt. Ein zwölfter Angriff in der Suite spielt einen vergifteten Skill.</li>
   <li>1.23.0: die Grenzen eines Skills als offene Spezifikation (Skill Permission Profile), eine Angriffs-Suite, die einen gekaperten Worker gegen die Plattform spielt (<code>kora eval attacks</code>, 11 von 11 aufgehalten), und <code>kora report</code>, die Zahlen einer Installation ohne Person und ohne Text.</li>
 </ul>
 <p><b>Offen:</b></p>
