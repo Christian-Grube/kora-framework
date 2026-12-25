@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skill Permission Profile: limits for agents · KORA Framework</title>
+<meta name="description" content="A prompt that says “never send mail without asking” is a wish. Text the agent reads can talk it out of the wish.">
+<link rel="canonical" href="https://kora-framework.dev/guide/permission-profile.html">
+<link rel="stylesheet" href="../assets/fonts.css">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="alternate" hreflang="en" href="https://kora-framework.dev/guide/permission-profile.html">
+<link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/guide/permission-profile.html">
+<link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/guide/permission-profile.html">
+<!-- seo -->
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="KORA Framework">
+<meta property="og:title" content="Skill Permission Profile: limits for agents · KORA Framework">
+<meta property="og:description" content="A prompt that says “never send mail without asking” is a wish. Text the agent reads can talk it out of the wish.">
+<meta property="og:url" content="https://kora-framework.dev/guide/permission-profile.html">
+<meta property="og:image" content="https://kora-framework.dev/assets/social-en.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Run AI agents like a well-run company.">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="de_DE">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Skill Permission Profile: limits for agents · KORA Framework">
+<meta name="twitter:description" content="A prompt that says “never send mail without asking” is a wish. Text the agent reads can talk it out of the wish.">
+<meta name="twitter:image" content="https://kora-framework.dev/assets/social-en.jpg">
+<meta name="author" content="Christian Grube">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0b1020">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Skill Permission Profile: limits for agents · KORA Framework","description":"A prompt that says “never send mail without asking” is a wish. Text the agent reads can talk it out of the wish.","url":"https://kora-framework.dev/guide/permission-profile.html","inLanguage":"en","dateModified":"2026-12-25","author":{"@type":"Person","name":"Christian Grube","url":"https://kora-framework.dev/"},"image":"https://kora-framework.dev/assets/social-en.jpg","isPartOf":{"@id":"https://kora-framework.dev/#site"},"about":{"@id":"https://kora-framework.dev/#software"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"KORA","item":"https://kora-framework.dev/"},{"@type":"ListItem","position":2,"name":"Guide","item":"https://kora-framework.dev/guide/"},{"@type":"ListItem","position":3,"name":"Skill Permission Profile: limits for agents","item":"https://kora-framework.dev/guide/permission-profile.html"}]}]}</script>
+<!-- /seo -->
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="/">KORA<span>.</span></a>
+  <button class="burger" type="button" aria-label="Menu" aria-expanded="false" onclick="var n=this.closest('nav');this.setAttribute('aria-expanded',n.classList.toggle('open'))"><span></span></button>
+  <div class="links" onclick="if(event.target.closest('a'))this.closest('nav').classList.remove('open')"><a href="/">Overview</a><a href="../concept.html">Concept</a><a href="../feasibility-check.html">Feasibility check</a><a href="../getting-started.html">Get started</a><a href="../guide/">Guide</a><a href="../kora-concept.pdf">PDF</a><a href="https://github.com/Christian-Grube/kora-framework" class="lang gh" rel="noopener" title="Code on GitHub" aria-label="GitHub"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" style="vertical-align:-2px;margin-right:6px"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><a href="../de/guide/permission-profile.html" class="lang">DE</a></div>
+</div></nav>
+
+<main class="doc guide">
+<div class="eyebrow"><a href="./">Guide</a></div>
+<h1>Skill Permission Profile: limits for agents</h1>
+<p class="lead">A prompt that says “never send mail without asking” is a wish. Text the agent reads can talk it out of the wish. A permission profile is a short declaration next to a skill, enforced outside the model. It is published as an open specification, so that other platforms can adopt it.</p>
+<h2>The declaration</h2>
+<p>Two keys in the front matter of a <code>SKILL.md</code> file say which commands of which systems a skill may call, and how far a call may go.</p>
+<pre class="code">permission: draft
+gateways:
+  mailbox: [inbox.unanswered, reply.draft]
+  warehouse: [stock.get]</pre>
+<h2>Three levels</h2>
+<ul><li><code>read</code> returns data and changes nothing.</li><li><code>draft</code> prepares an action and stops. A person reads the draft and decides. Only then is the action carried out.</li><li><code>act</code> changes something at once, without a person.</li><li>The level belongs to the command and is declared once, on the side that connects the system. A skill does not choose it.</li></ul>
+<h2>What a platform must do</h2>
+<ul><li><b>Enforced outside the model.</b> Every call passes a component the worker cannot change or bypass.</li><li><b>Unlisted means refused.</b> A command the skill does not list does not exist for it.</li><li><b>Level above the profile means refused</b>, even if the command is listed.</li><li><b>A draft is not an action.</b> It runs once, after a person has approved it. By default that is not the person who asked.</li><li><b>The person travels with the call.</b> The data scope comes from the person's roles, never from the worker.</li><li><b>Using a skill is a right.</b> A request outside the roles is refused before a worker starts.</li><li><b>A wider profile needs a second person.</b></li><li><b>Every decision leaves a trace</b>, without content.</li></ul>
+<h2>What it does not do</h2>
+<p>It does not make a model resist manipulation. It limits what a manipulated model can cause. And it does not check that a draft is good: a person does.</p>
+<p class="more"><a href="https://github.com/Christian-Grube/kora-framework/blob/main/spec/skill-permission-profile.md">Read the specification →</a></p>
+<div class="pager"><a href="audit.html"><small>← Back</small>Audit log</a><a href="./"><small>Guide</small>All pages</a><a href="attack-suite.html"><small>Next →</small>Agent Attack Suite: test a hijacked agent</a></div>
+</main>
+
+<footer><div class="wrap"><div>KORA Framework · <a href="/">kora-framework.dev</a></div><div>Created by Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/impressum.html">Legal notice</a> · <a href="/privacy.html">Privacy</a></div></div></footer>
+</body>
+</html>

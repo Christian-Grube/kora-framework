@@ -93,14 +93,16 @@ def one(lang: str, data: dict, i: int, base: str, foot: str) -> str:
     body = [f'<main class="doc guide">',
             f'<div class="eyebrow"><a href="./">{text(lab["guide"])}</a></div>',
             f"<h1>{text(t['title'])}</h1>",
-            f'<p class="lead">{text(t["lead"])}</p>',
-            f'<figure class="shot"><a href="{demo_link(page)}"><img src="{ASSETS[lang]}guide/{page["slug"]}-{lang}.webp" '
-            f'alt="{html.escape(t["alt"])}"></a>'
-            f'<figcaption><a href="{demo_link(page)}">{text(lab["demo"])} →</a></figcaption></figure>']
+            f'<p class="lead">{text(t["lead"])}</p>']
+    if page.get("shot"):
+        body.append(f'<figure class="shot"><a href="{demo_link(page)}"><img src="{ASSETS[lang]}guide/{page["slug"]}-{lang}.webp" '
+                    f'alt="{html.escape(t["alt"])}"></a>'
+                    f'<figcaption><a href="{demo_link(page)}">{text(lab["demo"])} →</a></figcaption></figure>')
     if t.get("note"):
         body.append(f'<p class="note">{text(t["note"])}</p>')
     body += [section(s) for s in t["sections"]]
-    body.append(f'<p class="more">{text(lab["more"])}: <a href="{REPO}{page["ref"]}">README</a></p>')
+    body.append(f'<p class="more">{text(lab["more"])}: <a href="{REPO}{page["ref"]}">README</a></p>' if page["ref"].startswith("#") else
+                f'<p class="more"><a href="{REPO}{page["ref"]}">{text(lab["spec"])} →</a></p>')
     prev, nxt = (pages[i - 1] if i else None), (pages[i + 1] if i + 1 < len(pages) else None)
     body.append('<div class="pager">'
                 + (f'<a href="{prev["slug"]}.html"><small>← {text(lab["prev"])}</small>{text(prev[lang]["title"])}</a>' if prev else "<span></span>")
@@ -113,11 +115,14 @@ def one(lang: str, data: dict, i: int, base: str, foot: str) -> str:
 
 def index(lang: str, data: dict, base: str, foot: str) -> str:
     lab = data["labels"][lang]
-    cards = "".join(
-        f'<a class="guide-card" href="{p["slug"]}.html"><img src="{ASSETS[lang]}guide/{p["slug"]}-{lang}.webp" alt="" loading="lazy">'
-        f'<b>{text(p[lang]["title"])}</b><span>{text(p[lang]["short"])}</span></a>' for p in data["pages"])
+    def card(p):
+        img = f'<img src="{ASSETS[lang]}guide/{p["slug"]}-{lang}.webp" alt="" loading="lazy">' if p.get("shot") else ""
+        return f'<a class="guide-card" href="{p["slug"]}.html">{img}<b>{text(p[lang]["title"])}</b><span>{text(p[lang]["short"])}</span></a>'
+    cards = "".join(card(p) for p in data["pages"] if p.get("group") != "standards")
+    open_ = "".join(card(p) for p in data["pages"] if p.get("group") == "standards")
     body = (f'<main class="doc guide">\n<div class="eyebrow">{text(lab["guide"])}</div>\n<h1>{text(lab["intro_title"])}</h1>\n'
-            f'<p class="lead">{text(lab["intro"])}</p>\n<div class="guide-grid">{cards}</div>\n<p class="note">{text(lab["intro_note"])}</p>\n</main>')
+            f'<p class="lead">{text(lab["intro"])}</p>\n<div class="guide-grid">{cards}</div>\n<p class="note">{text(lab["intro_note"])}</p>\n'
+            f'<h2>{text(lab["standards"])}</h2>\n<p>{text(lab["standards_intro"])}</p>\n<div class="guide-grid">{open_}</div>\n</main>')
     return head_for(lang, base, "", lab["intro_title"], lab["intro"], lab["guide"]) + body + foot
 
 
@@ -160,7 +165,7 @@ def shots() -> None:
     out = DOCS / "assets" / "guide"
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
-        for page in data["pages"]:
+        for page in [p for p in data["pages"] if p.get("shot")]:
             shot = page["shot"]
             w, h = shot["size"]
             for lang, folder in LANGS.items():
@@ -172,7 +177,7 @@ def shots() -> None:
                 if shot.get("crop"):
                     im = im.crop(tuple(shot["crop"]))
                 im.save(out / f"{page['slug']}-{lang}.webp", "WEBP", quality=84, method=6)
-    print(f"took {2 * len(data['pages'])} screenshots into docs/assets/guide/")
+    print(f"took {2 * len([p for p in data['pages'] if p.get('shot')])} screenshots into docs/assets/guide/")
 
 
 if __name__ == "__main__":

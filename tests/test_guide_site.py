@@ -26,8 +26,10 @@ def test_every_function_is_described_in_both_languages_with_a_screenshot():
     for page in DATA["pages"]:
         for lang in guide_site.LANGS:
             t = page[lang]
-            assert t["title"] and t["short"] and t["lead"] and t["alt"] and len(t["sections"]) >= 2, (page["slug"], lang)
-            assert (DOCS / "assets" / "guide" / f"{page['slug']}-{lang}.webp").stat().st_size > 5000
+            assert t["title"] and t["short"] and t["lead"] and len(t["sections"]) >= 2, (page["slug"], lang)
+            if page.get("group") == "standards":                # a specification has no page in the dashboard
+                continue
+            assert t["alt"] and (DOCS / "assets" / "guide" / f"{page['slug']}-{lang}.webp").stat().st_size > 5000
         assert [s.keys() for s in page["en"]["sections"]] == [s.keys() for s in page["de"]["sections"]], page["slug"]
 
 
@@ -35,7 +37,10 @@ def test_links_of_the_guide_lead_somewhere():
     readme = (ROOT / "README.md").read_text(encoding="utf-8").lower()
     anchors = {re.sub(r"[^a-z0-9 \-]", "", h).replace(" ", "-") for h in re.findall(r"^#+ (.+)$", readme, flags=re.M)}
     for page in DATA["pages"]:
-        assert page["ref"].lstrip("#") in anchors, page["ref"]
+        if page["ref"].startswith("#"):
+            assert page["ref"].lstrip("#") in anchors, page["ref"]
+        else:
+            assert (ROOT / page["ref"].removeprefix("/blob/main/")).is_file(), page["ref"]
     for lang, folder in guide_site.LANGS.items():
         base = DOCS / folder / "guide"
         for file in base.glob("*.html"):

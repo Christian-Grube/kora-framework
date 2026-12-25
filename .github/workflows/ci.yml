@@ -26,6 +26,7 @@ jobs:
       - name: Measurements (guard, routing, contracts, load)
         run: |
           kora eval guard
+          kora eval attacks
           KORA_HOME=demo KORA_ENGINE=offline kora eval routing
           KORA_HOME=demo KORA_ENGINE=offline kora eval skill stock-keeper
           KORA_HOME=demo KORA_ENGINE=offline kora eval skill customer-mail

@@ -27,9 +27,10 @@ def main(argv=None):
     b.add_argument("--model-seconds", type=float, default=0.0, help="simulated thinking time per job")
     b.add_argument("--workers", type=int, default=20, help="pool ceiling")
     b.add_argument("--poll", type=float, default=0.5, help="how often the simulated front end asks for the answer")
-    e = sub.add_parser("eval", help="measure: guard (manipulated text), routing (which skill gets a question) or "
-                                    "skill (one skill on several models: quality and cost)")
-    e.add_argument("what", choices=["guard", "routing", "skill"])
+    e = sub.add_parser("eval", help="measure: guard (manipulated text), routing (which skill gets a question), "
+                                    "skill (one skill on several models: quality and cost) or attacks (what a hijacked "
+                                    "worker can still do; demo company, no model)")
+    e.add_argument("what", choices=["guard", "routing", "skill", "attacks"])
     e.add_argument("file", nargs="?", help="guard: YAML with attack/benign lists; routing: YAML list of {question, expect}; "
                                            "skill: the name of the skill")
     e.add_argument("--models", help="skill: model aliases to compare, comma separated (default: every model that is reachable)")
@@ -38,11 +39,18 @@ def main(argv=None):
     e.add_argument("--no-judge", action="store_true", help="skill: fixed rules only, no model grades the runs")
     e.add_argument("--threshold", type=float, help="skill: the quality a model must reach, 0-100 (default: the cases file, or 85)")
     e.add_argument("--parallel", type=int, default=4, help="skill: runs at the same time")
-    e.add_argument("--out", help="skill: write the full result with every answer to this JSON file (it holds content)")
+    e.add_argument("--out", help="skill: write the full result with every answer to this JSON file (it holds content); "
+                                 "attacks: write the result as JSON")
     e.add_argument("--calibrate", metavar="FILE", help="skill: rate the answers of an --out file yourself, blind, and see "
                                                        "how often the judge agrees with you")
     a = sub.add_parser("ask", help="ask KORA and wait for the answer"); a.add_argument("text"); a.add_argument("--conversation", type=int)
     sub.add_parser("status", help="queue, workers, approvals")
+    rp = sub.add_parser("report", help="the figures of this installation for a period: runs, tokens and cost per skill, "
+                                       "pre-checks, approvals, refusals. Numbers only, no person and no text")
+    rp.add_argument("--days", type=int, default=30)
+    rp.add_argument("--anonymous", action="store_true", help="replace the names of skills, models and commands by skill-1, model-1, ...")
+    rp.add_argument("--json", action="store_true", help="print JSON instead of the table")
+    rp.add_argument("--out", help="write the JSON to this file")
     sub.add_parser("approvals", help="pending approvals")
     for d in ("approve", "reject"):
         x = sub.add_parser(d); x.add_argument("id", type=int)
@@ -272,9 +280,29 @@ def _run(args):
         if any(i.level == "error" for i in issues):
             sys.exit(1)
         print("ok"); return
+    if args.cmd == "report":
+        import json
+        from . import config as config_mod, report
+        from .runtime import Kora
+        k = Kora(config_mod.load())
+        try:
+            r = report.build(k, args.days, args.anonymous)
+        finally:
+            k.stop()
+        if args.out:
+            open(args.out, "w", encoding="utf-8").write(json.dumps(r, indent=1) + "\n")
+        print(json.dumps(r, indent=1) if args.json else report.table(r)); return
     if args.cmd == "eval":
         if args.what == "skill":
             _eval_skill(args); return
+        if args.what == "attacks":
+            from . import attacks
+            import json
+            r = attacks.run()
+            print(attacks.table(r))
+            if args.out:
+                open(args.out, "w", encoding="utf-8").write(json.dumps(r, indent=1) + "\n")
+            sys.exit(0 if r["passed"] == r["total"] else 1)
         _eval(args.what, args.file); return
     with _c() as c:
         if args.cmd == "ask":

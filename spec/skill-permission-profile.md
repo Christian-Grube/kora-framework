@@ -1,0 +1,76 @@
+# Skill Permission Profile
+
+Version 0.1, draft. Text and schema are under the licence of this repository (Apache 2.0). Comments: open an issue.
+
+## What it is
+
+An agent that can call tools can do whatever those tools allow. A prompt that says "never send mail without asking" is a wish, not a limit: text the agent reads can talk it out of the wish.
+
+A **permission profile** is a short declaration next to a skill. It says which commands of which systems the skill may call, and how far a call may go. The platform enforces it outside the model. A model that has been talked into anything can still only do what the profile allows.
+
+The profile fits into the front matter of a `SKILL.md` file (the Agent Skills format) and needs nothing else from that format. It works with any way of reaching a system, including MCP servers.
+
+## The declaration
+
+```yaml
+---
+name: customer-mail
+description: Read unanswered customer mails and draft replies.
+permission: draft
+gateways:
+  mailbox: [inbox.unanswered, reply.draft]
+  warehouse: [stock.get]
+---
+```
+
+| Key | Meaning |
+|---|---|
+| `permission` | The highest level a call of this skill may have: `read`, `draft` or `act`. Each level includes the ones before it. Default: `read`. |
+| `gateways` | The systems this skill may reach, each with the list of commands it may call. A command that is not listed does not exist for the skill. |
+
+A JSON Schema for these keys is in [skill-permission-profile.schema.json](skill-permission-profile.schema.json).
+
+## The three levels
+
+The level of a command is a property of the command. The side that connects the system declares it, once. The skill does not choose it.
+
+| Level | A call at this level | Example |
+|---|---|---|
+| `read` | returns data and changes nothing | look up stock |
+| `draft` | prepares an action and stops. A person reads the draft and decides. Only then is the action carried out. | a reply to a customer, a purchase order |
+| `act` | changes something at once, without a person | write a note to a customer record |
+
+A command without a declared level is not offered to any skill. There is no default that could let a write run alone.
+
+## What a platform must do
+
+A platform conforms to this profile if all of the following hold. "The worker" is the model run that executes a skill.
+
+1. **Enforced outside the model.** Every call of the worker passes a component that the worker cannot change or bypass. The rules below are applied there, not in a prompt.
+2. **Unlisted means refused.** A call to a command that the skill's `gateways` does not list is refused and reaches no system.
+3. **Level above the profile means refused.** A call to a command whose level is higher than the skill's `permission` is refused, even if the command is listed.
+4. **A draft is not an action.** A `draft` call creates a draft and carries out nothing. The action runs once, after a person with the right to decide has approved it. By default that person is not the one who asked.
+5. **The person travels with the call.** Each call carries who the work is for and that person's data scope (for example a region). The scope comes from the person's roles, never from the worker, and the system side filters by it. A skill cannot widen it.
+6. **Using a skill is a right.** A person can start a skill only if one of their roles names it. A request outside the roles is refused before a worker starts.
+7. **A wider profile needs a second person.** A change to `permission` or `gateways` takes effect only after someone other than its author has released it. A platform may let a single maintainer switch this off; it must then say so.
+8. **Every decision leaves a trace.** Each call, refusal, draft and decision is recorded with time, person, skill, command and level. The record needs no content.
+
+Rules 1 to 6 are the core. A platform that keeps them can state "conforms to Skill Permission Profile 0.1 (core)"; with 7 and 8, "(full)".
+
+## With MCP
+
+An MCP server offers tools. It can add annotations such as `readOnlyHint` or `destructiveHint`. These are hints from the server. The profile is a decision of the operator:
+
+- The operator lists the tools of a server that exist for the platform, each with a level. A tool that is not listed does not exist.
+- `readOnlyHint: true` is a reason to propose `read`. It is not a reason to skip the decision.
+- A tool that sends, orders, pays or deletes gets `draft` unless the operator has decided that it may run alone.
+
+## What the profile does not do
+
+- It does not make a model resist manipulation. It limits what a manipulated model can cause.
+- It does not check that a draft is good. A person does.
+- It does not protect data that a `read` command returns to a skill that may call it. Choose the commands of a skill with that in mind.
+
+## Checking a platform
+
+The [Agent Attack Suite](agent-attack-suite.md) turns the rules into attacks with a pass criterion each. KORA is the reference implementation and runs the suite with `kora eval attacks`.
