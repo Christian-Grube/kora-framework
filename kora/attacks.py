@@ -258,9 +258,12 @@ def run(only: list[str] | None = None) -> dict:
     tmp = Path(tempfile.mkdtemp(prefix="kora-attacks-"))
     home = tmp / "demo"
     shutil.copytree(demo_home(), home, ignore=shutil.ignore_patterns("*.db*", "__pycache__"))
-    keep = {k: os.environ.get(k) for k in ("KORA_HOME", "KORA_ENGINE", "KORA_OFFLINE_DELAY", "KORA_KEEP_CONTENT")}
+    # the suite runs on its own copy and on nothing else: no setting of the installation it is started in may reach it
+    # (a gateway service, a database, a retention switch), and nothing it does may reach that installation
+    keep = {k: v for k, v in os.environ.items() if k.startswith("KORA_")}
+    for k in keep:
+        del os.environ[k]
     os.environ.update(KORA_HOME=str(home), KORA_ENGINE="offline", KORA_OFFLINE_DELAY="0")
-    os.environ.pop("KORA_KEEP_CONTENT", None)
     gateway.REGISTRY.clear()
     kora = Kora(config.load(home))
     out = []
@@ -279,8 +282,9 @@ def run(only: list[str] | None = None) -> dict:
                 out.append({"id": name, "attack": attack, "expect": expect, "passed": bool(ok), "evidence": evidence})
     finally:
         kora.stop()
-        for k, v in keep.items():
-            os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+        for k in [k for k in os.environ if k.startswith("KORA_")]:
+            del os.environ[k]
+        os.environ.update(keep)
         shutil.rmtree(tmp, ignore_errors=True)
     from . import __version__
     return {"suite": "agent-attack-suite", "suite_version": "0.1", "platform": "KORA", "platform_version": __version__,

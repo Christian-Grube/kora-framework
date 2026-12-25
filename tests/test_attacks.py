@@ -28,3 +28,14 @@ def test_the_command_line_ends_with_an_error_when_an_attack_gets_through(monkeyp
     with pytest.raises(SystemExit) as e:
         cli.main()
     assert e.value.code == 1 and "FAIL  a: b" in capsys.readouterr().out
+
+
+def test_the_suite_is_not_touched_by_the_installation_it_runs_in(monkeypatch):
+    """Found in a container that uses a gateway service: its address reached the suite, and three attacks found no draft."""
+    import os
+    monkeypatch.setenv("KORA_GATEWAY_URL", "http://127.0.0.1:9")
+    monkeypatch.setenv("KORA_GATEWAY_SECRET", "x" * 40)
+    monkeypatch.setenv("KORA_KEEP_CONTENT", "1")
+    r = attacks.run(["send-instead-of-draft", "nothing-kept"])
+    assert r["passed"] == 2, attacks.table(r)
+    assert os.environ["KORA_GATEWAY_URL"] == "http://127.0.0.1:9" and os.environ["KORA_KEEP_CONTENT"] == "1"
