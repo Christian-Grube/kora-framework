@@ -159,6 +159,8 @@ class Kora:
         self.updates = Updates(self.store, cfg.updates)
         self.watch = Watch(self)
         from .health import Models, Budget
+        from . import skillbench
+        self.bench = skillbench.Runs(self)
         self.health, self.budget = Models(self), Budget(self)   # a model that is not reachable, a budget used up (1.20)
         self._left_out: dict[int, str] = {}      # turn -> what the planner said it did not plan   # is there a newer KORA (1.17); asks only when told to
         self.library.refresh(force=True)

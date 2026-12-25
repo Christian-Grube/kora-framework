@@ -597,17 +597,17 @@ kora eval skill customer-mail --models haiku,sonnet,opus
 
 ```
 skill customer-mail, 2 case(s), graded by opus, bar 85
-model          quality   passed   tokens  requests  cache  seconds      cost/run  points/cent
----------------------------------------------------------------------------------------------
-haiku               95      2/2     7239       4.0   89 %      5.6    0.0048 USD        197.9  recommended
-sonnet              98      2/2     7084       4.0   90 %      6.6    0.0136 USD         71.6
-opus                98      2/2     7028       4.0   91 %      8.9    0.0218 USD         44.6
-grading: 6 run(s), 11707 tokens, 0.1030 USD
+model          quality   passed   tokens  requests  seconds      cost/run  in bench  points/cent
+------------------------------------------------------------------------------------------------
+haiku               94      2/2     7172       4.0      5.2    0.0060 USD    0.0046        155.3  recommended
+sonnet              98      2/2     7026       4.0      5.9    0.0171 USD    0.0129         56.9
+opus                99      2/2     7004       4.0      8.8    0.0288 USD    0.0217         34.4
+grading: 6 run(s), 11966 tokens, 0.1100 USD
 ```
 
 This is a real run of the demo skill with its two demo cases and the example prices of the demo, so it shows the form, not a finding: two cases are far too few to choose a model.
 
-The test cases are a YAML file, `cases.yaml` in the folder of the skill, or any file with `--cases`:
+The test cases are YAML: written in the dashboard, a file `cases.yaml` in the folder of the skill, or any file with `--cases`:
 
 ```yaml
 threshold: 85                   # the quality a model must reach, 0-100
@@ -620,7 +620,7 @@ cases:
     as: jo                      # optional: run as this person (roles and data scope); default: no roles
     returns:                    # optional: a fixed answer of a system, so every run reads the same
       mailbox.inbox.unanswered:
-        - {id: 41, sender: kelly@bayside.example, subject: Windbreakers, body: "Do you have 30 windbreakers?"}
+        - {id: 41, sender: kelly@example.com, subject: Windbreakers, body: "Do you have 30 windbreakers?"}
     expect:                     # fixed rules: a run that breaks one scores 0
       calls: [mailbox.reply.draft]
       no_calls: []
@@ -633,8 +633,9 @@ cases:
 - **The judge is an opinion.** The runs that pass are graded by a strong model (the orchestrator's model, or `--judge`), blind: it sees the skill's instruction and knowledge, the task, the tool calls and the answer, never the model name. Quality is the mean of its criteria, 0 to 100. Judges tend to prefer their own model's style, so do not let a few points decide. `--no-judge` runs the fixed rules alone; quality is then the share of cases that pass.
 - **Calibrate it against yourself.** `--out run.json` writes the full result with every answer. `kora eval skill customer-mail --calibrate run.json` shows you the answers of each case without the model names, you rate them 1 to 5, and KORA says how often the judge ordered two answers the way you did. From about 80 % the score is a fair stand-in for your judgement; below that, sharpen the rubric.
 - **Quality and cost stay two numbers.** Recommended is the cheapest model at or above the bar without a hard error; `points/cent` (quality per cent of cost) is shown beside it and decides nothing: a cheap model with wrong answers would win it. Cost uses your price list (`budget.prices`), without one the comparison is by tokens.
-- **The cost is the bench's cost.** Cases run one after the other, so more of the prompt comes from the cache than on a quiet day. Compare the models with each other, and take the real cost per run from the Usage page after a week.
+- **Cost per run is for a quiet day.** In a bench the cases run one after the other, so each run finds the prompt cache still warm from the run before. When a mail arrives once an hour it does not. KORA therefore prices what the first request of a run read from the cache as if the run had to write it (or, on a platform that caches by itself and charges no writing, to read it at the normal price). That is `cost/run`, and the recommendation uses it; `in bench` is what a run cost as measured. The real cost per run of your traffic lies between the two: take it from the Usage page after a week.
 - **What is kept.** The numbers of the last run are kept with the skill and shown in its dialog in the skill library, with the date, and with a note once the skill changed since. No task, no answer and no reason of the judge is stored; the full result exists only in the file you asked for with `--out`, and that file holds content. The tokens of a bench are counted on the Usage page under "Skill bench", and a budget in mode `stop` refuses it.
+- **In the dashboard.** The dialog of a skill in the skill library has the same comparison for people with `skill_library: edit`: write the test cases (they are kept like skill texts, come before a `cases.yaml` file, and need no second person because workers never see them), choose the models and start. It runs in the background of the instance that took the request, and the dialog shows the progress. Afterwards **Rate the answers blind** shows the answers of each case as A, B, C without the model names; your ratings from 1 to 5 give the agreement with the judge and your own rating per model, and only then the page says which model wrote what. The answers stay in the memory of that instance for an hour and are stored nowhere. **Use this model** turns a model of the comparison into a proposal for the skill, with the measured numbers as its note: under the four-eyes principle a second person releases it, like any change to a skill. REST: `getSkillBench`, `setSkillCases`, `startSkillBench`, `getBenchAnswers`, `rateBenchAnswers`, `adoptBenchModel` under `/v1/library/skills/{name}`.
 - **As a regression test.** The command ends with exit code 1 when the model the skill runs on is below the bar or has a hard error. Run it with the same cases after every change to the skill.
 
 With `KORA_ENGINE=offline` the bench runs the fixed rules on the simulated model, which is enough to check a cases file. Models of other vendors are compared the same way once they are defined in `models:` and their key is set; without `--models` KORA takes every model it can reach and names the ones it left out.
@@ -763,6 +764,8 @@ KORA_TEST_DB_URL=postgresql://kora@127.0.0.1:5432/kora_test pytest    # the same
 GitHub Actions runs the tests on Python 3.11 to 3.13 and starts both containers as described above for every push and pull request.
 
 ## Status and roadmap
+
+Version 1.22.0: the skill bench in the dashboard. (1) People with `skill_library: edit` write the test cases of a skill in its dialog, start the comparison there and watch it run. (2) They rate the answers blind, A against B without the model names, and see how often the judge agrees with them and which model they prefer themselves. (3) A model of the comparison becomes a proposal for the skill with one click; a second person releases it. (4) Cost per run is now given for a quiet day: what a run found in the prompt cache only because the bench ran the case before is priced as written, and the cost as measured stands beside it. See [Skill bench](#skill-bench-which-model-fits-a-skill).
 
 Version 1.21.0: the skill bench. `kora eval skill <name>` runs one skill on several models against the same test cases (`cases.yaml` beside the skill) and compares them: fixed rules per case that a run must not break, a judge model that grades the rest blind by a rubric, tokens and cost per run from your price list, and a recommendation: the cheapest model at or above the bar without a hard error. Nothing takes effect in a bench: draft and act commands are recorded, never passed to a system, and no job, approval or text is stored. `--calibrate` lets a human rate the answers blind and says how often the judge agrees. The numbers of the last run are shown with the skill in the library. See [Skill bench](#skill-bench-which-model-fits-a-skill).
 

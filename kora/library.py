@@ -235,6 +235,27 @@ class Library:
         except OSError:
             return None
 
+    def adopt_model(self, me: Identity, name: str, model: str) -> dict:
+        """Propose the skill with another model, as measured by its last comparison. It is a proposal like any
+        other: the four-eyes principle applies, and nothing changes for workers until it is released."""
+        from . import skillbench
+        s, text, b = self.kora.skills.get(name), self.text(name), skillbench.last(self.kora, name)
+        if s is None or text is None:
+            raise LibraryError(f"no skill {name}", status=404)
+        m = next((x for x in (b or {}).get("models") or [] if x["model"] == model), None)
+        if m is None:
+            raise LibraryError(f"{model} is not part of the last comparison of {name}", status=400)
+        if model == s.model:
+            raise LibraryError(f"{name} already runs on {model}")
+        _, head, body = text.split("---", 2)
+        head, n = re.subn(r"(?m)^model:.*$", f"model: {model}", head, count=1)
+        if not n:
+            head = head.rstrip("\n") + f"\nmodel: {model}\n"
+        cost = "" if m.get("cost") is None else f", {m['cost']:.4f} {b.get('currency', '')} per run"
+        note = (f"Model {s.model} -> {model}, from the comparison of {time.strftime('%Y-%m-%d', time.gmtime(b['at']))}: "
+                f"quality {m['quality']:.0f} of 100 over {b['cases']} test case(s), {m['passed']}/{m['runs']} passed{cost}.")
+        return self.propose(me, name, f"---{head}---{body}", note)
+
     def _usage(self) -> dict:
         now = time.time()
         out: dict[str, dict] = {}
@@ -297,6 +318,10 @@ class Library:
             row["bench"] = skillbench.last(self.kora, name)       # the numbers of the last model comparison, if any
             if row["bench"] and name in self.kora.skills:
                 row["bench"]["stale"] = row["bench"].get("fingerprint") != skillbench.fingerprint(self.kora.skills[name])
+            if name in self.kora.skills:
+                c = skillbench.cases_view(self.kora, self.kora.skills[name])
+                row["bench_run"] = {**self.kora.bench.state(name), "cases": c["cases"], "cases_source": c["source"],
+                                    "cases_problem": c["problem"]}
             row["versions"] = self.store.q("SELECT id, version, action, status, proposed_by, proposed, decided_by, decided, note, reason "
                                            "FROM skill_versions WHERE name=? ORDER BY id DESC LIMIT 50", (name,))
         return row

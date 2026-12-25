@@ -141,6 +141,26 @@ class SkillTextIn(BaseModel):
     action: str = Field("save", description="save (new or changed skill) or remove (take the library version back)")
 
 
+class CasesIn(BaseModel):
+    content: str | None = Field(None, max_length=40_000, description="The test cases as YAML; null takes back the cases written "
+                                                                    "in the dashboard, and a cases.yaml file applies again.")
+
+
+class BenchIn(BaseModel):
+    models: list[str] | None = Field(None, max_length=12, description="Model aliases to compare; default: every model that is reachable.")
+    judge: str | None = Field(None, max_length=80, description="The model that grades the runs; default: the orchestrator's model.")
+    no_judge: bool = Field(False, description="Fixed rules only: no model grades the runs.")
+
+
+class RatingsIn(BaseModel):
+    ratings: list[dict] = Field(..., max_length=500, description="[{case, label, rating}] with rating 1 to 5, for the answers "
+                                                                 "of getBenchAnswers.")
+
+
+class ModelIn(BaseModel):
+    model: str = Field(..., max_length=80, description="A model of the last comparison.")
+
+
 class DecisionIn(BaseModel):
     note: str | None = Field(None, max_length=2000, description="Optional comment; for a rejection, the reason.")
 
@@ -677,6 +697,66 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
              summary="One skill; with a skill_library role also its text and its versions")
     def v1_library_skill(name: str, me: Identity = Depends(ident)):
         return library_call(lambda: kora.library.one(name, me))
+
+    # ---- skill bench: which model fits a skill. Reading needs skill_library: view, everything else edit
+    from . import engine as engine_mod, skillbench
+
+    def bench_call(name: str, fn):
+        skill = kora.skills.get(name)
+        if skill is None:
+            raise HTTPException(404, f"no skill {name}")
+        try:
+            return fn(skill)
+        except skillbench.BenchError as e:
+            raise HTTPException(409 if "running already" in str(e) else 400, str(e))
+
+    def bench_view(name: str, skill) -> dict:
+        usable, skipped = skillbench.usable_models(kora, None, skill)
+        prices = (kora.cfg.budget or {}).get("prices") or {}
+        return {"run": kora.bench.state(name), "last": skillbench.last(kora, name), "cases": skillbench.cases_view(kora, skill),
+                "models": [{"model": m, **engine_mod.where(kora.cfg, m), "priced": m in prices, "in_use": m == skill.model}
+                           for m in usable],
+                "skipped": [{"model": m, "why": w} for m, w in skipped.items()],
+                "judge": None if isinstance(kora.engine, engine_mod.OfflineEngine) else kora.cfg.orchestrator_model}
+
+    @app.get("/v1/library/skills/{name}/bench", operation_id="getSkillBench", tags=["library"],
+             summary="The model comparison of a skill: its test cases, the models it can run on, a running comparison and the last result",
+             description="Needs skill_library: view. Numbers only: no task and no answer. See README, Skill bench.")
+    def v1_bench(name: str, me: Identity = Depends(lib("view"))):
+        return bench_call(name, lambda s: bench_view(name, s))
+
+    @app.post("/v1/library/skills/{name}/cases", operation_id="setSkillCases", tags=["library"],
+              summary="Write the test cases of a skill (needs skill_library: edit)",
+              description="YAML as in a cases.yaml file. They are used by the comparison only and change nothing for workers, "
+                          "so no second person releases them. content: null takes them back.")
+    def v1_cases(name: str, body: CasesIn, me: Identity = Depends(lib("edit"))):
+        return bench_call(name, lambda s: skillbench.save_cases(kora, s, body.content, me.user))
+
+    @app.post("/v1/library/skills/{name}/bench", status_code=202, operation_id="startSkillBench", tags=["library"],
+              summary="Run the skill on several models against its test cases (needs skill_library: edit)",
+              description="Runs in the background; ask getSkillBench for the progress and the result. It calls the models, so "
+                          "it costs tokens: they are counted on the Usage page under Skill bench. Nothing takes effect: draft "
+                          "and act commands are recorded, never passed to a system.")
+    def v1_bench_start(name: str, body: BenchIn | None = None, me: Identity = Depends(lib("edit"))):
+        b = body or BenchIn()
+        return bench_call(name, lambda s: kora.bench.start(name, b.models or None, False if b.no_judge else b.judge, me.user))
+
+    @app.get("/v1/library/skills/{name}/bench/answers", operation_id="getBenchAnswers", tags=["library"],
+             summary="The answers of the last comparison without the model names, to rate them (needs skill_library: edit)",
+             description="Kept for an hour in the memory of the instance that ran the comparison, and nowhere else.")
+    def v1_bench_answers(name: str, me: Identity = Depends(lib("edit"))):
+        return bench_call(name, lambda s: kora.bench.answers(name))
+
+    @app.post("/v1/library/skills/{name}/bench/ratings", operation_id="rateBenchAnswers", tags=["library"],
+              summary="Rate the blind answers from 1 to 5; says how often the judge agrees and which model wrote what")
+    def v1_bench_rate(name: str, body: RatingsIn, me: Identity = Depends(lib("edit"))):
+        return bench_call(name, lambda s: kora.bench.rate(name, body.ratings, me.user))
+
+    @app.post("/v1/library/skills/{name}/bench/adopt", status_code=201, operation_id="adoptBenchModel", tags=["library"],
+              summary="Propose the skill with a model of its last comparison (needs skill_library: edit)",
+              description="A proposal like any other change to a skill: under the four-eyes principle another person releases it.")
+    def v1_bench_adopt(name: str, body: ModelIn, me: Identity = Depends(lib("edit"))):
+        return library_call(lambda: kora.library.adopt_model(me, name, body.model))
 
     @app.post("/v1/library/skills/{name}/pause", operation_id="pauseSkill", tags=["library"],
               summary="Pause a skill: it starts no jobs until it is resumed (needs skill_library: manage)")

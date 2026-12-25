@@ -252,6 +252,9 @@ def record(url: str, seconds: int) -> None:
             one = c.get(u, "/v1/library/skills/" + urllib.parse.quote(s["name"]))
             if one is not None:
                 mine["/v1/library/skills/" + s["name"]] = one
+                bench = c.get(u, "/v1/library/skills/" + urllib.parse.quote(s["name"]) + "/bench")
+                if bench is not None:               # the dialogs of the model comparison open in the demo too
+                    mine["/v1/library/skills/" + s["name"] + "/bench"] = bench
     data = {"people": PEOPLE, "step": STEP, "times": times, "frames": frames, "states": states, "still": still, "taken": taken,
             "moving": moving, "extra": extra}
     text = json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=True)

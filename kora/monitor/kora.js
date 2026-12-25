@@ -755,27 +755,122 @@ V.skills = {
     const bad = r.data.error || [r.data.remote, r.data.folder_state].filter(x => x && x.ok === false).map(x => x.error)[0];
     toast(bad || 'The history is written.', bad ? 'bad' : 'ok');
   },
+  // ---- model comparison (skill bench): which model fits this skill
   bench(s) {
-    const b = s.bench;
     if (!can.library('view')) return '';
-    if (!b) return `<h4>Model comparison</h4><p class="muted">Not measured yet. <span class="mono">kora eval skill ${esc(s.name)}</span> on the server runs this skill on several models against its test cases and shows which one is good enough and cheapest.</p>`;
-    const c = b.calibration, old = !!b.stale;
+    return `<h4>Model comparison</h4><div id="bench-sec" data-name="${esc(s.name)}">${this.benchBody(s, s.bench, s.bench_run || {})}</div>`;
+  },
+  benchBody(s, b, run) {
+    const edit = can.library('edit'), c = b && b.calibration;
+    const cases = run.cases_problem ? note('bad', esc(run.cases_problem))
+      : run.cases == null ? '<p class="muted">This skill has no test cases yet. A comparison needs tasks the skill should handle and what a right run must show.</p>'
+      : `<p class="muted">${run.cases_source === 'library' ? `${num(run.cases)} test cases, written here.` : `${num(run.cases)} test cases, from the file cases.yaml beside the skill.`}</p>`;
+    const buttons = edit ? `<div class="bench-actions"><button class="btn" data-act="bench-cases">${icon('book')}Test cases</button>
+      <button class="btn primary" data-act="bench-run" ${run.running || run.cases == null ? 'disabled' : ''}>${icon('play')}Run comparison</button>
+      ${run.answers && !run.running ? `<button class="btn" data-act="bench-rate">${run.rated ? 'Rate the answers again' : 'Rate the answers blind'}</button>` : ''}</div>` : '';
+    const state = run.running ? note('', `<b>The comparison is running.</b> <span>${run.total ? `${num(run.done)} of ${num(run.total)} runs are done.` : 'It is starting.'}</span>`)
+      : (run.error ? note('bad', `The last comparison stopped: ${esc(run.error)}`) : '');
+    if (!b) return cases + buttons + state + (edit ? '' : `<p class="muted">Not measured yet.</p>`);
     const best = b.recommended;         // the verdict is fixed markup: nothing typed reaches it
     const verdict = m => m.enough ? (m.model === best ? '<span class="badge ok dot">recommended</span>' : '') : (m.hard_errors ? '<span class="badge bad">hard error</span>' : '<span class="badge warn">below the bar</span>');
-    const cost = m => m.cost == null ? '<span class="muted">no price</span>' : `${m.cost.toLocaleString(shown() || 'en', {minimumFractionDigits: 4, maximumFractionDigits: 4})} ${esc(b.currency || '')}`;
-    return `<h4>Model comparison</h4>
+    const money = v => `${v.toLocaleString(shown() || 'en', {minimumFractionDigits: 4, maximumFractionDigits: 4})} ${esc(b.currency || '')}`;
+    const cost = m => m.cost == null ? '<span class="muted">no price</span>' : `${money(m.cost)}${m.cost_bench != null && m.cost - m.cost_bench > 1e-6 ? `<small>${money(m.cost_bench)} with a warm cache</small>` : ''}`;
+    const human = b.human || null;
+    const use = m => edit && m.enough && m.model !== s.model && !s.proposal && !run.running ? `<button class="btn small" data-act="bench-adopt" data-model="${esc(m.model)}">Use this model</button>` : '';
+    return `${cases}${buttons}${state}
       <p class="muted"><span>${b.judge ? `${num(b.cases)} test cases, graded by ${esc(b.judge)}, bar ${num(b.threshold)}, measured ${day(b.at)}.` : `${num(b.cases)} test cases, fixed rules only, no judge, bar ${num(b.threshold)}, measured ${day(b.at)}.`}</span> <span>${c && c.share != null ? `The judge agreed with a human in ${Math.round(c.share * 100)} % of ${num(c.pairs)} pairs.` : (b.judge ? 'The judge is not calibrated against a human yet.' : '')}</span></p>
-      ${old ? note('warn', 'The skill changed since this was measured. Run the comparison again.') : ''}
-      <div class="scroll"><table><thead><tr><th>Model</th><th class="num">Quality</th><th class="num">Cases passed</th><th class="num">Tokens per run</th><th class="num">Cost per run</th><th class="num">Points per cent</th><th></th></tr></thead>
-      <tbody>${(b.models || []).map(m => `<tr><td><b class="mono">${esc(m.model)}</b>${m.model === s.model ? ' <span class="badge">in use</span>' : ''}<small>${esc(m.platform || '')}</small></td><td class="num"><b>${m.quality == null ? '–' : num(Math.round(m.quality))}</b></td><td class="num">${num(m.passed)} / ${num(m.runs)}</td><td class="num">${num(m.tokens)}</td><td class="num">${cost(m)}</td><td class="num">${m.points_per_cent == null ? '–' : num(m.points_per_cent)}</td>
-        <td>${verdict(m)}</td></tr>`).join('')}</tbody></table></div>
-      <p class="muted">Recommended is the cheapest model at or above the bar without a hard error. Cost per run is as measured in the bench, where more comes from the prompt cache than on a quiet day.</p>`;
+      ${b.stale ? note('warn', 'The skill changed since this was measured. Run the comparison again.') : ''}
+      <div class="scroll"><table><thead><tr><th>Model</th><th class="num">Quality</th>${human ? '<th class="num">Your rating</th>' : ''}<th class="num">Cases passed</th><th class="num">Tokens per run</th><th class="num">Cost per run</th><th class="num">Points per cent</th><th></th></tr></thead>
+      <tbody>${(b.models || []).map(m => `<tr><td><b class="mono">${esc(m.model)}</b>${m.model === s.model ? ' <span class="badge">in use</span>' : ''}<small>${esc(m.platform || '')}</small></td><td class="num"><b>${m.quality == null ? '–' : num(Math.round(m.quality))}</b></td>${human ? `<td class="num">${human[m.model] == null ? '–' : `${num(human[m.model])} / 5`}</td>` : ''}<td class="num">${num(m.passed)} / ${num(m.runs)}</td><td class="num">${num(m.tokens)}</td><td class="num">${cost(m)}</td><td class="num">${m.points_per_cent == null ? '–' : num(m.points_per_cent)}</td>
+        <td>${verdict(m)} ${use(m)}</td></tr>`).join('')}</tbody></table></div>
+      <p class="muted">Recommended is the cheapest model at or above the bar without a hard error. Cost per run is for a quiet day, when each run writes the prompt cache anew; with a warm cache, as in the comparison itself, it is lower.</p>`;
+  },
+  async benchRefresh() {
+    const el = $('#bench-sec'), s = S.skill;
+    if (!el || !s || el.dataset.name !== s.name) return;
+    const name = s.name;
+    const r = await api('GET', `/v1/library/skills/${encodeURIComponent(name)}/bench`);
+    if (!r.ok || !$('#bench-sec') || S.skill !== s) return;
+    const run = {...r.data.run, cases: r.data.cases.cases, cases_source: r.data.cases.source, cases_problem: r.data.cases.problem};
+    s.bench = r.data.last; s.bench_run = run;
+    el.innerHTML = this.benchBody(s, s.bench, run);
+    if (run.running) this.benchWatch();
+  },
+  benchWatch() { clearTimeout(this._bw); this._bw = setTimeout(() => this.benchRefresh(), 2000); },
+  async benchCases() {
+    const s = S.skill, name = s.name, r = await api('GET', `/v1/library/skills/${encodeURIComponent(name)}/bench`);
+    if (!r.ok) return toast(why(r), 'bad');
+    const c = r.data.cases, first = (s.commands || [])[0], cmd = first ? first.command : '';
+    const start = `threshold: 85\ncases:\n  - name: first case\n    task: What the skill is asked to do in this case.\n    expect:\n      calls: [${cmd}]\n      contains: []\n`;
+    dialog(`<header><span class="skill-ic big">${icon('book')}</span><div><h2>Test cases</h2><p>Tasks this skill should handle, and what a right run must show. Used by the comparison only; workers never see them.</p></div><div class="sp"></div><button class="x" data-act="close2" aria-label="Close">${icon('x')}</button></header>
+      <div class="content">${c.problem ? note('bad', esc(c.problem)) : ''}
+        <div class="field"><label for="bc-text">cases.yaml</label><textarea class="code" id="bc-text" spellcheck="false">${esc(c.content || start)}</textarea>
+        <small>Per case: task, expect (calls, no_calls, contains, not_contains) and returns, the fixed answer of a command in this case. For the whole file: threshold and rubric, the criteria the judge grades. Draft and act commands are never passed to a system.</small></div></div>
+      <footer>${c.source === 'library' ? `<button class="btn danger" data-act="bench-cases-drop">Take them back</button>` : ''}<div class="sp"></div><button class="btn" data-act="close2">Cancel</button><button class="btn primary" data-act="bench-cases-save">Save</button></footer>`, 'wide', true);
+  },
+  async benchCasesSave(drop) {
+    const name = S.skill.name;
+    const r = await api('POST', `/v1/library/skills/${encodeURIComponent(name)}/cases`, {content: drop ? null : $('#bc-text').value});
+    if (!r.ok) return toast(why(r), 'bad');
+    closeDialog(true); toast(drop ? 'The test cases written here are taken back.' : 'The test cases are saved.', 'ok'); this.benchRefresh();
+  },
+  async benchRun() {
+    const s = S.skill, name = s.name, r = await api('GET', `/v1/library/skills/${encodeURIComponent(name)}/bench`);
+    if (!r.ok) return toast(why(r), 'bad');
+    const d = r.data;
+    dialog(`<header><span class="skill-ic big">${icon('play')}</span><div><h2>Run comparison</h2><p>The skill runs on each model against its test cases. Nothing takes effect: drafts are recorded, never created.</p></div><div class="sp"></div><button class="x" data-act="close2" aria-label="Close">${icon('x')}</button></header>
+      <div class="content"><h4>Models</h4>
+        ${d.models.map(m => `<label class="check"><input type="checkbox" class="bm" value="${esc(m.model)}" checked> <b class="mono">${esc(m.model)}</b> <span class="muted">${esc(m.platform || '')}</span>${m.in_use ? ' <span class="badge">in use</span>' : ''}${m.priced ? '' : ' <span class="badge warn">no price</span>'}</label>`).join('')}
+        ${d.skipped.map(m => `<p class="muted"><b class="mono">${esc(m.model)}</b> <span>is left out:</span> ${esc(m.why)}</p>`).join('')}
+        <h4>Grading</h4>
+        ${d.judge ? `<label class="check"><input type="checkbox" id="bj" checked> <span>A judge model grades the runs that pass the fixed rules:</span> <b class="mono">${esc(d.judge)}</b></label>` : '<p class="muted">This installation runs offline: the fixed rules decide, no model grades.</p>'}
+        ${note('', `This calls the models and costs tokens: ${num(d.cases.cases || 0)} test cases on each model, and the grading. They are counted on the page Usage under Skill bench.`)}</div>
+      <footer><div class="sp"></div><button class="btn" data-act="close2">Cancel</button><button class="btn primary" data-act="bench-start">Start</button></footer>`, '', true);
+  },
+  async benchStart() {
+    const name = S.skill.name, models = [...document.querySelectorAll('#dialog2 input.bm:checked')].map(i => i.value);
+    if (!models.length) return toast('Choose at least one model.', 'bad');
+    const r = await api('POST', `/v1/library/skills/${encodeURIComponent(name)}/bench`, {models, no_judge: !($('#bj') && $('#bj').checked)});
+    if (!r.ok) return toast(why(r), 'bad');
+    closeDialog(true); toast('The comparison is running.', 'ok'); this.benchRefresh();
+  },
+  async benchRate() {
+    const s = S.skill, name = s.name, r = await api('GET', `/v1/library/skills/${encodeURIComponent(name)}/bench/answers`);
+    if (!r.ok) return toast(why(r), 'bad');
+    const names = [...new Set(r.data.map(a => a.case))];
+    const one = a => `<div class="answer"><div class="answer-head"><b>Answer ${esc(a.label)}</b><div class="sp"></div><label>Your rating <select class="br" data-case="${esc(a.case)}" data-label="${esc(a.label)}"><option value="">–</option><option value="1">1 · useless</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5 · I would send it as it is</option></select></label></div>
+      ${a.calls.map(c => `<div class="mono">${level(c.level)} ${esc(c.command)}</div><pre class="code">${esc(Object.entries(c.args || {}).map(([k, v]) => `${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`).join('\n'))}</pre>`).join('')}
+      <pre class="code">${esc(a.answer)}</pre></div>`;
+    dialog(`<header><span class="skill-ic big">${icon('check')}</span><div><h2>Rate the answers blind</h2><p>The model names are hidden. Your ratings show how far the judge can be trusted, and which model you prefer.</p></div><div class="sp"></div><button class="x" data-act="close2" aria-label="Close">${icon('x')}</button></header>
+      <div class="content" id="br-body">${names.map(n => `<h4>${esc(n)}</h4><p class="muted">${esc((r.data.find(a => a.case === n) || {}).task || '')}</p>${r.data.filter(a => a.case === n).map(one).join('')}`).join('')}</div>
+      <footer><span class="muted">The answers are kept for an hour, in memory only.</span><div class="sp"></div><button class="btn" data-act="close2">Cancel</button><button class="btn primary" data-act="bench-rate-send" id="br-send">Compare with the judge</button></footer>`, 'wide', true);
+  },
+  async benchRateSend() {
+    const name = S.skill.name, ratings = [...document.querySelectorAll('#dialog2 select.br')].filter(x => x.value).map(x => ({case: x.dataset.case, label: x.dataset.label, rating: +x.value}));
+    if (!ratings.length) return toast('Rate at least one answer.', 'bad');
+    const r = await api('POST', `/v1/library/skills/${encodeURIComponent(name)}/bench/ratings`, {ratings});
+    if (!r.ok) return toast(why(r), 'bad');
+    const c = r.data.calibration, h = r.data.human || {};
+    $('#br-body').innerHTML = (c && c.share != null ? note(c.share >= 0.8 ? 'ok' : 'warn', `<span>The judge ordered ${num(c.agree)} of ${num(c.pairs)} pairs of answers the way you did (${Math.round(c.share * 100)} %).</span> <span>${c.share >= 0.8 ? 'Its score is a fair stand-in for your judgement.' : 'Below about 80 % the score says little: sharpen the rubric in the test cases.'}</span>`)
+        : note('', 'There is no pair of answers that you rated differently and the judge graded, so the two cannot be compared.')) +
+      `<h4>Your rating by model</h4><table><thead><tr><th>Model</th><th class="num">Your rating</th></tr></thead><tbody>${Object.keys(h).map(m => `<tr><td><b class="mono">${esc(m)}</b></td><td class="num">${num(h[m])} / 5</td></tr>`).join('')}</tbody></table>
+      <h4>Who wrote what</h4><table><thead><tr><th>Test case</th><th>Answer</th><th>Model</th></tr></thead><tbody>${r.data.reveal.map(x => `<tr><td>${esc(x.case)}</td><td>${esc(x.label)}</td><td><b class="mono">${esc(x.model)}</b></td></tr>`).join('')}</tbody></table>`;
+    $('#br-send').remove(); this.benchRefresh();
+  },
+  async benchAdopt(model) {
+    const s = S.skill, name = s.name;
+    const n = await ask2(`Run ${data(s.name)} on ${data(model)}?`, 'This is a proposal like any change to a skill: workers use the model once a second person has released it.', 'Propose');
+    if (n === null) return;
+    const r = await api('POST', `/v1/library/skills/${encodeURIComponent(name)}/bench/adopt`, {model});
+    if (!r.ok) { const p = problems(r); return toast(why(r) + (p.length ? ' ' + p.join(' · ') : ''), 'bad'); }
+    closeDialog(); toast(`The proposal for ${data(s.name)} is waiting for a second person.`, 'ok'); S.tab.skills = 'proposals'; this.enter();
   },
   async open(name) {
     const r = await api('GET', '/v1/library/skills/' + encodeURIComponent(name));
     if (!r.ok) return toast(why(r), 'bad');
     const s = r.data, u = s.usage || {};
     S.skill = s;
+    if ((s.bench_run || {}).running) this.benchWatch();
     dialog(dlgHead(`<span class="skill-ic big ${s.paused ? 'paused' : ''}">${esc(s.name[0])}</span>`, esc(s.name), esc(s.description),
         (s.paused ? '<span class="badge warn dot">paused</span>' : '<span class="badge ok dot">active</span>')) +
       `<div class="content">
@@ -1642,6 +1737,10 @@ const ACT = {
   'skill-edit': () => V.skills.edit(S.skill),
   'skill-submit': () => V.skills.submit(),
   'skill-pause': el => V.skills.pause(el.dataset.name, el.dataset.on === '1'),
+  'bench-cases': () => V.skills.benchCases(), 'bench-cases-save': () => V.skills.benchCasesSave(false), 'bench-cases-drop': () => V.skills.benchCasesSave(true),
+  'bench-run': () => V.skills.benchRun(), 'bench-start': () => V.skills.benchStart(),
+  'bench-rate': () => V.skills.benchRate(), 'bench-rate-send': () => V.skills.benchRateSend(),
+  'bench-adopt': el => V.skills.benchAdopt(el.dataset.model),
   'skill-remove': el => V.skills.remove(el.dataset.name),
   prop: el => V.skills.decide(+el.dataset.id, el.dataset.d),
   sched: el => V.schedule.act(+el.dataset.n, el.dataset.a),

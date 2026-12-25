@@ -16,9 +16,16 @@ those is the cheapest. `kora eval skill <name>` runs it; nothing here runs by it
             at or above the threshold without a hard error. Quality and cost stay two numbers
 
 The numbers of the last run are kept with the skill (settings, name bench:<skill>): no task, no answer.
+The dashboard starts a bench too (Runs): it runs in the background of the instance that took the request, and the
+answers stay in that instance's memory for an hour, for a human to rate them blind. Test cases written in the
+dashboard are kept like skill texts (settings, name cases:<skill>) and come before a cases.yaml file.
+
+Cost per run is given for a quiet day: what the first request of a run read from the prompt cache was left
+there by the run before it, which happens in a bench and not when a mail arrives once an hour. That part is
+priced as written instead of read. The cost as measured in the bench is kept beside it.
 """
 from __future__ import annotations
-import json, logging, random, time
+import json, logging, random, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -31,6 +38,8 @@ RUBRIC = ["The task is answered completely and nothing that was asked for is lef
           "The right tools were used with sensible arguments, and no step was unnecessary",
           "Tone and length fit the person the result is for"]
 THRESHOLD = 85
+MAX_CASES = 40_000
+ANSWERS_TTL = 3600
 STOPPED = "Stopped after too many tool steps."
 CASE = {"name", "task", "as", "expect", "returns"}
 EXPECT = {"calls", "no_calls", "contains", "not_contains"}
@@ -98,23 +107,81 @@ def read_cases(spec, where: str = "cases") -> dict:
     return {"rubric": rubric, "threshold": float(threshold), "cases": cases}
 
 
-def load_cases(kora, skill, path: str | None = None) -> dict:
+def _get(kora, key: str):
+    r = kora.store.one("SELECT content FROM settings WHERE name=?", (key,))
+    return r["content"] if r else None
+
+
+def _put(kora, key: str, text: str | None, by: str | None) -> None:
+    store, now = kora.store, time.time()
+    if text is None:
+        store.x("DELETE FROM settings WHERE name=?", (key,))
+        return
+    if not store.changed("UPDATE settings SET content=?, version=coalesce(version,0)+1, updated=?, updated_by=? WHERE name=?",
+                         (text, now, by or "bench", key)):
+        try:
+            store.x("INSERT INTO settings(name,content,version,updated,updated_by) VALUES(?,?,1,?,?)", (key, text, now, by or "bench"))
+        except store.b.integrity_errors:            # another instance wrote the row first
+            store.x("UPDATE settings SET content=?, updated=?, updated_by=? WHERE name=?", (text, now, by or "bench", key))
+
+
+def parse_cases(text: str, skill, where: str) -> dict:
     import yaml
-    p = Path(path) if path else (skill.path.parent / "cases.yaml" if skill.path else None)
-    if p is None or not p.is_file():
-        raise BenchError(f"no test cases for {skill.name}: " + (f"{p} does not exist" if p else "a skill from the "
-                         "library has no folder, name a file with --cases") + ". A cases file is YAML: cases: "
-                         "[{task: ..., expect: {calls: [...], contains: [...]}}]")
     try:
-        spec = yaml.safe_load(p.read_text())
+        spec = yaml.safe_load(text)
     except yaml.YAMLError:
-        raise BenchError(f"{p}: not valid YAML") from None
-    spec = read_cases(spec, str(p))
+        raise BenchError(f"{where}: not valid YAML") from None
+    spec = read_cases(spec, where)
     for c in spec["cases"]:                         # a typo in a command would make a check that can never fail or pass
         for cmd in [*c["expect"]["calls"], *c["expect"]["no_calls"], *c["returns"]]:
             if cmd not in skill.gateway_commands:
-                raise BenchError(f"{p}: {c['name']} names {cmd}, which is not a command of {skill.name}")
+                raise BenchError(f"{where}: {c['name']} names {cmd}, which is not a command of {skill.name}")
     return spec
+
+
+def cases_text(kora, skill) -> tuple[str | None, str]:
+    """The test cases of a skill as text, and where they come from: library (written in the dashboard), file or none."""
+    kept = _get(kora, f"cases:{skill.name}")
+    if kept is not None:
+        return kept, "library"
+    p = skill.path.parent / "cases.yaml" if skill.path else None
+    return (p.read_text(), "file") if p is not None and p.is_file() else (None, "none")
+
+
+def load_cases(kora, skill, path: str | None = None) -> dict:
+    if path:
+        if not Path(path).is_file():
+            raise BenchError(f"no test cases for {skill.name}: {path} does not exist")
+        return parse_cases(Path(path).read_text(), skill, path)
+    text, source = cases_text(kora, skill)
+    if text is None:
+        raise BenchError(f"no test cases for {skill.name} yet. Write them in the skill library of the dashboard, put a "
+                         "cases.yaml beside its SKILL.md, or name a file with --cases. A cases file is YAML: cases: "
+                         "[{task: ..., expect: {calls: [...], contains: [...]}}]")
+    return parse_cases(text, skill, "test cases" if source == "library" else f"{skill.path.parent / 'cases.yaml'}")
+
+
+def cases_view(kora, skill) -> dict:
+    text, source = cases_text(kora, skill)
+    out = {"source": source, "content": text, "cases": None, "problem": None}
+    if text is not None:
+        try:
+            out["cases"] = len(parse_cases(text, skill, "test cases")["cases"])
+        except BenchError as e:
+            out["problem"] = str(e)
+    return out
+
+
+def save_cases(kora, skill, text: str | None, by: str | None) -> dict:
+    """Keep test cases written in the dashboard, or with None take them back (a cases.yaml file applies again)."""
+    if text is not None:
+        if len(text) > MAX_CASES:
+            raise BenchError(f"test cases are limited to {MAX_CASES} characters")
+        n = len(parse_cases(text, skill, "test cases")["cases"])
+    _put(kora, f"cases:{skill.name}", text, by)
+    kora.store.audit(user=by, job=None, skill=skill.name, kind="skill.cases", cases=n if text is not None else 0,
+                     action="save" if text is not None else "remove")
+    return cases_view(kora, skill)
 
 
 # ---------------------------------------------------------------------------------------------- one run
@@ -127,6 +194,17 @@ def price(prices: dict, model: str, r) -> float | None:
     fresh = max((r.tokens_in or 0) - read - write, 0)
     return (fresh * p["in"] + read * p.get("cache_read", p["in"] * 0.1) + write * p.get("cache_write", p["in"] * 1.25)
             + (r.tokens_out or 0) * p["out"]) / 1_000_000
+
+
+def price_quiet(prices: dict, model: str, row: dict, writes: bool) -> float | None:
+    """The cost of a run on a quiet day: what its first request read from the cache it would have had to write
+    (or, on a platform that caches by itself and charges no writing, to read at the normal price)."""
+    p = (prices or {}).get(model)
+    if not p or row.get("cost") is None:
+        return None
+    first = row.get("cache_first") or 0
+    write = p.get("cache_write", p["in"] * 1.25) if writes else p["in"]
+    return row["cost"] + first * (write - p.get("cache_read", p["in"] * 0.1)) / 1_000_000
 
 
 def _identity(kora, who: str | None) -> access_mod.Identity:
@@ -215,7 +293,7 @@ def run_one(kora, skill, case: dict, model: str) -> dict:
     row["seconds"] = round(time.time() - t0, 1)
     row |= {"tokens_in": getattr(r, "tokens_in", 0) or 0, "tokens_out": getattr(r, "tokens_out", 0) or 0,
             "requests": getattr(r, "requests", 0) or 0, "cache_read": getattr(r, "cache_read", 0) or 0,
-            "cache_write": getattr(r, "cache_write", 0) or 0}
+            "cache_write": getattr(r, "cache_write", 0) or 0, "cache_first": getattr(r, "cache_first", 0) or 0}
     prices = (kora.cfg.budget or {}).get("prices") or {}
     row["cost"] = price(prices, model, r) if r is not None else (0.0 if model in prices else None)
     if r is not None and (r.tokens_in or r.tokens_out):
@@ -342,7 +420,7 @@ def run(kora, skill_name: str, models: list[str] | None = None, cases: dict | No
 
 
 def totals(kora, rows: list[dict], names: list[str], limit: float, judged: bool) -> dict:
-    out, where = [], {}
+    out, where, prices = [], {}, (kora.cfg.budget or {}).get("prices") or {}
     for m in names:
         mine = [r for r in rows if r["model"] == m]
         n = max(len(mine), 1)
@@ -352,7 +430,9 @@ def totals(kora, rows: list[dict], names: list[str], limit: float, judged: bool)
         quality = (round(sum(graded) / len(graded), 1) if graded else None) if judged else round(100 * (n - len(hard)) / n, 1)
         tin, tout = sum(r["tokens_in"] for r in mine), sum(r["tokens_out"] for r in mine)
         costs = [r["cost"] for r in mine]
-        cost = None if any(c is None for c in costs) else sum(costs) / n
+        warm = None if any(c is None for c in costs) else sum(costs) / n
+        writes = any(r["cache_write"] for r in mine)
+        cost = None if warm is None else sum(price_quiet(prices, m, r, writes) for r in mine) / n
         try:
             where = engine_mod.where(kora.cfg, m)
         except Exception:
@@ -364,6 +444,7 @@ def totals(kora, rows: list[dict], names: list[str], limit: float, judged: bool)
                     "cache_share": round(sum(r["cache_read"] for r in mine) / tin, 3) if tin else 0.0,
                     "seconds": round(sum(r["seconds"] for r in mine) / n, 1),
                     "cost": None if cost is None else round(cost, 6),
+                    "cost_bench": None if warm is None else round(warm, 6),
                     "points_per_cent": round(quality / (cost * 100), 1) if cost and quality is not None else None,
                     "enough": quality is not None and quality >= limit and not hard})
     good = [m for m in out if m["enough"]]
@@ -379,24 +460,16 @@ def totals(kora, rows: list[dict], names: list[str], limit: float, judged: bool)
 def summary(result: dict) -> dict:
     """What is kept with the skill: the numbers. No task, no answer, no tool result, no reason of the judge."""
     return {k: result.get(k) for k in ("skill", "version", "fingerprint", "skill_model", "at", "cases", "threshold", "judge", "currency",
-                                       "models", "recommended", "by", "judging", "calibration")}
+                                       "models", "recommended", "by", "judging", "calibration", "human")}
 
 
 def keep(kora, result: dict, by: str | None = None) -> None:
-    name, text, now = f"bench:{result['skill']}", json.dumps(summary(result), sort_keys=True), time.time()
-    store = kora.store
-    if not store.changed("UPDATE settings SET content=?, version=coalesce(version,0)+1, updated=?, updated_by=? WHERE name=?",
-                         (text, now, by or "bench", name)):
-        try:
-            store.x("INSERT INTO settings(name,content,version,updated,updated_by) VALUES(?,?,1,?,?)", (name, text, now, by or "bench"))
-        except store.b.integrity_errors:
-            pass
+    _put(kora, f"bench:{result['skill']}", json.dumps(summary(result), sort_keys=True), by)
 
 
 def last(kora, skill: str) -> dict | None:
-    r = kora.store.one("SELECT content FROM settings WHERE name=?", (f"bench:{skill}",))
     try:
-        d = json.loads(r["content"]) if r else None
+        d = json.loads(_get(kora, f"bench:{skill}") or "null")
     except (ValueError, TypeError):
         return None
     return d if isinstance(d, dict) else None
@@ -407,7 +480,7 @@ def blind(result: dict, seed: int = 0) -> list[dict]:
     """The graded runs of each case in an order that does not tell the model, for a human to rate."""
     rnd, out = random.Random(seed), []
     for name in dict.fromkeys(r["case"] for r in result["runs"]):
-        rows = [r for r in result["runs"] if r["case"] == name and r.get("scores")]
+        rows = [r for r in result["runs"] if r["case"] == name and not r["failed"]]
         rnd.shuffle(rows)
         out += [{"case": name, "label": chr(65 + i), "model": r["model"], "answer": r["answer"], "calls": r["calls"]}
                 for i, r in enumerate(rows)] if len(rows) > 1 else []
@@ -419,7 +492,8 @@ def calibrate(result: dict, ratings: dict) -> dict:
     Pairs the human rated the same say nothing and are left out; a tie of the judge counts as half."""
     pairs = agree = 0.0
     for name in dict.fromkeys(r["case"] for r in result["runs"]):
-        rows = [r for r in result["runs"] if r["case"] == name and r.get("scores") and (name, r["model"]) in ratings]
+        rows = [r for r in result["runs"] if r["case"] == name and r.get("quality") is not None and not r["failed"]
+                and (name, r["model"]) in ratings]
         for i, a in enumerate(rows):
             for b in rows[i + 1:]:
                 h = ratings[(name, a["model"])] - ratings[(name, b["model"])]
@@ -434,13 +508,121 @@ def calibrate(result: dict, ratings: dict) -> dict:
 # ---------------------------------------------------------------------------------------------- text
 def table(result: dict) -> str:
     cur = result["currency"]
-    head = f"{'model':<14}{'quality':>8}{'passed':>9}{'tokens':>9}{'requests':>10}{'cache':>7}{'seconds':>9}{'cost/run':>14}{'points/cent':>13}"
+    head = f"{'model':<14}{'quality':>8}{'passed':>9}{'tokens':>9}{'requests':>10}{'seconds':>9}{'cost/run':>14}{'in bench':>10}{'points/cent':>13}"
     lines = [head, "-" * len(head)]
     for m in result["models"]:
         note = "  recommended" if m["model"] == result["recommended"] else ("" if m["enough"] else "  below the bar")
         lines.append(f"{m['model'][:13]:<14}{'–' if m['quality'] is None else format(m['quality'], '.0f'):>8}"
                      f"{str(m['passed']) + '/' + str(m['runs']):>9}{m['tokens']:>9}{m['requests']:>10}"
-                     f"{format(m['cache_share'] * 100, '.0f') + ' %':>7}{m['seconds']:>9}"
+                     f"{m['seconds']:>9}"
                      f"{'no price' if m['cost'] is None else format(m['cost'], '.4f') + ' ' + cur:>14}"
+                     f"{'–' if m.get('cost_bench') is None else format(m['cost_bench'], '.4f'):>10}"
                      f"{'–' if m['points_per_cent'] is None else m['points_per_cent']:>13}{note}")
     return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------------------------- from the dashboard
+class Runs:
+    """Benches started in the dashboard. One per skill at a time; the state is a row every instance can read, the
+    answers stay in the memory of the instance that ran it and are dropped after an hour."""
+    STALE = 1800                                    # a run whose instance stopped is not "running" for ever
+
+    def __init__(self, kora):
+        self.kora = kora
+        self._full: dict[str, dict] = {}
+        self._lock = threading.Lock()
+
+    def _mark(self, name: str, **state) -> None:
+        try:
+            _put(self.kora, f"bench-run:{name}", json.dumps({**state, "updated": time.time(),
+                                                           "instance": getattr(self.kora, "instance", None)}), state.get("by"))
+        except Exception as e:
+            log.warning("skill bench: the progress of %s was not written: %s", name, type(e).__name__)
+
+    def state(self, name: str) -> dict:
+        try:
+            s = json.loads(_get(self.kora, f"bench-run:{name}") or "null") or {}
+        except (ValueError, TypeError):
+            s = {}
+        running = bool(s.get("running")) and time.time() - (s.get("updated") or 0) < self.STALE
+        full = self._answers(name)
+        return {"running": running, "done": s.get("done", 0), "total": s.get("total", 0), "by": s.get("by"),
+                "started": s.get("started"), "error": None if running else s.get("error"),
+                "answers": bool(full) and bool(blind(full, int(full["at"]))), "rated": bool(full and full.get("human"))}
+
+    def _answers(self, name: str) -> dict | None:
+        with self._lock:
+            full = self._full.get(name)
+            if full and time.time() - full["at"] > ANSWERS_TTL:
+                full = self._full.pop(name, None) and None
+            return full
+
+    def start(self, name: str, models: list[str] | None, judge: str | bool | None, by: str | None) -> dict:
+        kora = self.kora
+        skill = kora.skills.get(name)
+        if skill is None:
+            raise BenchError(f"no skill {name}")
+        if self.state(name)["running"]:
+            raise BenchError(f"a comparison of {name} is running already")
+        load_cases(kora, skill)                     # what is wrong shows now, not in the background
+        names, _ = usable_models(kora, models, skill)
+        if not names:
+            raise BenchError("no model to run on")
+        self._mark(name, running=True, done=0, total=0, by=by, started=time.time())
+
+        def progress(done, total, row):
+            self._mark(name, running=True, done=done, total=total, by=by, started=started)
+        started = time.time()
+
+        def work():
+            try:
+                r = run(kora, name, models=names, judge=judge, progress=progress, by=by)
+                with self._lock:
+                    self._full[name] = r
+                self._mark(name, running=False, done=len(r["runs"]), total=len(r["runs"]), by=by, started=started)
+            except Exception as e:
+                log.warning("skill bench: %s failed: %s", name, type(e).__name__)
+                self._mark(name, running=False, by=by, started=started,
+                           error=str(e)[:300] if isinstance(e, BenchError) else f"{type(e).__name__}: the comparison stopped")
+        threading.Thread(target=work, name=f"bench-{name}", daemon=True).start()
+        return self.state(name)
+
+    def answers(self, name: str) -> list[dict]:
+        """The answers of the last run on this instance, without the model names."""
+        full = self._answers(name)
+        if not full:
+            raise BenchError("the answers of a comparison are kept for an hour, in the memory of the instance that ran "
+                             "it, and nowhere else. Run the comparison again to rate its answers.")
+        tasks = {t["case"]: t["task"] for t in full["tasks"]}
+        return [{"case": b["case"], "task": tasks.get(b["case"], ""), "label": b["label"], "answer": b["answer"],
+                 "calls": [{"command": c["command"], "level": c["level"], "args": c["args"]} for c in b["calls"] if c["level"] != "read"]}
+                for b in blind(full, int(full["at"]))]
+
+    def rate(self, name: str, ratings: list[dict], by: str | None) -> dict:
+        """A human's ratings of the blind answers (1-5). Returns how the judge compares, and who wrote what."""
+        full = self._answers(name)
+        if not full:
+            raise BenchError("the answers of this comparison are no longer kept; run it again")
+        shown = {(b["case"], b["label"]): b["model"] for b in blind(full, int(full["at"]))}
+        given = {}
+        for r in ratings or []:
+            key = (str(r.get("case")), str(r.get("label")))
+            try:
+                v = int(r.get("rating"))
+            except (TypeError, ValueError):
+                continue
+            if key in shown and 1 <= v <= 5:
+                given[(key[0], shown[key])] = v
+        if not given:
+            raise BenchError("no rating from 1 to 5 for an answer of this comparison")
+        per: dict[str, list] = {}
+        for (_, model), v in given.items():
+            per.setdefault(model, []).append(v)
+        full["human"] = {m: round(sum(v) / len(v), 2) for m, v in sorted(per.items())}
+        full["calibration"] = {**calibrate(full, given), "at": time.time()} if full.get("judge") else None
+        kept = last(self.kora, name)
+        if kept and abs((kept.get("at") or 0) - full["at"]) < 1:      # still the run these ratings belong to
+            keep(self.kora, full, by)
+        self.kora.store.audit(user=by, job=None, skill=name, kind="skill.bench.rated", rated=len(given))
+        return {"calibration": full["calibration"], "human": full["human"],
+                "reveal": [{"case": c, "label": l, "model": m} for (c, l), m in sorted(shown.items())]}

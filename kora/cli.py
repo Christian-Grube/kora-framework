@@ -365,7 +365,8 @@ def _eval_skill(args):
     j = r["judging"]
     if j["runs"]:
         print(f"grading: {j['runs']} run(s), {j['tokens']} tokens" + ("" if j["cost"] is None else f", {j['cost']:.4f} {r['currency']}"))
-    print("cost/run is as measured here: cases run one after the other, so more comes from the prompt cache than on a quiet day.")
+    print("cost/run is for a quiet day, when each run writes the prompt cache anew. 'in bench' is what a run cost here, "
+          "with the cache still warm from the run before.")
     if r["recommended"]:
         print(f"recommended: {r['recommended']}, the cheapest model at or above the bar without a hard error (by {r['by']})"
               + ("" if r["recommended"] != r["skill_model"] else "; the skill already uses it"))

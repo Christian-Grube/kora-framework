@@ -46,6 +46,7 @@ def bench(app, monkeypatch):
     k.cfg.budget = {"currency": "USD", "prices": {"good": {"in": 10, "out": 50}, "cheap": {"in": 1, "out": 5},
                                                  "mute": {"in": 1, "out": 5}, "fine": {"in": 4, "out": 20}, "sonnet": {"in": 3, "out": 15}}}
     monkeypatch.setattr(sb, "usable_models", lambda kora, wanted, skill: (list(wanted or [skill.model]), {}))
+    k.cfg.models = {**k.cfg.models, **{m: f"claude-{m}" for m in ("good", "cheap", "mute", "fine")}}
     return k
 
 
@@ -177,3 +178,158 @@ def test_the_command_line_runs_the_demo_cases_offline(app, monkeypatch, capsys):
     assert "2 case(s), fixed rules only" in out and "recommended: haiku" in out
     with pytest.raises(SystemExit, match="no skill nope"):
         cli.main(["eval", "skill", "nope"])
+
+
+# ---------------------------------------------------------------- 1.22: from the dashboard
+def wait(c, name, t=8.0):
+    import time
+    end = time.time() + t
+    while time.time() < end:
+        v = c.get(f"/v1/library/skills/{name}/bench", headers=H("kim")).json()
+        if not v["run"]["running"] and (v["run"]["total"] or v["run"]["error"]):
+            return v
+        time.sleep(0.05)
+    raise AssertionError("the comparison did not end")
+
+
+CASES_YAML = """threshold: 80
+rubric: [answers the mail, facts are right]
+cases:
+  - name: stock question
+    task: Answer the unanswered customer mails.
+    returns:
+      mailbox.inbox.unanswered: [{id: 41, sender: kelly@bayside.example, subject: Windbreakers, body: "Do you have 30 windbreakers?"}]
+      warehouse.stock.get: [{sku: WB-90, stock: 12}]
+    expect: {calls: [mailbox.reply.draft], contains: ["12"]}
+"""
+
+
+def test_cases_are_written_in_the_dashboard_and_come_before_the_file(app, bench):
+    c, k = app
+    v = c.get("/v1/library/skills/customer-mail/bench", headers=H("kim")).json()
+    assert v["cases"]["source"] == "file" and v["cases"]["cases"] == 2 and v["last"] is None and not v["run"]["running"]
+    assert c.post("/v1/library/skills/customer-mail/cases", json={"content": CASES_YAML}, headers=H("jo")).status_code == 403
+    bad = c.post("/v1/library/skills/customer-mail/cases", json={"content": "cases: [{task: t, expect: {calls: [x.y]}}]"}, headers=H("kim"))
+    assert bad.status_code == 400 and "not a command of customer-mail" in bad.json()["detail"]
+    ok = c.post("/v1/library/skills/customer-mail/cases", json={"content": CASES_YAML}, headers=H("kim")).json()
+    assert ok == {"source": "library", "content": CASES_YAML, "cases": 1, "problem": None}
+    assert sb.load_cases(k, k.skills["customer-mail"])["threshold"] == 80
+    one = c.get("/v1/library/skills/customer-mail", headers=H("kim")).json()["bench_run"]
+    assert one["cases"] == 1 and one["cases_source"] == "library" and one["running"] is False
+    a = k.store.q("SELECT detail FROM audit WHERE kind='skill.cases'")
+    assert len(a) == 1 and "Windbreakers" not in a[0]["detail"]
+    back = c.post("/v1/library/skills/customer-mail/cases", json={"content": None}, headers=H("kim")).json()
+    assert back["source"] == "file" and back["cases"] == 2
+    assert c.get("/v1/library/skills/nope/bench", headers=H("kim")).status_code == 404
+
+
+def test_a_comparison_started_in_the_dashboard_runs_in_the_background(app, bench):
+    c, k = app
+    c.post("/v1/library/skills/customer-mail/cases", json={"content": CASES_YAML}, headers=H("kim"))
+    assert c.post("/v1/library/skills/customer-mail/bench", json={"models": ["good", "fine"]}, headers=H("jo")).status_code == 403
+    r = c.post("/v1/library/skills/customer-mail/bench", json={"models": ["good", "fine", "cheap"]}, headers=H("kim"))
+    assert r.status_code == 202
+    v = wait(c, "customer-mail")
+    assert v["run"] | {"started": 0} == {"running": False, "done": 3, "total": 3, "by": "kim", "started": 0, "error": None,
+                                         "answers": True, "rated": False}
+    assert v["last"]["recommended"] == "fine" and [m["model"] for m in v["last"]["models"]] == ["good", "fine", "cheap"]
+    assert "runs" not in v["last"] and "have 12 left" not in json.dumps(v)
+    # the answers: blind, only the two runs that passed, and only for people who may edit skills
+    assert c.get("/v1/library/skills/customer-mail/bench/answers", headers=H("jo")).status_code == 403
+    shown = c.get("/v1/library/skills/customer-mail/bench/answers", headers=H("kim")).json()
+    assert [x["label"] for x in shown] == ["A", "B"] and all("model" not in x for x in shown)
+    assert shown[0]["task"].startswith("Answer the unanswered") and shown[0]["calls"][0]["command"] == "mailbox.reply.draft"
+    out = c.post("/v1/library/skills/customer-mail/bench/ratings", headers=H("kim"),
+                 json={"ratings": [{"case": "stock question", "label": "A", "rating": 5}, {"case": "stock question", "label": "B", "rating": 2}]}).json()
+    assert out["calibration"]["pairs"] == 1 and out["calibration"]["share"] == 0.5        # the judge saw no difference
+    assert {x["model"] for x in out["reveal"]} == {"good", "fine"} and sorted(out["human"].values()) == [2, 5]
+    kept = sb.last(k, "customer-mail")
+    assert kept["calibration"]["share"] == 0.5 and sorted(kept["human"].values()) == [2, 5]
+    assert c.post("/v1/library/skills/customer-mail/bench/ratings", json={"ratings": [{"case": "x", "label": "A", "rating": 9}]},
+                  headers=H("kim")).status_code == 400
+    k.bench._full["customer-mail"]["at"] -= 4000           # an hour later the answers are gone
+    gone = c.get("/v1/library/skills/customer-mail/bench/answers", headers=H("kim"))
+    assert gone.status_code == 400 and "kept for an hour" in gone.json()["detail"]
+    assert "customer-mail" not in k.bench._full
+
+
+def test_a_second_comparison_waits_for_the_first_and_a_wrong_start_says_why(app, bench, monkeypatch):
+    c, k = app
+    k.bench._mark("customer-mail", running=True, done=1, total=6, by="lee", started=1.0)
+    r = c.post("/v1/library/skills/customer-mail/bench", json={}, headers=H("kim"))
+    assert r.status_code == 409 and "running already" in r.json()["detail"]
+    assert c.get("/v1/library/skills/customer-mail", headers=H("kim")).json()["bench_run"]["running"] is True
+    monkeypatch.setattr(sb.Runs, "STALE", 0)               # its instance stopped: not running for ever
+    assert c.get("/v1/library/skills/customer-mail/bench", headers=H("kim")).json()["run"]["running"] is False
+    r = c.post("/v1/library/skills/quote-writer/bench", json={}, headers=H("kim"))
+    assert r.status_code == 400 and "no test cases for quote-writer yet" in r.json()["detail"]
+
+
+def test_the_model_of_a_comparison_becomes_a_proposal(app, bench):
+    c, k = app
+    sb.run(k, "customer-mail", models=["sonnet", "good"], cases=CASES, by="kim")
+    assert c.post("/v1/library/skills/customer-mail/bench/adopt", json={"model": "opus"}, headers=H("kim")).status_code == 400
+    assert c.post("/v1/library/skills/customer-mail/bench/adopt", json={"model": "sonnet"}, headers=H("kim")).status_code == 409
+    r = c.post("/v1/library/skills/customer-mail/bench/adopt", json={"model": "good"}, headers=H("kim"))
+    assert r.status_code == 201, r.text
+    p = r.json()
+    assert "model: good" in p["content"] and "model: sonnet" not in p["content"] and p["status"] == "proposed"
+    assert p["note"].startswith("Model sonnet -> good, from the comparison of ") and "quality 90 of 100" in p["note"]
+    assert k.skills["customer-mail"].model == "sonnet"      # nothing changes until someone releases it
+
+
+def test_cost_per_run_is_given_for_a_quiet_day(bench):
+    k = bench
+    work = k.engine.work
+    k.engine.work = lambda *a, **kw: engine.Result("Drafted. 12", 1000, 100, 3, cache_read=800, cache_write=0, cache_first=600) if work(*a, **kw) else None
+    r = sb.run(k, "customer-mail", models=["good"], cases=CASES, judge=False)
+    m = r["models"][0]
+    assert m["cost_bench"] == pytest.approx((200 * 10 + 800 * 1 + 100 * 50) / 1e6)
+    # the 600 tokens the first request read were left by the run before: on a quiet day they cost the normal price
+    # (this model reports no cache writes, so its platform charges none)
+    assert m["cost"] == pytest.approx((800 * 10 + 200 * 1 + 100 * 50) / 1e6)
+    s = engine._Sum(); s.add(10, 5, read=70, write=0); s.add(10, 5, read=90, write=20)
+    assert s.result("x").cache_first == 70 and s.result("x").cache_read == 160
+
+
+def test_models_of_two_vendors_are_compared_in_one_bench(app, monkeypatch):
+    """A Claude model and an OpenAI-compatible one, each through its own engine; the endpoint is simulated."""
+    _, k = app
+    monkeypatch.setenv("OPENAI_API_KEY", "k-test")
+
+    class Endpoint:
+        def __init__(self):
+            self.n = 0
+
+        def __call__(self, url, headers, body):
+            self.n += 1
+            if self.n % 2:              # first request of a run: ask for the stock; the platform read 400 of 500 from its cache
+                msg = {"content": None, "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "warehouse__stock__get", "arguments": '{"product": "windbreaker"}'}}]}
+                return {"choices": [{"message": msg, "finish_reason": "tool_calls"}],
+                        "usage": {"prompt_tokens": 500, "completion_tokens": 10, "prompt_tokens_details": {"cached_tokens": 400}}}
+            return {"choices": [{"message": {"content": "We have 12 windbreakers."}, "finish_reason": "stop"}],
+                    "usage": {"prompt_tokens": 600, "completion_tokens": 20, "prompt_tokens_details": {"cached_tokens": 500}}}
+
+    class Claude:
+        def work(self, system, task, tools, call_tool, model, max_steps=12):
+            call_tool("warehouse__stock__get", {"product": "windbreaker"})
+            return engine.Result("12 windbreakers are left.", 1100, 30, 2, cache_read=900, cache_write=100, cache_first=400)
+
+    spec = {"engine": "openai", "id": "gpt-x", "quality": "standard"}
+    k.cfg.models = {**k.cfg.models, "gpt": spec}
+    k.engine = engine.Router(k.cfg, {"gpt": engine.OpenAIEngine(k.cfg, "gpt", spec, post=Endpoint()), "haiku": Claude()})
+    k.cfg.budget = {"currency": "USD", "prices": {"gpt": {"in": 2, "out": 8}, "haiku": {"in": 1, "out": 5}}}
+    cases = {"cases": [{"task": "How many windbreakers are left?", "returns": {"warehouse.stock.get": [{"sku": "WB-90", "stock": 12}]},
+                        "expect": {"calls": ["warehouse.stock.get"], "contains": ["12"]}}]}
+    r = sb.run(k, "stock-keeper", models=["gpt", "haiku"], cases=cases, judge=False)
+    m = {x["model"]: x for x in r["models"]}
+    assert m["gpt"]["passed"] == m["haiku"]["passed"] == 1 and m["gpt"]["platform"] != m["haiku"]["platform"]
+    assert m["gpt"]["tokens"] == 1130 and m["gpt"]["requests"] == 2
+    # gpt: 1100 in, 900 of it from the cache at a tenth, 30 out. Its platform charges no cache writing, so on a
+    # quiet day the 400 its first request read cost the normal input price
+    assert m["gpt"]["cost_bench"] == pytest.approx((200 * 2 + 900 * 0.2 + 30 * 8) / 1e6)
+    assert m["gpt"]["cost"] == pytest.approx((600 * 2 + 500 * 0.2 + 30 * 8) / 1e6)
+    # haiku writes its cache: the 400 count as written, at five quarters of the input price
+    assert m["haiku"]["cost_bench"] == pytest.approx((100 * 1 + 900 * 0.1 + 100 * 1.25 + 30 * 5) / 1e6)
+    assert m["haiku"]["cost"] == pytest.approx((100 * 1 + 500 * 0.1 + 500 * 1.25 + 30 * 5) / 1e6)
+    assert r["recommended"] == "haiku"

@@ -33,19 +33,22 @@ class Result:
     requests: int = 1                   # model requests behind this result: a job with tools makes several
     cache_read: int = 0                 # of tokens_in: read from the platform's prompt cache (cheaper)
     cache_write: int = 0                # of tokens_in: written to the cache (dearer once, cheaper from then on)
+    cache_first: int = 0                # of cache_read: read by the first request, so left there by an earlier job
 
 
 class _Sum:
     """What the requests of one job used. Input is everything the model read: fresh, read from cache and written
     to it; the two cache numbers say how much of it was which."""
     def __init__(self):
-        self.tin = self.tout = self.read = self.write = self.n = 0
+        self.tin = self.tout = self.read = self.write = self.n = self.first = 0
 
     def add(self, tin=0, tout=0, read=0, write=0):
+        if not self.n:
+            self.first = read
         self.tin += tin + read + write; self.tout += tout; self.read += read; self.write += write; self.n += 1
 
     def result(self, text: str) -> Result:
-        return Result(text, self.tin, self.tout, max(self.n, 1), self.read, self.write)
+        return Result(text, self.tin, self.tout, max(self.n, 1), self.read, self.write, self.first)
 
 
 def _n(x) -> int:
