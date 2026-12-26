@@ -33,7 +33,10 @@ QUESTIONS = [   # (name, question, plan) - the plan is what the stand-in orchest
     ("chain", "Which products run low, and what margin do they make at list price?",
      [{"id": "s", "skill": "stock-keeper", "task": "Products below minimum stock"},
       {"id": "m", "skill": "margin-check", "task": "Margin at list price of the products found", "after": ["s"]}]),
+    ("big task", "What margin do the Tamagotchi, the pager, the Discman and the Game Boy make at list price?",
+     [{"id": "m", "skill": "margin-check", "task": "Margin at list price of each of these four products: Tamagotchi, pager, Discman, Game Boy"}]),
 ]
+BIG = "each of these four products"
 LATENCY = {   # seconds: to the first token, and per 1000 characters written
     "strong": (1.2, 6.0), "standard": (0.6, 3.0), "light": (0.3, 1.5), "gateway": 0.4,
 }
@@ -96,13 +99,24 @@ def fake_reply(model: str, system, messages, tools=None, on_text=None):
     if tools:                                   # a worker: all tools in one step, then the answer
         done = any(isinstance(m["content"], list) and any((b.get("type") if isinstance(b, dict) else getattr(b, "type", "")) == "tool_result"
                                                             for b in m["content"]) for m in messages if m["role"] == "user")
+        task = messages[0]["content"] if isinstance(messages[0]["content"], str) else ""
+        names = [t["name"] for t in tools]
+        if BIG in task and "kora_delegate" in names:   # 1.27: one part per product, side by side, then join
+            if not done:
+                parts = [{"skill": "margin-check", "task": f"part {p}: margin at list price of the {p}"}
+                         for p in ("Tamagotchi", "pager", "Discman", "Game Boy")]
+                _wait(model, 300)
+                return _Message([_Block(type="tool_use", id="d1", name="kora_delegate", input={"jobs": parts})], "tool_use", 1500, 80)
+            text = "The four margins: " + "z" * 400
+            _wait(model, len(text))
+            return _Message([_Block(type="text", text=text)], "end_turn", 3000, len(text) // 4)
         if not done:
             calls = [_Block(type="tool_use", id=f"t{i}", name=t["name"],
                             input={k: v["default"] for k, v in t["input_schema"]["properties"].items() if "default" in v})
                      for i, t in enumerate(tools)]
             _wait(model, 60 * len(calls))
             return _Message(calls, "tool_use", 1500, 60 * len(calls))
-        text = "Here is what I found: " + "x" * 400
+        text = "Here is what I found: " + "x" * (1600 if BIG in task else 400)   # four products in one answer
         _wait(model, len(text))
         return _Message([_Block(type="text", text=text)], "end_turn", 2000, len(text) // 4)
     if "Several workers answered" in s:         # the answer that joins several results
@@ -111,7 +125,7 @@ def fake_reply(model: str, system, messages, tools=None, on_text=None):
         return _Message([_Block(type="text", text=text)], "end_turn", 1200, len(text) // 4)
     if "Pick the one skill" in s:               # the router of 1.26: one skill, or the planner
         plan = _plan_for(question)
-        text = json.dumps({"skill": plan[0]["skill"] if len(plan) == 1 else None})
+        text = json.dumps({"skill": plan[0]["skill"], "task": plan[0]["task"]} if len(plan) == 1 else {"skill": None})
         _wait(model, len(text))
         return _Message([_Block(type="text", text=text)], "end_turn", 600, len(text) // 4)
     plan = {"answer": "", "not_planned": "", "jobs": _plan_for(question)}   # the planner
@@ -184,12 +198,12 @@ def run(repo: Path, label: str, rounds: int, router: bool = False) -> dict:
 
 
 def compare(a: dict, b: dict) -> str:
-    out = [f"{'question':<22}{a['label'] + ' ' + a['version']:>18}{b['label'] + ' ' + b['version']:>18}{'faster':>10}", "-" * 68]
+    out = [f"{'question':<22}{a['label'] + ' ' + a['version']:>22}{b['label'] + ' ' + b['version']:>22}{'faster':>10}", "-" * 76]
     for name in a["questions"]:
         x, y = a["questions"][name]["median"], b["questions"].get(name, {}).get("median")
-        out.append(f"{name:<22}{x:>16.1f} s{y:>16.1f} s{(1 - y / x) * 100:>9.0f}%" if y else f"{name:<22}{x:>16.1f} s{'–':>18}")
+        out.append(f"{name:<22}{x:>20.1f} s{y:>20.1f} s{(1 - y / x) * 100:>9.0f}%" if y else f"{name:<22}{x:>20.1f} s{'–':>22}")
     x, y = a["all"]["mean"], b["all"]["mean"]
-    out += ["-" * 68, f"{'mean of all':<22}{x:>16.1f} s{y:>16.1f} s{(1 - y / x) * 100:>9.0f}%", "",
+    out += ["-" * 76, f"{'mean of all':<22}{x:>20.1f} s{y:>20.1f} s{(1 - y / x) * 100:>9.0f}%", "",
             f"{a['label']}: {', '.join(a['on']) or 'nothing new switched on'}",
             f"{b['label']}: {', '.join(b['on']) or 'nothing new switched on'}",
             f"stand-in model: strong {a['latency']['strong'][0]} s to the first token + {a['latency']['strong'][1]} s per 1000 characters, "

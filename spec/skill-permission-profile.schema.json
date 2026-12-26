@@ -1,7 +1,7 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "$id": "https://kora-framework.dev/spec/skill-permission-profile.schema.json",
- "title": "Skill Permission Profile 0.1",
+ "title": "Skill Permission Profile 0.2",
  "description": "The keys of a skill's front matter that say what the skill may call. Other keys of the front matter are allowed.",
  "type": "object",
  "required": ["name"],
@@ -11,7 +11,9 @@
   "permission": {"enum": ["read", "draft", "act"], "default": "read",
                  "description": "The highest level a call of this skill may have. Each level includes the ones before it."},
   "gateways": {"type": "object", "description": "System name -> the commands of that system the skill may call.",
-               "additionalProperties": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true}}
+               "additionalProperties": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true}},
+  "delegate": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true, "maxItems": 10,
+               "description": "The skills whose workers this skill's worker may hand parts of its task to. None may have a wider permission."}
  },
  "additionalProperties": true
 }

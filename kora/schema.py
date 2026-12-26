@@ -16,7 +16,7 @@ BUDGET = {"currency", "month", "prices", "at_limit"}
 SKILL_LIBRARY = {"four_eyes", "git", "gate", "review_model"}
 SKILL_GIT = {"url", "branch", "user", "people", "folder"}
 CONNECTIONS = {"four_eyes"}
-POOL = {"max_workers", "max_per_model", "max_planners", "worker_timeout", "parallel_tools"}
+POOL = {"max_workers", "max_per_model", "max_planners", "worker_timeout", "parallel_tools", "max_sub_workers"}
 AUTH = {"mode", "issuer", "audience", "jwks_url", "user_claim", "groups_claim",
         "mfa", "session_hours", "idle_minutes", "password_min", "allow_http"}      # the second line: mode local
 AUTH_LOCAL = {"mfa": ("off", "optional", "admins", "all"), "session_hours": (1, 168), "idle_minutes": (5, 1440),
@@ -33,7 +33,7 @@ ROLE = {"skills", "scope", "approver", "admin", "monitor", "skill_library", "con
 LIBRARY = ("view", "manage", "edit", "owner")
 # name, description, license, compatibility, metadata and allowed-tools are the keys of the Agent Skills format
 SKILL = {"name", "description", "not_for", "model", "permission", "gateways", "knowledge", "precheck", "activity",
-         "keywords", "license", "compatibility", "metadata", "allowed-tools"}
+         "keywords", "delegate", "license", "compatibility", "metadata", "allowed-tools"}
 MODEL = {"id", "engine", "quality", "base_url", "url", "api_key_env", "api_version", "no_key", "oauth", "headers",
          "timeout", "retries", "token_param", "send_model"}
 MODEL_OAUTH = {"token_url", "client_id_env", "client_secret_env"}
@@ -105,6 +105,9 @@ def system_auth(where: str, a) -> None:
 def kora_yaml(raw, name: str = "kora.yaml") -> dict:
     raw = known(name, raw, KORA)
     pool = known(f"{name}: pool", raw.get("pool"), POOL)
+    sw = pool.get("max_sub_workers")
+    if sw is not None and (isinstance(sw, bool) or not isinstance(sw, int) or not 1 <= sw <= 32):
+        raise ValueError(f"{name}: pool.max_sub_workers must be a whole number from 1 to 32")
     pt = pool.get("parallel_tools")
     if pt is not None and (isinstance(pt, bool) or not isinstance(pt, int) or not 1 <= pt <= 16):
         raise ValueError(f"{name}: pool.parallel_tools must be a whole number from 1 (one call after the other) to 16")
@@ -288,7 +291,9 @@ def problems(cfg, skills: dict) -> list[str]:
             out.append(f"kora.yaml: schedule entry {n} names the skill {e['skill']!r}, which does not exist" + _near(e["skill"], skills))
         if not croniter.is_valid(str(e["cron"])):
             out.append(f"kora.yaml: schedule entry {n}: {e['cron']!r} is not a cron expression")
+    from .skills import delegate_problems
     for s in skills.values():
+        out += delegate_problems(s, skills)
         for f in s.knowledge:
             if not (cfg.knowledge_dir / str(f)).is_file():
                 out.append(f"skill {s.name}: knowledge file {f!r} not found in {cfg.knowledge_dir.name}/")

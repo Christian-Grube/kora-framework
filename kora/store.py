@@ -54,7 +54,8 @@ TABLES: dict[str, list[tuple[str, str]]] = {
              ("worker", "short"),                                             # 1.5: which instance runs the job
              ("plan_step", "short"), ("waits_for", "long"),
              ("home", "short"),                                                # 1.8: instance holding its content
-             ("tool_seconds", "real")],                                        # 1.25: wall time in gateway calls                           # 1.6: chains (step name, job ids it waits for)
+             ("tool_seconds", "real"),                                         # 1.25: wall time in gateway calls
+             ("parent", "int")],                                               # 1.27: the job that delegated this one                           # 1.6: chains (step name, job ids it waits for)
     "approvals": [("id", "id"), ("job", "int"), ("user", "short"), ("gateway", "short"), ("command", "short"),
                   ("summary", "long"), ("payload", "long"), ("status", "short"), ("decided_by", "short"),
                   ("result", "long"), ("created", "real"), ("decided", "real"),
@@ -687,12 +688,12 @@ class Store:
 
     # ------------------------------------------------------------------ jobs
     def add_job(self, *, conversation, turn, skill, task, source, ident, model, profile, status="waiting",
-                step=None, waits_for=None) -> int:
-        jid = self.x("""INSERT INTO jobs(conversation,turn,skill,task,source,user,roles,scope,status,model,profile,created,plan_step,waits_for,home)
-                        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                step=None, waits_for=None, parent=None) -> int:
+        jid = self.x("""INSERT INTO jobs(conversation,turn,skill,task,source,user,roles,scope,status,model,profile,created,plan_step,waits_for,home,parent)
+                        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                      (conversation, turn, skill, None if self.private else task, source, ident.user, json.dumps(ident.roles),
                       json.dumps(ident.scope), status, model, profile, time.time(), step,
-                      json.dumps(waits_for) if waits_for else None, self.home if self.private and turn else None))
+                      json.dumps(waits_for) if waits_for else None, self.home if self.private and turn else None, parent))
         if self.private:
             self.vault.put("jobs", jid, task=task)
         return jid

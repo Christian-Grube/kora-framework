@@ -274,7 +274,8 @@ class OfflineEngine:
         if self.delay:
             time.sleep(self.delay * random.uniform(0.6, 1.4))
         used = _Sum()
-        asked = [(t["name"], {k: v["default"] for k, v in t["input_schema"]["properties"].items() if "default" in v}) for t in tools]
+        asked = [(t["name"], {k: v["default"] for k, v in t["input_schema"]["properties"].items() if "default" in v}) for t in tools
+                 if t["name"] != "kora_delegate"]     # handing work on needs a model that decides what to hand on
         outs = run_tools(call_tool, asked, used)    # like a model that asks for all of them in one step
         parts = [_short(n.split("__", 1)[-1], out) for (n, _), (out, _err) in zip(asked, outs)]
         return Result("; ".join(parts) or "nothing to do", tool_seconds=round(used.tools, 3))

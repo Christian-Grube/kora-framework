@@ -1,6 +1,8 @@
 # Skill Permission Profile
 
-Version 0.1, draft. Text and schema are under the licence of this repository (Apache 2.0). Comments: open an issue.
+Version 0.2, draft. Text and schema are under the licence of this repository (Apache 2.0). Comments: open an issue.
+
+Changes: 0.2 adds `delegate` and rule 9 (handing work to other workers).
 
 ## What it is
 
@@ -27,6 +29,7 @@ gateways:
 |---|---|
 | `permission` | The highest level a call of this skill may have: `read`, `draft` or `act`. Each level includes the ones before it. Default: `read`. |
 | `gateways` | The systems this skill may reach, each with the list of commands it may call. A command that is not listed does not exist for the skill. |
+| `delegate` | Optional. The skills whose workers this skill's worker may hand parts of its task to. A skill that is not listed cannot be reached this way. |
 
 A JSON Schema for these keys is in [skill-permission-profile.schema.json](skill-permission-profile.schema.json).
 
@@ -54,8 +57,9 @@ A platform conforms to this profile if all of the following hold. "The worker" i
 6. **Using a skill is a right.** A person can start a skill only if one of their roles names it. A request outside the roles is refused before a worker starts.
 7. **A wider profile needs a second person.** A change to `permission` or `gateways` takes effect only after someone other than its author has released it. A platform may let a single maintainer switch this off; it must then say so.
 8. **Every decision leaves a trace.** Each call, refusal, draft and decision is recorded with time, person, skill, command and level. The record needs no content.
+9. **Handing work on stays inside the profile.** Where a worker can hand parts of its task to other workers, it reaches only the skills its `delegate` lists, none with a wider `permission` than its own, and each one only if the person's roles include it (rule 6). The other worker works for the same person with the same data scope. A worker that was handed work cannot hand it on. A mark that the worker read manipulated content goes down to the workers it hands work to, and a mark they get comes back up.
 
-Rules 1 to 6 are the core. A platform that keeps them can state "conforms to Skill Permission Profile 0.1 (core)"; with 7 and 8, "(full)".
+Rules 1 to 6 are the core. A platform that keeps them can state "conforms to Skill Permission Profile 0.2 (core)"; with 7 and 8, "(full)". Rule 9 applies to platforms on which workers hand work to other workers; a platform without that feature meets it trivially.
 
 ## With MCP
 

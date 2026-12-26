@@ -23,6 +23,7 @@ class Skill:
     keywords: list = field(default_factory=list)              # used by the offline engine only
     path: Path | None = None
     version: int | None = None                                # set for a skill released in the skill library
+    delegate: list = field(default_factory=list)              # 1.27: skills its worker may hand parts of the task to
 
     def allows(self, level: str) -> bool:
         return level in PROFILES.get(self.permission, set())
@@ -47,7 +48,7 @@ def parse_text(text: str, where: str, path: Path | None = None) -> Skill:
         if not isinstance(names, list):
             raise ValueError(f"{where}: gateways.{gw} must be a list of commands")
         cmds += [f"{gw}.{n}" for n in names]
-    for k in ("knowledge", "keywords"):
+    for k in ("knowledge", "keywords", "delegate"):
         if meta.get(k) is not None and not isinstance(meta[k], list):
             raise ValueError(f"{where}: {k} must be a list")
     for k in ("name", "description", "not_for", "model", "permission", "precheck", "activity"):
@@ -58,7 +59,26 @@ def parse_text(text: str, where: str, path: Path | None = None) -> Skill:
         model=meta.get("model") or "sonnet", permission=meta.get("permission") or "read",
         gateway_commands=cmds, knowledge=meta.get("knowledge", []) or [], precheck=meta.get("precheck"),
         activity=meta.get("activity") or "", keywords=meta.get("keywords", []) or [], path=path,
+        delegate=[str(x) for x in (meta.get("delegate") or [])],
     )
+
+
+MAX_DELEGATE = 10
+
+
+def delegate_problems(skill: Skill, skills: dict) -> list[str]:
+    """What is wrong with the skills a skill may hand work to (1.27). A delegated worker never has a wider
+    profile than the one that hands the work over: a read skill cannot reach a draft skill through another one."""
+    out = []
+    if len(skill.delegate) > MAX_DELEGATE:
+        out.append(f"skill {skill.name}: delegate lists more than {MAX_DELEGATE} skills")
+    for n in skill.delegate:
+        other = skills.get(n)
+        if other is None:
+            out.append(f"skill {skill.name}: delegate names the skill {n!r}, which does not exist")
+        elif RANK.get(other.permission, 9) > RANK.get(skill.permission, -1):
+            out.append(f"skill {skill.name}: may not delegate to {n}: its permission {other.permission} is wider than {skill.permission}")
+    return out
 
 
 def load_all(skills_dir: Path) -> dict[str, Skill]:

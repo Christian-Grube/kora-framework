@@ -36,7 +36,7 @@ def build(kora, days: int = 7) -> dict:
     q = kora.store.q
     turns = q("SELECT id, created, planned, plan_seconds, gather_seconds, finished FROM turns "
               "WHERE created>=? AND status='answered' AND finished IS NOT NULL", (since,))
-    jobs = q("SELECT turn, skill, created, started, finished, tool_seconds, waits_for, status FROM jobs "
+    jobs = q("SELECT turn, skill, created, started, finished, tool_seconds, waits_for, status, parent FROM jobs "
              "WHERE created>=? AND source='prompt' AND started IS NOT NULL AND finished IS NOT NULL", (since,))
     ph = {k: [] for k in ("wait_for_planner", "planning", "workers", "answer", "total")}
     for t in turns:
@@ -54,7 +54,7 @@ def build(kora, days: int = 7) -> dict:
     for j in jobs:
         run = j["finished"] - j["started"]
         tools = j["tool_seconds"] or 0.0
-        if not j["waits_for"]:                       # a chained step waits for its earlier steps, not for a worker
+        if not j["waits_for"] and not j["parent"]:   # a chained step waits for its earlier steps, a delegated one for nothing
             jw["wait_for_worker"].append(j["started"] - j["created"])
         jw["run"].append(run)
         if j["tool_seconds"] is not None:

@@ -11,7 +11,7 @@ time holds the scheduler lease; it also fails the jobs of instances that stopped
 """
 from __future__ import annotations
 import json, logging, os, re, threading, time, uuid
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from croniter import croniter
 
 from . import access as access_mod, engine as engine_mod, gateway, guard as guard_mod, health as health_mod, lint, schema, skills as skills_mod
@@ -24,6 +24,9 @@ log = logging.getLogger("kora")
 INSTANCE_TTL = 30          # seconds without heartbeat before the jobs of an instance count as abandoned
 LEADER_TTL = 15            # seconds a scheduler leader keeps its lease without renewing it
 REAP_EVERY = 10
+DELEGATE_TOOL = "kora_delegate"    # 1.27: the tool a worker hands parts of its task to other workers with
+MAX_DELEGATE_CALL = 5          # delegated jobs one call may start
+MAX_DELEGATE_JOB = 10          # delegated jobs one job may start in all
 MAX_PLAN_JOBS = 12         # jobs one plan may create; a longer plan is cut and steps that wait for cut ones fail
 NOT_REACHABLE = ("The AI model is not reachable right now ({why}). Nothing was started; "
                  "please try again in a few minutes.")
@@ -206,6 +209,10 @@ class Kora:
         # Planning is bounded too: at most max_planners turns are planned at once, the rest wait as turns in the
         # database (status planning, no planner yet). Any instance with a free planner may take them.
         self.planners = ThreadPoolExecutor(max_workers=max(1, cfg.max_planners), thread_name_prefix="planner")
+        # 1.27: delegated jobs run in a pool of their own. Their worker waits for them, and they never delegate
+        # further, so a pool that is full of waiting workers can never wait for itself.
+        self.subpool = ThreadPoolExecutor(max_workers=max(1, cfg.max_sub_workers), thread_name_prefix="sub")
+        self._delegated: dict[int, int] = {}
         self._planning = 0
         self._plan_wake = threading.Event()
         self.store.lease(f"instance:{self.instance}", self.instance, ttl=INSTANCE_TTL)
@@ -663,9 +670,10 @@ class Kora:
             return
         turn = self.store.turn(tid)
         jobs = self.store.turn_jobs(tid)
-        done = [j for j in jobs if j["status"] in ("done", "empty")]
-        refused = [j for j in jobs if j["status"] == "rejected"]
-        failed = [j for j in jobs if j["status"] == "failed"]
+        top = [j for j in jobs if not j.get("parent")]   # a delegated job answered its worker, not the person
+        done = [j for j in top if j["status"] in ("done", "empty")]
+        refused = [j for j in top if j["status"] == "rejected"]
+        failed = [j for j in top if j["status"] == "failed"]
         apps = self.store.q(f"SELECT id, job, command, status, note FROM approvals WHERE job IN ({','.join('?' * len(jobs))}) ORDER BY id",
                             tuple(j["id"] for j in jobs)) if jobs else []
         said = {"pending": "waits for approval", "applying": "is being carried out", "applied": "was approved and carried out",
@@ -757,10 +765,11 @@ class Kora:
         finally:
             with self._busy_lock:
                 self._busy[job["model"]] -= 1
+                self._delegated.pop(job["id"], None)
             self._wake.set()
             self.advance(job["turn"])
 
-    def execute(self, job: dict):
+    def execute(self, job: dict, until: float | None = None):
         skill, jid = self.skills.get(job["skill"]), job["id"]
         if skill is None or job["skill"] in self.access.paused:      # changed in the skill library while the job waited
             self.store.set_job(jid, status="failed", finished=time.time(),
@@ -775,13 +784,23 @@ class Kora:
                                        f"pre-check: nothing new; {len(waits)} draft(s) of this work already wait for approval")
                     return
             tools = [gateway.tool_spec(c) for c in skill.gateway_commands]
+            hand = self._delegable(skill, job)
+            if hand:
+                tools.append(self._delegate_spec(hand))
             system = WORKER.format(company=self.cfg.company, skill=skill.name, user=job["user"],
                                    instruction=skill.instruction, knowledge=self.knowledge_for(skill))
-            deadline = time.time() + self.cfg.worker_timeout
+            deadline = min(time.time() + self.cfg.worker_timeout, until or float("inf"))   # a part: its worker's deadline
 
             def call(name, args):                   # pool.worker_timeout: no further gateway call once it is over
                 if time.time() > deadline:
                     raise engine_mod.Stop(f"stopped after {self.cfg.worker_timeout} s (pool.worker_timeout)")
+                if name == DELEGATE_TOOL:
+                    if not hand:
+                        self.store.audit(user=job["user"], job=jid, skill=skill.name, kind="delegate.denied",
+                                         reason="delegated job" if job.get("parent") else "skill lists no delegate")
+                        raise gateway.GatewayError("this job may not hand work to other workers"
+                                                   + (": it was handed over itself" if job.get("parent") else ""))
+                    return self._delegate(job, skill, args, deadline)
                 return gateway.invoke(self.store, self.skills, jid, gateway.from_tool_name(name), args)
 
             def parallel(name):                     # read commands of one step may run at the same time (1.25)
@@ -821,6 +840,111 @@ class Kora:
                 self.store.set_job(jid, status="failed", finished=time.time(), error=NOT_REACHABLE.format(why=down))
                 return
             self.store.set_job(jid, status="failed", error=str(e), finished=time.time())
+
+    # ------------------------------------------------------------------ delegated jobs (1.27)
+    def _delegable(self, skill, job: dict) -> list:
+        """The skills this job's worker may hand work to: listed in its skill, there, not paused, and no wider
+        than the skill itself. A delegated job hands nothing on (one level)."""
+        if job.get("parent") or not skill.delegate:
+            return []
+        own = skills_mod.RANK.get(skill.permission, -1)
+        return [self.skills[n] for n in skill.delegate if n in self.skills and n not in self.access.paused
+                and skills_mod.RANK.get(self.skills[n].permission, 9) <= own]
+
+    @staticmethod
+    def _delegate_spec(hand: list) -> dict:
+        names = [h.name for h in hand]
+        listed = "; ".join(f"{h.name}: {h.description}" for h in hand)
+        return {"name": DELEGATE_TOOL,
+                "description": (f"[delegate] Hand parts of your task to other workers. They run at the same time, and you get "
+                                f"their answers back as data. Use it when the task has parts that do not depend on each other "
+                                f"(one per product, per month, per mail), or a part another skill does better. Give every part "
+                                f"a self-contained task. At most {MAX_DELEGATE_CALL} per call, {MAX_DELEGATE_JOB} in all. "
+                                f"Skills: {listed}"),
+                "input_schema": {"type": "object", "properties": {"jobs": {"type": "array", "maxItems": MAX_DELEGATE_CALL, "items": {
+                    "type": "object", "properties": {"skill": {"type": "string", "enum": names}, "task": {"type": "string"}},
+                    "required": ["skill", "task"]}}}, "required": ["jobs"]}}
+
+    def _delegate(self, job: dict, skill, args: dict, deadline: float) -> dict:
+        """Start delegated jobs for the worker of `job`, wait for them and give their answers back.
+
+        A delegated job is a job like any other, for the same person with the same roles and scope; it is admitted
+        like a planned one, so a worker can never reach a skill the person may not use. It inherits the guard's
+        marks of the job that hands it over (manipulated content upstream: no act command downstream), and a
+        mark it gets itself is passed back up. Its answer is data for the worker, checked by the guard."""
+        asked = args.get("jobs") if isinstance(args, dict) else None
+        if not isinstance(asked, list) or not asked:
+            raise gateway.GatewayError("give jobs: a list of {skill, task}")
+        if len(asked) > MAX_DELEGATE_CALL:
+            raise gateway.GatewayError(f"at most {MAX_DELEGATE_CALL} jobs per call")
+        jid = job["id"]
+        with self._busy_lock:
+            n = self._delegated.get(jid, 0)
+            if n + len(asked) > MAX_DELEGATE_JOB:
+                raise gateway.GatewayError(f"a job may hand over at most {MAX_DELEGATE_JOB} parts in all; {MAX_DELEGATE_JOB - n} left")
+            self._delegated[jid] = n + len(asked)
+        ident = access_mod.Identity(user=job["user"], roles=job["roles"], scope=job["scope"])
+        allowed = {h.name for h in self._delegable(skill, job)}
+        marks = (self.store.job(jid) or {}).get("flags") or []
+        out: list[dict | None] = [None] * len(asked)
+        kids: list[tuple[int, int, str]] = []
+        for i, a in enumerate(asked):
+            name = a.get("skill") if isinstance(a, dict) else None
+            task = a.get("task") if isinstance(a, dict) else None
+            shown = str(name)[:60]
+            why = None
+            if not isinstance(name, str) or name not in allowed:
+                why = f"{skill.name} may not hand work to {shown}"
+            elif not isinstance(task, str) or not task.strip():
+                why = "the part has no task"
+            else:
+                try:
+                    self.access.admit(ident, name)
+                except access_mod.AccessDenied as e:
+                    why = str(e)
+            if why:
+                self.store.audit(user=job["user"], job=jid, skill=skill.name, kind="delegate.denied", to=shown, reason=why)
+                out[i] = {"skill": shown, "status": "refused", "error": why}
+                continue
+            target = self.skills[name]
+            cid = self.store.add_job(conversation=job["conversation"], turn=job.get("turn"), skill=name, task=task[:4000],
+                                     source=job["source"], ident=ident, model=target.model, profile=target.permission,
+                                     status="running", step=f"{job.get('plan_step') or jid}.{n + i + 1}"[:40], parent=jid)
+            self.store.set_job(cid, started=time.time(), worker=self.instance)
+            if marks:
+                self.store.x("UPDATE jobs SET flags=? WHERE id=?", (json.dumps([{**f, "inherited": True} for f in marks][-10:]), cid))
+            kids.append((i, cid, name))
+        if kids:
+            self.store.audit(user=job["user"], job=jid, skill=skill.name, kind="delegate", to=[k[2] for k in kids],
+                             jobs=[k[1] for k in kids])
+        running = [(i, cid, name, self.subpool.submit(self._run_child, cid, deadline)) for i, cid, name in kids]
+        for i, cid, name, f in running:
+            try:                                    # a part stops at its worker's deadline; a model call may run a little longer
+                f.result(timeout=max(0.1, deadline - time.time() + 30))
+            except FutureTimeout:
+                log.warning("delegated job %s did not finish in time for job %s", cid, jid)
+            c = self.store.job(cid) or {}
+            own = [m for m in c.get("flags") or [] if not m.get("inherited")]
+            if own:                                 # the part read manipulated content: so has the job it answers
+                self.store.taint(jid, {"command": f"delegated step {c.get('plan_step')}",
+                                       "rules": sorted({r for m in own for r in m.get("rules") or []})})
+            if c.get("status") in ("done", "empty"):
+                text, verdict = guard_mod.GUARD.check(c.get("result") or "")
+                if isinstance(text, dict):
+                    text = (f"{text['kora_guard']}\n\n{text['data']}" if "kora_guard" in text else str(text.get("reason")))
+                out[i] = {"skill": name, "status": "done", "result": text}
+            elif c.get("status") == "running":
+                out[i] = {"skill": name, "status": "not finished in time"}
+            else:
+                out[i] = {"skill": name, "status": c.get("status") or "failed", "error": c.get("error") or ""}
+            if self.store.private and not job.get("turn"):   # scheduled: nobody fetches it later
+                self.store.vault.expire("jobs", cid, vault_answer_ttl())
+        return {"results": out}
+
+    def _run_child(self, cid: int, until: float) -> None:
+        child = self.store.job(cid)
+        if child:
+            self.execute(child, until=until)
 
     def _open_work(self, skill, found) -> tuple[bool, list[str]]:
         """What a pre-check found: (is there work for the model, keys whose drafts already wait for a human).
@@ -996,6 +1120,7 @@ class Kora:
 
     def stop(self):
         self._stop.set()
+        self.subpool.shutdown(wait=False, cancel_futures=True)
         self._wake.set()
         self._plan_wake.set()
         self.store.release("scheduler", self.instance)

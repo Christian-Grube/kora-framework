@@ -64,6 +64,16 @@
     sonnet: { in: 3, out: 15 }</pre>
 <h2>Wo sich Feinarbeit lohnt</h2>
 <p>Die Seite zeigt, welcher Skill je Lauf am meisten kostet. Die Skill-Bench sagt Ihnen dann, ob ein kleineres Modell für ihn gut genug ist.</p>
+<h2>Geschwindigkeit</h2>
+<p>Unter den Summen zeigt <b>Geschwindigkeit</b>, wie lange Anfragen dauern, nach Phasen: Warten auf einen Planer, Planen, Worker und die Antwort, die mehrere Ergebnisse zusammenfasst, jeweils mit Median und 90. Perzentil, dazu je Skill, wie lange ein Lauf dauert und wie viel davon auf Gateway-Aufrufe entfiel. Die längste Phase wird genannt, damit Sie wissen, wo sich Feinarbeit lohnt. Dieselben Zahlen liefern <code>kora speed</code> und <code>GET /v1/admin/speed</code>.</p>
+<p>Die meiste Zeit ist Modellzeit, ein Aufruf nach dem anderen. Was KORA dagegen tut: Lesebefehle, die das Modell in einem Schritt anfordert, laufen gleichzeitig; Jobs starten, während der Plan noch geschrieben wird; ein optionaler Router schickt eine Frage, die ein Skill allein beantwortet, direkt an dessen Worker; ein Worker kann Teile seiner Aufgabe an andere Worker weitergeben; ein optionaler Lese-Cache gibt ein Leseergebnis für einige Sekunden noch einmal heraus, je Person.</p>
+<pre class="code">orchestrator:
+  router: haiku          # im Standard aus; vorher mit kora eval routing messen
+pool:
+  parallel_tools: 4      # Lesebefehle eines Schritts gleichzeitig
+cache:
+  reads:
+    warehouse.*: 60      # Sekunden, je Person, nur im Arbeitsspeicher</pre>
 <p class="more">Nachschlagen: <a href="https://github.com/Christian-Grube/kora-framework#usage-and-budget">README</a></p>
 <div class="pager"><a href="live.html"><small>← Zurück</small>Live-Ansicht</a><a href="./"><small>Handbuch</small>Alle Seiten</a><a href="schedule.html"><small>Weiter →</small>Zeitplan</a></div>
 </main>

@@ -64,6 +64,16 @@
     sonnet: { in: 3, out: 15 }</pre>
 <h2>Where to tune</h2>
 <p>The page shows which skill costs the most per run. The skill bench then tells you whether a smaller model is good enough for it.</p>
+<h2>Speed</h2>
+<p>Below the totals, <b>Speed</b> shows how long requests take, by phase: waiting for a planner, planning, workers, and the answer that joins several results, each with median and 90th percentile, and per skill how long a run takes and how much of it went to gateway calls. It names the longest phase, so you know where tuning pays. The same figures come from <code>kora speed</code> and <code>GET /v1/admin/speed</code>.</p>
+<p>Most of the time is model time, one call after the other. What KORA does about it: read commands that the model asks for in one step run at the same time; jobs start while the plan is still being written; an optional router sends a one-skill question straight to its worker; a worker may hand parts of its task to other workers; an optional read cache hands out a read result again for a few seconds, per person.</p>
+<pre class="code">orchestrator:
+  router: haiku          # off by default; measure first with kora eval routing
+pool:
+  parallel_tools: 4      # read commands of one step at the same time
+cache:
+  reads:
+    warehouse.*: 60      # seconds, per person, in memory only</pre>
 <p class="more">Reference: <a href="https://github.com/Christian-Grube/kora-framework#usage-and-budget">README</a></p>
 <div class="pager"><a href="live.html"><small>← Back</small>Live view</a><a href="./"><small>Guide</small>All pages</a><a href="schedule.html"><small>Next →</small>Schedule</a></div>
 </main>

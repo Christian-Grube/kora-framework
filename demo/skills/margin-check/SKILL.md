@@ -9,5 +9,6 @@ gateways:
 knowledge: [rules.md]
 activity: calculating margins
 keywords: [margin, marge, discount, rabatt]
+delegate: [margin-check, stock-keeper]   # one part per product at the same time; stock from the stock skill
 ---
 Calculate the margin. Compare it with the margin floor from the rules and say clearly whether a price is acceptable.

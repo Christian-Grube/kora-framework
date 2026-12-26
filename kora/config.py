@@ -20,6 +20,7 @@ class Config:
     stream_plan: bool = True                       # 1.26: jobs start while the orchestrator still writes the plan
     max_workers: int = 8                           # 1.25: was 3; the per-model ceilings still hold
     parallel_tools: int = 4                        # 1.25: read commands of one model step that run at the same time (1: one by one)
+    max_sub_workers: int = 4                       # 1.27: delegated jobs that run at the same time in this instance
     max_per_model: dict = field(default_factory=lambda: {"opus": 1})
     max_planners: int = 4                          # turns planned at once by this instance; more wait in the queue
     worker_timeout: int = 600
@@ -105,6 +106,7 @@ def load(home: str | os.PathLike | None = None) -> Config:
         stream_plan=(raw.get("orchestrator") or {}).get("stream_plan", True) is not False,
         max_workers=_number("KORA_MAX_WORKERS / pool.max_workers", os.environ.get("KORA_MAX_WORKERS") or pool.get("max_workers"), 8),
         parallel_tools=_number("pool.parallel_tools", pool.get("parallel_tools"), 4),
+        max_sub_workers=_number("pool.max_sub_workers", pool.get("max_sub_workers"), 4),
         max_per_model=pool.get("max_per_model", {"opus": 1}),
         max_planners=_number("KORA_MAX_PLANNERS / pool.max_planners", os.environ.get("KORA_MAX_PLANNERS") or pool.get("max_planners"), 4),
         worker_timeout=_number("pool.worker_timeout", pool.get("worker_timeout"), 600),
