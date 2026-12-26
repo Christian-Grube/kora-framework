@@ -401,7 +401,8 @@ def test_old_openings_are_purged(project, monkeypatch):
     c, k = start(project)
     try:
         k.store.x("INSERT INTO approval_seen(approval, user, at) VALUES(1, 'robin', ?)", (time.time() - 3 * 86400,))
-        assert k.store.purge()["approval_seen"] == 1
+        k.store.purge()                                      # the background maintenance may have been quicker
+        assert not k.store.q("SELECT id FROM approval_seen WHERE approval=1 AND user='robin'")
     finally:
         k.stop()
 
