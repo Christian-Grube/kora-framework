@@ -21,7 +21,8 @@ model marked strong; KORA refuses to start otherwise. Claude Opus and Sonnet are
 model must be rated by the operator in `models:`.
 """
 from __future__ import annotations
-import http.client, json, logging, os, random, re, ssl, threading, time, urllib.error, urllib.parse, urllib.request
+import contextvars, http.client, json, logging, os, random, re, ssl, threading, time, urllib.error, urllib.parse, urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 
@@ -34,6 +35,7 @@ class Result:
     cache_read: int = 0                 # of tokens_in: read from the platform's prompt cache (cheaper)
     cache_write: int = 0                # of tokens_in: written to the cache (dearer once, cheaper from then on)
     cache_first: int = 0                # of cache_read: read by the first request, so left there by an earlier job
+    tool_seconds: float = 0.0           # 1.25: wall time spent in gateway calls (calls of one step that ran together count once)
 
 
 class _Sum:
@@ -41,6 +43,7 @@ class _Sum:
     to it; the two cache numbers say how much of it was which."""
     def __init__(self):
         self.tin = self.tout = self.read = self.write = self.n = self.first = 0
+        self.tools = 0.0
 
     def add(self, tin=0, tout=0, read=0, write=0):
         if not self.n:
@@ -48,11 +51,44 @@ class _Sum:
         self.tin += tin + read + write; self.tout += tout; self.read += read; self.write += write; self.n += 1
 
     def result(self, text: str) -> Result:
-        return Result(text, self.tin, self.tout, max(self.n, 1), self.read, self.write, self.first)
+        return Result(text, self.tin, self.tout, max(self.n, 1), self.read, self.write, self.first, round(self.tools, 3))
 
 
 def _n(x) -> int:
     return x if isinstance(x, int) and not isinstance(x, bool) and x > 0 else 0
+
+
+def run_tools(call_tool, calls: list[tuple[str, object]], used: "_Sum | None" = None) -> list[tuple[object, bool]]:
+    """Run the tool calls the model asked for in one step and return (output, is_error) for each, in order.
+
+    A model often asks for several things at once ("stock of A, stock of B, open orders"). Read commands change
+    nothing, so when every call of the step is one and the caller allows it, they run at the same time: the step
+    takes as long as its slowest call, not the sum. Anything that drafts or acts runs alone, in the order the model
+    gave. The caller says what may run together: call_tool.parallel(name) -> bool and call_tool.max_parallel.
+    An argument that is an exception (arguments the model got wrong) is reported back as an error."""
+    def one(name, args):
+        if isinstance(args, Exception):
+            return f"ERROR: {args}", True
+        try:
+            return call_tool(name, args), False
+        except Stop:
+            raise
+        except Exception as e:                  # the model sees the refusal and can explain it
+            return f"ERROR: {e}", True
+    safe = getattr(call_tool, "parallel", None)
+    width = getattr(call_tool, "max_parallel", 1)
+    width = width if isinstance(width, int) and not isinstance(width, bool) else 1
+    started = time.monotonic()
+    try:
+        if len(calls) > 1 and width > 1 and callable(safe) and all(not isinstance(a, Exception) and safe(n) for n, a in calls):
+            with ThreadPoolExecutor(max_workers=min(width, len(calls)), thread_name_prefix="tool") as pool:
+                # each call runs in a copy of this thread's context: what is set around a command stays with it
+                futures = [pool.submit(contextvars.copy_context().run, one, n, a) for n, a in calls]
+                return [f.result() for f in futures]   # a Stop (time is up) in any call stops the job here
+        return [one(n, a) for n, a in calls]
+    finally:
+        if used is not None:
+            used.tools += time.monotonic() - started
 
 
 def _spent(e: BaseException, used: "_Sum") -> None:
@@ -176,17 +212,11 @@ class AnthropicEngine:
                 if r.stop_reason != "tool_use":
                     return used.result("".join(b.text for b in r.content if b.type == "text"))
                 messages.append({"role": "assistant", "content": r.content})
-                results = []
-                for b in r.content:
-                    if b.type == "tool_use":
-                        try:
-                            out, err = call_tool(b.name, b.input or {}), False
-                        except Stop:
-                            raise
-                        except Exception as e:          # the model sees the refusal and can explain it
-                            out, err = f"ERROR: {e}", True
-                        results.append({"type": "tool_result", "tool_use_id": b.id,
-                                        "content": out if isinstance(out, str) else json.dumps(out, default=str), "is_error": err})
+                asked = [b for b in r.content if b.type == "tool_use"]
+                outs = run_tools(call_tool, [(b.name, b.input or {}) for b in asked], used)
+                results = [{"type": "tool_result", "tool_use_id": b.id,
+                            "content": out if isinstance(out, str) else json.dumps(out, default=str), "is_error": err}
+                           for b, (out, err) in zip(asked, outs)]
                 if mark and results:                    # the next step reads everything up to here from the cache
                     if last is not None:
                         last.pop("cache_control", None)
@@ -219,17 +249,11 @@ class OfflineEngine:
     def work(self, system: str, task: str, tools: list[dict], call_tool, model: str, max_steps: int = 12) -> Result:
         if self.delay:
             time.sleep(self.delay * random.uniform(0.6, 1.4))
-        parts = []
-        for t in tools:
-            args = {k: v["default"] for k, v in t["input_schema"]["properties"].items() if "default" in v}
-            try:
-                out = call_tool(t["name"], args)
-            except Stop:
-                raise
-            except Exception as e:
-                out = f"ERROR: {e}"
-            parts.append(_short(t["name"].split("__", 1)[-1], out))
-        return Result("; ".join(parts) or "nothing to do")
+        used = _Sum()
+        asked = [(t["name"], {k: v["default"] for k, v in t["input_schema"]["properties"].items() if "default" in v}) for t in tools]
+        outs = run_tools(call_tool, asked, used)    # like a model that asks for all of them in one step
+        parts = [_short(n.split("__", 1)[-1], out) for (n, _), (out, _err) in zip(asked, outs)]
+        return Result("; ".join(parts) or "nothing to do", tool_seconds=round(used.tools, 3))
 
     def summarize(self, question: str, results: list[tuple[str, str]]) -> Result:
         return Result("\n".join(f"{skill}: {text}" for skill, text in results))
@@ -532,6 +556,7 @@ class OpenAIEngine:
                 if not calls:
                     return used.result(self._content(msg))
                 messages.append({"role": "assistant", "content": msg.get("content"), "tool_calls": calls})
+                asked = []
                 for c in calls:
                     fn = c.get("function") if isinstance(c.get("function"), dict) else {}
                     try:
@@ -539,11 +564,10 @@ class OpenAIEngine:
                         args = raw if isinstance(raw, dict) else json.loads(raw or "{}")
                         if not isinstance(args, dict):  # null or a list would run the tool with made-up defaults
                             raise ValueError("arguments must be a JSON object")
-                        out = call_tool(str(fn.get("name", "")), args)
-                    except Stop:
-                        raise
-                    except Exception as e:          # the model sees the refusal and can explain it
-                        out = f"ERROR: {e}"
+                    except Exception as e:
+                        args = e
+                    asked.append((str(fn.get("name", "")), args))
+                for c, (out, _err) in zip(calls, run_tools(call_tool, asked, used)):
                     messages.append({"role": "tool", "tool_call_id": c.get("id", ""),
                                      "content": out if isinstance(out, str) else json.dumps(out, default=str)})
         except Exception as e:

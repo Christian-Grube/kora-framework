@@ -1021,5 +1021,20 @@
  "{1} of {2} pass today and fail with this text": "{1} von {2} bestehen heute und schlagen mit diesem Text fehl",
  "model comparison of a skill, and its test cases before a release": "Modellvergleich eines Skills und seine Testfälle vor einer Freigabe",
  "Skill review": "Skill-Prüfung",
- "second opinion of a model on a skill proposal": "zweite Meinung eines Modells zu einem Skill-Vorschlag"
+ "second opinion of a model on a skill proposal": "zweite Meinung eines Modells zu einem Skill-Vorschlag",
+ "from the question to the answer": "von der Frage bis zur Antwort",
+ "In gateway calls": "In Gateway-Aufrufen",
+ "many questions at the same time": "viele Fragen gleichzeitig",
+ "Median": "Median",
+ "Phase": "Phase",
+ "Planning": "Planen",
+ "Speed": "Geschwindigkeit",
+ "the jobs side by side, chained steps one after the other": "die Jobs nebeneinander, Schritte einer Kette nacheinander",
+ "the orchestrator decides the jobs": "der Orchestrator legt die Jobs fest",
+ "the orchestrator joins several results": "der Orchestrator fasst mehrere Ergebnisse zusammen",
+ "Waiting for a planner": "Warten auf einen Planer",
+ "Whole request": "Ganze Anfrage",
+ "{1} answered requests": "{1} beantwortete Anfragen",
+ "{1} · median and 90th percentile{2}": "{1} · Median und 90. Perzentil{2}",
+ "· longest phase: {1}": "· längste Phase: {1}"
 }

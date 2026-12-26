@@ -936,6 +936,13 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
             raise HTTPException(403, "needs a role with monitor: true")
         return kora.usage(days)
 
+    @app.get("/v1/admin/speed", operation_id="getSpeed", tags=["admin"],
+             summary="How long requests take, by phase (waiting, planning, workers, answer) and per skill. Numbers only.")
+    def v1_speed(days: int = Query(7, ge=1, le=400), me: Identity = Depends(ident)):
+        if not me.monitor:
+            raise HTTPException(403, "needs a role with monitor: true")
+        return kora.speed(days)
+
     @app.get("/v1/admin/connections", operation_id="getConnections", tags=["admin"],
              summary="Everything KORA is connected to: entry points, gateways with health and numbers, rights matrix",
              description="Last 24 hours. Shows names of credentials and whether they are set, never their values; "

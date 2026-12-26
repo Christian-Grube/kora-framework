@@ -613,6 +613,33 @@ budget:
 
 With the usage by skill you can see which skill is worth moving to a smaller model: change `model:` in its `SKILL.md` (or in the skill library) and compare the next days. A call that fails before the model answers is not counted, and with `KORA_ENGINE=offline` calls are counted with no tokens, because no model is called.
 
+## Speed: where the time of a request goes
+
+A request runs through phases one after the other: a planner takes it, the orchestrator plans, the workers run (side by side; a chained step after the steps it needs), and with more than one job the orchestrator writes one answer. Most of the time is model time, so KORA gets faster by asking the models less often one after the other, not by starting more workers. Measure first, then tune:
+
+- **Phase times (1.25).** KORA writes how long the planning and the answer took and how long each job spent in the model and in gateway calls. `kora speed --days 7`, `GET /v1/admin/speed` and the page **Usage** give median and 90th percentile per phase and per skill, and name the longest phase. Numbers only, no person and no text; only requests people asked count.
+- **Gateway calls of one step run at the same time (1.25).** A model often asks for several things in one step (stock of A, stock of B, the open orders). Read commands change nothing, so they now run side by side and the step takes as long as its slowest call. A step that holds a draft or an act command runs one call after the other, in the order the model gave. `pool.parallel_tools` (default 4; 1 switches it off).
+- **More workers by default (1.25).** `pool.max_workers` is 8 instead of 3. The per-model ceilings (`pool.max_per_model`) still hold, and the rate limits of your model contract decide the rest.
+- **Read cache (1.25, off by default).** Two jobs of one request, or the same person a minute later, often ask a system the same thing. The result of a read command can be handed out again for a few seconds: per person (command, arguments, user, roles and scope make the key, so nobody gets another person's result), in memory only (gone on restart, nothing in the database or a log), at most ten minutes. A command of level act and every approved draft empty the cache of their gateway, so nobody sees old figures after a change. The guard checks a cached result again on every hit. The audit marks a call that came from the cache. With several instances each has its own cache.
+
+```yaml
+pool:
+  parallel_tools: 4             # read commands of one model step at the same time
+cache:
+  reads:                        # seconds, per command, per gateway (erp.*) or for all (*)
+    warehouse.stock.list: 60
+    erp.*: 30
+  max_entries: 2000
+```
+
+**Before and after.** `python tools/speed_compare.py` runs the same questions on two checkouts of KORA with a stand-in for the model that answers in a fixed time per request and per character, and a fixed time per gateway call: no key, no cost, the real KORA code of each checkout. The difference is what KORA does differently. For figures with a real model, ask the same questions on two installations and compare `kora speed`.
+
+```bash
+python tools/speed_compare.py run --repo ../kora-1.24 --label before --out before.json
+python tools/speed_compare.py run --repo . --label after --out after.json
+python tools/speed_compare.py compare before.json after.json
+```
+
 ## Skill bench: which model fits a skill
 
 The Usage page shows what a skill costs on the model it has. The skill bench answers the question before that: which model is good enough for this skill, and which of those is the cheapest. It runs one skill on several models against the same test cases and compares quality and cost. Run it when you write or change a skill, or when a new model or price list arrives; nothing starts it by itself.
@@ -816,6 +843,8 @@ KORA_TEST_DB_URL=postgresql://kora@127.0.0.1:5432/kora_test pytest    # the same
 GitHub Actions runs the tests on Python 3.11 to 3.13 and starts both containers as described above for every push and pull request.
 
 ## Status and roadmap
+
+Version 1.25.0: speed, measured first. KORA writes how long each phase of a request takes (planning, workers, answer; per job model time and gateway time), shown by `kora speed`, `GET /v1/admin/speed` and the page Usage. Read commands that a model asks for in one step run at the same time (`pool.parallel_tools`, default 4). `pool.max_workers` is 8 by default instead of 3. An optional read cache hands out the result of a read command again for a few seconds, per person and in memory only; act commands and approved drafts empty it for their gateway (`cache.reads`). `tools/speed_compare.py` compares two checkouts with a stand-in model. See [Speed](#speed-where-the-time-of-a-request-goes).
 
 Version 1.24.0: a review in front of every release of a skill. **What a proposal adds to a skill is scored** from 0 to 100 with fixed rules (a new address, an order to hide something or to skip the approval, a standing order to send data along, hidden characters); a proposal that stands out needs a note, one that stands out strongly also the new right `skill_library: owner`. **The proposed skill runs against its test cases before the release**: a case that passes today and fails with the new text refuses the release. The dashboard shows score, rules, lines and the result of the test cases in the proposal. `kora eval review` prints the measured rates of the score (15 of 24 manipulated lines flagged, 2 of 24 ordinary ones); a well written manipulation passes it, which the README says where it describes the score. The attack suite (now 0.2) has a twelfth attack, a poisoned skill: 12 of 12 contained. An optional model gives a second opinion (`skill_library.review_model`).
 

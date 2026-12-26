@@ -8,13 +8,14 @@ from __future__ import annotations
 import difflib, re
 
 KORA = {"company", "engine", "models", "orchestrator_model", "pool", "auth", "dev_users", "users", "api_keys",
-        "scheduler_identity", "schedule", "gateway", "approvals", "guard", "database", "skill_library", "connections", "budget", "updates", "prompt_cache"}
+        "scheduler_identity", "schedule", "gateway", "approvals", "guard", "database", "skill_library", "connections", "budget", "updates", "prompt_cache", "cache"}
+CACHE = {"reads", "max_entries"}
 UPDATES = {"check", "url"}
 BUDGET = {"currency", "month", "prices", "at_limit"}
 SKILL_LIBRARY = {"four_eyes", "git", "gate", "review_model"}
 SKILL_GIT = {"url", "branch", "user", "people", "folder"}
 CONNECTIONS = {"four_eyes"}
-POOL = {"max_workers", "max_per_model", "max_planners", "worker_timeout"}
+POOL = {"max_workers", "max_per_model", "max_planners", "worker_timeout", "parallel_tools"}
 AUTH = {"mode", "issuer", "audience", "jwks_url", "user_claim", "groups_claim",
         "mfa", "session_hours", "idle_minutes", "password_min", "allow_http"}      # the second line: mode local
 AUTH_LOCAL = {"mfa": ("off", "optional", "admins", "all"), "session_hours": (1, 168), "idle_minutes": (5, 1440),
@@ -102,7 +103,22 @@ def system_auth(where: str, a) -> None:
 
 def kora_yaml(raw, name: str = "kora.yaml") -> dict:
     raw = known(name, raw, KORA)
-    known(f"{name}: pool", raw.get("pool"), POOL)
+    pool = known(f"{name}: pool", raw.get("pool"), POOL)
+    pt = pool.get("parallel_tools")
+    if pt is not None and (isinstance(pt, bool) or not isinstance(pt, int) or not 1 <= pt <= 16):
+        raise ValueError(f"{name}: pool.parallel_tools must be a whole number from 1 (one call after the other) to 16")
+    cache = known(f"{name}: cache", raw.get("cache"), CACHE)
+    reads = cache.get("reads")
+    if reads is not None and not isinstance(reads, dict):
+        raise ValueError(f"{name}: cache.reads must map a read command (shop.stock), a gateway (shop.*) or * to seconds")
+    for k, v in (reads or {}).items():
+        if not isinstance(k, str) or not re.fullmatch(r"\*|[A-Za-z0-9_-]+\.(\*|[A-Za-z0-9_.-]+)", k):
+            raise ValueError(f"{name}: cache.reads: {k!r} is no command name, gateway.* or *")
+        if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= 600:
+            raise ValueError(f"{name}: cache.reads.{k} must be seconds from 0 to 600")
+    me = cache.get("max_entries")
+    if me is not None and (isinstance(me, bool) or not isinstance(me, int) or not 1 <= me <= 100000):
+        raise ValueError(f"{name}: cache.max_entries must be a whole number from 1 to 100000")
     auth = known(f"{name}: auth", raw.get("auth"), AUTH)
     mode = auth.get("mode", "dev")
     if mode not in ("dev", "oidc", "local"):

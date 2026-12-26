@@ -303,7 +303,7 @@ V.usage = {
   // sizes are set through the style object: the page's content security policy allows no style attribute in markup
   size(root) { $$('[data-h]', root).forEach(e => { e.style.height = e.dataset.h + '%'; }); $$('[data-w]', root).forEach(e => { e.style.width = e.dataset.w + '%'; }); },
   async load(days) {
-    const u = await get('/v1/admin/usage?days=' + days);
+    const [u, sp] = await Promise.all([get('/v1/admin/usage?days=' + days), get('/v1/admin/speed?days=' + days)]);
     if (!u || !$('#us')) return;
     const t = u.total, b = u.budget || {}, cost = x => u.priced ? (x.cost || !x.tokens ? this.money(u, x.cost) : '–') : '–';
     const part = u.priced && t.unpriced ? `${num(t.unpriced)} tokens without a price` : '';
@@ -330,9 +330,17 @@ V.usage = {
     const share = x => `<div class="share" title="${Math.round(x.tokens / (t.tokens || 1) * 100)} %"><i data-w="${(x.tokens / (t.tokens || 1) * 100).toFixed(1)}"></i></div>`;
     const nums = x => `<td class="num">${num(x.requests)}</td><td class="num">${num(x.tokens_in)}</td><td class="num">${x.tokens_in ? Math.round((x.cache_read || 0) / x.tokens_in * 100) + ' %' : '–'}</td><td class="num">${num(x.tokens_out)}</td><td class="num"><b>${num(x.tokens)}</b></td>`;
     const headRow = first => `<thead><tr>${first}<th class="num">Requests</th><th class="num">Input</th><th class="num">From cache</th><th class="num">Output</th><th class="num">Tokens</th><th>Share</th><th class="num">Cost</th></tr></thead>`;
+    const sec = x => x == null ? '–' : `${x < 10 ? x.toFixed(1) : Math.round(x)} s`;
+    const PH = [['wait_for_planner', 'Waiting for a planner', 'many questions at the same time'], ['planning', 'Planning', 'the orchestrator decides the jobs'],
+      ['workers', 'Workers', 'the jobs side by side, chained steps one after the other'], ['answer', 'Answer', 'the orchestrator joins several results'],
+      ['total', 'Whole request', 'from the question to the answer']];
+    const speed = sp && sp.requests ? `<section class="card section"><header><h2>Speed</h2><div class="sp"></div><small>${sp.requests === 1 ? '1 answered request' : `${num(sp.requests)} answered requests`} · median and 90th percentile${sp.longest_phase ? ` · longest phase: ${ui(PH.find(p => p[0] === sp.longest_phase)[1])}` : ''}</small></header><div class="body flush scroll"><table>
+        <thead><tr><th>Phase</th><th class="num">Median</th><th class="num">90 %</th></tr></thead><tbody>${PH.map(([k, l, d]) => `<tr><td><b>${ui(l)}</b><small>${ui(d)}</small></td><td class="num">${sec(sp.phases[k].median)}</td><td class="num">${sec(sp.phases[k].p90)}</td></tr>`).join('')}</tbody></table>
+        ${sp.skills.length ? `<table><thead><tr><th>Skill</th><th class="num">Runs</th><th class="num">Median</th><th class="num">90 %</th><th class="num">In gateway calls</th></tr></thead><tbody>${sp.skills.map(x => `<tr><td><b>${esc(x.skill)}</b></td><td class="num">${num(x.runs)}</td><td class="num">${sec(x.run.median)}</td><td class="num">${sec(x.run.p90)}</td><td class="num">${sec(x.tools.median)}</td></tr>`).join('')}</tbody></table>` : ''}</div></section>` : '';
     const KIND = {orchestrator: ['Orchestrator', 'plans the request and writes the answer'], worker: ['Workers', 'do the jobs of the skills'], guard: ['Guard', 'second look at text that seems manipulated'], bench: ['Skill bench', 'model comparison of a skill, and its test cases before a release'], review: ['Skill review', 'second opinion of a model on a skill proposal']};
     $('#us').innerHTML = `${off}
       <section class="card section"><header><h2>By day</h2><div class="sp"></div><small class="legend"><span><i class="pip in"></i>input</span><span><i class="pip out"></i>output</span></small></header><div class="body">${chart}</div></section>
+      ${speed}
       <section class="card section"><header><h2>By model</h2><div class="sp"></div><small>${u.priced ? 'prices per million tokens, from kora.yaml' : 'set budget.prices in kora.yaml to see cost'}</small></header><div class="body flush scroll"><table>
         ${headRow('<th>Model</th>')}<tbody>${u.models.map(m => `<tr><td><b class="mono">${esc(m.model)}</b>${m.orchestrator ? ' <span class="badge info">orchestrator</span>' : ''}<small>${esc(m.platform || '–')} · ${esc(m.model_id || '')}${m.price ? `<span> · ${this.money(u, m.price.in)} in, ${this.money(u, m.price.out)} out</span>` : ''}</small></td>${nums(m)}<td>${share(m)}</td><td class="num">${cost(m)}</td></tr>`).join('')}</tbody></table></div></section>
       <section class="card section"><header><h2>By skill</h2><div class="sp"></div><small>what one run takes, and where a smaller model is worth a test</small></header><div class="body flush scroll">${u.skills.length ? `<table class="by-skill">

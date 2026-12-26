@@ -401,6 +401,20 @@ def use(backend) -> None:
     BACKEND = backend
 
 
+CACHE = None                  # readcache.ReadCache of this process, or None: results of read commands for a few seconds (1.25)
+
+
+def use_cache(cache) -> None:
+    global CACHE
+    CACHE = cache
+
+
+def forget(gateway: str) -> None:
+    """Something may have changed in this gateway's system: its cached read results go."""
+    if CACHE is not None:
+        CACHE.clear(gateway)
+
+
 def command_spec(full: str) -> dict:
     spec = BACKEND.catalog().get(full)
     if spec is None:
@@ -444,8 +458,15 @@ def invoke(store, skills: dict, job_id: int, full: str, args: dict | None = None
               "commands": skill.gateway_commands + ([skill.precheck] if skill.precheck else []),
               "levels": [lv for lv in LEVELS if skill.allows(lv)]}
     assertion = store.assertion(job["turn"]) if job.get("turn") and hasattr(store, "assertion") else None
+    cache = CACHE if spec["level"] == "read" else None
+    seconds = cache.seconds(full) if cache is not None else 0
+    key = cache.key(full, clean, claims) if seconds else None
+    cached, result = cache.get(key) if key else (False, None)
     try:
-        result = BACKEND.call(claims, full, clean, store, **({"assertion": assertion} if assertion else {}))
+        if not cached:
+            result = BACKEND.call(claims, full, clean, store, **({"assertion": assertion} if assertion else {}))
+            if key:                             # the raw answer: the guard checks it again on every hit
+                cache.put(key, full, result, seconds)
     except Exception as e:
         store.audit(user=job["user"], job=job_id, skill=skill.name, kind="gateway.error", command=full,
                     level=spec["level"], error=_short_error(e), backend=BACKEND.kind)
@@ -499,8 +520,10 @@ def invoke(store, skills: dict, job_id: int, full: str, args: dict | None = None
                                  summary=result["summary"], payload=result.get("payload", {}), warning=warning, key=key)
         result = {"approval": aid, "status": "waiting for human approval", "summary": shown}
         notify("approval.created", approval_view(store.approval(aid)))
+    if spec["level"] == "act":                  # something changed there: no stale figures from the cache
+        forget(full.partition(".")[0])
     store.audit(user=job["user"], job=job_id, skill=skill.name, kind="gateway.call", command=full,
-                args=clean, scope=job["scope"], level=spec["level"], backend=BACKEND.kind)
+                args=clean, scope=job["scope"], level=spec["level"], backend=BACKEND.kind, **({"cached": True} if cached else {}))
     return result
 
 
@@ -586,6 +609,7 @@ def decide(store, aid: int, decided_by: str, decision: str, note: str | None = N
         """An earlier approval reached the gateway service and its answer got lost: the action is done, so the draft
         is recorded as applied (pending, it would be refused on every further try and finally expire)."""
         result = {"status": "carried out on an earlier attempt; the answer of that attempt did not arrive"}
+        forget(a["gateway"])
         store.x("UPDATE approvals SET status='applied', decided_by=?, decided=?, result=?, note=? WHERE id=?",
                 (decided_by, time.time(), json.dumps(result), note, aid))
         store.audit(user=decided_by, job=a["job"], skill=None, kind="approval.applied", approval=aid,
@@ -631,6 +655,7 @@ def decide(store, aid: int, decided_by: str, decision: str, note: str | None = N
         if not store.changed("UPDATE approvals SET status='applying', decided_by=?, decided=? WHERE id=? AND status='pending'",
                              (decided_by, time.time(), aid)):
             raise GatewayError(f"approval {aid} is not pending")
+        forget(a["gateway"])                    # from here on the system may change: reads ask it again
         try:
             result = BACKEND.apply(full, {**a["payload"], "approved_by": decided_by}, aid, decided_by,
                                    **({"assertion": assertion} if assertion else {}), **draft)
@@ -649,10 +674,12 @@ def decide(store, aid: int, decided_by: str, decision: str, note: str | None = N
                                    "nothing happened there; otherwise reject the draft with a note.") from None
         except Exception as e:
             # sent, but no answer: the draft says so to the next person who looks at it
+            forget(a["gateway"])
             pending_again(NO_ANSWER if isinstance(e, GatewayUnavailable) and "not known" in str(e) else None)
             store.audit(user=decided_by, job=a["job"], skill=None, kind="approval.failed", approval=aid,
                         command=full, error=_short_error(e), via=via)
             raise _apply_error(e) from e
+        forget(a["gateway"])                    # a read that ran while it was carried out may hold the old state
         store.x("UPDATE approvals SET status='applied', decided_by=?, decided=?, result=?, note=? WHERE id=?",
                 (decided_by, time.time(), json.dumps(result, default=str), note, aid))
         store.audit(user=decided_by, job=a["job"], skill=None, kind="approval.applied", approval=aid,

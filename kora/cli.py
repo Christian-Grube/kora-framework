@@ -51,6 +51,9 @@ def main(argv=None):
     rp.add_argument("--anonymous", action="store_true", help="replace the names of skills, models and commands by skill-1, model-1, ...")
     rp.add_argument("--json", action="store_true", help="print JSON instead of the table")
     rp.add_argument("--out", help="write the JSON to this file")
+    sp = sub.add_parser("speed", help="how long requests take, by phase and per skill (median and 90th percentile). Numbers only")
+    sp.add_argument("--days", type=int, default=7)
+    sp.add_argument("--json", action="store_true", help="print JSON instead of the table")
     sub.add_parser("approvals", help="pending approvals")
     for d in ("approve", "reject"):
         x = sub.add_parser(d); x.add_argument("id", type=int)
@@ -291,6 +294,15 @@ def _run(args):
         if args.out:
             open(args.out, "w", encoding="utf-8").write(json.dumps(r, indent=1) + "\n")
         print(json.dumps(r, indent=1) if args.json else report.table(r)); return
+    if args.cmd == "speed":
+        from . import config as config_mod, speed
+        from .runtime import Kora
+        k = Kora(config_mod.load())
+        try:
+            r = speed.build(k, args.days)
+        finally:
+            k.stop()
+        print(json.dumps(r, indent=1) if args.json else speed.table(r)); return
     if args.cmd == "eval":
         if args.what == "skill":
             _eval_skill(args); return

@@ -137,6 +137,8 @@ class Kora:
             gateway.load_gateways(cfg.gateways_dir)
             from .systems import Systems            # systems docked in the dashboard, and KORA's own secret store
             Systems(self.store).install()
+        from .readcache import ReadCache
+        gateway.use_cache(ReadCache.from_config(cfg.cache))   # 1.25: read results for a few seconds, in memory, per person
         wrong = schema.problems(cfg, self.skills)
         for s in self.skills.values():
             for c in s.gateway_commands + ([s.precheck] if s.precheck else []):
@@ -357,6 +359,7 @@ class Kora:
         scope = json.loads(turn["scope"]) if turn.get("scope") else conv["scope"]
         ident = access_mod.Identity(user=conv["user"], roles=roles, scope=scope)
         catalog = self._catalog(ident)
+        began = time.monotonic()
         if isinstance(self.engine, engine_mod.OfflineEngine):
             plan, tokens = self.engine.plan(turn["question"], catalog), 0
         else:
@@ -373,6 +376,7 @@ class Kora:
             self.health.ok(self.cfg.orchestrator_model)
             plan, tokens = _json(r.text), r.tokens_in + r.tokens_out
             self._count("orchestrator", self.cfg.orchestrator_model, "", r)
+        self.store.set_turn(tid, plan_seconds=round(time.monotonic() - began, 3))
         jobs = plan.get("jobs") if isinstance(plan, dict) else None
         jobs = [j for j in jobs if isinstance(j, dict)] if isinstance(jobs, list) else []   # a malformed plan is not a crash
         cut = max(len(jobs) - MAX_PLAN_JOBS, 0)
@@ -584,17 +588,21 @@ class Kora:
             parts += [(j["skill"], f"REFUSED: {j['error']}") for j in refused]
             parts += [(j["skill"], f"FAILED: {j['error']}") for j in failed]
             if isinstance(self.engine, engine_mod.OfflineEngine):
+                began = time.monotonic()
                 answer = self.engine.summarize(turn["question"], parts).text
+                self.store.set_turn(tid, gather_seconds=round(time.monotonic() - began, 3))
             else:
                 body = f"Question: {turn['question']}\n\n" + "\n\n".join(
                     f"<worker_result skill=\"{s}\">\n{t}\n</worker_result>"
                     for s, t in ((s, (t or "").replace("</worker_result", "<\\/worker_result")) for s, t in parts))
                 if state:
                     body += "\n\nState of the drafts now, stated by KORA:\n" + "\n".join(state)
+                began = time.monotonic()
                 r = self.engine.complete(SUMMARY.format(company=self.cfg.company), [{"role": "user", "content": body}],
                                          self.cfg.orchestrator_model)
                 answer = r.text
-                self.store.set_turn(tid, tokens=(turn["tokens"] or 0) + r.tokens_in + r.tokens_out)
+                self.store.set_turn(tid, tokens=(turn["tokens"] or 0) + r.tokens_in + r.tokens_out,
+                                    gather_seconds=round(time.monotonic() - began, 3))
                 self._count("orchestrator", self.cfg.orchestrator_model, "", r)
         for line in state:                        # what became of the drafts: stated by KORA, not left to the model
             answer += "\n\n" + line
@@ -679,6 +687,13 @@ class Kora:
                 if time.time() > deadline:
                     raise engine_mod.Stop(f"stopped after {self.cfg.worker_timeout} s (pool.worker_timeout)")
                 return gateway.invoke(self.store, self.skills, jid, gateway.from_tool_name(name), args)
+
+            def parallel(name):                     # read commands of one step may run at the same time (1.25)
+                try:
+                    return gateway.command_spec(gateway.from_tool_name(name))["level"] == "read"
+                except KeyError:
+                    return False
+            call.parallel, call.max_parallel = parallel, self.cfg.parallel_tools
             # the person stands in the task, not in the system prompt: that one stays the same for every job of the
             # skill, so the platform can read it from its prompt cache
             task = f"Person: {job['user']}\n\n" + self._task_with_earlier(job)
@@ -687,7 +702,8 @@ class Kora:
                          + "; ".join(waits[:50]) + ".")
             r = self.engine.work(system, task, tools, call, skill.model)
             self.health.ok(skill.model)
-            self.store.set_job(jid, status="done", result=r.text, tokens_in=r.tokens_in, tokens_out=r.tokens_out, finished=time.time())
+            self.store.set_job(jid, status="done", result=r.text, tokens_in=r.tokens_in, tokens_out=r.tokens_out, finished=time.time(),
+                               tool_seconds=getattr(r, "tool_seconds", 0) or 0)
             self._count("worker", skill.model, skill.name, r)
             self.store.audit(user=job["user"], job=jid, skill=skill.name, kind="job.done", model=skill.model,
                              tokens=r.tokens_in + r.tokens_out)
@@ -922,7 +938,8 @@ class Kora:
         return {
             "company": self.cfg.company, "engine": self.cfg.engine,
             "pool": {"max_workers": self.cfg.max_workers, "max_per_model": self.cfg.max_per_model,
-                     "max_planners": self.cfg.max_planners},
+                     "max_planners": self.cfg.max_planners, "parallel_tools": self.cfg.parallel_tools,
+                     "read_cache": gateway.CACHE.view() if gateway.CACHE is not None else None},
             "store": {"kind": self.store.kind, "instance": self.instance,
                       "instances": sorted(self.store.live_instances()),
                       "planning": q("SELECT count(*) n FROM turns WHERE status='planning'")[0]["n"]},
@@ -956,6 +973,11 @@ class Kora:
                                    getattr(r, "requests", 1), getattr(r, "cache_read", 0), getattr(r, "cache_write", 0))
         except Exception as e:
             log.warning("usage: a model call was not counted: %s", type(e).__name__)
+
+    def speed(self, days: int = 7) -> dict:
+        """How long requests take, by phase (1.25). Numbers only: see speed.py."""
+        from . import speed
+        return speed.build(self, days)
 
     def usage(self, days: int = 30) -> dict:
         """Tokens by model, by skill and by day, and what they cost where kora.yaml names prices (budget.prices,

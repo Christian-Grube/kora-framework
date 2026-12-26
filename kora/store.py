@@ -40,7 +40,8 @@ TABLES: dict[str, list[tuple[str, str]]] = {
               ("tokens", "int0"), ("created", "real"), ("finished", "real"),
               ("planner", "short"), ("planned", "real"),                       # 1.5: which instance plans the turn
               ("home", "short"), ("context", "long"),                          # 1.8: instance holding its text; caller's context
-              ("roles", "long"), ("scope", "long")],                           # 1.9.5: roles and scope of the sign-in that asked
+              ("roles", "long"), ("scope", "long"),                            # 1.9.5: roles and scope of the sign-in that asked
+              ("plan_seconds", "real"), ("gather_seconds", "real")],          # 1.25: model time of planning and of the answer
     # 1.16: tokens per day, model and skill. Numbers only: no person, no text. Kept longer than the jobs they count.
     "usage": [("id", "id"), ("day", "short"), ("kind", "short"), ("model", "short"), ("skill", "short"),
               ("calls", "int0"), ("tokens_in", "int0"), ("tokens_out", "int0"), ("requests", "int"),
@@ -52,7 +53,8 @@ TABLES: dict[str, list[tuple[str, str]]] = {
              ("finished", "real"), ("flags", "long"),                         # 1.3: guard findings
              ("worker", "short"),                                             # 1.5: which instance runs the job
              ("plan_step", "short"), ("waits_for", "long"),
-             ("home", "short")],                                               # 1.8: instance holding its content                           # 1.6: chains (step name, job ids it waits for)
+             ("home", "short"),                                                # 1.8: instance holding its content
+             ("tool_seconds", "real")],                                        # 1.25: wall time in gateway calls                           # 1.6: chains (step name, job ids it waits for)
     "approvals": [("id", "id"), ("job", "int"), ("user", "short"), ("gateway", "short"), ("command", "short"),
                   ("summary", "long"), ("payload", "long"), ("status", "short"), ("decided_by", "short"),
                   ("result", "long"), ("created", "real"), ("decided", "real"),

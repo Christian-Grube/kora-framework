@@ -16,7 +16,8 @@ class Config:
     engine_file: str = ""                          # what kora.yaml says; KORA_ENGINE can run all of it offline
     models: dict = field(default_factory=lambda: dict(DEFAULT_MODELS))
     orchestrator_model: str = "sonnet"
-    max_workers: int = 3
+    max_workers: int = 8                           # 1.25: was 3; the per-model ceilings still hold
+    parallel_tools: int = 4                        # 1.25: read commands of one model step that run at the same time (1: one by one)
     max_per_model: dict = field(default_factory=lambda: {"opus": 1})
     max_planners: int = 4                          # turns planned at once by this instance; more wait in the queue
     worker_timeout: int = 600
@@ -40,6 +41,7 @@ class Config:
     file_orchestrator: str = ""                            # settings are laid over them (connections.py)
     managed_models: set = field(default_factory=set)       # aliases that come from the dashboard
     engine_secret: object = None                           # (kind, url) -> value from KORA's secret store, or None
+    cache: dict = field(default_factory=dict)              # 1.25: read results kept in memory for a few seconds (readcache.py)
     database: Path | str | None = None             # SQLite file, or postgresql://..., hana://..., vcap:postgresql, vcap:hana
 
     @property
@@ -97,7 +99,8 @@ def load(home: str | os.PathLike | None = None) -> Config:
         engine_file=raw.get("engine", "anthropic"),
         models={**DEFAULT_MODELS, **(raw.get("models") or {})},
         orchestrator_model=raw.get("orchestrator_model", "sonnet"),
-        max_workers=_number("KORA_MAX_WORKERS / pool.max_workers", os.environ.get("KORA_MAX_WORKERS") or pool.get("max_workers"), 3),
+        max_workers=_number("KORA_MAX_WORKERS / pool.max_workers", os.environ.get("KORA_MAX_WORKERS") or pool.get("max_workers"), 8),
+        parallel_tools=_number("pool.parallel_tools", pool.get("parallel_tools"), 4),
         max_per_model=pool.get("max_per_model", {"opus": 1}),
         max_planners=_number("KORA_MAX_PLANNERS / pool.max_planners", os.environ.get("KORA_MAX_PLANNERS") or pool.get("max_planners"), 4),
         worker_timeout=_number("pool.worker_timeout", pool.get("worker_timeout"), 600),
@@ -117,6 +120,7 @@ def load(home: str | os.PathLike | None = None) -> Config:
         budget=raw.get("budget") or {},
         prompt_cache={False: "off", None: "5m", True: "5m"}.get(raw.get("prompt_cache"), raw.get("prompt_cache")),
         updates=raw.get("updates") or {},
+        cache=raw.get("cache") or {},
     )
     cfg.file_models, cfg.file_orchestrator = dict(cfg.models), cfg.orchestrator_model
     db = str(os.environ.get("KORA_DB_URL") or os.environ.get("KORA_DB") or raw.get("database") or "data/kora.db")
