@@ -1036,5 +1036,7 @@
  "Whole request": "Ganze Anfrage",
  "{1} answered requests": "{1} beantwortete Anfragen",
  "{1} · median and 90th percentile{2}": "{1} · Median und 90. Perzentil{2}",
- "· longest phase: {1}": "· längste Phase: {1}"
+ "· longest phase: {1}": "· längste Phase: {1}",
+ "Router": "Router",
+ "sends a question that one skill answers straight to its worker": "schickt eine Frage, die ein Skill allein beantwortet, direkt an dessen Worker"
 }

@@ -120,7 +120,7 @@ def fake_reply(model: str, system, messages, tools=None, on_text=None):
     return _Message([_Block(type="text", text=text)], "end_turn", 900, len(text) // 4)
 
 
-def run(repo: Path, label: str, rounds: int) -> dict:
+def run(repo: Path, label: str, rounds: int, router: bool = False) -> dict:
     sys.path.insert(0, str(repo))
     os.chdir(repo)
     import kora
@@ -132,7 +132,7 @@ def run(repo: Path, label: str, rounds: int) -> dict:
     if "cache" in getattr(schema, "KORA", set()):
         extra += "\ncache:\n  reads:\n    warehouse.*: 60\n    shop.*: 60\n    books.*: 60\n"
         on.append("read cache")
-    if "router" in getattr(schema, "ORCHESTRATOR", set()):
+    if router and "router" in getattr(schema, "ORCHESTRATOR", set()):
         extra += "\norchestrator:\n  router: haiku\n"
         on.append("router")
     yaml_path.write_text(yaml_path.read_text() + extra)
@@ -202,6 +202,7 @@ def main():
     sub = p.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run"); r.add_argument("--repo", default="."); r.add_argument("--label", default="run")
     r.add_argument("--rounds", type=int, default=3); r.add_argument("--out")
+    r.add_argument("--router", action="store_true", help="switch the router on (orchestrator.router: haiku), where the checkout has one")
     r.add_argument("--child", action="store_true", help=argparse.SUPPRESS)
     c = sub.add_parser("compare"); c.add_argument("a"); c.add_argument("b")
     args = p.parse_args()
@@ -212,7 +213,7 @@ def main():
         env = {k: v for k, v in os.environ.items() if not k.startswith("KORA_")}
         env["PYTHONPATH"] = str(repo)
         out = subprocess.run([sys.executable, "-I", str(Path(__file__).resolve()), "run", "--repo", str(repo), "--label", args.label,
-                              "--rounds", str(args.rounds), "--child"], env=env, capture_output=True, text=True)
+                              "--rounds", str(args.rounds), "--child", *(["--router"] if args.router else [])], env=env, capture_output=True, text=True)
         if out.returncode:
             raise SystemExit(out.stderr[-3000:])
         res = json.loads(out.stdout.strip().splitlines()[-1])
@@ -222,7 +223,7 @@ def main():
         return
     import logging
     logging.disable(logging.CRITICAL)
-    print(json.dumps(run(repo, args.label, args.rounds)))
+    print(json.dumps(run(repo, args.label, args.rounds, args.router)))
 
 
 if __name__ == "__main__":

@@ -391,7 +391,15 @@ def _eval(what: str, file: str | None):
     planner = (f"{cfg.orchestrator_model} on {cfg.model_spec(cfg.orchestrator_model).get('engine', cfg.engine)}"
                if not isinstance(k.engine, eng.OfflineEngine) else "offline")
     print(f"routing ({planner}): {r['correct']}/{r['cases']} correct ({100*(r['accuracy'] or 0):.0f} %)")
-    if r["correct"] < r["cases"]:
+    ro = r.get("router")
+    if ro:                                      # 1.26: what the router would have done with the same questions
+        for row in r["rows"]:
+            if row.get("router") and row["expect"] != [row["router"]]:
+                print(f"ROUTER WRONG  {row['question'][:60]:<60}  expected {row['expect']}  router {row['router']}")
+        print(f"router ({ro['model']}): sent {ro['picked']} of {r['cases']} straight to one worker, {ro['right']} right, "
+              f"{ro['wrong']} wrong (half an answer); {ro['left_to_planner']} left to the planner. "
+              f"{ro['one_skill_cases']} cases need exactly one skill.")
+    if r["correct"] < r["cases"] or (ro and ro["wrong"]):
         sys.exit(1)
 
 

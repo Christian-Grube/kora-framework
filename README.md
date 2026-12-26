@@ -622,7 +622,13 @@ A request runs through phases one after the other: a planner takes it, the orche
 - **More workers by default (1.25).** `pool.max_workers` is 8 instead of 3. The per-model ceilings (`pool.max_per_model`) still hold, and the rate limits of your model contract decide the rest.
 - **Read cache (1.25, off by default).** Two jobs of one request, or the same person a minute later, often ask a system the same thing. The result of a read command can be handed out again for a few seconds: per person (command, arguments, user, roles and scope make the key, so nobody gets another person's result), in memory only (gone on restart, nothing in the database or a log), at most ten minutes. A command of level act and every approved draft empty the cache of their gateway, so nobody sees old figures after a change. The guard checks a cached result again on every hit. The audit marks a call that came from the cache. With several instances each has its own cache.
 
+- **The plan is read while it is written (1.26).** The orchestrator answers with one JSON object. KORA reads it as it arrives, and a job that waits for nothing starts as soon as its closing brace is there, while the orchestrator still writes the next one (the idea of LLMCompiler, Kim et al. 2023). Chained steps, unknown skills, refusals and the limit of 12 jobs wait for the end of the plan and take the usual way, so a streamed plan ends exactly like a finished one; if the plan breaks off, nothing more starts and the request fails as before. Claude streams; other engines hand the whole text over at the end. `orchestrator.stream_plan: false` switches it off.
+- **Router (1.26, off by default).** Many questions need exactly one skill ("how many are left?"). With `orchestrator.router: haiku` a fast model reads the message and the skill catalog first: if one skill answers it alone, that skill's worker starts at once with a self-contained task, and the orchestrator neither plans nor writes the answer. Anything else, and every doubt, goes to the planner as before, and so does a router that fails. The router has no tools and no data; admission is checked after it, like after a plan, so it cannot grant a skill. The audit marks a routed request (`plan.routed`), the page Usage counts the router apart. **The router can make a request worse**: if it picks one skill for a question that needs two, the person gets half an answer. Measure it before you switch it on: `kora eval routing` with the router set also says what the router would have done with each question, and how often it would have been wrong.
+
 ```yaml
+orchestrator:
+  router: haiku                 # off by default
+  stream_plan: true             # default
 pool:
   parallel_tools: 4             # read commands of one model step at the same time
 cache:
@@ -843,6 +849,8 @@ KORA_TEST_DB_URL=postgresql://kora@127.0.0.1:5432/kora_test pytest    # the same
 GitHub Actions runs the tests on Python 3.11 to 3.13 and starts both containers as described above for every push and pull request.
 
 ## Status and roadmap
+
+Version 1.26.0: requests reach their workers sooner. The plan is read while the orchestrator writes it, and a job that waits for nothing starts at once (`orchestrator.stream_plan`, on by default with Claude). A router, off by default, sends a question that one skill answers alone straight to that skill's worker, without plan and joined answer (`orchestrator.router: haiku`); everything else goes to the planner. `kora eval routing` says what the router would have done and how often it would have been wrong. With the stand-in model of `tools/speed_compare.py` a one-skill question takes about half the time of 1.24.0 with the router, and a chain about a tenth less with the streamed plan. See [Speed](#speed-where-the-time-of-a-request-goes).
 
 Version 1.25.0: speed, measured first. KORA writes how long each phase of a request takes (planning, workers, answer; per job model time and gateway time), shown by `kora speed`, `GET /v1/admin/speed` and the page Usage. Read commands that a model asks for in one step run at the same time (`pool.parallel_tools`, default 4). `pool.max_workers` is 8 by default instead of 3. An optional read cache hands out the result of a read command again for a few seconds, per person and in memory only; act commands and approved drafts empty it for their gateway (`cache.reads`). `tools/speed_compare.py` compares two checkouts with a stand-in model. See [Speed](#speed-where-the-time-of-a-request-goes).
 

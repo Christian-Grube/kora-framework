@@ -201,6 +201,30 @@ class AnthropicEngine:
         used = _Sum(); self._used(used, r.usage)
         return used.result("".join(b.text for b in r.content if b.type == "text"))
 
+    def _stream(self, alias: str, on_text, **kw):
+        """messages.stream: on_text gets the text as it arrives; returns the finished message like _create."""
+        try:
+            with self.client.messages.stream(model=self.model(alias), **kw) as s:
+                for piece in s.text_stream:
+                    on_text(piece)
+                return s.get_final_message()
+        except TypeError as e:                       # no key: the same words as _create
+            if "auth" not in str(e).lower() and "api_key" not in str(e).lower():
+                raise
+            return self._create(alias, **kw)
+
+    def complete_stream(self, system: str, messages: list[dict], model: str, on_text, max_tokens: int = 2000) -> Result:
+        """Like complete, with the text handed to on_text piece by piece while the model writes (1.26). A failure
+        of on_text never stops the model's answer: the caller reads the finished text as well."""
+        def safe(piece):
+            try:
+                on_text(piece)
+            except Exception:
+                log.exception("streamed text: the reader failed")
+        r = self._stream(model, safe, max_tokens=max_tokens, system=self._system(system), messages=messages)
+        used = _Sum(); self._used(used, r.usage)
+        return used.result("".join(b.text for b in r.content if b.type == "text"))
+
     def work(self, system: str, task: str, tools: list[dict], call_tool, model: str, max_steps: int = 12) -> Result:
         messages = [{"role": "user", "content": task}]
         used, mark, last = _Sum(), self._mark(), None
@@ -666,6 +690,18 @@ class Router:
 
     def complete(self, system: str, messages: list[dict], model: str, max_tokens: int = 2000) -> Result:
         return self.engine_for(model).complete(system, messages, model, max_tokens)
+
+    def complete_stream(self, system: str, messages: list[dict], model: str, on_text, max_tokens: int = 2000) -> Result:
+        """Streamed where the engine can (Claude); elsewhere the whole text arrives at once, at the end."""
+        e = self.engine_for(model)
+        if hasattr(e, "complete_stream"):
+            return e.complete_stream(system, messages, model, on_text, max_tokens)
+        r = e.complete(system, messages, model, max_tokens)
+        try:
+            on_text(r.text)
+        except Exception:
+            log.exception("streamed text: the reader failed")
+        return r
 
     def work(self, system: str, task: str, tools: list[dict], call_tool, model: str, max_steps: int = 12) -> Result:
         return self.engine_for(model).work(system, task, tools, call_tool, model, max_steps)

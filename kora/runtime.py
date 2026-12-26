@@ -17,6 +17,7 @@ from croniter import croniter
 from . import access as access_mod, engine as engine_mod, gateway, guard as guard_mod, health as health_mod, lint, schema, skills as skills_mod
 from .config import Config
 from .store import PRIO, Store
+from . import planstream
 from .vault import answer_ttl as vault_answer_ttl
 
 log = logging.getLogger("kora")
@@ -48,6 +49,19 @@ Knowledge index:
 {knowledge}
 """
 
+ROUTE = """You decide quickly whether one skill of {company} can answer a person's message alone. You have no tools.
+Pick the one skill that answers the whole message, or none. Reply with JSON only:
+{{"skill": "<name>", "task": "<the message as a self-contained task: periods, names and quantities from earlier messages included>"}}
+or
+{{"skill": null}}
+
+Answer null when the message asks for things that different skills do, when one step needs the result of another, when something should happen after an approval, when it refers to earlier messages and you cannot write a self-contained task, when no skill fits, or when you are not sure. Null is never wrong: the planner then takes over. A wrong skill is: the person gets half an answer.
+Use only skills from the catalog. A skill marked "allowed: no" may be picked: access is checked outside of you.
+
+Skill catalog:
+{catalog}
+"""
+
 WORKER = """You are a KORA worker for {company}, running the skill "{skill}". The first line of the task names the person you work for.
 Use only the tools you have. Tools marked [draft] do not change anything: they create a proposal that waits for human approval. Never claim something was sent or booked. You do not see which drafts already wait for approval unless a tool tells you: do not claim that nothing was ordered, sent or drafted before.
 Your answer goes to the person: address them directly, never in the third person.
@@ -77,21 +91,32 @@ def _token_expiry(token: str) -> float:
     return min(exp, cap) if exp else cap
 
 
+def _job_keys(jobs: list) -> tuple[list[str | None], dict[str, str]]:
+    """The name of every planned job: its short id from the plan, else its position; never free text from the
+    model. The same list gives the same names, also when it is read while it is being written (1.26).
+    Returns the names (None where an entry is no job) and the mapping from what the plan says to the name."""
+    keys: list[str | None] = []
+    seen: set[str] = set()
+    key_of: dict[str, str] = {}
+    for i, j in enumerate(jobs, 1):
+        if not isinstance(j, dict):
+            keys.append(None)
+            continue
+        raw = str(j.get("id") or "")
+        key = raw if re.fullmatch(r"[A-Za-z0-9_-]{1,12}", raw) else str(i)
+        while key in seen:
+            key += "'"
+        seen.add(key); keys.append(key)
+        key_of.setdefault(raw or str(i), key)
+    return keys, key_of
+
+
 def _plan_order(jobs: list[dict]) -> tuple[list[tuple[str, dict]], set[str]]:
     """Name every planned job (its id, else its position), normalise "after" and sort the jobs so each comes
     after the jobs it waits for. Returns the order and the names of jobs caught in a circle; those are still
     returned (last), so the person sees them as failed instead of silently missing."""
-    named: dict[str, dict] = {}
-    key_of: dict[str, str] = {}
-    for i, j in enumerate(jobs, 1):              # first the names: short ones from the plan, else the position
-        if not isinstance(j, dict):
-            continue
-        raw = str(j.get("id") or "")
-        key = raw if re.fullmatch(r"[A-Za-z0-9_-]{1,12}", raw) else str(i)   # never free text from the model
-        while key in named:
-            key += "'"
-        named[key] = j
-        key_of.setdefault(raw or str(i), key)
+    keys, key_of = _job_keys(jobs)
+    named: dict[str, dict] = {k: j for k, j in zip(keys, jobs) if k is not None}
     for key, j in list(named.items()):           # then what each waits for, by those names
         after = j.get("after") or []
         after = [key_of.get(str(a), "?") for a in (after if isinstance(after, list) else [after])]   # "?": unknown step
@@ -190,6 +215,8 @@ class Kora:
         """Every model alias KORA will call, with who uses it."""
         cfg = cfg or self.cfg
         used: dict[str, set] = {cfg.orchestrator_model: {"orchestrator"}}
+        if cfg.router:
+            used.setdefault(cfg.router, set()).add("router")
         for s in self.skills.values():
             used.setdefault(s.model, set()).add("skill " + s.name)
         clf = cfg.guard.get("classifier")
@@ -360,6 +387,7 @@ class Kora:
         ident = access_mod.Identity(user=conv["user"], roles=roles, scope=scope)
         catalog = self._catalog(ident)
         began = time.monotonic()
+        started: dict[str, int] = {}                # jobs that started while the plan was written: name -> job id
         if isinstance(self.engine, engine_mod.OfflineEngine):
             plan, tokens = self.engine.plan(turn["question"], catalog), 0
         else:
@@ -372,10 +400,29 @@ class Kora:
                 hist = self.store.history(conv["id"], 10) or [{"role": "user", "text": turn["question"]}]
             msgs = [{"role": "user" if m["role"] == "user" else "assistant", "content": m["text"]} for m in hist]
             msgs = _alternate(msgs)
-            r = self.engine.complete(system, msgs, self.cfg.orchestrator_model)
-            self.health.ok(self.cfg.orchestrator_model)
-            plan, tokens = _json(r.text), r.tokens_in + r.tokens_out
-            self._count("orchestrator", self.cfg.orchestrator_model, "", r)
+            plan, tokens = self._route(tid, ident, catalog, msgs, turn["question"]) if self.cfg.router else (None, 0)
+            if plan is None:
+                feed = planstream.JobFeed()
+
+                def on_text(piece):                 # a job that waits for nothing starts while the plan is written
+                    for j in feed.push(piece):
+                        self._start_early(tid, conv["id"], ident, feed.jobs, started)
+                try:
+                    if self.cfg.stream_plan:
+                        r = self.engine.complete_stream(system, msgs, self.cfg.orchestrator_model, on_text)
+                    else:
+                        r = self.engine.complete(system, msgs, self.cfg.orchestrator_model)
+                except Exception:
+                    for jid in started.values():    # the plan never finished: what had not started does not start
+                        self.store.x("UPDATE jobs SET status='failed', finished=? WHERE id=? AND status='waiting'", (time.time(), jid))
+                    raise
+                self.health.ok(self.cfg.orchestrator_model)
+                plan, tokens = _json(r.text), tokens + r.tokens_in + r.tokens_out
+                self._count("orchestrator", self.cfg.orchestrator_model, "", r)
+                if started and not (isinstance(plan, dict) and isinstance(plan.get("jobs"), list)):
+                    plan = {"answer": "", "jobs": feed.jobs}   # the finished text did not read: the jobs read on the way hold
+                if started:
+                    self.store.audit(user=ident.user, job=None, skill=None, kind="plan.streamed", turn=tid, early=len(started))
         self.store.set_turn(tid, plan_seconds=round(time.monotonic() - began, 3))
         jobs = plan.get("jobs") if isinstance(plan, dict) else None
         jobs = [j for j in jobs if isinstance(j, dict)] if isinstance(jobs, list) else []   # a malformed plan is not a crash
@@ -395,6 +442,9 @@ class Kora:
         order, cycle = _plan_order(jobs[:MAX_PLAN_JOBS])
         ids: dict[str, int] = {}
         for key, j in order:
+            if key in started:                  # in the queue since the plan named it
+                ids[key] = started[key]
+                continue
             name = j.get("skill")
             skill = self.skills.get(name) if isinstance(name, str) else None
             after = [ids.get(a, 0) for a in j["after"]]   # 0 never exists: an unknown step fails the chain
@@ -433,6 +483,52 @@ class Kora:
                              steps={k: j["after"] for k, j in order})
         self._wake.set()
         self.advance(tid)                       # planning ends here: the planner is free for the next request
+
+    def _route(self, tid: int, ident, catalog: list[dict], msgs: list[dict], question: str) -> tuple[dict | None, int]:
+        """1.26: a fast model decides whether one skill answers the message alone. Then that skill's worker starts
+        at once, without the orchestrator's plan; otherwise (None) the orchestrator plans as always. The router
+        has no tools and no data, like the orchestrator, and admission is checked after it, like after a plan."""
+        model = self.cfg.router
+        try:
+            r = self.engine.complete(ROUTE.format(company=self.cfg.company, catalog=self.catalog_text(catalog)), msgs, model, 300)
+        except Exception as e:                      # the router is a shortcut: without it the planner still answers
+            log.warning("router %s: %s", model, type(e).__name__)
+            self.store.audit(user=ident.user, job=None, skill=None, kind="router.failed", turn=tid, model=model)
+            return None, 0
+        self._count("router", model, "", r)
+        tokens = r.tokens_in + r.tokens_out
+        d = _json(r.text)
+        name = d.get("skill") if isinstance(d, dict) else None
+        if not isinstance(name, str) or name not in self.skills or name not in {c["name"] for c in catalog}:
+            return None, tokens
+        task = d.get("task") if isinstance(d.get("task"), str) and d["task"].strip() else question
+        self.store.audit(user=ident.user, job=None, skill=name, kind="plan.routed", turn=tid, model=model)
+        return {"answer": "", "jobs": [{"id": "1", "skill": name, "task": task[:4000]}]}, tokens
+
+    def _start_early(self, tid: int, conversation: int, ident, jobs: list, started: dict) -> None:
+        """The last job of a plan that is still being written is complete: queue it now if it waits for nothing
+        and is plainly allowed. Everything else (chains, unknown skills, refusals, the limit) waits for the end
+        of the plan and takes the usual way there, so a streamed plan ends exactly like a finished one."""
+        if len(jobs) > MAX_PLAN_JOBS:
+            return
+        j = jobs[-1]
+        if not isinstance(j, dict) or j.get("after"):
+            return
+        name = j.get("skill")
+        skill = self.skills.get(name) if isinstance(name, str) else None
+        if not skill:
+            return
+        try:
+            self.access.admit(ident, name)
+        except access_mod.AccessDenied:
+            return
+        key = _job_keys(jobs)[0][-1]
+        turn = self.store.turn(tid)
+        jid = self.store.add_job(conversation=conversation, turn=tid, skill=name, task=j.get("task") or turn["question"],
+                                 source="prompt", ident=ident, model=skill.model, profile=skill.permission,
+                                 status="waiting", step=key)
+        started[key] = jid
+        self._wake.set()
 
     def advance(self, tid: int | None):
         """Move a turn on after something changed: release chained jobs whose earlier steps are done, stop

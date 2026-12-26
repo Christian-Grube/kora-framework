@@ -8,7 +8,8 @@ from __future__ import annotations
 import difflib, re
 
 KORA = {"company", "engine", "models", "orchestrator_model", "pool", "auth", "dev_users", "users", "api_keys",
-        "scheduler_identity", "schedule", "gateway", "approvals", "guard", "database", "skill_library", "connections", "budget", "updates", "prompt_cache", "cache"}
+        "scheduler_identity", "schedule", "gateway", "approvals", "guard", "database", "skill_library", "connections", "budget", "updates", "prompt_cache", "cache", "orchestrator"}
+ORCHESTRATOR = {"router", "stream_plan"}
 CACHE = {"reads", "max_entries"}
 UPDATES = {"check", "url"}
 BUDGET = {"currency", "month", "prices", "at_limit"}
@@ -107,6 +108,13 @@ def kora_yaml(raw, name: str = "kora.yaml") -> dict:
     pt = pool.get("parallel_tools")
     if pt is not None and (isinstance(pt, bool) or not isinstance(pt, int) or not 1 <= pt <= 16):
         raise ValueError(f"{name}: pool.parallel_tools must be a whole number from 1 (one call after the other) to 16")
+    orch = known(f"{name}: orchestrator", raw.get("orchestrator"), ORCHESTRATOR)
+    if orch.get("router") not in (None, False, "off") and (not isinstance(orch["router"], str) or not orch["router"].strip()):
+        raise ValueError(f"{name}: orchestrator.router must name a model alias (e.g. haiku), or be off")
+    if orch.get("router") in (False, "off"):
+        orch["router"] = ""
+    if orch.get("stream_plan") is not None and not isinstance(orch["stream_plan"], bool):
+        raise ValueError(f"{name}: orchestrator.stream_plan must be true or false")
     cache = known(f"{name}: cache", raw.get("cache"), CACHE)
     reads = cache.get("reads")
     if reads is not None and not isinstance(reads, dict):
@@ -286,6 +294,8 @@ def problems(cfg, skills: dict) -> list[str]:
                 out.append(f"skill {s.name}: knowledge file {f!r} not found in {cfg.knowledge_dir.name}/")
         if s.model not in cfg.models and "claude" not in str(s.model).lower():
             out.append(f"skill {s.name}: model {s.model!r} is not defined in models: of kora.yaml" + _near(s.model, cfg.models))
+    if cfg.router and cfg.router not in cfg.models and "claude" not in str(cfg.router).lower():
+        out.append(f"kora.yaml: orchestrator.router {cfg.router!r} is not defined in models:" + _near(cfg.router, cfg.models))
     if cfg.orchestrator_model not in cfg.models and "claude" not in str(cfg.orchestrator_model).lower():
         out.append(f"kora.yaml: orchestrator_model {cfg.orchestrator_model!r} is not defined in models:" + _near(cfg.orchestrator_model, cfg.models))
     return out
