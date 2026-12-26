@@ -938,6 +938,8 @@ GitHub Actions runs the tests on Python 3.11 to 3.13 and starts both containers 
 
 ## Status and roadmap
 
+Version 1.32.2: a scheduled run is remembered before its job counts as done, so the next run always finds it.
+
 Version 1.32.1: the fingerprint of a scheduled run's data is an HMAC with a key derived from `KORA_SECRET_KEY`, so a guess about the data cannot be confirmed from the database alone. Without the key, privacy mode keeps no fingerprint (prefetch stays, nothing is skipped).
 
 Version 1.32.0: scheduled runs that repeat themselves. KORA runs the read commands of the last run of a scheduled task before the model is asked and hands their results to it in the first request (one model round less), and ends a run that reads exactly the same data as the last one without a model call (at least one full run every 24 hours). With the stand-in model: same data 5.7 s → 0.4 s, changed data 5.7 s → 4.1 s on a strong model. See [Speed](#speed-where-the-time-of-a-request-goes).

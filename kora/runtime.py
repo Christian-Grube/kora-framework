@@ -865,10 +865,10 @@ class Kora:
                 if done is not None:
                     results = [out for _, _, out in done]
                     if schedcache.same(memory, results, self.cfg, self.store.private) and not (self.store.job(jid) or {}).get("flags"):
-                        self.store.set_job(jid, status="empty", finished=time.time(),
-                                           result="same data as the last run: nothing new")
                         self.store.audit(user=job["user"], job=jid, skill=skill.name, kind="schedule.same_data",
                                          calls=len(done), since=memory["job"])
+                        self.store.set_job(jid, status="empty", finished=time.time(),
+                                           result="same data as the last run: nothing new")
                         return
                     if schedcache.settings(self.cfg)["prefetch"]:
                         for n, a, out in done:
@@ -878,13 +878,13 @@ class Kora:
             r = self.engine.work(system, task, tools, call, skill.model)
             self.health.ok(skill.model)
             text = self._check_answer(r.text, src, job, skill.name, "worker")
+            if sched:                               # before the job counts as done: the next run finds it remembered
+                self._remember_run(skill, job, reads)
             self.store.set_job(jid, status="done", result=text, tokens_in=r.tokens_in, tokens_out=r.tokens_out, finished=time.time(),
                                tool_seconds=getattr(r, "tool_seconds", 0) or 0)
             self._count("worker", skill.model, skill.name, r)
             self.store.audit(user=job["user"], job=jid, skill=skill.name, kind="job.done", model=skill.model,
                              tokens=r.tokens_in + r.tokens_out)
-            if sched:
-                self._remember_run(skill, job, reads)
         except Exception as e:
             if job.get("source") == "schedule" and skill is not None:
                 schedcache.forget(self.store, skill, job["task"])
