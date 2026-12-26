@@ -324,6 +324,16 @@ Every command takes `text` and optionally `context_id` to continue an earlier ex
 
 Not yet: streaming (`message/stream`), push notifications, the authenticated extended card, the gRPC and REST bindings of A2A.
 
+## One group, several companies
+
+An installation of KORA is a world of its own: its own database, `KORA_SECRET_KEY`, sign-in, audit and address. Several run on one server, one Compose project each (`examples/group/docker-compose.yml`). They share nothing unless a gateway connects them.
+
+- **Its name (1.34).** `installation: firm` in `kora.yaml`. The dashboard shows it at the top in a colour of its own and in the browser tab; `/v1/health`, `/api/status` and the agent card carry it.
+- **Several installations** where the law, data protection, a works agreement or the operation demand it: different owners, companies that are each controller of their data, information that must not cross, teams that run their own. Private matters always get their own installation.
+- **One installation** for companies of a group that may share it. A role names the company in its scope (`scope: {company: north}` or `from-directory`), and a skill only some may use lists them: `companies: [north]` in its front matter. Anyone whose sign-in carries another company, or none, cannot start it; the planner and the router do not see it; the public agent card does not name it. `scheduler_identity` takes a `scope` too.
+- **Taking a company out (1.34).** `kora split --company north --name north --out DIR [--with-history]` writes a project directory the company can run alone: its roles, skills, the gateways and knowledge files those skills use, its scheduled tasks, and with `--with-history` a SQLite file with its conversations, jobs, drafts, audit entries, its people in KORA's own sign-in and the skill library of its skills (`kora db copy` moves it into PostgreSQL or HANA). Secrets, sessions, tokens, authenticator apps and docked systems are never copied. `SPLIT.md` lists what was carried over and the next steps. The source is only read.
+- **Installations that ask each other.** An `a2a` gateway with `ask` at the level read (`examples/group/gateways/north.yaml`). The other installation signs the key in as its own technical user with its own roles and scope, keeps its own audit and returns only the answer, which passes the guard of the one that asked.
+
 ## Users: your identity provider, or KORA's own
 
 Every building block of KORA is either the one your company already has, or KORA's own. For sign-in that means three modes in `kora.yaml`:
@@ -943,6 +953,8 @@ KORA_TEST_DB_URL=postgresql://kora@127.0.0.1:5432/kora_test pytest    # the same
 GitHub Actions runs the tests on Python 3.11 to 3.13 and starts both containers as described above for every push and pull request.
 
 ## Status and roadmap
+
+Version 1.34.0: one group, several companies. Every installation has a name (`installation:`), shown at the top of the dashboard in a colour of its own, in `/v1/health` and in the agent card. A skill can be bound to companies of a group (`companies:`), checked against `scope.company` of the sign-in before a worker starts and left out of the planner's list and the public agent card; `scheduler_identity` takes a scope. `kora split` takes one company out into a project directory of its own, with `--with-history` also its conversations, jobs, drafts, audit entries and people. `examples/group/` runs several installations on one server and lets one ask another over A2A. See [One group, several companies](#one-group-several-companies).
 
 Version 1.33.0: quick answers and the language. The router answers a message that needs no skill itself and hands a general question to the model it needs (`orchestrator.general`); the answer comes in the person's language, named by router and planner at no extra request (`language`, `draft_language`). `pool.max_planners` 16 and `pool.max_workers` 32 by default. `tools/real_compare.py` compares KORA with one agent on a real model. Measured with Claude (Haiku and Sonnet, two rounds): a message that needs no skill 2.0 s (one agent on Sonnet) → 1.2 s (one Haiku request), at a fifth of the cost; one skill 2.4–4.4 s (agent) against 2.8–4.4 s; two skills 4.5 s (agent) against 7.6–9.7 s (planner, two workers, joined answer); 20 questions at once p50 2.5 s (agent) against 3.5 s, all done after 4.7 s against 6.3 s, at half the cost. See [Speed](#speed-where-the-time-of-a-request-goes).
 

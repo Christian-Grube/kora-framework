@@ -71,6 +71,11 @@ def main(argv=None):
     u.add_argument("--role", action="append", default=[], help="add, roles: a role from roles.yaml; repeat for several")
     u.add_argument("--display", default="", help="add: the name shown in the dashboard")
     u.add_argument("--attr", action="append", default=[], help="add: an attribute a role takes from the directory, e.g. region=west")
+    sp = sub.add_parser("split", help="take one company of a group out into a project directory of its own (1.34); reads only")
+    sp.add_argument("--company", required=True, help="the value of scope.company of its people")
+    sp.add_argument("--out", required=True, help="an empty folder for the new installation")
+    sp.add_argument("--name", help="the name of the new installation (default: the company)")
+    sp.add_argument("--with-history", action="store_true", help="also copy its conversations, jobs, drafts, audit entries and people into data/kora.db")
     g = sub.add_parser("skills-git", help="write the released versions of the skill library as a Git repository into a folder")
     g.add_argument("folder", help="an empty folder, or one this command wrote before; read it with git clone FOLDER")
     g.add_argument("--branch", default="main")
@@ -229,6 +234,19 @@ def _run(args):
         print("ok"); return
     if args.cmd == "user":
         return _user(args)
+    if args.cmd == "split":
+        from . import config, split
+        cfg = config.load()
+        try:
+            r = split.write(cfg, args.company, Path(args.out), args.with_history, name=args.name)
+        except RuntimeError as e:
+            sys.exit(str(e))
+        print(f"{args.company}: {len(r['skills'])} skills, {len(r['roles'])} roles, {len(r['gateways'])} gateways, "
+              f"{r['schedule']} scheduled tasks into {args.out}")
+        if r["rows"]:
+            print("history: " + ", ".join(f"{t} {n}" for t, n in r["rows"].items() if n))
+        print(f"left out: {len(r['left_skills'])} skills, {len(r['left_roles'])} roles. Next steps in {args.out}/SPLIT.md")
+        return
     if args.cmd == "skills-git":
         import types
         from . import config, gitmirror, store as st

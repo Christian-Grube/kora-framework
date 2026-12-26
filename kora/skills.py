@@ -26,6 +26,7 @@ class Skill:
     delegate: list = field(default_factory=list)              # 1.27: skills its worker may hand parts of the task to
     owner: str = ""                                           # 1.31: the person or team who answers for the skill
     draft_language: str = ""                                  # 1.33: drafts for outside: "recipient" or a language code
+    companies: list = field(default_factory=list)             # 1.34: only people whose scope.company is listed; empty: all
 
     def allows(self, level: str) -> bool:
         return level in PROFILES.get(self.permission, set())
@@ -50,7 +51,7 @@ def parse_text(text: str, where: str, path: Path | None = None) -> Skill:
         if not isinstance(names, list):
             raise ValueError(f"{where}: gateways.{gw} must be a list of commands")
         cmds += [f"{gw}.{n}" for n in names]
-    for k in ("knowledge", "keywords", "delegate"):
+    for k in ("knowledge", "keywords", "delegate", "companies"):
         if meta.get(k) is not None and not isinstance(meta[k], list):
             raise ValueError(f"{where}: {k} must be a list")
     for k in ("name", "description", "not_for", "model", "permission", "precheck", "activity", "owner", "draft_language"):
@@ -67,6 +68,7 @@ def parse_text(text: str, where: str, path: Path | None = None) -> Skill:
         activity=meta.get("activity") or "", keywords=meta.get("keywords", []) or [], path=path,
         delegate=[str(x) for x in (meta.get("delegate") or [])], owner=(meta.get("owner") or "").strip(),
         draft_language=(meta.get("draft_language") or "").strip(),
+        companies=[str(x).strip() for x in (meta.get("companies") or []) if str(x).strip()],
     )
 
 

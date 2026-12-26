@@ -35,6 +35,8 @@ LIBRARY = ("view", "manage", "edit", "owner")       # each includes the ones bef
 
 
 class Access:
+    companies: dict = {}                                # skill -> companies that may use it (1.34), set by the runtime
+
     def __init__(self, cfg):
         self.cfg = cfg
         self.mode = (cfg.auth or {}).get("mode", "dev")
@@ -115,7 +117,8 @@ class Access:
 
     def scheduler_identity(self) -> Identity:
         s = self.cfg.scheduler_identity or {}
-        ident = Identity(user=s.get("user", "kora-scheduler"), groups=[], roles=list(s.get("roles", [])))
+        ident = Identity(user=s.get("user", "kora-scheduler"), groups=[], roles=list(s.get("roles", [])),
+                         scope=dict(s.get("scope") or {}))          # 1.34: e.g. {company: north}
         return ident
 
     # --- authentication ------------------------------------------------------------
@@ -237,6 +240,10 @@ class Access:
     def admit(self, ident: Identity, skill: str) -> None:
         if skill in self.paused:
             raise AccessDenied(f"the skill {skill} is paused in the skill library; it starts no jobs until it is resumed")
+        bound = self.companies.get(skill)              # 1.34: a skill only some companies of the group may use
+        if bound and (ident.scope or {}).get("company") not in bound:
+            raise AccessDenied(f"{skill} is a skill of {', '.join(bound)} only; {ident.user} works for "
+                               + (str((ident.scope or {}).get("company")) if (ident.scope or {}).get("company") else "no company in the sign-in"))
         if skill not in self.skills_for_roles(ident.roles):
             needed = [r for r, spec in self.cfg.roles.items() if skill in (spec or {}).get("skills", [])]
             raise AccessDenied(f"{ident.user} may not use {skill}" + (f" (needs role: {', '.join(needed)})" if needed else ""))

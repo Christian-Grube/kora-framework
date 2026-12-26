@@ -1089,5 +1089,7 @@
  "skipped: the same data as the last run, no tokens used": "übersprungen: dieselben Daten wie beim letzten Lauf, keine Tokens verbraucht",
  "answers what needs no skill, sends a question that one skill answers straight to its worker": "beantwortet, was keinen Skill braucht, und schickt eine Frage, die ein Skill beantwortet, direkt an dessen Worker",
  "General answers": "Allgemeine Antworten",
- "questions without company data, on the model they need": "Fragen ohne Unternehmensdaten, auf dem Modell, das sie brauchen"
+ "questions without company data, on the model they need": "Fragen ohne Unternehmensdaten, auf dem Modell, das sie brauchen",
+ "The installation you are working in. Installations share nothing.": "Die Installation, in der Sie arbeiten. Installationen teilen nichts miteinander.",
+ "{1} idle": "{1} frei"
 }

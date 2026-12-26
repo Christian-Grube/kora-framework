@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Installations: one group, several companies · KORA Framework</title>
+<meta name="description" content="An installation of KORA is a world of its own: its own database, key, sign-in, audit and address. Several can run on one server.">
+<link rel="canonical" href="https://kora-framework.dev/guide/installations.html">
+<link rel="stylesheet" href="../assets/fonts.css">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="alternate" hreflang="en" href="https://kora-framework.dev/guide/installations.html">
+<link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/guide/installations.html">
+<link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/guide/installations.html">
+<!-- seo -->
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="KORA Framework">
+<meta property="og:title" content="Installations: one group, several companies · KORA Framework">
+<meta property="og:description" content="An installation of KORA is a world of its own: its own database, key, sign-in, audit and address. Several can run on one server.">
+<meta property="og:url" content="https://kora-framework.dev/guide/installations.html">
+<meta property="og:image" content="https://kora-framework.dev/assets/social-en.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Run AI agents like a well-run company.">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="de_DE">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Installations: one group, several companies · KORA Framework">
+<meta name="twitter:description" content="An installation of KORA is a world of its own: its own database, key, sign-in, audit and address. Several can run on one server.">
+<meta name="twitter:image" content="https://kora-framework.dev/assets/social-en.jpg">
+<meta name="author" content="Christian Grube">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0b1020">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Installations: one group, several companies · KORA Framework","description":"An installation of KORA is a world of its own: its own database, key, sign-in, audit and address. Several can run on one server.","url":"https://kora-framework.dev/guide/installations.html","inLanguage":"en","dateModified":"2026-12-26","author":{"@type":"Person","name":"Christian Grube","url":"https://kora-framework.dev/"},"image":"https://kora-framework.dev/assets/social-en.jpg","isPartOf":{"@id":"https://kora-framework.dev/#site"},"about":{"@id":"https://kora-framework.dev/#software"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"KORA","item":"https://kora-framework.dev/"},{"@type":"ListItem","position":2,"name":"Guide","item":"https://kora-framework.dev/guide/"},{"@type":"ListItem","position":3,"name":"Installations: one group, several companies","item":"https://kora-framework.dev/guide/installations.html"}]}]}</script>
+<!-- /seo -->
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="/">KORA<span>.</span></a>
+  <button class="burger" type="button" aria-label="Menu" aria-expanded="false" onclick="var n=this.closest('nav');this.setAttribute('aria-expanded',n.classList.toggle('open'))"><span></span></button>
+  <div class="links" onclick="if(event.target.closest('a'))this.closest('nav').classList.remove('open')"><a href="/">Overview</a><a href="../concept.html">Concept</a><a href="../feasibility-check.html">Feasibility check</a><a href="../getting-started.html">Get started</a><a href="../guide/">Guide</a><a href="../kora-concept.pdf">PDF</a><a href="https://github.com/Christian-Grube/kora-framework" class="lang gh" rel="noopener" title="Code on GitHub" aria-label="GitHub"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" style="vertical-align:-2px;margin-right:6px"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><a href="../de/guide/installations.html" class="lang">DE</a></div>
+</div></nav>
+
+<main class="doc guide">
+<div class="eyebrow"><a href="./">Guide</a></div>
+<h1>Installations: one group, several companies</h1>
+<p class="lead">An installation of KORA is a world of its own: its own database, key, sign-in, audit and address. Several can run on one server. Inside one installation, roles keep companies apart; between installations, nothing is shared unless a gateway connects them.</p>
+<figure class="shot"><a href="../demo.html?user=robin#/monitor"><img src="../assets/guide/installations-en.webp" alt="The top of the dashboard: next to the company the name of the installation, demo, in a coloured badge"></a><figcaption><a href="../demo.html?user=robin#/monitor">Open this page in the live demo →</a></figcaption></figure>
+<h2>Its name, always in sight</h2>
+<p><code>installation: firm</code> in <code>kora.yaml</code> names the installation. The dashboard shows the name at the top in a colour of its own, next to the company, and in the browser tab. <code>/v1/health</code> and the agent card carry it too, so whoever looks at a server with several installations sees which one answers.</p>
+<h2>One installation or several?</h2>
+<p>Separate installations where the law, data protection, a works agreement or the operation demand it: different owners, companies that are each controller of their data, information that must not cross (insider information, for example), teams that run their installation themselves. Private matters always get an installation of their own.</p>
+<p>One installation for companies of a group that may share it (shared services, the IT help desk, group policies). Roles keep them apart, and a skill that only some of them may use says so.</p>
+<pre class="code"># roles.yaml
+north-staff:
+  skills: [stock-keeper, reorder-check]
+  scope: { company: north }     # or from-directory
+
+# skills/reorder-check/SKILL.md
+companies: [north]</pre>
+<h2>What a company binding does</h2>
+<ul><li>A person whose sign-in carries another company cannot start the skill, whatever role they hold. Without a company in the sign-in, a bound skill stays closed.</li><li>The planner and the router never hear of another company's skill: it is not in their list.</li><li>The public agent card names no skill bound to a company.</li><li><code>scheduler_identity</code> can carry a scope too: scheduled runs then work for that company.</li></ul>
+<h2>When a company goes its own way</h2>
+<p>A company is sold, or becomes a company of its own. <code>kora split</code> writes a project directory it can run alone: its roles, its skills, the gateways and knowledge those skills use, its scheduled tasks, and with <code>--with-history</code> its conversations, jobs, drafts, audit entries and people. The source is only read.</p>
+<p>Never carried over: secrets (they are sealed with the old key), sign-in sessions, tokens and authenticator apps, systems docked in the dashboard. <code>SPLIT.md</code> in the new folder lists what was carried over, what was left out and the next steps.</p>
+<pre class="code">kora split --company north --name north \
+  --out /srv/kora/north --with-history</pre>
+<h2>Installations that ask each other</h2>
+<p>One installation can ask another over A2A, as an agent among agents: an <code>a2a</code> gateway with the command <code>ask</code> at the level read. The other installation signs the key in as its own technical user, applies its own roles and scope, keeps its own audit and returns only the answer, which goes through the asking installation's guard. <code>examples/group/</code> holds the gateway and a Compose file that runs one installation per project on one server.</p>
+<p class="more">Reference: <a href="https://github.com/Christian-Grube/kora-framework#one-group-several-companies">README</a></p>
+<div class="pager"><a href="audit.html"><small>← Back</small>Audit log</a><a href="./"><small>Guide</small>All pages</a><a href="permission-profile.html"><small>Next →</small>Skill Permission Profile: limits for agents</a></div>
+</main>
+
+<footer><div class="wrap"><div>KORA Framework · <a href="/">kora-framework.dev</a></div><div>Created by Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/impressum.html">Legal notice</a> · <a href="/privacy.html">Privacy</a></div></div></footer>
+</body>
+</html>

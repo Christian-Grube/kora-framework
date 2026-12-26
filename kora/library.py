@@ -74,6 +74,7 @@ class Library:
         self.kora.access.paused = {r["name"]: r["paused_by"] or "" for r in self.store.q("SELECT name, paused_by FROM skill_state WHERE paused=1")}
         self.kora.overlaps = lint.overlaps(live)
         skilllife.note_seen(self.store, live)
+        self.kora.access.companies = {n: list(s.companies) for n, s in live.items() if s.companies}
         return True
 
     # ------------------------------------------------------------------ checks

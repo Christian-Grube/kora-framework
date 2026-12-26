@@ -1,5 +1,6 @@
 # KORA configuration for the demo company. Copy this folder to start your own.
 company: Totally Rad Trading Co. (a fictional 1996 retailer)
+installation: demo           # 1.34: the name of this installation, shown at the top of the dashboard
 engine: anthropic            # anthropic | bedrock | vertex | foundry | openai | offline (no model, no key; set KORA_ENGINE=offline)
 orchestrator_model: sonnet
 # orchestrator:               # 1.33: a fast model decides first how much a message needs

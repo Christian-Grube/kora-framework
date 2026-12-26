@@ -173,6 +173,7 @@ class Kora:
             from .accounts import Accounts
             self.accounts = self.access.accounts = Accounts(self)
         self.skills = skills_mod.load_all(cfg.skills_dir)
+        self.access.companies = {n: list(sk.companies) for n, sk in self.skills.items() if sk.companies}   # 1.34
         if cfg.gateway_url:                         # gateways in their own service; this process holds no system credential
             from .ticket import secret_from_env
             gateway.use(gateway.RemoteBackend(cfg.gateway_url, secret_from_env(), ttl=cfg.worker_timeout + 60))
@@ -415,8 +416,10 @@ class Kora:
 
     def _catalog(self, ident) -> list[dict]:
         allowed = self.access.skills_for_roles(ident.roles) - set(self.access.paused)
+        mine = (getattr(ident, "scope", None) or {}).get("company")
         return [{"name": s.name, "description": s.description, "not_for": s.not_for, "allowed": s.name in allowed,
-                 "keywords": s.keywords, "drafts": s.permission in ("draft", "act")} for s in list(self.skills.values())]
+                 "keywords": s.keywords, "drafts": s.permission in ("draft", "act")} for s in list(self.skills.values())
+                if not s.companies or mine in s.companies]      # 1.34: another company's skill is not even named
 
     @staticmethod
     def catalog_text(catalog: list[dict]) -> str:
@@ -1351,7 +1354,7 @@ class Kora:
         mine, who = (" AND user=?", (only,)) if only else ("", ())
         own_turns = " WHERE conversation IN (SELECT id FROM conversations WHERE user=?)" if only else ""
         return {
-            "company": self.cfg.company, "engine": self.cfg.engine,
+            "company": self.cfg.company, "installation": self.cfg.installation, "engine": self.cfg.engine,
             "pool": {"max_workers": self.cfg.max_workers, "max_per_model": self.cfg.max_per_model,
                      "max_planners": self.cfg.max_planners, "parallel_tools": self.cfg.parallel_tools,
                      "read_cache": gateway.CACHE.view() if gateway.CACHE is not None else None},
@@ -1634,7 +1637,7 @@ class Kora:
             })
         leader = q("SELECT holder FROM kora_leases WHERE name='scheduler' AND expires>=?", (now,))
         return {
-            "company": self.cfg.company, "engine": self.cfg.engine, "generated": now,
+            "company": self.cfg.company, "installation": self.cfg.installation, "engine": self.cfg.engine, "generated": now,
             "backend": gateway.BACKEND.kind, "backend_error": error,
             "instances": {"store": self.store.kind, "this": self.instance, "live": sorted(self.store.live_instances()),
                           "scheduler": leader[0]["holder"] if leader else None},

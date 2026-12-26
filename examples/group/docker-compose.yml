@@ -1,0 +1,43 @@
+# One KORA installation per Compose project. Run it once per installation with its own values:
+#   KORA_NAME=firm KORA_PORT=8081 KORA_PROJECT=/srv/kora/firm docker compose -p kora-firm up -d
+# Containers, networks and volumes carry the project name, so installations never share a database, a secret
+# store or a network. The project folder holds kora.yaml, roles.yaml, skills, gateways, .env and .env.gateway.
+services:
+  kora:
+    build: ../..
+    ports: ["127.0.0.1:${KORA_PORT:?set KORA_PORT}:8080"]   # behind a reverse proxy with its own address
+    env_file: ["${KORA_PROJECT:?set KORA_PROJECT}/.env"]
+    environment:
+      KORA_HOME: /app/project
+      KORA_HOST: 0.0.0.0
+      KORA_GATEWAY_URL: http://gateway:8710
+    volumes:
+      - ${KORA_PROJECT}:/app/project:ro
+      - kora-data:/app/project/data
+    depends_on:
+      gateway: { condition: service_healthy }
+    networks: [default, internal]
+    labels: { kora.installation: "${KORA_NAME:?set KORA_NAME}" }
+
+  gateway:
+    build: ../..
+    command: ["kora", "gateway"]
+    env_file: ["${KORA_PROJECT}/.env.gateway"]
+    environment:
+      KORA_HOME: /app/project
+      KORA_GATEWAY_HOST: 0.0.0.0
+      KORA_HEALTH_PORT: "8710"
+    expose: ["8710"]
+    volumes:
+      - ${KORA_PROJECT}:/app/project:ro
+      - gateway-data:/app/project/data
+    networks: [internal, outside]
+    labels: { kora.installation: "${KORA_NAME}" }
+
+networks:
+  internal: { internal: true }
+  outside: {}                 # the gateway reaches the systems of this installation; give it only what it needs
+
+volumes:
+  kora-data:
+  gateway-data:

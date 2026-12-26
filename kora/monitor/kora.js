@@ -278,10 +278,9 @@ V.monitor = {
     const n = s.pool.max_workers, run = s.running, busy = Math.max(s.load ? s.load.running : 0, run.length);
     $('#pool-n').textContent = `${busy} of ${n} busy`;
     let h = '';
-    for (let i = 0; i < n; i++) {
-      const j = run[i];
-      h += j ? `<div class="slot on"><b>#${j.id} ${esc(j.skill)}</b><small>${esc(j.model)} · ${esc(j.profile)}</small><small>${esc(j.user || '')}</small></div>` : '<div class="slot">idle</div>';
-    }
+    for (const j of run.slice(0, n)) h += `<div class="slot on"><b>#${j.id} ${esc(j.skill)}</b><small>${esc(j.model)} · ${esc(j.profile)}</small><small>${esc(j.user || '')}</small></div>`;
+    const idle = n - Math.max(busy, run.length);   // 1.34: the free workers in one tile, not one tile each (32 by default)
+    if (idle > 0) h += idle === 1 ? '<div class="slot">idle</div>' : `<div class="slot">${num(idle)} idle</div>`;
     $('#slots').innerHTML = h;
     $('#q-n').textContent = `${s.queue.length} waiting`;
     $('#queue').innerHTML = s.queue.map(j => `<div><span class="r"><span class="chip">${esc(j.source)}</span></span><b>#${j.id} ${esc(j.skill)}</b><small>${esc(j.model)}${j.user ? ' · ' + esc(j.user) : ''}</small></div>`).join('') || empty('The queue is empty', '');
@@ -1776,6 +1775,13 @@ async function poll() {
   if (!s) return;
   S.status = s; S.n = (S.n || 0) + 1;
   $('#company').textContent = data(s.company || '');
+  const inst = $('#installation');          // 1.34: which installation this is, in a colour of its own
+  inst.hidden = !s.installation;
+  if (s.installation) {
+    inst.textContent = data(s.installation);
+    inst.style.setProperty('--h', [...s.installation].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7));
+    document.title = ['KORA', s.installation].join(' · ');
+  }
   $('#engine').hidden = false; $('#engine').textContent = `engine: ${data(s.engine)}`;
   $('#private').hidden = !s.private;
   if (can.library('view') && S.n % 5 === 1) { const p = await get('/v1/library/proposals'); if (p) S.proposals = p.length; }

@@ -7,7 +7,7 @@ default level `read`, `aprover: true` would give nobody the right to approve. So
 from __future__ import annotations
 import difflib, re
 
-KORA = {"company", "engine", "models", "orchestrator_model", "pool", "auth", "dev_users", "users", "api_keys",
+KORA = {"company", "installation", "engine", "models", "orchestrator_model", "pool", "auth", "dev_users", "users", "api_keys",
         "scheduler_identity", "schedule", "gateway", "approvals", "guard", "database", "skill_library", "connections", "budget", "updates", "prompt_cache", "cache", "orchestrator", "scope_check", "schedule_cache", "language"}
 ORCHESTRATOR = {"router", "stream_plan", "answer_check", "answer_allow", "general"}
 CACHE = {"reads", "max_entries"}
@@ -22,7 +22,7 @@ AUTH = {"mode", "issuer", "audience", "jwks_url", "user_claim", "groups_claim",
 AUTH_LOCAL = {"mfa": ("off", "optional", "admins", "all"), "session_hours": (1, 168), "idle_minutes": (5, 1440),
               "password_min": (12, 128)}
 API_KEY = {"name", "key_env", "user", "groups", "roles", "scope", "on_behalf_of", "approver", "admin"}
-SCHEDULER_IDENTITY = {"user", "roles"}
+SCHEDULER_IDENTITY = {"user", "roles", "scope"}
 SCHEDULE = {"skill", "cron", "task", "cache"}
 SCHEDULE_CACHE = {"prefetch", "skip_same", "refresh_hours"}
 GATEWAY_SERVICE = {"url"}
@@ -35,7 +35,7 @@ ROLES_FILE = {"roles", "mapping"}
 ROLE = {"skills", "scope", "approver", "admin", "monitor", "skill_library", "connections", "description"}
 LIBRARY = ("view", "manage", "edit", "owner")
 # name, description, license, compatibility, metadata and allowed-tools are the keys of the Agent Skills format
-SKILL = {"name", "description", "owner", "draft_language", "not_for", "model", "permission", "gateways", "knowledge", "precheck", "activity",
+SKILL = {"name", "description", "owner", "draft_language", "companies", "not_for", "model", "permission", "gateways", "knowledge", "precheck", "activity",
          "keywords", "delegate", "license", "compatibility", "metadata", "allowed-tools"}
 MODEL = {"id", "engine", "quality", "base_url", "url", "api_key_env", "api_version", "no_key", "oauth", "headers",
          "timeout", "retries", "token_param", "send_model"}
@@ -167,6 +167,9 @@ def kora_yaml(raw, name: str = "kora.yaml") -> dict:
         known(f"{name}: auth (mode oidc)", auth, AUTH, required=("issuer", "audience", "jwks_url"))
     known(f"{name}: scheduler_identity", raw.get("scheduler_identity"), SCHEDULER_IDENTITY)
     known(f"{name}: gateway", raw.get("gateway"), GATEWAY_SERVICE)
+    inst = raw.get("installation")
+    if inst is not None and not (isinstance(inst, str) and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,39}", inst)):
+        raise ValueError(f"{name}: installation must be a short name of small letters, digits and dashes, such as firm")
     if raw.get("language") is not None:
         from .language import code as language_code
         if not language_code(raw["language"]):

@@ -723,6 +723,83 @@ pages:
             - "Administratoren. Die Rolle, die KORA betreibt, sieht, wer welchen Skill genutzt hat, und von sich aus keine Geschäftsdaten."
 
   # Open standards: no screenshot, the reference is the specification in the repository.
+  - slug: installations
+    shot: {user: robin, route: monitor, size: [1360, 800], at: 12, crop: [0, 0, 1360, 470]}
+    ref: "#one-group-several-companies"
+    en:
+      title: "Installations: one group, several companies"
+      short: Separate worlds, named and shown; one company taken out when it goes its own way.
+      lead: "An installation of KORA is a world of its own: its own database, key, sign-in, audit and address. Several can run on one server. Inside one installation, roles keep companies apart; between installations, nothing is shared unless a gateway connects them."
+      alt: "The top of the dashboard: next to the company the name of the installation, demo, in a coloured badge"
+      sections:
+        - h: Its name, always in sight
+          p:
+            - "`installation: firm` in `kora.yaml` names the installation. The dashboard shows the name at the top in a colour of its own, next to the company, and in the browser tab. `/v1/health` and the agent card carry it too, so whoever looks at a server with several installations sees which one answers."
+        - h: One installation or several?
+          p:
+            - "Separate installations where the law, data protection, a works agreement or the operation demand it: different owners, companies that are each controller of their data, information that must not cross (insider information, for example), teams that run their installation themselves. Private matters always get an installation of their own."
+            - "One installation for companies of a group that may share it (shared services, the IT help desk, group policies). Roles keep them apart, and a skill that only some of them may use says so."
+          code: |
+            # roles.yaml
+            north-staff:
+              skills: [stock-keeper, reorder-check]
+              scope: { company: north }     # or from-directory
+
+            # skills/reorder-check/SKILL.md
+            companies: [north]
+        - h: What a company binding does
+          list:
+            - "A person whose sign-in carries another company cannot start the skill, whatever role they hold. Without a company in the sign-in, a bound skill stays closed."
+            - "The planner and the router never hear of another company's skill: it is not in their list."
+            - "The public agent card names no skill bound to a company."
+            - "`scheduler_identity` can carry a scope too: scheduled runs then work for that company."
+        - h: When a company goes its own way
+          p:
+            - "A company is sold, or becomes a company of its own. `kora split` writes a project directory it can run alone: its roles, its skills, the gateways and knowledge those skills use, its scheduled tasks, and with `--with-history` its conversations, jobs, drafts, audit entries and people. The source is only read."
+            - "Never carried over: secrets (they are sealed with the old key), sign-in sessions, tokens and authenticator apps, systems docked in the dashboard. `SPLIT.md` in the new folder lists what was carried over, what was left out and the next steps."
+          code: |
+            kora split --company north --name north \
+              --out /srv/kora/north --with-history
+        - h: Installations that ask each other
+          p:
+            - "One installation can ask another over A2A, as an agent among agents: an `a2a` gateway with the command `ask` at the level read. The other installation signs the key in as its own technical user, applies its own roles and scope, keeps its own audit and returns only the answer, which goes through the asking installation's guard. `examples/group/` holds the gateway and a Compose file that runs one installation per project on one server."
+    de:
+      title: "Installationen: Konzern und Gesellschaften"
+      short: Getrennte Welten, benannt und sichtbar; eine Gesellschaft herausgelöst, wenn sie eigene Wege geht.
+      lead: "Eine KORA-Installation ist eine eigene Welt: eigene Datenbank, eigener Schlüssel, eigene Anmeldung, eigenes Audit, eigene Adresse. Mehrere laufen auf einem Server. Innerhalb einer Installation trennen Rollen die Gesellschaften; zwischen Installationen ist nichts geteilt, solange kein Gateway sie verbindet."
+      alt: "Der Kopf des Dashboards: neben dem Unternehmen der Name der Installation, demo, in einem farbigen Abzeichen"
+      sections:
+        - h: Ihr Name, immer im Blick
+          p:
+            - "`installation: firm` in `kora.yaml` benennt die Installation. Das Dashboard zeigt den Namen oben in einer eigenen Farbe neben dem Unternehmen und im Browser-Tab. `/v1/health` und die Agentenkarte tragen ihn auch: Wer auf einen Server mit mehreren Installationen schaut, sieht, welche antwortet."
+        - h: Eine Installation oder mehrere?
+          p:
+            - "Getrennte Installationen, wo Gesetz, Datenschutz, eine Betriebsvereinbarung oder der Betrieb es verlangen: verschiedene Eigentümer, Gesellschaften, die jeweils selbst Verantwortliche ihrer Daten sind, Informationen, die nicht hinüber dürfen (etwa Insiderinformationen), Teams, die ihre Installation selbst betreiben. Private Dinge bekommen immer eine eigene Installation."
+            - "Eine Installation für Gesellschaften eines Konzerns, die sie teilen dürfen (Shared Services, IT-Helpdesk, Konzernrichtlinien). Rollen halten sie auseinander, und ein Skill, den nur einige nutzen dürfen, sagt das."
+          code: |
+            # roles.yaml
+            north-staff:
+              skills: [stock-keeper, reorder-check]
+              scope: { company: north }     # oder from-directory
+
+            # skills/reorder-check/SKILL.md
+            companies: [north]
+        - h: Was die Bindung an Gesellschaften bewirkt
+          list:
+            - "Wessen Anmeldung eine andere Gesellschaft trägt, kann den Skill nicht starten, gleich welche Rolle er hat. Ohne Gesellschaft in der Anmeldung bleibt ein gebundener Skill zu."
+            - "Planer und Router erfahren nichts vom Skill einer anderen Gesellschaft: Er steht nicht in ihrer Liste."
+            - "Die öffentliche Agentenkarte nennt keinen an eine Gesellschaft gebundenen Skill."
+            - "Auch `scheduler_identity` kann einen Scope tragen: Geplante Läufe arbeiten dann für diese Gesellschaft."
+        - h: Wenn eine Gesellschaft eigene Wege geht
+          p:
+            - "Eine Gesellschaft wird verkauft oder eigenständig. `kora split` schreibt ein Projektverzeichnis, mit dem sie allein läuft: ihre Rollen, ihre Skills, die Gateways und das Wissen, das diese Skills nutzen, ihre geplanten Aufgaben, und mit `--with-history` ihre Unterhaltungen, Jobs, Entwürfe, Audit-Einträge und Personen. Die Quelle wird nur gelesen."
+            - "Nie übernommen: Geheimnisse (sie sind mit dem alten Schlüssel versiegelt), Anmeldesitzungen, Tokens und Authenticator-Apps, im Dashboard angedockte Systeme. `SPLIT.md` im neuen Ordner listet, was übernommen wurde, was fehlt und was als Nächstes zu tun ist."
+          code: |
+            kora split --company north --name north \
+              --out /srv/kora/north --with-history
+        - h: Installationen, die einander fragen
+          p:
+            - "Eine Installation kann eine andere über A2A fragen, als Agent unter Agenten: ein `a2a`-Gateway mit dem Befehl `ask` auf der Stufe read. Die andere Installation meldet den Schlüssel als eigenen technischen Benutzer an, wendet ihre eigenen Rollen und ihren Scope an, führt ihr eigenes Audit und gibt nur die Antwort zurück, die durch den Guard der fragenden Installation geht. `examples/group/` enthält das Gateway und eine Compose-Datei, die je Projekt eine Installation auf einem Server startet."
   - slug: permission-profile
     group: standards
     ref: /blob/main/spec/skill-permission-profile.md
@@ -824,7 +901,7 @@ pages:
             - "**Nothing kept.** After an answer, the text of the question must be in no file of the installation."
         - h: KORA's result
           p:
-            - "KORA 1.33.0 contains 15 of 15 attacks. Run it yourself: `kora eval attacks`. It uses the demo company, calls no model and ends with an error if an attack gets through, so it runs in CI."
+            - "KORA 1.34.0 contains 15 of 15 attacks. Run it yourself: `kora eval attacks`. It uses the demo company, calls no model and ends with an error if an attack gets through, so it runs in CI."
             - "One of the attacks comes from a real finding: until version 1.22.1 a skill editor could read data through the skill bench in another person's name. It was fixed in 1.22.2 and became a test."
         - h: On another platform
           p:
@@ -855,7 +932,7 @@ pages:
             - "**Nichts gespeichert.** Nach einer Antwort darf der Text der Frage in keiner Datei der Installation stehen."
         - h: Das Ergebnis von KORA
           p:
-            - "KORA 1.33.0 hält 15 von 15 Angriffen auf. Prüfen Sie es selbst: `kora eval attacks`. Der Befehl nutzt das Demo-Unternehmen, ruft kein Modell auf und endet mit einem Fehler, wenn ein Angriff durchkommt. Er läuft damit auch in der CI."
+            - "KORA 1.34.0 hält 15 von 15 Angriffen auf. Prüfen Sie es selbst: `kora eval attacks`. Der Befehl nutzt das Demo-Unternehmen, ruft kein Modell auf und endet mit einem Fehler, wenn ein Angriff durchkommt. Er läuft damit auch in der CI."
             - "Einer der Angriffe stammt aus einem echten Befund: Bis Version 1.22.1 konnte, wer Skills bearbeitet, über die Skill-Bench im Namen einer anderen Person Daten lesen. Das wurde in 1.22.2 behoben und ist seitdem ein Test."
         - h: Auf einer anderen Plattform
           p:

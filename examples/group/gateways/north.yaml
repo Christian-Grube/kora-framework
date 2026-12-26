@@ -1,0 +1,17 @@
+# 1.34: the installation of the group asks the installation of one company, as an agent among agents.
+# Put this file into the gateways folder of the asking installation (here: the group's controlling) and name
+# north.ask in a skill. The other installation decides alone what it answers: it signs the key in as its own
+# technical user (api_keys there, with roles and scope), runs its own guard and keeps its own audit. Nothing but
+# the answer comes back, and it goes through this installation's guard like any tool result.
+gateway: north
+type: a2a
+description: KORA of the company north, for questions of the group's controlling
+agent_card_url: https://kora-north.example/.well-known/agent-card.json
+auth: { type: api_key, header: X-API-Key, key_env: NORTH_KEY }   # the key lives in the environment
+forward_user: true          # north sees who asked here, as metadata; its own rights still apply
+poll_seconds: 0
+timeout: 120
+commands:
+  ask:
+    level: read             # ask only; north never acts on the group's behalf
+    description: Ask KORA of north (stock, sales); it answers under the rights it gives the group

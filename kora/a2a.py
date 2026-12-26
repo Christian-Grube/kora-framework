@@ -206,8 +206,9 @@ def agent_card(kora, base_url: str, version: str) -> dict:
         security.append({"apiKey": []})
     skills = [{"id": s.name, "name": s.name, "description": s.description,
                "tags": [str(k) for k in (s.keywords or [])][:10]}
-              for _, s in sorted(kora.skills.items())]
-    return {"protocolVersion": "0.3.0", "name": "KORA", "version": version,
+              for _, s in sorted(kora.skills.items()) if not getattr(s, "companies", None)]   # 1.34: no company's own skill
+    inst = getattr(kora.cfg, "installation", "")
+    return {"protocolVersion": "0.3.0", "name": f"KORA {inst}" if inst else "KORA", "version": version,
             "description": (f"KORA for {kora.cfg.company}. Ask questions or hand over tasks in plain language. "
                             "Requests run under the caller's roles; anything with outside effect is only drafted "
                             "and waits for a person's approval inside KORA."),

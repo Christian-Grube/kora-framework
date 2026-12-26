@@ -581,7 +581,7 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
 
     @app.get("/v1/health", operation_id="health", tags=["v1"], summary="Liveness check, no authentication")
     def v1_health():
-        return {"ok": True, "version": VERSION}
+        return {"ok": True, "version": VERSION, "installation": kora.cfg.installation or None}   # 1.34: which one answers
 
     # ------------------------------------------------------------------ /v1 approvals: the approval gate for other apps
     def approval_out(a: dict, result=None) -> ApprovalOut:
@@ -972,7 +972,7 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
              summary="Queue, running workers, pool limits, pending approvals and today's numbers")
     def v1_status(me: Identity = Depends(admin)):
         s = status_for(me)                          # the same view as the monitor: load of everyone, own text only
-        return {k: s[k] for k in ("company", "engine", "pool", "load", "queue", "running", "approvals", "today", "skills")}
+        return {k: s[k] for k in ("company", "installation", "engine", "pool", "load", "queue", "running", "approvals", "today", "skills")}
 
     @app.get("/v1/admin/updates", operation_id="getUpdate", tags=["admin"],
              summary="The running version and the newest one KORA knows of. Asks nobody.")

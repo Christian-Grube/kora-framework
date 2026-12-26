@@ -66,6 +66,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 .main{min-width:0;display:flex;flex-direction:column}
 .top{display:flex;align-items:center;gap:12px;padding:12px 24px;border-bottom:1px solid var(--line);background:var(--surface);position:sticky;top:0;z-index:5}
 .top>*{flex:none}
+.top .inst{--h:210;font-weight:600;font-size:12.5px;padding:3px 10px 3px 8px;border-radius:999px;white-space:nowrap;color:hsl(var(--h) 80% 82%);background:hsl(var(--h) 45% 18%);border:1px solid hsl(var(--h) 45% 38%)}
+.top .inst::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:hsl(var(--h) 65% 55%)}
+:root[data-theme="light"] .top .inst{color:hsl(var(--h) 70% 28%);background:hsl(var(--h) 80% 93%);border-color:hsl(var(--h) 55% 72%)}
+@media (prefers-color-scheme:light){:root:not([data-theme]) .top .inst{color:hsl(var(--h) 70% 28%);background:hsl(var(--h) 80% 93%);border-color:hsl(var(--h) 55% 72%)}}
 .top .company{font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:56px}
 .top .badge{white-space:nowrap}
 .top .sp{flex:1 1 0;min-width:0}

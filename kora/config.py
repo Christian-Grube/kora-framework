@@ -16,6 +16,7 @@ class Config:
     engine_file: str = ""                          # what kora.yaml says; KORA_ENGINE can run all of it offline
     models: dict = field(default_factory=lambda: dict(DEFAULT_MODELS))
     orchestrator_model: str = "sonnet"
+    installation: str = ""                         # 1.34: the name of this installation (firm, private, ...)
     language: str = ""                             # 1.33: answers in this language when the person's is not known
     general: dict = field(default_factory=dict)    # 1.33: {light: haiku, strong: sonnet}: general questions without a skill
     router: str = ""                               # 1.26: a fast model that sends a one-skill question straight to the worker ("" = off)
@@ -110,6 +111,7 @@ def load(home: str | os.PathLike | None = None) -> Config:
         orchestrator_model=raw.get("orchestrator_model", "sonnet"),
         router=(raw.get("orchestrator") or {}).get("router") or "",
         language=str(raw.get("language") or ""),
+        installation=str(raw.get("installation") or ""),
         general=dict(g) if isinstance(g := (raw.get("orchestrator") or {}).get("general"), dict) else {},
         stream_plan=(raw.get("orchestrator") or {}).get("stream_plan", True) is not False,
         answer_check=(raw.get("orchestrator") or {}).get("answer_check") or "block",
