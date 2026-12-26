@@ -8,7 +8,7 @@ from __future__ import annotations
 import difflib, re
 
 KORA = {"company", "engine", "models", "orchestrator_model", "pool", "auth", "dev_users", "users", "api_keys",
-        "scheduler_identity", "schedule", "gateway", "approvals", "guard", "database", "skill_library", "connections", "budget", "updates", "prompt_cache", "cache", "orchestrator", "scope_check"}
+        "scheduler_identity", "schedule", "gateway", "approvals", "guard", "database", "skill_library", "connections", "budget", "updates", "prompt_cache", "cache", "orchestrator", "scope_check", "schedule_cache"}
 ORCHESTRATOR = {"router", "stream_plan", "answer_check", "answer_allow"}
 CACHE = {"reads", "max_entries"}
 UPDATES = {"check", "url"}
@@ -23,7 +23,8 @@ AUTH_LOCAL = {"mfa": ("off", "optional", "admins", "all"), "session_hours": (1, 
               "password_min": (12, 128)}
 API_KEY = {"name", "key_env", "user", "groups", "roles", "scope", "on_behalf_of", "approver", "admin"}
 SCHEDULER_IDENTITY = {"user", "roles"}
-SCHEDULE = {"skill", "cron", "task"}
+SCHEDULE = {"skill", "cron", "task", "cache"}
+SCHEDULE_CACHE = {"prefetch", "skip_same", "refresh_hours"}
 GATEWAY_SERVICE = {"url"}
 APPROVALS = {"self_approval", "rules", "batch", "watch"}
 BATCH = {"sample", "share", "max"}                       # 1.28: approve similar drafts together, after a sample
@@ -160,6 +161,16 @@ def kora_yaml(raw, name: str = "kora.yaml") -> dict:
         known(f"{name}: auth (mode oidc)", auth, AUTH, required=("issuer", "audience", "jwks_url"))
     known(f"{name}: scheduler_identity", raw.get("scheduler_identity"), SCHEDULER_IDENTITY)
     known(f"{name}: gateway", raw.get("gateway"), GATEWAY_SERVICE)
+    sc = known(f"{name}: schedule_cache", raw.get("schedule_cache"), SCHEDULE_CACHE)
+    for k in ("prefetch", "skip_same"):
+        if sc.get(k) is not None and not isinstance(sc[k], bool):
+            raise ValueError(f"{name}: schedule_cache.{k} must be true or false")
+    if sc.get("refresh_hours") is not None and (isinstance(sc["refresh_hours"], bool) or not isinstance(sc["refresh_hours"], (int, float))
+                                                 or not 0 <= sc["refresh_hours"] <= 8760):
+        raise ValueError(f"{name}: schedule_cache.refresh_hours must be a number of hours (0: never skip)")
+    for i, e in enumerate(raw.get("schedule") or []):
+        if isinstance(e, dict) and e.get("cache") is not None and not isinstance(e["cache"], bool):
+            raise ValueError(f"{name}: schedule[{i}].cache must be true or false")
     if raw.get("scope_check") is not None and raw["scope_check"] not in ("warn", "strict"):
         raise ValueError(f"{name}: scope_check must be warn or strict")
     appr = known(f"{name}: approvals", raw.get("approvals"), APPROVALS)

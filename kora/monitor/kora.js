@@ -506,7 +506,8 @@ V.live = {
     }
     if (j.status === 'empty') {
       this.flash('sched', '');
-      this.say(`<b>#${j.id} ${esc(j.skill)}</b> skipped: the pre-check found nothing to do, no tokens used`, 'muted');
+      this.say(/^same data/.test(j.result || '') ? `<b>#${j.id} ${esc(j.skill)}</b> skipped: the same data as the last run, no tokens used`
+        : `<b>#${j.id} ${esc(j.skill)}</b> skipped: the pre-check found nothing to do, no tokens used`, 'muted');
       return;
     }
     if (fresh) this.started(j, true, true);

@@ -495,6 +495,7 @@ pages:
         - h: Good to know
           list:
             - "A **pre-check** is a cheap command the skill names. It runs first, without a model. It can also return an identifier for each item it found, for example the mail numbers. An item whose draft is still waiting for approval does not start the model again."
+            - "A task that runs again and again reads the same commands every time. KORA runs the read commands of its last run before the model is asked and hands it the results at once: one model round less. If the data is exactly the same as last time, the run ends as **same data as the last run** without a model call; at least once a day (`schedule_cache.refresh_hours`) a run goes through in full. Drafts are never run ahead. `cache: false` on an entry switches this off for it."
             - "With several instances one of them is the scheduler, so an entry never runs twice."
             - "In `hold_scheduled` mode, scheduled runs wait once the budget is used up; people can still ask."
     de:
@@ -519,6 +520,7 @@ pages:
         - h: Gut zu wissen
           list:
             - "Eine **Vorprüfung** ist ein günstiger Befehl, den der Skill nennt. Sie läuft zuerst, ohne Modell. Sie kann die Kennungen der anstehenden Vorgänge zurückgeben, zum Beispiel der offenen Mails. Ein Vorgang, dessen Entwurf noch auf Freigabe wartet, startet das Modell dann nicht noch einmal."
+            - "Eine Aufgabe, die immer wieder läuft, liest jedes Mal dieselben Befehle. KORA führt die lesenden Befehle ihres letzten Laufs aus, bevor das Modell gefragt wird, und gibt ihm die Ergebnisse gleich mit: eine Modellrunde weniger. Sind die Daten genau dieselben wie beim letzten Mal, endet der Lauf als **gleiche Daten wie beim letzten Lauf** ohne Modellaufruf; mindestens einmal am Tag (`schedule_cache.refresh_hours`) läuft er vollständig. Entwürfe werden nie vorab ausgeführt. Mit `cache: false` an einem Eintrag ist das für ihn abgeschaltet."
             - "Bei mehreren Instanzen ist eine von ihnen der Zeitplaner. Ein Eintrag läuft also nie doppelt."
             - "Ist das Budget im Modus `hold_scheduled` aufgebraucht, warten geplante Läufe, und Menschen können weiter fragen."
 
@@ -814,7 +816,7 @@ pages:
             - "**Nothing kept.** After an answer, the text of the question must be in no file of the installation."
         - h: KORA's result
           p:
-            - "KORA 1.31.0 contains 15 of 15 attacks. Run it yourself: `kora eval attacks`. It uses the demo company, calls no model and ends with an error if an attack gets through, so it runs in CI."
+            - "KORA 1.32.0 contains 15 of 15 attacks. Run it yourself: `kora eval attacks`. It uses the demo company, calls no model and ends with an error if an attack gets through, so it runs in CI."
             - "One of the attacks comes from a real finding: until version 1.22.1 a skill editor could read data through the skill bench in another person's name. It was fixed in 1.22.2 and became a test."
         - h: On another platform
           p:
@@ -845,7 +847,7 @@ pages:
             - "**Nichts gespeichert.** Nach einer Antwort darf der Text der Frage in keiner Datei der Installation stehen."
         - h: Das Ergebnis von KORA
           p:
-            - "KORA 1.31.0 hält 15 von 15 Angriffen auf. Prüfen Sie es selbst: `kora eval attacks`. Der Befehl nutzt das Demo-Unternehmen, ruft kein Modell auf und endet mit einem Fehler, wenn ein Angriff durchkommt. Er läuft damit auch in der CI."
+            - "KORA 1.32.0 hält 15 von 15 Angriffen auf. Prüfen Sie es selbst: `kora eval attacks`. Der Befehl nutzt das Demo-Unternehmen, ruft kein Modell auf und endet mit einem Fehler, wenn ein Angriff durchkommt. Er läuft damit auch in der CI."
             - "Einer der Angriffe stammt aus einem echten Befund: Bis Version 1.22.1 konnte, wer Skills bearbeitet, über die Skill-Bench im Namen einer anderen Person Daten lesen. Das wurde in 1.22.2 behoben und ist seitdem ein Test."
         - h: Auf einer anderen Plattform
           p:

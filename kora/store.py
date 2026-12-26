@@ -74,7 +74,9 @@ TABLES: dict[str, list[tuple[str, str]]] = {
     "skill_versions": [("id", "id"), ("name", "short"), ("version", "int"), ("action", "short"), ("content", "long"),
                        ("status", "short"), ("proposed_by", "short"), ("proposed", "real"), ("decided_by", "short"),
                        ("decided", "real"), ("note", "long"), ("reason", "long")],
-    "skill_seen": [("name", "key"), ("first", "real")],     # 1.31: the day KORA first saw a skill
+    "skill_seen": [("name", "key"), ("first", "real")],
+    # 1.32: per scheduled task the read calls of its last run (fixed arguments only) and a hash of their results
+    "schedule_memory": [("key", "key"), ("calls", "long"), ("fingerprint", "short"), ("skill_sig", "short"), ("at", "real"), ("job", "int")],     # 1.31: the day KORA first saw a skill
     "skill_state": [("name", "key"), ("paused", "int0"), ("paused_by", "short"), ("at", "real"), ("note", "long")],
     "kora_leases": [("name", "key"), ("holder", "short"), ("expires", "real")],   # scheduler leader, live instances
     "kora_locks": [("name", "key")],                                             # rows locked to serialise claims

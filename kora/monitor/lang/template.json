@@ -735,6 +735,7 @@
  "Skills use what this change takes away:": "",
  "Skipped by pre-check": "",
  "skipped: the pre-check found nothing to do, no tokens used": "",
+ "skipped: the same data as the last run, no tokens used": "",
  "Something in its prompt changes with every request.": "",
  "Source": "",
  "Speaks of data that rarely belongs into an answer.": "",

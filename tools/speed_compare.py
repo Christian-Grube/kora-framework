@@ -15,6 +15,10 @@ for two things, a chain where the second step needs the first. A worker asks for
 step and then answers. New settings (read cache, router, ...) are switched on only where the checkout knows them,
 and the result lists which ones were on.
 
+`run --scheduled` measures scheduled runs instead (1.32): the same scheduled task of a skill, run again and again
+by the scheduler, once with data that stays the same between runs and once with data that changes before every
+run. It counts the model requests and tokens as well as the time from the scheduler's enqueue to the job's end.
+
 No key, no cost, no network. For figures with a real model run the same questions against two installations
 and compare `kora speed` (1.25 and later) or the time of /v1/ask.
 """
@@ -110,6 +114,10 @@ def fake_reply(model: str, system, messages, tools=None, on_text=None):
             text = "The four margins: " + "z" * 400
             _wait(model, len(text))
             return _Message([_Block(type="text", text=text)], "end_turn", 3000, len(text) // 4)
+        if "KORA already ran these read commands" in task and not done:   # 1.32: the data is there: answer at once
+            text = "Here is what I found: " + "x" * 400
+            _wait(model, len(text))
+            return _Message([_Block(type="text", text=text)], "end_turn", 2600, len(text) // 4)
         if not done:
             calls = [_Block(type="tool_use", id=f"t{i}", name=t["name"],
                             input={k: v["default"] for k, v in t["input_schema"]["properties"].items() if "default" in v})
@@ -197,15 +205,95 @@ def run(repo: Path, label: str, rounds: int, router: bool = False) -> dict:
             "questions": per, "all": {"median": round(statistics.median(every), 2), "mean": round(statistics.mean(every), 2)}}
 
 
+SCHEDULED = [   # (name, skill, task, data changes before every run)
+    ("same data", "stock-keeper", "Daily stock report: all products with stock and minimum.", False),
+    ("changed data", "stock-keeper", "Hourly stock check: all products with stock and minimum.", True),
+    ("same data, strong model", "sales-report", "Morning sales report for 1996-08.", False),
+    ("changed data, strong model", "sales-report", "Sales report for 1996-08, every hour.", True),
+]
+CALLS = {"n": 0, "tokens": 0}
+
+
+def run_scheduled(repo: Path, label: str, rounds: int) -> dict:
+    """The scheduled tasks above, each run rounds + 1 times (the first run of a task finds nothing remembered)."""
+    sys.path.insert(0, str(repo))
+    os.chdir(repo)
+    import kora
+    from kora import config, engine, gateway
+    home = Path(tempfile.mkdtemp(prefix="kora-speed-")) / "demo"
+    shutil.copytree(repo / "demo", home, ignore=shutil.ignore_patterns("*.db*"))
+    roles = home / "roles.yaml"
+    roles.write_text(roles.read_text().replace("skills: [customer-mail, reorder-check]", "skills: [customer-mail, reorder-check, stock-keeper, sales-report]"))
+    os.environ.update({"KORA_HOME": str(home), "ANTHROPIC_API_KEY": "sk-ant-not-a-key", "KORA_DB": str(home / "speed.db")})
+    os.environ.pop("KORA_ENGINE", None)
+
+    def create(self, alias, **kw):
+        m = fake_reply(alias, kw.get("system"), kw.get("messages") or [], kw.get("tools"))
+        CALLS["n"] += 1
+        CALLS["tokens"] += m.usage.input_tokens + m.usage.output_tokens
+        return m
+    engine.AnthropicEngine._create = create
+    real_call = gateway.LocalBackend.call
+
+    def slow_call(self, *a, **kw):
+        time.sleep(LATENCY["gateway"])
+        return real_call(self, *a, **kw)
+    gateway.LocalBackend.call = slow_call
+    from kora.runtime import Kora
+    gateway.REGISTRY.clear()
+    k = Kora(config.load(home))
+    k.cfg.schedule = []                         # no demo schedule in between: only the runs measured here
+    k.start()
+    on = ["prefetch, same data"] if hasattr(k, "_prefetch") else []
+    db = gateway.REGISTRY["warehouse"].commands["stock.list"].fn.__globals__["db"]
+    times, calls, tokens = {}, {}, {}
+    try:
+        for name, skill, task, changes in SCHEDULED:
+            times[name], calls[name], tokens[name] = [], [], []
+            for r in range(rounds + 1):
+                if changes:
+                    with db() as c:
+                        c.execute("UPDATE products SET stock=stock+1 WHERE sku=(SELECT min(sku) FROM products)")
+                        c.execute("UPDATE orders SET qty=qty+1 WHERE rowid=(SELECT min(rowid) FROM orders WHERE day LIKE '1996-08%')")
+                before = dict(CALLS)
+                began = time.monotonic()
+                jid = k.enqueue_scheduled(skill, task)
+                if jid is None:
+                    raise SystemExit(f"{name}: the scheduler may not run {skill}")
+                while (k.store.job(jid) or {}).get("status") not in ("done", "empty", "failed"):
+                    if time.monotonic() - began > 120:
+                        raise SystemExit(f"{name}: job {jid} did not finish")
+                    time.sleep(0.02)
+                if k.store.job(jid)["status"] == "failed":
+                    raise SystemExit(f"{name}: {k.store.job(jid).get('error')}")
+                if r == 0:
+                    continue                    # the first run of a task: nothing remembered yet, in either version
+                times[name].append(time.monotonic() - began)
+                calls[name].append(CALLS["n"] - before["n"])
+                tokens[name].append(CALLS["tokens"] - before["tokens"])
+    finally:
+        k.stop()
+    per = {n: {"median": round(statistics.median(v), 2), "runs": [round(x, 2) for x in v],
+               "model_requests": round(statistics.mean(calls[n]), 1), "tokens": round(statistics.mean(tokens[n]))} for n, v in times.items()}
+    every = [x for v in times.values() for x in v]
+    return {"label": label, "version": kora.__version__, "on": on, "latency": LATENCY, "rounds": rounds, "scheduled": True,
+            "questions": per, "all": {"median": round(statistics.median(every), 2), "mean": round(statistics.mean(every), 2)}}
+
+
 def compare(a: dict, b: dict) -> str:
-    out = [f"{'question':<22}{a['label'] + ' ' + a['version']:>22}{b['label'] + ' ' + b['version']:>22}{'faster':>10}", "-" * 76]
+    w = max(22, 2 + max(len(n) for n in a["questions"]))
+    out = [f"{'question':<{w}}{a['label'] + ' ' + a['version']:>22}{b['label'] + ' ' + b['version']:>22}{'faster':>10}", "-" * (w + 54)]
     for name in a["questions"]:
         x, y = a["questions"][name]["median"], b["questions"].get(name, {}).get("median")
-        out.append(f"{name:<22}{x:>20.1f} s{y:>20.1f} s{(1 - y / x) * 100:>9.0f}%" if y else f"{name:<22}{x:>20.1f} s{'–':>22}")
+        out.append(f"{name:<{w}}{x:>20.1f} s{y:>20.1f} s{(1 - y / x) * 100:>9.0f}%" if y else f"{name:<{w}}{x:>20.1f} s{'–':>22}")
     x, y = a["all"]["mean"], b["all"]["mean"]
-    out += ["-" * 76, f"{'mean of all':<22}{x:>20.1f} s{y:>20.1f} s{(1 - y / x) * 100:>9.0f}%", "",
+    out += ["-" * (w + 54), f"{'mean of all':<{w}}{x:>20.1f} s{y:>20.1f} s{(1 - y / x) * 100:>9.0f}%", "",
             f"{a['label']}: {', '.join(a['on']) or 'nothing new switched on'}",
             f"{b['label']}: {', '.join(b['on']) or 'nothing new switched on'}",
+            *([f"{'model requests / tokens per run':<34}{a['label']:>20}{b['label']:>20}"] +
+              [f"  {n:<32}{a['questions'][n]['model_requests']:>9} / {a['questions'][n]['tokens']:<8}"
+               f"{b['questions'][n]['model_requests']:>9} / {b['questions'][n]['tokens']:<8}" for n in a['questions']] + [""]
+              if a.get("scheduled") else []),
             f"stand-in model: strong {a['latency']['strong'][0]} s to the first token + {a['latency']['strong'][1]} s per 1000 characters, "
             f"light {a['latency']['light'][0]} s + {a['latency']['light'][1]} s, gateway call {a['latency']['gateway']} s; median of {a['rounds']} rounds"]
     return "\n".join(out)
@@ -217,6 +305,7 @@ def main():
     r = sub.add_parser("run"); r.add_argument("--repo", default="."); r.add_argument("--label", default="run")
     r.add_argument("--rounds", type=int, default=3); r.add_argument("--out")
     r.add_argument("--router", action="store_true", help="switch the router on (orchestrator.router: haiku), where the checkout has one")
+    r.add_argument("--scheduled", action="store_true", help="measure scheduled runs of the same task instead of questions")
     r.add_argument("--child", action="store_true", help=argparse.SUPPRESS)
     c = sub.add_parser("compare"); c.add_argument("a"); c.add_argument("b")
     args = p.parse_args()
@@ -227,7 +316,8 @@ def main():
         env = {k: v for k, v in os.environ.items() if not k.startswith("KORA_")}
         env["PYTHONPATH"] = str(repo)
         out = subprocess.run([sys.executable, "-I", str(Path(__file__).resolve()), "run", "--repo", str(repo), "--label", args.label,
-                              "--rounds", str(args.rounds), "--child", *(["--router"] if args.router else [])], env=env, capture_output=True, text=True)
+                              "--rounds", str(args.rounds), "--child", *(["--router"] if args.router else []),
+                              *(["--scheduled"] if args.scheduled else [])], env=env, capture_output=True, text=True)
         if out.returncode:
             raise SystemExit(out.stderr[-3000:])
         res = json.loads(out.stdout.strip().splitlines()[-1])
@@ -237,7 +327,7 @@ def main():
         return
     import logging
     logging.disable(logging.CRITICAL)
-    print(json.dumps(run(repo, args.label, args.rounds, args.router)))
+    print(json.dumps(run_scheduled(repo, args.label, args.rounds) if args.scheduled else run(repo, args.label, args.rounds, args.router)))
 
 
 if __name__ == "__main__":

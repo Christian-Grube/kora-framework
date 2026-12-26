@@ -14,7 +14,7 @@ import json, logging, os, re, threading, time, uuid
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from croniter import croniter
 
-from . import answercheck, approvalrules, scopecheck, skilllife, access as access_mod, engine as engine_mod, gateway, guard as guard_mod, health as health_mod, lint, schema, skills as skills_mod
+from . import answercheck, approvalrules, schedcache, scopecheck, skilllife, access as access_mod, engine as engine_mod, gateway, guard as guard_mod, health as health_mod, lint, schema, skills as skills_mod
 from .config import Config
 from .store import PRIO, Store
 from . import planstream
@@ -818,10 +818,16 @@ class Kora:
                                    instruction=skill.instruction, knowledge=self.knowledge_for(skill))
             deadline = min(time.time() + self.cfg.worker_timeout, until or float("inf"))   # a part: its worker's deadline
             src, src_lock = answercheck.Sources(), threading.Lock()
+            sched = schedcache.wanted(self.cfg, job)       # 1.32: a scheduled run of a task that repeats itself
+            reads: list = []                               # (command, args, result) of the read calls of this run
+            known: dict = {}                               # read before asking: answered again without the gateway
 
             def call(name, args):                   # pool.worker_timeout: no further gateway call once it is over
                 if time.time() > deadline:
                     raise engine_mod.Stop(f"stopped after {self.cfg.worker_timeout} s (pool.worker_timeout)")
+                seen = (name, json.dumps(args or {}, sort_keys=True, default=str))
+                if seen in known:
+                    return known[seen]
                 if name == DELEGATE_TOOL:
                     if not hand:
                         self.store.audit(user=job["user"], job=jid, skill=skill.name, kind="delegate.denied",
@@ -831,6 +837,9 @@ class Kora:
                     out = self._delegate(job, skill, args, deadline)
                 else:
                     out = gateway.invoke(self.store, self.skills, jid, gateway.from_tool_name(name), args)
+                    if sched and parallel(name) and isinstance(out, (dict, list, str, int, float)):
+                        with src_lock:
+                            reads.append((gateway.from_tool_name(name), args or {}, out))
                 with src_lock:                      # what the answer may draw on (1.29), in memory while the job runs
                     src.add_result(out.get("results") if name == DELEGATE_TOOL and isinstance(out, dict) else out)
                 return out
@@ -850,6 +859,22 @@ class Kora:
             src.add(system)
             src.add(task)
             src.fix()
+            memory = schedcache.recall(self.store, skill, job["task"]) if sched else None
+            if memory and memory["calls"]:
+                done = self._prefetch(memory["calls"], call)
+                if done is not None:
+                    results = [out for _, _, out in done]
+                    if schedcache.same(memory, results, self.cfg) and not (self.store.job(jid) or {}).get("flags"):
+                        self.store.set_job(jid, status="empty", finished=time.time(),
+                                           result="same data as the last run: nothing new")
+                        self.store.audit(user=job["user"], job=jid, skill=skill.name, kind="schedule.same_data",
+                                         calls=len(done), since=memory["job"])
+                        return
+                    if schedcache.settings(self.cfg)["prefetch"]:
+                        for n, a, out in done:
+                            known[(gateway.tool_name(n), json.dumps(a, sort_keys=True, default=str))] = out
+                        task += schedcache.prefetched_block(done)
+                        self.store.audit(user=job["user"], job=jid, skill=skill.name, kind="schedule.prefetched", calls=len(done))
             r = self.engine.work(system, task, tools, call, skill.model)
             self.health.ok(skill.model)
             text = self._check_answer(r.text, src, job, skill.name, "worker")
@@ -858,7 +883,11 @@ class Kora:
             self._count("worker", skill.model, skill.name, r)
             self.store.audit(user=job["user"], job=jid, skill=skill.name, kind="job.done", model=skill.model,
                              tokens=r.tokens_in + r.tokens_out)
+            if sched:
+                self._remember_run(skill, job, reads)
         except Exception as e:
+            if job.get("source") == "schedule" and skill is not None:
+                schedcache.forget(self.store, skill, job["task"])
             if self.store.private:
                 log.error("job %s failed: %s", jid, type(e).__name__)
             else:
@@ -876,6 +905,49 @@ class Kora:
                 self.store.set_job(jid, status="failed", finished=time.time(), error=NOT_REACHABLE.format(why=down))
                 return
             self.store.set_job(jid, status="failed", error=str(e), finished=time.time())
+
+    def _prefetch(self, calls: list, call) -> list | None:
+        """Run the remembered read commands side by side. None: one of them no longer fits or failed."""
+        todo = []
+        for c in calls[:schedcache.MAX_CALLS]:
+            try:
+                spec = gateway.command_spec(c["command"])
+            except (KeyError, TypeError):
+                return None
+            if spec["level"] != "read":
+                return None
+            todo.append((c["command"], c.get("args") or {}))
+        try:
+            if len(todo) > 1:
+                from concurrent.futures import ThreadPoolExecutor
+                with ThreadPoolExecutor(max_workers=min(len(todo), max(1, self.cfg.parallel_tools))) as ex:
+                    outs = list(ex.map(lambda x: call(gateway.tool_name(x[0]), x[1]), todo))
+            else:
+                outs = [call(gateway.tool_name(n), a) for n, a in todo]
+        except Exception as e:
+            log.info("prefetch skipped: %s", type(e).__name__)
+            return None
+        return [(n, a, o) for (n, a), o in zip(todo, outs)]
+
+    def _remember_run(self, skill, job: dict, reads: list) -> None:
+        """Keep the read calls of a scheduled run whose arguments the operator fixed, and a hash of their results."""
+        if (self.store.job(job["id"]) or {}).get("flags"):
+            schedcache.forget(self.store, skill, job["task"])
+            return
+        calls, results, seen = [], [], set()
+        for name, args, out in reads:
+            try:
+                spec = gateway.command_spec(name)
+            except KeyError:
+                continue
+            k = (name, json.dumps(args, sort_keys=True, default=str))
+            if k in seen or not schedcache.fixed(args, spec, job["task"]):
+                continue
+            seen.add(k)
+            calls.append({"command": name, "args": args})
+            results.append(out)
+        if calls:
+            schedcache.remember(self.store, skill, job["task"], calls[:schedcache.MAX_CALLS], results[:schedcache.MAX_CALLS], job["id"])
 
     def _check_answer(self, text: str, src, job: dict | None, skill: str | None, where: str, tid: int | None = None) -> str:
         """Links and addresses in no source come out of the answer (1.29); the audit counts them, without content."""

@@ -1086,5 +1086,6 @@
  "Overlaps skills in force. The release needs a note that says why both are needed.": "Überschneidet sich mit geltenden Skills. Die Freigabe braucht eine Notiz, warum beide nötig sind.",
  "Owner": "Besitzer",
  "Pause or remove it, so it keeps no rights nobody needs.": "Pausieren oder entfernen Sie ihn, damit er keine Rechte behält, die niemand braucht.",
- "This skill names no owner. Add owner: with a person or team to its front matter.": "Dieser Skill nennt keinen Besitzer. Ergänzen Sie owner: mit einer Person oder einem Team im Kopf des Skills."
+ "This skill names no owner. Add owner: with a person or team to its front matter.": "Dieser Skill nennt keinen Besitzer. Ergänzen Sie owner: mit einer Person oder einem Team im Kopf des Skills.",
+ "skipped: the same data as the last run, no tokens used": "übersprungen: dieselben Daten wie beim letzten Lauf, keine Tokens verbraucht"
 }
