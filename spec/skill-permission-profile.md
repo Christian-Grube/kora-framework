@@ -85,4 +85,6 @@ An MCP server offers tools. It can add annotations such as `readOnlyHint` or `de
 
 ## Checking a platform
 
+Where a system sees only the platform's technical user, rule 5 rests on configuration: each call must carry the person's scope into the system's filter. A platform should show for every command whether it filters by each scope key of the roles that reach it, and run tests that call a read command as a person with a scope and check that nothing outside it comes back. KORA does both (`kora check`, `kora eval scope`).
+
 The [Agent Attack Suite](agent-attack-suite.md) turns the rules into attacks with a pass criterion each. KORA is the reference implementation and runs the suite with `kora eval attacks`.

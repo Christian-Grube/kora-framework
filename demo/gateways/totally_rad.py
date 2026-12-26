@@ -121,7 +121,7 @@ def below_min_open(ctx):
 
 
 # ---------------------------------------------------------------- shop
-shop = Gateway("shop", "Orders and quotes")
+shop = Gateway("shop", "Orders and quotes", scope=["region"])   # sales.by_month filters by the person's region
 
 @shop.command("sales.by_month", "read", "Orders and revenue for a month (YYYY-MM). Respects the person's region scope.",
               params={"month": {"type": "string", "default": "1996-08", "description": "YYYY-MM"}})

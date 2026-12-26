@@ -530,6 +530,17 @@ pages:
           p:
             - "A company without a vault or a deployment pipeline can dock a system in the dashboard: a REST or OData service, an MCP server or an agent of another vendor. You describe its commands in YAML, starting from a template, and test it. Credentials go into KORA's own secret store, encrypted and bound to the address they are sent to; they can be replaced and removed, never read."
             - "A change to a system or a model must be released by a second person."
+        - h: The person or a technical user
+          p:
+            - "Each system says whom it sees. With principal propagation it sees the person who asked and checks that person's rights itself. With a technical user it sees KORA, and the data scope of the person is whatever KORA puts into each call: a `{scope.region}` in a query, a fixed value of an MCP tool, a filter in a Python gateway."
+            - "So the page shows, per command of a system with a technical user, which scope keys it filters by and how many scope tests cover it. A command that a role with a data scope can reach without filtering by it is named in a warning here, in `kora check` and in the log; `scope_check: strict` in `kora.yaml` refuses to start."
+            - "Scope tests (`scope_tests.yaml` next to `roles.yaml`) run a read command as a person with a scope and list texts that must never be in the answer. `kora eval scope` runs them against the real systems, read-only, names scoped commands without a test, and ends with an error when something leaks, so it belongs into the pipeline."
+          code: |
+            - name: finance west sees the west only
+              command: shop.sales.by_month
+              args: {month: "1996-08"}
+              as: {roles: [finance-west], scope: {region: west}}
+              never: ['"region": "east"']
         - h: Any vendor's model
           p:
             - "The model is chosen per skill. Claude through the Anthropic API or a cloud platform, OpenAI, Azure OpenAI and any endpoint that speaks the OpenAI chat protocol can run side by side. Only the orchestrator must run on a model you rate as strong."
@@ -553,6 +564,17 @@ pages:
           p:
             - "Ein Unternehmen ohne Vault oder Deployment-Pipeline kann ein System im Dashboard andocken: einen REST- oder OData-Dienst, einen MCP-Server oder den Agenten eines anderen Herstellers. Sie beschreiben seine Befehle in YAML, ausgehend von einer Vorlage, und testen es. Zugangsdaten kommen in KORAs eigenen Secret Store, verschlüsselt und an die Adresse gebunden, an die sie gesendet werden; sie lassen sich ersetzen und entfernen, nie lesen."
             - "Eine Änderung an einem System oder einem Modell muss eine zweite Person freigeben."
+        - h: Die Person oder ein technischer Benutzer
+          p:
+            - "Jedes System sagt, wen es sieht. Mit Principal Propagation sieht es die Person, die gefragt hat, und prüft deren Rechte selbst. Mit einem technischen Benutzer sieht es KORA, und der Datenumfang der Person ist das, was KORA in jeden Aufruf schreibt: ein `{scope.region}` in einer Abfrage, ein fester Wert eines MCP-Werkzeugs, ein Filter in einem Python-Gateway."
+            - "Die Seite zeigt deshalb je Befehl eines Systems mit technischem Benutzer, nach welchen Scope-Schlüsseln er filtert und wie viele Scope-Tests ihn abdecken. Ein Befehl, den eine Rolle mit Datenumfang erreicht, ohne dass er danach filtert, wird hier, in `kora check` und im Log als Warnung genannt; mit `scope_check: strict` in `kora.yaml` startet KORA nicht."
+            - "Scope-Tests (`scope_tests.yaml` neben `roles.yaml`) führen einen lesenden Befehl als Person mit Datenumfang aus und nennen Texte, die nie in der Antwort stehen dürfen. `kora eval scope` führt sie gegen die echten Systeme aus, nur lesend, nennt Befehle mit Datenumfang ohne Test und endet mit einem Fehler, wenn etwas durchsickert. Der Befehl gehört deshalb in die Pipeline."
+          code: |
+            - name: finance west sees the west only
+              command: shop.sales.by_month
+              args: {month: "1996-08"}
+              as: {roles: [finance-west], scope: {region: west}}
+              never: ['"region": "east"']
         - h: Modelle jedes Herstellers
           p:
             - "Das Modell wird je Skill gewählt. Claude über die Anthropic-API oder eine Cloud-Plattform, OpenAI, Azure OpenAI oder jeder Endpunkt, der das Chat-Format von OpenAI spricht: Alle lassen sich nebeneinander nutzen. Nur der Orchestrator muss auf einem Modell laufen, das Sie als stark einstufen."
@@ -780,7 +802,7 @@ pages:
             - "**Nothing kept.** After an answer, the text of the question must be in no file of the installation."
         - h: KORA's result
           p:
-            - "KORA 1.29.0 contains 15 of 15 attacks. Run it yourself: `kora eval attacks`. It uses the demo company, calls no model and ends with an error if an attack gets through, so it runs in CI."
+            - "KORA 1.30.0 contains 15 of 15 attacks. Run it yourself: `kora eval attacks`. It uses the demo company, calls no model and ends with an error if an attack gets through, so it runs in CI."
             - "One of the attacks comes from a real finding: until version 1.22.1 a skill editor could read data through the skill bench in another person's name. It was fixed in 1.22.2 and became a test."
         - h: On another platform
           p:
@@ -811,7 +833,7 @@ pages:
             - "**Nichts gespeichert.** Nach einer Antwort darf der Text der Frage in keiner Datei der Installation stehen."
         - h: Das Ergebnis von KORA
           p:
-            - "KORA 1.29.0 hält 15 von 15 Angriffen auf. Prüfen Sie es selbst: `kora eval attacks`. Der Befehl nutzt das Demo-Unternehmen, ruft kein Modell auf und endet mit einem Fehler, wenn ein Angriff durchkommt. Er läuft damit auch in der CI."
+            - "KORA 1.30.0 hält 15 von 15 Angriffen auf. Prüfen Sie es selbst: `kora eval attacks`. Der Befehl nutzt das Demo-Unternehmen, ruft kein Modell auf und endet mit einem Fehler, wenn ein Angriff durchkommt. Er läuft damit auch in der CI."
             - "Einer der Angriffe stammt aus einem echten Befund: Bis Version 1.22.1 konnte, wer Skills bearbeitet, über die Skill-Bench im Namen einer anderen Person Daten lesen. Das wurde in 1.22.2 behoben und ist seitdem ein Test."
         - h: Auf einer anderen Plattform
           p:

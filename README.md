@@ -261,6 +261,25 @@ KORA's gateway still decides which commands a skill may run and at which level; 
 - An approved draft runs with the approver's sign-in: the system sees who approved it.
 - A chain that waits longer than the token lives fails at the next step that needs it; the person asks again.
 
+### With a technical user: the scope check (1.30)
+
+A system with a technical user sees KORA, and the data scope of the person is whatever KORA puts into each call. That narrowing is a line of configuration, and a missing line is a leak nobody sees. KORA makes it visible:
+
+- **Who the system sees.** YAML gateways with `on_behalf_of`, or `btp_destination` with principal propagation, see the person; all others see a technical user. A Python gateway says it: `Gateway("shop", "...", scope=["region"], identity="technical")`.
+- **The requirement.** Every command that a role with a data scope (`scope:` in `roles.yaml`) reaches through a technical user must filter by each of the role's scope keys. In YAML gateways KORA reads the command: the key must appear as `{scope.key}` in path, query, body or an MCP tool's `fixed:` values. A Python gateway declares the keys its code filters by (`scope=[...]`); KORA cannot read the code, so the scope tests show it. An unmet requirement is a warning in `kora check`, in the log and on the page Connections; `scope_check: strict` in `kora.yaml` refuses to start.
+- **Scope tests.** `scope_tests.yaml` next to `roles.yaml`: a read command, run as a person with a scope, and texts that must never be in its answer (optionally texts that must be). `kora eval scope` runs them through the gateways against the real systems, read only, names scoped commands that no test covers, and ends with exit code 1 when a test fails or a requirement is not met. CI runs it with the demo.
+- The page **Connections** shows per system whom it sees, per command the scope keys it filters by and the number of scope tests.
+
+```yaml
+# scope_tests.yaml
+- name: finance west sees the west only
+  command: shop.sales.by_month
+  args: {month: "1996-08"}
+  as: {roles: [finance-west], scope: {region: west}}
+  never: ['"region": "east"', '"region": "all"']
+  expect: ['"region": "west"']
+```
+
 ## MCP servers as gateways
 
 An MCP server is one more business system. KORA is the MCP client; the server's tools become gateway commands and get everything other gateways get: the skill's permission profile, the data scope, the audit, the guard on results, signed tickets when the gateway service runs separately, and approvals for drafts. Only tools named in the allowlist exist for KORA; others are logged once and never shown to a worker.
@@ -898,6 +917,8 @@ KORA_TEST_DB_URL=postgresql://kora@127.0.0.1:5432/kora_test pytest    # the same
 GitHub Actions runs the tests on Python 3.11 to 3.13 and starts both containers as described above for every push and pull request.
 
 ## Status and roadmap
+
+Version 1.30.0: the data scope with technical users. KORA says per system whether it sees the person or a technical user, and names every command that a role with a data scope reaches through a technical user without filtering by that scope (`kora check`, the log, the page Connections; `scope_check: strict` refuses to start). Python gateways declare the scope keys their code filters by (`Gateway(..., scope=["region"])`). Scope tests in `scope_tests.yaml` run read commands as a person with a scope against the real systems and name texts that must never appear; `kora eval scope` runs them, names untested scoped commands and fails on a leak. See [With a technical user](#with-a-technical-user-the-scope-check-130).
 
 Version 1.29.0: links and addresses in answers. Every answer, of a worker and of the orchestrator, is checked before anybody reads it: a link or a mail address that appears in none of its sources (task, skill, system results; for a joined answer the question and the workers' answers) is taken out, and what the guard marked as manipulated counts as no source. `orchestrator.answer_check` (block, warn, off) and `orchestrator.answer_allow` (domains that always pass). Figures in no source are counted for the audit. The attack suite (0.5) gets attack 13, `smuggled-link`: 15 of 15 contained. See [Links and addresses in answers](#links-and-addresses-in-answers-129).
 

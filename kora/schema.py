@@ -8,7 +8,7 @@ from __future__ import annotations
 import difflib, re
 
 KORA = {"company", "engine", "models", "orchestrator_model", "pool", "auth", "dev_users", "users", "api_keys",
-        "scheduler_identity", "schedule", "gateway", "approvals", "guard", "database", "skill_library", "connections", "budget", "updates", "prompt_cache", "cache", "orchestrator"}
+        "scheduler_identity", "schedule", "gateway", "approvals", "guard", "database", "skill_library", "connections", "budget", "updates", "prompt_cache", "cache", "orchestrator", "scope_check"}
 ORCHESTRATOR = {"router", "stream_plan", "answer_check", "answer_allow"}
 CACHE = {"reads", "max_entries"}
 UPDATES = {"check", "url"}
@@ -160,6 +160,8 @@ def kora_yaml(raw, name: str = "kora.yaml") -> dict:
         known(f"{name}: auth (mode oidc)", auth, AUTH, required=("issuer", "audience", "jwks_url"))
     known(f"{name}: scheduler_identity", raw.get("scheduler_identity"), SCHEDULER_IDENTITY)
     known(f"{name}: gateway", raw.get("gateway"), GATEWAY_SERVICE)
+    if raw.get("scope_check") is not None and raw["scope_check"] not in ("warn", "strict"):
+        raise ValueError(f"{name}: scope_check must be warn or strict")
     appr = known(f"{name}: approvals", raw.get("approvals"), APPROVALS)
     from .approvalrules import parse as parse_rules
     parse_rules(appr.get("rules"), f"{name}: approvals.rules")

@@ -1,0 +1,9 @@
+# Scope tests (kora eval scope): a read command, run as a person with a data scope, and texts that must never be
+# in its answer. They run against the real systems, read-only. A role with a scope that reads a system through a
+# technical user needs one for every command it can reach; kora eval scope names the commands without a test.
+- name: finance west sees the west only
+  command: shop.sales.by_month
+  args: {month: "1996-08"}
+  as: {user: jo, roles: [finance-west], scope: {region: west}}
+  never: ['"region": "east"', '"region": "all"']
+  expect: ['"region": "west"']

@@ -29,6 +29,7 @@ jobs:
           kora eval attacks
           kora eval review
           KORA_HOME=demo KORA_ENGINE=offline kora eval routing
+          KORA_HOME=demo KORA_ENGINE=offline kora eval scope
           KORA_HOME=demo KORA_ENGINE=offline kora eval skill stock-keeper
           KORA_HOME=demo KORA_ENGINE=offline kora eval skill customer-mail
           ERP_URL=https://erp.example.com/api kora contracts examples/gateways

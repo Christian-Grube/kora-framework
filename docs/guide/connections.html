@@ -53,6 +53,15 @@
 <h2>Docking a system</h2>
 <p>A company without a vault or a deployment pipeline can dock a system in the dashboard: a REST or OData service, an MCP server or an agent of another vendor. You describe its commands in YAML, starting from a template, and test it. Credentials go into KORA's own secret store, encrypted and bound to the address they are sent to; they can be replaced and removed, never read.</p>
 <p>A change to a system or a model must be released by a second person.</p>
+<h2>The person or a technical user</h2>
+<p>Each system says whom it sees. With principal propagation it sees the person who asked and checks that person's rights itself. With a technical user it sees KORA, and the data scope of the person is whatever KORA puts into each call: a <code>{scope.region}</code> in a query, a fixed value of an MCP tool, a filter in a Python gateway.</p>
+<p>So the page shows, per command of a system with a technical user, which scope keys it filters by and how many scope tests cover it. A command that a role with a data scope can reach without filtering by it is named in a warning here, in <code>kora check</code> and in the log; <code>scope_check: strict</code> in <code>kora.yaml</code> refuses to start.</p>
+<p>Scope tests (<code>scope_tests.yaml</code> next to <code>roles.yaml</code>) run a read command as a person with a scope and list texts that must never be in the answer. <code>kora eval scope</code> runs them against the real systems, read-only, names scoped commands without a test, and ends with an error when something leaks, so it belongs into the pipeline.</p>
+<pre class="code">- name: finance west sees the west only
+  command: shop.sales.by_month
+  args: {month: "1996-08"}
+  as: {roles: [finance-west], scope: {region: west}}
+  never: ['"region": "east"']</pre>
 <h2>Any vendor's model</h2>
 <p>The model is chosen per skill. Claude through the Anthropic API or a cloud platform, OpenAI, Azure OpenAI and any endpoint that speaks the OpenAI chat protocol can run side by side. Only the orchestrator must run on a model you rate as strong.</p>
 <h2>Who may do it</h2>

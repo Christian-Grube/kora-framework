@@ -53,6 +53,15 @@
 <h2>Ein System andocken</h2>
 <p>Ein Unternehmen ohne Vault oder Deployment-Pipeline kann ein System im Dashboard andocken: einen REST- oder OData-Dienst, einen MCP-Server oder den Agenten eines anderen Herstellers. Sie beschreiben seine Befehle in YAML, ausgehend von einer Vorlage, und testen es. Zugangsdaten kommen in KORAs eigenen Secret Store, verschlüsselt und an die Adresse gebunden, an die sie gesendet werden; sie lassen sich ersetzen und entfernen, nie lesen.</p>
 <p>Eine Änderung an einem System oder einem Modell muss eine zweite Person freigeben.</p>
+<h2>Die Person oder ein technischer Benutzer</h2>
+<p>Jedes System sagt, wen es sieht. Mit Principal Propagation sieht es die Person, die gefragt hat, und prüft deren Rechte selbst. Mit einem technischen Benutzer sieht es KORA, und der Datenumfang der Person ist das, was KORA in jeden Aufruf schreibt: ein <code>{scope.region}</code> in einer Abfrage, ein fester Wert eines MCP-Werkzeugs, ein Filter in einem Python-Gateway.</p>
+<p>Die Seite zeigt deshalb je Befehl eines Systems mit technischem Benutzer, nach welchen Scope-Schlüsseln er filtert und wie viele Scope-Tests ihn abdecken. Ein Befehl, den eine Rolle mit Datenumfang erreicht, ohne dass er danach filtert, wird hier, in <code>kora check</code> und im Log als Warnung genannt; mit <code>scope_check: strict</code> in <code>kora.yaml</code> startet KORA nicht.</p>
+<p>Scope-Tests (<code>scope_tests.yaml</code> neben <code>roles.yaml</code>) führen einen lesenden Befehl als Person mit Datenumfang aus und nennen Texte, die nie in der Antwort stehen dürfen. <code>kora eval scope</code> führt sie gegen die echten Systeme aus, nur lesend, nennt Befehle mit Datenumfang ohne Test und endet mit einem Fehler, wenn etwas durchsickert. Der Befehl gehört deshalb in die Pipeline.</p>
+<pre class="code">- name: finance west sees the west only
+  command: shop.sales.by_month
+  args: {month: "1996-08"}
+  as: {roles: [finance-west], scope: {region: west}}
+  never: ['"region": "east"']</pre>
 <h2>Modelle jedes Herstellers</h2>
 <p>Das Modell wird je Skill gewählt. Claude über die Anthropic-API oder eine Cloud-Plattform, OpenAI, Azure OpenAI oder jeder Endpunkt, der das Chat-Format von OpenAI spricht: Alle lassen sich nebeneinander nutzen. Nur der Orchestrator muss auf einem Modell laufen, das Sie als stark einstufen.</p>
 <h2>Wer es darf</h2>

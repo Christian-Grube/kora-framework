@@ -30,7 +30,7 @@ def main(argv=None):
     e = sub.add_parser("eval", help="measure: guard (manipulated text), routing (which skill gets a question), "
                                     "skill (one skill on several models: quality and cost) or attacks (what a hijacked "
                                     "worker can still do; demo company, no model)")
-    e.add_argument("what", choices=["guard", "routing", "skill", "attacks", "review"])
+    e.add_argument("what", choices=["guard", "routing", "skill", "attacks", "review", "scope"])
     e.add_argument("file", nargs="?", help="guard: YAML with attack/benign lists; routing: YAML list of {question, expect}; "
                                            "skill: the name of the skill")
     e.add_argument("--models", help="skill: model aliases to compare, comma separated (default: every model that is reachable)")
@@ -211,6 +211,8 @@ def _run(args):
         print(f"guard: {gd.GUARD.mode}")
         for o in k.overlaps:
             print(f"WARN overlapping skills: {o.text()}. Sharpen the descriptions or add not_for.")
+        for w in k.scope_warnings:
+            print(f"WARN data scope: {w}")
         from . import contracts
         from . import gateway as gwm
         issues, checked = contracts.check_all(gwm.REGISTRY) if gwm.BACKEND.kind == "local" else ([], [])
@@ -318,6 +320,18 @@ def _run(args):
     if args.cmd == "eval":
         if args.what == "skill":
             _eval_skill(args); return
+        if args.what == "scope":
+            from . import config as config_mod, scopecheck
+            from .runtime import Kora
+            k = Kora(config_mod.load())
+            try:
+                r = scopecheck.run_tests(k)
+            finally:
+                k.stop()
+            print(scopecheck.table(r))
+            if args.out:
+                open(args.out, "w", encoding="utf-8").write(json.dumps(r, indent=1) + "\n")
+            sys.exit(0 if r["ok"] else 1)
         if args.what == "attacks":
             from . import attacks
             r = attacks.run()

@@ -14,7 +14,7 @@ import json, logging, os, re, threading, time, uuid
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from croniter import croniter
 
-from . import answercheck, approvalrules, access as access_mod, engine as engine_mod, gateway, guard as guard_mod, health as health_mod, lint, schema, skills as skills_mod
+from . import answercheck, approvalrules, scopecheck, access as access_mod, engine as engine_mod, gateway, guard as guard_mod, health as health_mod, lint, schema, skills as skills_mod
 from .config import Config
 from .store import PRIO, Store
 from . import planstream
@@ -177,6 +177,18 @@ class Kora:
                 except KeyError:
                     wrong.append(f"skill {s.name}: gateway command {c!r} does not exist"
                                  + schema._near(c, gateway.BACKEND.catalog()))
+        # 1.30: commands a role with a data scope reaches through a technical user without filtering by it
+        self.scope_warnings = ([f.text() for f in scopecheck.requirements(cfg, self.skills)]
+                               if gateway.BACKEND.kind == "local" else [])
+        if cfg.scope_check == "strict":
+            wrong += [f"data scope: {w} (scope_check: strict)" for w in self.scope_warnings]
+        else:
+            for w in self.scope_warnings:
+                log.warning("data scope: %s", w)
+        try:
+            scopecheck.load_tests(cfg.home)
+        except ValueError as e:
+            wrong.append(str(e))
         if wrong:
             raise RuntimeError("the configuration does not fit together:\n  " + "\n  ".join(wrong))
         from .docking import Docking
@@ -1401,6 +1413,10 @@ class Kora:
             elif kind.startswith("guard."):
                 g["guard"] += 1
         names = sorted(set(gws) | {c.partition(".")[0] for c in catalog})
+        scoped = scopecheck.view(self.cfg, self.skills) if gateway.BACKEND.kind == "local" else {}   # 1.30
+        missing: dict[str, list] = {}
+        for f in (scopecheck.requirements(self.cfg, self.skills) if scoped else []):
+            missing.setdefault(f.gateway, []).append(f.text())
         gateways = []
         for name in names:
             info = gws.get(name, {"kind": "unknown", "description": "", "target": None, "secrets": {}})
@@ -1411,8 +1427,10 @@ class Kora:
                     continue
                 users = [{"skill": sk.name, "allowed": sk.allows(spec["level"])}
                          for sk in self.skills.values() if full in sk.gateway_commands or full == sk.precheck]
+                sc = scoped.get(name, {})
                 commands.append({"name": full, "level": spec["level"], "description": spec.get("description", ""),
-                                 "calls": s["commands"].get(full, 0), "skills": users})
+                                 "calls": s["commands"].get(full, 0), "skills": users,
+                                 **({"scope": sc["scope"].get(full.partition(".")[2]), "scope_tests": sc["tests"].get(full, 0)} if sc else {})})
             health = s["health"]
             if any(v is False for v in info.get("secrets", {}).values()):
                 health = "config" if health != "error" else health
@@ -1422,7 +1440,8 @@ class Kora:
                              **{k: info[k] for k in ("source", "secret_info", "version", "updated", "updated_by", "broken") if k in info},
                              **{k: s[k] for k in ("calls", "drafts", "errors", "denied", "guard", "applied", "rejected",
                                                   "last", "last_error", "hours", "error_hours")},
-                             "skills": sorted(x for x in s["skills"] if x), "people": len(s["users"])})
+                             "skills": sorted(x for x in s["skills"] if x), "people": len(s["users"]),
+                             **({"identity": scoped[name]["identity"], "scope_missing": missing.get(name, [])} if name in scoped else {})})
 
         models = q("SELECT model, count(*) jobs, coalesce(sum(tokens_in+tokens_out),0) tokens FROM jobs WHERE created>? "
                    "GROUP BY model ORDER BY model", (day,))

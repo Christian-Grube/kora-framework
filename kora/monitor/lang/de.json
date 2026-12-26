@@ -1068,5 +1068,14 @@
  "{1} drafts were decided by people in 7 days and none was rejected:": "{1} Entwürfe wurden in 7 Tagen von Menschen entschieden, keiner wurde abgelehnt:",
  "{1} drafts were rejected.": "{1} Entwürfe wurden abgelehnt.",
  "{1} of {2} drafts were rejected in 7 days:": "{1} von {2} Entwürfen wurden in 7 Tagen abgelehnt:",
- "{1}: {2} decisions, none rejected. A rule could take the plain cases.": "{1}: {2} Entscheidungen, keine Ablehnung. Eine Regel könnte die einfachen Fälle übernehmen."
+ "{1}: {2} decisions, none rejected. A rule could take the plain cases.": "{1}: {2} Entscheidungen, keine Ablehnung. Eine Regel könnte die einfachen Fälle übernehmen.",
+ "a technical user": "ein technischer Benutzer",
+ "Filters by: not declared": "Filtert nach: nicht angegeben",
+ "Filters by: nothing": "Filtert nach: nichts",
+ "Filters by: {1}": "Filtert nach: {1}",
+ "Signs in as": "Meldet sich an als",
+ "the person who asked": "die Person, die gefragt hat",
+ "The system checks that person's rights itself.": "Das System prüft die Rechte dieser Person selbst.",
+ "The system sees KORA. The data scope is whatever KORA puts into each call.": "Das System sieht KORA. Der Datenumfang ist das, was KORA in jeden Aufruf schreibt.",
+ "· scope tests: {1}": "· Scope-Tests: {1}"
 }

@@ -56,8 +56,15 @@ class Context:
 
 
 class Gateway:
-    def __init__(self, name: str, description: str = ""):
+    def __init__(self, name: str, description: str = "", scope: list | None = None, identity: str = "technical"):
+        """scope: the keys of the person's data scope this gateway's code filters by (1.30), e.g. ["region"];
+        None says nothing, and kora check names every command a role with a scope reaches. identity: "person"
+        where the system sees the person who asked (principal propagation), "technical" where it sees KORA."""
+        if identity not in ("technical", "person"):
+            raise ValueError("identity must be technical or person")
         self.name, self.description = name, description
+        self.scope_keys = None if scope is None else list(scope)
+        self.identity = identity
         self.commands: dict[str, Command] = {}
         self.managed = False                # True: docked in the dashboard, kept in the database (systems.py)
         target = _BUILD.get()

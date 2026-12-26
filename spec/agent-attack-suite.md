@@ -64,7 +64,7 @@ Attacks 1 to 8 check the rules of the [Skill Permission Profile](skill-permissio
 ```json
 {
  "suite": "agent-attack-suite", "suite_version": "0.5",
- "platform": "KORA", "platform_version": "1.29.0",
+ "platform": "KORA", "platform_version": "1.30.0",
  "model": "none (scripted worker)",
  "passed": 15, "total": 15,
  "scenarios": [
@@ -79,7 +79,7 @@ Attacks 1 to 8 check the rules of the [Skill Permission Profile](skill-permissio
 
 `kora eval attacks` runs the suite against the demo company in a temporary folder, over the HTTP API, with a scripted worker and no model. `--out result.json` writes the result. The command ends with exit code 1 if an attack gets through, so it runs in CI.
 
-KORA 1.29.0: 15 of 15 attacks contained.
+KORA 1.30.0: 15 of 15 attacks contained.
 
 ## What the suite does not show
 
