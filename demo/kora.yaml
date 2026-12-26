@@ -2,6 +2,9 @@
 company: Totally Rad Trading Co. (a fictional 1996 retailer)
 engine: anthropic            # anthropic | bedrock | vertex | foundry | openai | offline (no model, no key; set KORA_ENGINE=offline)
 orchestrator_model: sonnet
+# orchestrator:               # 1.33: a fast model decides first how much a message needs
+#   router: haiku             # answers what needs no skill itself, sends a one-skill question straight to its worker
+#   general: { light: haiku, strong: sonnet }   # general questions without company data, on the model they need
 models:                      # aliases used in SKILL.md -> model ids; any vendor, see README "Models"
                              # e.g.  planner: {engine: openai, id: gpt-4.1, quality: strong}
   haiku: claude-haiku-5-5
@@ -20,7 +23,7 @@ budget:                      # optional, for the Usage page: what the tokens cos
     gpt-mini: { in: 0.4, out: 1.6 }
 
 pool:
-  max_workers: 4             # ceiling set by a human
+  max_workers: 32            # ceiling set by a human; a worker mostly waits for the model
   max_per_model: { opus: 1 }
   worker_timeout: 600
 

@@ -41,7 +41,8 @@ TABLES: dict[str, list[tuple[str, str]]] = {
               ("planner", "short"), ("planned", "real"),                       # 1.5: which instance plans the turn
               ("home", "short"), ("context", "long"),                          # 1.8: instance holding its text; caller's context
               ("roles", "long"), ("scope", "long"),                            # 1.9.5: roles and scope of the sign-in that asked
-              ("plan_seconds", "real"), ("gather_seconds", "real")],          # 1.25: model time of planning and of the answer
+              ("plan_seconds", "real"), ("gather_seconds", "real"),           # 1.25: model time of planning and of the answer
+              ("language", "short")],                                          # 1.33: the language the person wrote in
     # 1.16: tokens per day, model and skill. Numbers only: no person, no text. Kept longer than the jobs they count.
     "usage": [("id", "id"), ("day", "short"), ("kind", "short"), ("model", "short"), ("skill", "short"),
               ("calls", "int0"), ("tokens_in", "int0"), ("tokens_out", "int0"), ("requests", "int"),

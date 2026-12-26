@@ -87,12 +87,12 @@ def routing_eval(kora, cases: list[dict]) -> dict:
     """Run example questions through the orchestrator's planning (no workers, no gateway calls) and compare
     the chosen skills with the expected ones. cases: [{question, expect: [skill, ...]}]"""
     from . import access as access_mod, engine as engine_mod
-    from .runtime import ROUTER, ROUTE, _json
+    from .runtime import ROUTER, _json
     ident = access_mod.Identity(user="routing-eval", roles=list(kora.cfg.roles), scope={})
     catalog = kora._catalog(ident)
     rows, ok = [], 0
     router = kora.cfg.router if kora.cfg.router and not isinstance(kora.engine, engine_mod.OfflineEngine) else None
-    picked = right = wrong = 0
+    picked = right = wrong = answered = 0
     for c in cases:
         if isinstance(kora.engine, engine_mod.OfflineEngine):
             plan = kora.engine.plan(c["question"], catalog)
@@ -105,11 +105,16 @@ def routing_eval(kora, cases: list[dict]) -> dict:
         ok += hit
         row = {"question": c["question"], "expect": want, "got": got, "ok": hit}
         if router:                              # 1.26: would the router have sent it straight to one worker?
-            d = _json(kora.engine.complete(ROUTE.format(company=kora.cfg.company, catalog=kora.catalog_text(catalog)),
-                                           [{"role": "user", "content": c["question"]}], router, 300).text)
+            d = _json(kora.engine.complete(kora.route_prompt(catalog), [{"role": "user", "content": c["question"]}], router, 400).text)
             pick = d.get("skill") if isinstance(d, dict) and isinstance(d.get("skill"), str) else None
-            row["router"] = pick
-            if pick:
+            itself = isinstance(d, dict) and not pick and ((isinstance(d.get("answer"), str) and d["answer"].strip())
+                                                          or d.get("general") in ("light", "strong"))
+            row["router"] = pick or ("(answers itself)" if itself else None)
+            if itself:                          # 1.33: right only where no skill is needed; else the person gets no data
+                answered += 1
+                right += not want
+                wrong += bool(want)
+            elif pick:
                 picked += 1
                 if want == [pick]:
                     right += 1
@@ -118,6 +123,7 @@ def routing_eval(kora, cases: list[dict]) -> dict:
         rows.append(row)
     out = {"cases": len(cases), "correct": ok, "accuracy": round(ok / len(cases), 3) if cases else None, "rows": rows}
     if router:
-        out["router"] = {"model": router, "picked": picked, "right": right, "wrong": wrong, "left_to_planner": len(cases) - picked,
+        out["router"] = {"model": router, "picked": picked, "answered": answered, "right": right, "wrong": wrong,
+                         "left_to_planner": len(cases) - picked - answered,
                          "one_skill_cases": sum(1 for c in cases if len(c.get("expect") or []) == 1)}
     return out

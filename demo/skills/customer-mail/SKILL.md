@@ -2,6 +2,7 @@
 name: customer-mail
 description: Read unanswered customer mails and draft replies. Replies wait for approval.
 owner: team-service
+draft_language: recipient       # replies in the language of the customer's mail
 model: sonnet
 permission: draft
 gateways:

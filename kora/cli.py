@@ -422,9 +422,11 @@ def _eval(what: str, file: str | None):
     ro = r.get("router")
     if ro:                                      # 1.26: what the router would have done with the same questions
         for row in r["rows"]:
+            if row.get("router") == "(answers itself)" and not row["expect"]:
+                continue
             if row.get("router") and row["expect"] != [row["router"]]:
                 print(f"ROUTER WRONG  {row['question'][:60]:<60}  expected {row['expect']}  router {row['router']}")
-        print(f"router ({ro['model']}): sent {ro['picked']} of {r['cases']} straight to one worker, {ro['right']} right, "
+        print(f"router ({ro['model']}): sent {ro['picked']} of {r['cases']} straight to one worker, answered {ro.get('answered', 0)} itself, {ro['right']} right, "
               f"{ro['wrong']} wrong (half an answer); {ro['left_to_planner']} left to the planner. "
               f"{ro['one_skill_cases']} cases need exactly one skill.")
     if r["correct"] < r["cases"] or (ro and ro["wrong"]):

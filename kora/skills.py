@@ -25,6 +25,7 @@ class Skill:
     version: int | None = None                                # set for a skill released in the skill library
     delegate: list = field(default_factory=list)              # 1.27: skills its worker may hand parts of the task to
     owner: str = ""                                           # 1.31: the person or team who answers for the skill
+    draft_language: str = ""                                  # 1.33: drafts for outside: "recipient" or a language code
 
     def allows(self, level: str) -> bool:
         return level in PROFILES.get(self.permission, set())
@@ -52,15 +53,20 @@ def parse_text(text: str, where: str, path: Path | None = None) -> Skill:
     for k in ("knowledge", "keywords", "delegate"):
         if meta.get(k) is not None and not isinstance(meta[k], list):
             raise ValueError(f"{where}: {k} must be a list")
-    for k in ("name", "description", "not_for", "model", "permission", "precheck", "activity", "owner"):
+    for k in ("name", "description", "not_for", "model", "permission", "precheck", "activity", "owner", "draft_language"):
         if meta.get(k) is not None and not isinstance(meta[k], str):
             raise ValueError(f"{where}: {k} must be text")
+    if meta.get("draft_language"):
+        from .language import code
+        if meta["draft_language"].strip() != "recipient" and not code(meta["draft_language"]):
+            raise ValueError(f"{where}: draft_language is recipient or a language code such as de")
     return Skill(
         name=meta["name"], description=meta.get("description") or "", instruction=body.strip(), not_for=meta.get("not_for") or "",
         model=meta.get("model") or "sonnet", permission=meta.get("permission") or "read",
         gateway_commands=cmds, knowledge=meta.get("knowledge", []) or [], precheck=meta.get("precheck"),
         activity=meta.get("activity") or "", keywords=meta.get("keywords", []) or [], path=path,
         delegate=[str(x) for x in (meta.get("delegate") or [])], owner=(meta.get("owner") or "").strip(),
+        draft_language=(meta.get("draft_language") or "").strip(),
     )
 
 

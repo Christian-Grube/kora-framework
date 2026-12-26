@@ -16,17 +16,19 @@ class Config:
     engine_file: str = ""                          # what kora.yaml says; KORA_ENGINE can run all of it offline
     models: dict = field(default_factory=lambda: dict(DEFAULT_MODELS))
     orchestrator_model: str = "sonnet"
+    language: str = ""                             # 1.33: answers in this language when the person's is not known
+    general: dict = field(default_factory=dict)    # 1.33: {light: haiku, strong: sonnet}: general questions without a skill
     router: str = ""                               # 1.26: a fast model that sends a one-skill question straight to the worker ("" = off)
     stream_plan: bool = True                       # 1.26: jobs start while the orchestrator still writes the plan
     schedule_cache: dict = field(default_factory=dict)  # 1.32: prefetch, skip_same, refresh_hours
     scope_check: str = "warn"                      # 1.30: a command that does not filter by a role's scope: warn | strict
     answer_check: str = "block"                    # 1.29: links and addresses in no source: block | warn | off
     answer_allow: list = field(default_factory=list)   # 1.29: domains whose links and addresses always pass
-    max_workers: int = 8                           # 1.25: was 3; the per-model ceilings still hold
+    max_workers: int = 32                          # 1.33: was 8 (1.25: 3); a worker mostly waits for the model
     parallel_tools: int = 4                        # 1.25: read commands of one model step that run at the same time (1: one by one)
     max_sub_workers: int = 4                       # 1.27: delegated jobs that run at the same time in this instance
     max_per_model: dict = field(default_factory=lambda: {"opus": 1})
-    max_planners: int = 4                          # turns planned at once by this instance; more wait in the queue
+    max_planners: int = 16                          # turns planned at once by this instance; more wait in the queue
     worker_timeout: int = 600
     auth: dict = field(default_factory=lambda: {"mode": "dev"})
     dev_users: dict = field(default_factory=dict)  # dev mode only: who may sign in with X-KORA-User
@@ -107,16 +109,18 @@ def load(home: str | os.PathLike | None = None) -> Config:
         models={**DEFAULT_MODELS, **(raw.get("models") or {})},
         orchestrator_model=raw.get("orchestrator_model", "sonnet"),
         router=(raw.get("orchestrator") or {}).get("router") or "",
+        language=str(raw.get("language") or ""),
+        general=dict(g) if isinstance(g := (raw.get("orchestrator") or {}).get("general"), dict) else {},
         stream_plan=(raw.get("orchestrator") or {}).get("stream_plan", True) is not False,
         answer_check=(raw.get("orchestrator") or {}).get("answer_check") or "block",
         scope_check=raw.get("scope_check") or "warn",
         schedule_cache=dict(raw.get("schedule_cache") or {}),
         answer_allow=[str(d).lower() for d in ((raw.get("orchestrator") or {}).get("answer_allow") or [])],
-        max_workers=_number("KORA_MAX_WORKERS / pool.max_workers", os.environ.get("KORA_MAX_WORKERS") or pool.get("max_workers"), 8),
+        max_workers=_number("KORA_MAX_WORKERS / pool.max_workers", os.environ.get("KORA_MAX_WORKERS") or pool.get("max_workers"), 32),
         parallel_tools=_number("pool.parallel_tools", pool.get("parallel_tools"), 4),
         max_sub_workers=_number("pool.max_sub_workers", pool.get("max_sub_workers"), 4),
         max_per_model=pool.get("max_per_model", {"opus": 1}),
-        max_planners=_number("KORA_MAX_PLANNERS / pool.max_planners", os.environ.get("KORA_MAX_PLANNERS") or pool.get("max_planners"), 4),
+        max_planners=_number("KORA_MAX_PLANNERS / pool.max_planners", os.environ.get("KORA_MAX_PLANNERS") or pool.get("max_planners"), 16),
         worker_timeout=_number("pool.worker_timeout", pool.get("worker_timeout"), 600),
         auth=raw.get("auth") or {"mode": "dev"},
         dev_users=raw.get("dev_users") or raw.get("users") or {},

@@ -1038,7 +1038,6 @@
  "{1} · median and 90th percentile{2}": "{1} · Median und 90. Perzentil{2}",
  "· longest phase: {1}": "· längste Phase: {1}",
  "Router": "Router",
- "sends a question that one skill answers straight to its worker": "schickt eine Frage, die ein Skill allein beantwortet, direkt an dessen Worker",
  "A rule in kora.yaml (approvals.rules) could take the plain cases.": "Eine Regel in kora.yaml (approvals.rules) könnte die einfachen Fälle übernehmen.",
  "Approve all {1}": "Alle {1} freigeben",
  "Approved": "Freigegeben",
@@ -1087,5 +1086,8 @@
  "Owner": "Besitzer",
  "Pause or remove it, so it keeps no rights nobody needs.": "Pausieren oder entfernen Sie ihn, damit er keine Rechte behält, die niemand braucht.",
  "This skill names no owner. Add owner: with a person or team to its front matter.": "Dieser Skill nennt keinen Besitzer. Ergänzen Sie owner: mit einer Person oder einem Team im Kopf des Skills.",
- "skipped: the same data as the last run, no tokens used": "übersprungen: dieselben Daten wie beim letzten Lauf, keine Tokens verbraucht"
+ "skipped: the same data as the last run, no tokens used": "übersprungen: dieselben Daten wie beim letzten Lauf, keine Tokens verbraucht",
+ "answers what needs no skill, sends a question that one skill answers straight to its worker": "beantwortet, was keinen Skill braucht, und schickt eine Frage, die ein Skill beantwortet, direkt an dessen Worker",
+ "General answers": "Allgemeine Antworten",
+ "questions without company data, on the model they need": "Fragen ohne Unternehmensdaten, auf dem Modell, das sie brauchen"
 }

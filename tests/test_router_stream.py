@@ -220,7 +220,7 @@ def test_the_routing_eval_counts_what_the_router_would_have_done(project):
         r = routing_eval(k, [{"question": "how many Tamagotchis", "expect": ["stock-keeper"]},
                              {"question": "stock and sales", "expect": ["sales-report", "stock-keeper"]},
                              {"question": "stock levels", "expect": ["stock-keeper"]}])
-        assert r["router"] == {"model": "haiku", "picked": 2, "right": 1, "wrong": 1, "left_to_planner": 1, "one_skill_cases": 2}
+        assert r["router"] == {"model": "haiku", "picked": 2, "answered": 0, "right": 1, "wrong": 1, "left_to_planner": 1, "one_skill_cases": 2}
         assert [row["router"] for row in r["rows"]] == ["stock-keeper", "sales-report", None]
     finally:
         k.stop()

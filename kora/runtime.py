@@ -14,6 +14,7 @@ import json, logging, os, re, threading, time, uuid
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from croniter import croniter
 
+from .language import code as language_code, name as language_name
 from . import answercheck, approvalrules, schedcache, scopecheck, skilllife, access as access_mod, engine as engine_mod, gateway, guard as guard_mod, health as health_mod, lint, schema, skills as skills_mod
 from .config import Config
 from .store import PRIO, Store
@@ -33,7 +34,7 @@ NOT_REACHABLE = ("The AI model is not reachable right now ({why}). Nothing was s
 
 ROUTER = """You are the orchestrator of KORA for {company}. You never touch data yourself and you have no tools.
 Your job: read the person's message and plan jobs for skills. Reply with JSON only:
-{{"answer": "<short reply to the person, or empty if jobs will answer>", "not_planned": "<empty, or which part of the request you did not plan and why>", "jobs": [{{"id": "<short name>", "skill": "<name>", "task": "<precise task for the worker>", "after": ["<ids of jobs whose results this job needs>"]}}]}}
+{{"language": "<language of the person's message as a code: de, en, fr ...>", "answer": "<short reply to the person, in their language, or empty if jobs will answer>", "not_planned": "<empty, or which part of the request you did not plan and why>", "jobs": [{{"id": "<short name>", "skill": "<name>", "task": "<precise task for the worker>", "after": ["<ids of jobs whose results this job needs>"]}}]}}
 
 Rules:
 - Every independent question becomes its own job. Jobs without "after" run in parallel.
@@ -52,17 +53,33 @@ Knowledge index:
 {knowledge}
 """
 
-ROUTE = """You decide quickly whether one skill of {company} can answer a person's message alone. You have no tools.
-Pick the one skill that answers the whole message, or none. Reply with JSON only:
-{{"skill": "<name>", "task": "<the message as a self-contained task: periods, names and quantities from earlier messages included>"}}
-or
-{{"skill": null}}
+ROUTE = """You decide quickly how KORA of {company} answers a person's message. You have no tools and no data.
+Pick the one skill that answers the whole message, or none. Reply with JSON only, one of:
+{{"skill": "<name>", "task": "<the message as a self-contained task: periods, names and quantities from earlier messages included>", "language": "<language of the person's message as a code: de, en, fr ...>"}}
+{{"answer": "<your reply, one to three sentences, in the person's language>"}}
+{general}{{"skill": null}}
 
-Answer null when the message asks for things that different skills do, when one step needs the result of another, when something should happen after an approval, when it refers to earlier messages and you cannot write a self-contained task, when no skill fits, or when you are not sure. Null is never wrong: the planner then takes over. A wrong skill is: the person gets half an answer.
+Answer yourself ("answer") when the message needs no skill and no work: a greeting or thanks, a question what KORA can do (name the skills of the catalog in plain words), or a request no skill of the catalog covers that needs data you do not have (the weather, news, prices or records outside the catalog): then say plainly that KORA cannot help with that here and what it can do. Never invent figures, facts about the company or data.
+{general_rule}
+Answer null when the message asks for things that different skills do, when one step needs the result of another, when something should happen after an approval, when it refers to earlier messages and you cannot write a self-contained task, or when you are not sure. Null is never wrong: the planner then takes over. A wrong skill is: the person gets half an answer.
 Use only skills from the catalog. A skill marked "allowed: no" may be picked: access is checked outside of you.
 
 Skill catalog:
 {catalog}
+"""
+
+GENERAL_HINT = """{"general": "light" | "strong", "task": "<the message as a self-contained task>"}
+"""
+
+GENERAL_RULE = """Hand it on as "general" when the message needs no company data and no skill, but some work: explain something,
+phrase or translate a text, sum up what the person wrote. "light" for short and plain work, "strong" for reasoning, long
+texts or anything where a weak answer would mislead. Never use "general" for anything about the company's own records.
+"""
+
+GENERAL = """You answer a general question for a person at {company}. You have no tools and no company data.
+Explain, phrase, translate or sum up from what the person gives you and from general knowledge. Never invent figures,
+records or facts about the company, its customers or its products; if the question needs them, say that a skill of
+KORA has to look them up. Never claim to have done anything. Answer concisely, in the person's language.
 """
 
 WORKER = """You are a KORA worker for {company}, running the skill "{skill}". The first line of the task names the person you work for.
@@ -243,6 +260,8 @@ class Kora:
         used: dict[str, set] = {cfg.orchestrator_model: {"orchestrator"}}
         if cfg.router:
             used.setdefault(cfg.router, set()).add("router")
+        for level, alias in (cfg.general or {}).items():
+            used.setdefault(alias, set()).add(f"general ({level})")
         for s in self.skills.values():
             used.setdefault(s.model, set()).add("skill " + s.name)
         clf = cfg.guard.get("classifier")
@@ -429,8 +448,16 @@ class Kora:
             plan, tokens = self._route(tid, ident, catalog, msgs, turn["question"]) if self.cfg.router else (None, 0)
             if plan is None:
                 feed = planstream.JobFeed()
+                said = {"text": "", "language": None}
 
                 def on_text(piece):                 # a job that waits for nothing starts while the plan is written
+                    if said["language"] is None:    # 1.33: the language comes first, before any job can start
+                        said["text"] += piece
+                        m = re.search(r'"language"\s*:\s*"([^"]{0,20})"', said["text"])
+                        if m or len(said["text"]) > 400 or '"jobs"' in said["text"]:
+                            said["language"] = language_code(m.group(1)) if m else ""
+                            if said["language"]:
+                                self.store.set_turn(tid, language=said["language"])
                     for j in feed.push(piece):
                         self._start_early(tid, conv["id"], ident, feed.jobs, started)
                 try:
@@ -449,7 +476,8 @@ class Kora:
                     plan = {"answer": "", "jobs": feed.jobs}   # the finished text did not read: the jobs read on the way hold
                 if started:
                     self.store.audit(user=ident.user, job=None, skill=None, kind="plan.streamed", turn=tid, early=len(started))
-        self.store.set_turn(tid, plan_seconds=round(time.monotonic() - began, 3))
+        self.store.set_turn(tid, plan_seconds=round(time.monotonic() - began, 3),
+                            language=language_code(plan.get("language") if isinstance(plan, dict) else None) or self.cfg.language or None)
         jobs = plan.get("jobs") if isinstance(plan, dict) else None
         jobs = [j for j in jobs if isinstance(j, dict)] if isinstance(jobs, list) else []   # a malformed plan is not a crash
         cut = max(len(jobs) - MAX_PLAN_JOBS, 0)
@@ -515,8 +543,9 @@ class Kora:
         at once, without the orchestrator's plan; otherwise (None) the orchestrator plans as always. The router
         has no tools and no data, like the orchestrator, and admission is checked after it, like after a plan."""
         model = self.cfg.router
+        general = self.cfg.general or {}
         try:
-            r = self.engine.complete(ROUTE.format(company=self.cfg.company, catalog=self.catalog_text(catalog)), msgs, model, 300)
+            r = self.engine.complete(self.route_prompt(catalog), msgs, model, 400)
         except Exception as e:                      # the router is a shortcut: without it the planner still answers
             log.warning("router %s: %s", model, type(e).__name__)
             self.store.audit(user=ident.user, job=None, skill=None, kind="router.failed", turn=tid, model=model)
@@ -524,12 +553,57 @@ class Kora:
         self._count("router", model, "", r)
         tokens = r.tokens_in + r.tokens_out
         d = _json(r.text)
+        if isinstance(d, dict) and isinstance(d.get("answer"), str) and d["answer"].strip() and not d.get("skill"):
+            # 1.33: no skill and no work: the fast model answers itself, nothing else is asked
+            self.store.audit(user=ident.user, job=None, skill=None, kind="plan.answered", turn=tid, model=model)
+            return {"answer": self._router_text(d["answer"], msgs, ident, tid, "router"), "jobs": []}, tokens
+        level = d.get("general") if isinstance(d, dict) else None
+        if level in ("light", "strong") and general.get(level) and not d.get("skill"):
+            # 1.33: a general question without company data: one answer on the model the question needs
+            g_model = general[level]
+            task = d.get("task") if isinstance(d.get("task"), str) and d["task"].strip() else question
+            try:
+                g = self.engine.complete(GENERAL.format(company=self.cfg.company), [*msgs[:-1], {"role": "user", "content": task[:8000]}]
+                                         if msgs and msgs[-1]["role"] == "user" else msgs, g_model, 1500)
+            except Exception as e:
+                log.warning("general %s: %s", g_model, type(e).__name__)
+                return None, tokens
+            self._count("general", g_model, "", g)
+            self.store.audit(user=ident.user, job=None, skill=None, kind="plan.general", turn=tid, model=g_model, level=level)
+            return {"answer": self._router_text(g.text, msgs, ident, tid, "general"), "jobs": []}, tokens + g.tokens_in + g.tokens_out
         name = d.get("skill") if isinstance(d, dict) else None
         if not isinstance(name, str) or name not in self.skills or name not in {c["name"] for c in catalog}:
             return None, tokens
         task = d.get("task") if isinstance(d.get("task"), str) and d["task"].strip() else question
         self.store.audit(user=ident.user, job=None, skill=name, kind="plan.routed", turn=tid, model=model)
-        return {"answer": "", "jobs": [{"id": "1", "skill": name, "task": task[:4000]}]}, tokens
+        return {"answer": "", "language": d.get("language"), "jobs": [{"id": "1", "skill": name, "task": task[:4000]}]}, tokens
+
+    def route_prompt(self, catalog: list[dict]) -> str:
+        general = bool(self.cfg.general)
+        return ROUTE.format(company=self.cfg.company, catalog=self.catalog_text(catalog),
+                            general=GENERAL_HINT if general else "", general_rule=GENERAL_RULE if general else "")
+
+    def _language_line(self, job: dict, skill) -> str:
+        """1.33: the language of the answer, stated by KORA. The person's (from the planner or router) or kora.yaml's;
+        drafts for third parties can follow the skill instead (draft_language)."""
+        turn = self.store.turn(job["turn"]) if job.get("turn") else None
+        lang = language_name((turn or {}).get("language") or self.cfg.language)
+        out = f"\n\nAnswer the person in {lang}." if lang else ""
+        dl = getattr(skill, "draft_language", "")
+        if dl == "recipient":
+            out += " Write drafts for someone outside (a customer, a supplier) in the language of that person's own message."
+        elif dl:
+            name = language_name(dl)
+            out += f" Write drafts for someone outside in {name}." if name else ""
+        return out
+
+    def _router_text(self, text: str, msgs: list, ident, tid: int, where: str) -> str:
+        """An answer without any result: links and addresses come only from what the person wrote (1.29)."""
+        src = answercheck.Sources()
+        for m in msgs:
+            src.add(m.get("content") if isinstance(m.get("content"), str) else json.dumps(m.get("content"), default=str))
+        src.fix()
+        return self._check_answer(text.strip(), src, {"user": ident.user}, None, where, tid)
 
     def _start_early(self, tid: int, conversation: int, ident, jobs: list, started: dict) -> None:
         """The last job of a plan that is still being written is complete: queue it now if it waits for nothing
@@ -721,6 +795,9 @@ class Kora:
                 if state:
                     body += "\n\nState of the drafts now, stated by KORA:\n" + "\n".join(state)
                 began = time.monotonic()
+                lang = language_name(turn.get("language") or self.cfg.language)
+                if lang:
+                    body += f"\n\nWrite the answer in {lang}, the language the person wrote in."
                 r = self.engine.complete(SUMMARY.format(company=self.cfg.company), [{"role": "user", "content": body}],
                                          self.cfg.orchestrator_model)
                 answer = r.text
@@ -852,7 +929,7 @@ class Kora:
             call.parallel, call.max_parallel = parallel, self.cfg.parallel_tools
             # the person stands in the task, not in the system prompt: that one stays the same for every job of the
             # skill, so the platform can read it from its prompt cache
-            task = f"Person: {job['user']}\n\n" + self._task_with_earlier(job)
+            task = f"Person: {job['user']}\n\n" + self._task_with_earlier(job) + self._language_line(job, skill)
             if waits:                               # stated by KORA from its own approvals, so the model drafts none twice
                 task += ("\n\nDrafts that already wait for a human's approval, stated by KORA. Do not draft these again: "
                          + "; ".join(waits[:50]) + ".")

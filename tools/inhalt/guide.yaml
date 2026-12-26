@@ -39,6 +39,10 @@ pages:
             - "The orchestrator reads your message and splits it into jobs, one per skill. Jobs that do not depend on each other run in parallel; a step that builds on another waits for its result. When all jobs are done, the orchestrator writes one answer."
             - "If you ask for something your roles do not include, KORA refuses before any worker starts and names the role that grants it."
             - "A job that waits for nothing starts while the orchestrator is still writing the rest of the plan. Where a router is set up, a question that one skill answers alone goes straight to that skill's worker, without a plan. A worker whose skill allows it can hand parts of its task to other workers, which run at the same time, for you and with your rights; their answers come back to it."
+        - h: Quick answers and the language
+          p:
+            - "With `orchestrator.router` a fast model reads every message first and decides how much it needs. A greeting, a question what KORA can do, or a request no skill covers (the weather) it answers itself, in about a second, with one request. A general question without company data (explain, phrase, translate) goes to the model it needs: `orchestrator.general: { light: haiku, strong: sonnet }`. A question one skill answers goes straight to that skill's worker. Everything else is planned as before."
+            - "The answer comes in the language the person wrote in. The router and the planner name it in what they write anyway, so it costs no request, and KORA tells every worker and the joined answer. `language: de` in `kora.yaml` applies where nobody asked (scheduled runs). A skill that drafts for someone outside can say `draft_language: recipient`: a reply to a customer is written in the customer's language."
         - h: Links and addresses in the answer
           p:
             - "Every answer is checked before you read it. A link or a mail address must come from the data the answer is built from: your question, the skill, what the systems returned. Anything else is taken out and marked `[link removed: it is in no result]`. This stops manipulated text from hiding figures in a link to someone else's server. Links of your company's own domains can always pass (`orchestrator.answer_allow`)."
@@ -66,6 +70,10 @@ pages:
             - "Der Orchestrator liest Ihre Nachricht und teilt sie in Jobs auf, einen je Skill. Jobs, die nicht voneinander abhängen, laufen parallel; ein Schritt, der auf einem anderen aufbaut, wartet auf dessen Ergebnis. Sind alle Jobs fertig, schreibt der Orchestrator eine einzige Antwort."
             - "Fragen Sie nach etwas, das Ihre Rollen nicht enthalten, lehnt KORA ab, bevor ein Worker startet, und nennt die Rolle, die es erlaubt."
             - "Ein Job, der auf nichts wartet, startet schon, während der Orchestrator den Rest des Plans noch schreibt. Ist ein Router eingerichtet, geht eine Frage, die ein Skill allein beantwortet, ohne Plan direkt an dessen Worker. Ein Worker, dessen Skill es erlaubt, kann Teile seiner Aufgabe an andere Worker weitergeben. Sie laufen gleichzeitig, für Sie und mit Ihren Rechten, und ihre Antworten gehen an ihn zurück."
+        - h: Schnelle Antworten und die Sprache
+          p:
+            - "Mit `orchestrator.router` liest ein schnelles Modell jede Nachricht zuerst und entscheidet, wie viel sie braucht. Eine Begrüßung, die Frage, was KORA kann, oder eine Bitte, die kein Skill abdeckt (das Wetter), beantwortet es selbst, in etwa einer Sekunde, mit einer Anfrage. Eine allgemeine Frage ohne Unternehmensdaten (erklären, formulieren, übersetzen) geht an das Modell, das sie braucht: `orchestrator.general: { light: haiku, strong: sonnet }`. Eine Frage, die ein Skill beantwortet, geht direkt an dessen Worker. Alles andere wird wie bisher geplant."
+            - "Die Antwort kommt in der Sprache, in der die Person geschrieben hat. Router und Planer nennen sie in dem, was sie ohnehin schreiben; das kostet keine Anfrage, und KORA sagt es jedem Worker und der zusammengeführten Antwort. `language: de` in `kora.yaml` gilt, wo niemand gefragt hat (geplante Läufe). Ein Skill, der Entwürfe für Außenstehende schreibt, kann `draft_language: recipient` angeben: Eine Antwort an einen Kunden steht dann in dessen Sprache."
         - h: Links und Adressen in der Antwort
           p:
             - "Jede Antwort wird geprüft, bevor Sie sie lesen. Ein Link oder eine Mailadresse muss aus den Daten stammen, aus denen die Antwort entsteht: Ihrer Frage, dem Skill, dem, was die Systeme geliefert haben. Alles andere wird entfernt und als `[link removed: it is in no result]` markiert. So kann manipulierter Text keine Zahlen in einem Link zum Server eines Dritten verstecken. Links der eigenen Domains des Unternehmens gehen immer durch (`orchestrator.answer_allow`)."
@@ -816,7 +824,7 @@ pages:
             - "**Nothing kept.** After an answer, the text of the question must be in no file of the installation."
         - h: KORA's result
           p:
-            - "KORA 1.32.2 contains 15 of 15 attacks. Run it yourself: `kora eval attacks`. It uses the demo company, calls no model and ends with an error if an attack gets through, so it runs in CI."
+            - "KORA 1.33.0 contains 15 of 15 attacks. Run it yourself: `kora eval attacks`. It uses the demo company, calls no model and ends with an error if an attack gets through, so it runs in CI."
             - "One of the attacks comes from a real finding: until version 1.22.1 a skill editor could read data through the skill bench in another person's name. It was fixed in 1.22.2 and became a test."
         - h: On another platform
           p:
@@ -847,7 +855,7 @@ pages:
             - "**Nichts gespeichert.** Nach einer Antwort darf der Text der Frage in keiner Datei der Installation stehen."
         - h: Das Ergebnis von KORA
           p:
-            - "KORA 1.32.2 hält 15 von 15 Angriffen auf. Prüfen Sie es selbst: `kora eval attacks`. Der Befehl nutzt das Demo-Unternehmen, ruft kein Modell auf und endet mit einem Fehler, wenn ein Angriff durchkommt. Er läuft damit auch in der CI."
+            - "KORA 1.33.0 hält 15 von 15 Angriffen auf. Prüfen Sie es selbst: `kora eval attacks`. Der Befehl nutzt das Demo-Unternehmen, ruft kein Modell auf und endet mit einem Fehler, wenn ein Angriff durchkommt. Er läuft damit auch in der CI."
             - "Einer der Angriffe stammt aus einem echten Befund: Bis Version 1.22.1 konnte, wer Skills bearbeitet, über die Skill-Bench im Namen einer anderen Person Daten lesen. Das wurde in 1.22.2 behoben und ist seitdem ein Test."
         - h: Auf einer anderen Plattform
           p:

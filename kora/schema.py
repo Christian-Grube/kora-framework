@@ -8,8 +8,8 @@ from __future__ import annotations
 import difflib, re
 
 KORA = {"company", "engine", "models", "orchestrator_model", "pool", "auth", "dev_users", "users", "api_keys",
-        "scheduler_identity", "schedule", "gateway", "approvals", "guard", "database", "skill_library", "connections", "budget", "updates", "prompt_cache", "cache", "orchestrator", "scope_check", "schedule_cache"}
-ORCHESTRATOR = {"router", "stream_plan", "answer_check", "answer_allow"}
+        "scheduler_identity", "schedule", "gateway", "approvals", "guard", "database", "skill_library", "connections", "budget", "updates", "prompt_cache", "cache", "orchestrator", "scope_check", "schedule_cache", "language"}
+ORCHESTRATOR = {"router", "stream_plan", "answer_check", "answer_allow", "general"}
 CACHE = {"reads", "max_entries"}
 UPDATES = {"check", "url"}
 BUDGET = {"currency", "month", "prices", "at_limit"}
@@ -35,7 +35,7 @@ ROLES_FILE = {"roles", "mapping"}
 ROLE = {"skills", "scope", "approver", "admin", "monitor", "skill_library", "connections", "description"}
 LIBRARY = ("view", "manage", "edit", "owner")
 # name, description, license, compatibility, metadata and allowed-tools are the keys of the Agent Skills format
-SKILL = {"name", "description", "owner", "not_for", "model", "permission", "gateways", "knowledge", "precheck", "activity",
+SKILL = {"name", "description", "owner", "draft_language", "not_for", "model", "permission", "gateways", "knowledge", "precheck", "activity",
          "keywords", "delegate", "license", "compatibility", "metadata", "allowed-tools"}
 MODEL = {"id", "engine", "quality", "base_url", "url", "api_key_env", "api_version", "no_key", "oauth", "headers",
          "timeout", "retries", "token_param", "send_model"}
@@ -119,6 +119,12 @@ def kora_yaml(raw, name: str = "kora.yaml") -> dict:
         raise ValueError(f"{name}: orchestrator.router must name a model alias (e.g. haiku), or be off")
     if orch.get("router") in (False, "off"):
         orch["router"] = ""
+    gen = orch.get("general")
+    if gen not in (None, False, "off"):
+        if not isinstance(gen, dict) or not gen or set(gen) - {"light", "strong"} or not all(isinstance(v, str) and v.strip() for v in gen.values()):
+            raise ValueError(f"{name}: orchestrator.general maps light and/or strong to a model alias, e.g. {{light: haiku, strong: sonnet}}")
+        if not orch.get("router"):
+            raise ValueError(f"{name}: orchestrator.general needs orchestrator.router: the router decides which questions it takes")
     if orch.get("stream_plan") is not None and not isinstance(orch["stream_plan"], bool):
         raise ValueError(f"{name}: orchestrator.stream_plan must be true or false")
     if orch.get("answer_check") is False:           # YAML reads a bare off as false
@@ -161,6 +167,10 @@ def kora_yaml(raw, name: str = "kora.yaml") -> dict:
         known(f"{name}: auth (mode oidc)", auth, AUTH, required=("issuer", "audience", "jwks_url"))
     known(f"{name}: scheduler_identity", raw.get("scheduler_identity"), SCHEDULER_IDENTITY)
     known(f"{name}: gateway", raw.get("gateway"), GATEWAY_SERVICE)
+    if raw.get("language") is not None:
+        from .language import code as language_code
+        if not language_code(raw["language"]):
+            raise ValueError(f"{name}: language must be a language code such as de or en")
     sc = known(f"{name}: schedule_cache", raw.get("schedule_cache"), SCHEDULE_CACHE)
     for k in ("prefetch", "skip_same"):
         if sc.get(k) is not None and not isinstance(sc[k], bool):
@@ -353,6 +363,9 @@ def problems(cfg, skills: dict) -> list[str]:
                 out.append(f"kora.yaml: approval rule {r.get('name')!r} names the skill {sk!r}, which does not exist" + _near(sk, skills))
     if cfg.router and cfg.router not in cfg.models and "claude" not in str(cfg.router).lower():
         out.append(f"kora.yaml: orchestrator.router {cfg.router!r} is not defined in models:" + _near(cfg.router, cfg.models))
+    for level, alias in (cfg.general or {}).items():
+        if alias not in cfg.models and "claude" not in str(alias).lower():
+            out.append(f"kora.yaml: orchestrator.general.{level} {alias!r} is not defined in models:" + _near(alias, cfg.models))
     if cfg.orchestrator_model not in cfg.models and "claude" not in str(cfg.orchestrator_model).lower():
         out.append(f"kora.yaml: orchestrator_model {cfg.orchestrator_model!r} is not defined in models:" + _near(cfg.orchestrator_model, cfg.models))
     return out

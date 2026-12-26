@@ -259,4 +259,4 @@ def test_defaults(tmp_path):
     (tmp_path / "kora.yaml").write_text("company: x\nengine: offline\n")
     from kora import config
     cfg = config.load(tmp_path)
-    assert cfg.max_workers == 8 and cfg.parallel_tools == 4 and cfg.cache == {}
+    assert cfg.max_workers == 32 and cfg.parallel_tools == 4 and cfg.cache == {}
