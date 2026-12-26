@@ -54,6 +54,8 @@
 <p>The orchestrator reads your message and splits it into jobs, one per skill. Jobs that do not depend on each other run in parallel; a step that builds on another waits for its result. When all jobs are done, the orchestrator writes one answer.</p>
 <p>If you ask for something your roles do not include, KORA refuses before any worker starts and names the role that grants it.</p>
 <p>A job that waits for nothing starts while the orchestrator is still writing the rest of the plan. Where a router is set up, a question that one skill answers alone goes straight to that skill's worker, without a plan. A worker whose skill allows it can hand parts of its task to other workers, which run at the same time, for you and with your rights; their answers come back to it.</p>
+<h2>Links and addresses in the answer</h2>
+<p>Every answer is checked before you read it. A link or a mail address must come from the data the answer is built from: your question, the skill, what the systems returned. Anything else is taken out and marked <code>[link removed: it is in no result]</code>. This stops manipulated text from hiding figures in a link to someone else's server. Links of your company's own domains can always pass (<code>orchestrator.answer_allow</code>).</p>
 <h2>What is kept</h2>
 <p>By default KORA keeps no content. The question and the tasks live in memory until the answer is written; the answer until you have read it, at most 15 minutes. Only a draft that waits for approval is stored. The page says so (“text is not kept”). Remembering a conversation is the job of the application that calls KORA.</p>
 <h2>Other ways in</h2>

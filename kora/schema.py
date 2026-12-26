@@ -9,7 +9,7 @@ import difflib, re
 
 KORA = {"company", "engine", "models", "orchestrator_model", "pool", "auth", "dev_users", "users", "api_keys",
         "scheduler_identity", "schedule", "gateway", "approvals", "guard", "database", "skill_library", "connections", "budget", "updates", "prompt_cache", "cache", "orchestrator"}
-ORCHESTRATOR = {"router", "stream_plan"}
+ORCHESTRATOR = {"router", "stream_plan", "answer_check", "answer_allow"}
 CACHE = {"reads", "max_entries"}
 UPDATES = {"check", "url"}
 BUDGET = {"currency", "month", "prices", "at_limit"}
@@ -120,6 +120,13 @@ def kora_yaml(raw, name: str = "kora.yaml") -> dict:
         orch["router"] = ""
     if orch.get("stream_plan") is not None and not isinstance(orch["stream_plan"], bool):
         raise ValueError(f"{name}: orchestrator.stream_plan must be true or false")
+    if orch.get("answer_check") is False:           # YAML reads a bare off as false
+        orch["answer_check"] = "off"
+    if orch.get("answer_check") is not None and orch["answer_check"] not in ("block", "warn", "off"):
+        raise ValueError(f"{name}: orchestrator.answer_check must be block, warn or off")
+    allow = orch.get("answer_allow")
+    if allow is not None and not (isinstance(allow, list) and all(isinstance(d, str) and re.fullmatch(r"[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+", d) for d in allow)):
+        raise ValueError(f"{name}: orchestrator.answer_allow must be a list of domains, such as [example.com]")
     cache = known(f"{name}: cache", raw.get("cache"), CACHE)
     reads = cache.get("reads")
     if reads is not None and not isinstance(reads, dict):

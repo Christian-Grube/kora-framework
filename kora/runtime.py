@@ -14,7 +14,7 @@ import json, logging, os, re, threading, time, uuid
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from croniter import croniter
 
-from . import approvalrules, access as access_mod, engine as engine_mod, gateway, guard as guard_mod, health as health_mod, lint, schema, skills as skills_mod
+from . import answercheck, approvalrules, access as access_mod, engine as engine_mod, gateway, guard as guard_mod, health as health_mod, lint, schema, skills as skills_mod
 from .config import Config
 from .store import PRIO, Store
 from . import planstream
@@ -710,6 +710,14 @@ class Kora:
                 self.store.set_turn(tid, tokens=(turn["tokens"] or 0) + r.tokens_in + r.tokens_out,
                                     gather_seconds=round(time.monotonic() - began, 3))
                 self._count("orchestrator", self.cfg.orchestrator_model, "", r)
+        if len(done) != 1 or refused or failed:   # a joined answer: built from the results below, and from nothing else
+            src = answercheck.Sources()
+            for x in (turn.get("question"), turn.get("context"), self.cfg.company, *state):
+                src.add(x)
+            for j in top:
+                src.add(j.get("result"))
+                src.add(j.get("error"))
+            answer = self._check_answer(answer, src, {"user": turn.get("user")}, None, "answer", tid)
         for line in state:                        # what became of the drafts: stated by KORA, not left to the model
             answer += "\n\n" + line
         left_out = self._left_out.pop(tid, None)
@@ -792,6 +800,7 @@ class Kora:
             system = WORKER.format(company=self.cfg.company, skill=skill.name, user=job["user"],
                                    instruction=skill.instruction, knowledge=self.knowledge_for(skill))
             deadline = min(time.time() + self.cfg.worker_timeout, until or float("inf"))   # a part: its worker's deadline
+            src, src_lock = answercheck.Sources(), threading.Lock()
 
             def call(name, args):                   # pool.worker_timeout: no further gateway call once it is over
                 if time.time() > deadline:
@@ -802,8 +811,12 @@ class Kora:
                                          reason="delegated job" if job.get("parent") else "skill lists no delegate")
                         raise gateway.GatewayError("this job may not hand work to other workers"
                                                    + (": it was handed over itself" if job.get("parent") else ""))
-                    return self._delegate(job, skill, args, deadline)
-                return gateway.invoke(self.store, self.skills, jid, gateway.from_tool_name(name), args)
+                    out = self._delegate(job, skill, args, deadline)
+                else:
+                    out = gateway.invoke(self.store, self.skills, jid, gateway.from_tool_name(name), args)
+                with src_lock:                      # what the answer may draw on (1.29), in memory while the job runs
+                    src.add_result(out.get("results") if name == DELEGATE_TOOL and isinstance(out, dict) else out)
+                return out
 
             def parallel(name):                     # read commands of one step may run at the same time (1.25)
                 try:
@@ -817,9 +830,13 @@ class Kora:
             if waits:                               # stated by KORA from its own approvals, so the model drafts none twice
                 task += ("\n\nDrafts that already wait for a human's approval, stated by KORA. Do not draft these again: "
                          + "; ".join(waits[:50]) + ".")
+            src.add(system)
+            src.add(task)
+            src.fix()
             r = self.engine.work(system, task, tools, call, skill.model)
             self.health.ok(skill.model)
-            self.store.set_job(jid, status="done", result=r.text, tokens_in=r.tokens_in, tokens_out=r.tokens_out, finished=time.time(),
+            text = self._check_answer(r.text, src, job, skill.name, "worker")
+            self.store.set_job(jid, status="done", result=text, tokens_in=r.tokens_in, tokens_out=r.tokens_out, finished=time.time(),
                                tool_seconds=getattr(r, "tool_seconds", 0) or 0)
             self._count("worker", skill.model, skill.name, r)
             self.store.audit(user=job["user"], job=jid, skill=skill.name, kind="job.done", model=skill.model,
@@ -842,6 +859,15 @@ class Kora:
                 self.store.set_job(jid, status="failed", finished=time.time(), error=NOT_REACHABLE.format(why=down))
                 return
             self.store.set_job(jid, status="failed", error=str(e), finished=time.time())
+
+    def _check_answer(self, text: str, src, job: dict | None, skill: str | None, where: str, tid: int | None = None) -> str:
+        """Links and addresses in no source come out of the answer (1.29); the audit counts them, without content."""
+        c = answercheck.check(text, src, self.cfg.answer_check, self.cfg.answer_allow)
+        if c.changed or c.numbers:
+            self.store.audit(user=(job or {}).get("user"), job=(job or {}).get("id"), skill=skill, kind="answer.checked",
+                             where=where, links=c.links, addresses=c.addresses, numbers=c.numbers, mode=self.cfg.answer_check,
+                             **({"turn": tid} if tid else {}))
+        return c.text
 
     # ------------------------------------------------------------------ delegated jobs (1.27)
     def _delegable(self, skill, job: dict) -> list:

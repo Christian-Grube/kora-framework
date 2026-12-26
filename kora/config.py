@@ -18,6 +18,8 @@ class Config:
     orchestrator_model: str = "sonnet"
     router: str = ""                               # 1.26: a fast model that sends a one-skill question straight to the worker ("" = off)
     stream_plan: bool = True                       # 1.26: jobs start while the orchestrator still writes the plan
+    answer_check: str = "block"                    # 1.29: links and addresses in no source: block | warn | off
+    answer_allow: list = field(default_factory=list)   # 1.29: domains whose links and addresses always pass
     max_workers: int = 8                           # 1.25: was 3; the per-model ceilings still hold
     parallel_tools: int = 4                        # 1.25: read commands of one model step that run at the same time (1: one by one)
     max_sub_workers: int = 4                       # 1.27: delegated jobs that run at the same time in this instance
@@ -104,6 +106,8 @@ def load(home: str | os.PathLike | None = None) -> Config:
         orchestrator_model=raw.get("orchestrator_model", "sonnet"),
         router=(raw.get("orchestrator") or {}).get("router") or "",
         stream_plan=(raw.get("orchestrator") or {}).get("stream_plan", True) is not False,
+        answer_check=(raw.get("orchestrator") or {}).get("answer_check") or "block",
+        answer_allow=[str(d).lower() for d in ((raw.get("orchestrator") or {}).get("answer_allow") or [])],
         max_workers=_number("KORA_MAX_WORKERS / pool.max_workers", os.environ.get("KORA_MAX_WORKERS") or pool.get("max_workers"), 8),
         parallel_tools=_number("pool.parallel_tools", pool.get("parallel_tools"), 4),
         max_sub_workers=_number("pool.max_sub_workers", pool.get("max_sub_workers"), 4),
