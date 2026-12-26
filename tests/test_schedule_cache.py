@@ -10,8 +10,15 @@ from test_audit_193 import ROOT
 STOCK = "Daily stock report: all products with stock and minimum."
 
 
-def start(tmp_path, monkeypatch, extra=""):
+KEY = "k" * 40
+
+
+def start(tmp_path, monkeypatch, extra="", key=KEY):
     from fastapi.testclient import TestClient
+    if key:
+        monkeypatch.setenv("KORA_SECRET_KEY", key)
+    else:
+        monkeypatch.delenv("KORA_SECRET_KEY", raising=False)
     home = tmp_path / "demo"
     shutil.copytree(ROOT / "demo", home, ignore=shutil.ignore_patterns("*.db*"))
     roles = home / "roles.yaml"
@@ -94,7 +101,7 @@ def test_the_first_run_is_remembered_without_content(kora):
     assert {"command": "warehouse.stock.list", "args": {}} in calls
     assert {"command": "warehouse.stock.get", "args": {"product": "windbreaker"}} in calls      # the default
     assert "Tamagotchi" not in json.dumps(rows[0]) and "Windbreaker" not in json.dumps(rows[0])   # a hash, no data
-    assert len(rows[0]["fingerprint"]) == 64
+    assert rows[0]["fingerprint"].startswith("h:") and len(rows[0]["fingerprint"]) == 66
 
 
 def test_the_same_data_ends_without_a_model(kora):
@@ -206,3 +213,42 @@ def test_a_remembered_draft_is_never_run_before_the_model(kora):
     j = run(kora)
     assert j["status"] == "done" and "schedule.prefetched" not in kinds(kora, j["id"])
     assert kora.store.q("SELECT id FROM approvals") == []
+
+
+# ------------------------------------------------------------------ the fingerprint (1.32.1)
+def test_the_fingerprint_needs_the_key(monkeypatch):
+    monkeypatch.setenv("KORA_SECRET_KEY", KEY)
+    a = schedcache.fingerprint([{"stock": 17}], True)
+    import hashlib
+    plain = hashlib.sha256(json.dumps([{"stock": 17}], sort_keys=True).encode()).hexdigest()
+    assert a.startswith("h:") and plain not in a                     # guessing 17 and hashing it does not confirm it
+    monkeypatch.setenv("KORA_SECRET_KEY", "x" * 40)
+    assert schedcache.fingerprint([{"stock": 17}], True) != a          # another key, another fingerprint
+    monkeypatch.setenv("KORA_SECRET_KEY", "short")
+    assert schedcache.fingerprint([{"stock": 17}], True) is None       # too short counts as none
+    monkeypatch.delenv("KORA_SECRET_KEY")
+    assert schedcache.fingerprint([{"stock": 17}], True) is None
+    assert schedcache.fingerprint([{"stock": 17}], False) == "s:" + plain   # content is kept anyway outside privacy mode
+
+
+def test_without_key_in_privacy_mode_it_prefetches_but_never_skips(tmp_path, monkeypatch):
+    c, k = start(tmp_path, monkeypatch, key=None)
+    try:
+        assert k.store.private
+        run(k)
+        assert k.store.one("SELECT fingerprint FROM schedule_memory")["fingerprint"] is None
+        j = run(k)
+        assert j["status"] == "done" and "schedule.prefetched" in kinds(k, j["id"])
+    finally:
+        k.stop()
+
+
+def test_another_key_means_a_full_run(tmp_path, monkeypatch):
+    c, k = start(tmp_path, monkeypatch)
+    try:
+        run(k)
+        monkeypatch.setenv("KORA_SECRET_KEY", "z" * 40)
+        assert run(k)["status"] == "done"
+        assert run(k)["status"] == "empty"
+    finally:
+        k.stop()

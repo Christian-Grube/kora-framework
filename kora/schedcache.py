@@ -10,10 +10,14 @@ arguments, then thinks. Two things follow:
   guard, audit, the answer check), and a call the model still makes with the same arguments is answered from
   them. Only read commands are remembered, and only those whose arguments are fixed by the operator: empty,
   the command's defaults, or text that stands in the scheduled task. Drafts and actions stay with the model.
-- same data: KORA keeps a fingerprint (a hash, no content) of what those reads returned. When the next run reads
-  exactly the same, its answer would be the same: the job ends as "nothing new" without a model call. At least
-  every `refresh_hours` (default 24) a run goes through in full, and a run after a failed or flagged one always
-  does.
+- same data: KORA keeps a fingerprint of what those reads returned. When the next run reads exactly the same, its
+  answer would be the same: the job ends as "nothing new" without a model call. At least every `refresh_hours`
+  (default 24) a run goes through in full, and a run after a failed or flagged one always does.
+
+  The fingerprint is an HMAC-SHA256 with a key derived from KORA_SECRET_KEY (1.32.1). A plain hash of data with
+  little room, a stock of 17, could be confirmed by guessing by anyone who reads the database; with the key it
+  cannot. Without KORA_SECRET_KEY, in privacy mode no fingerprint is kept at all (prefetch still works, runs
+  are never skipped); outside privacy mode the results are in the database anyway, and a plain SHA-256 is kept.
 
     schedule_cache:
       prefetch: true          # default true
@@ -23,7 +27,7 @@ arguments, then thinks. Two things follow:
 A schedule entry with `cache: false` always runs in full (a report somebody expects every morning).
 """
 from __future__ import annotations
-import hashlib, json, time
+import hashlib, hmac, json, os, time
 
 KEYS = {"prefetch", "skip_same", "refresh_hours"}
 MAX_CALLS = 8
@@ -55,8 +59,20 @@ def signature(skill) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()[:24]
 
 
-def fingerprint(results: list) -> str:
-    return hashlib.sha256(json.dumps(results, sort_keys=True, default=str, ensure_ascii=False).encode()).hexdigest()
+def _key() -> bytes | None:
+    k = os.environ.get("KORA_SECRET_KEY", "")
+    if len(k) < 32:
+        return None
+    return hmac.new(hashlib.sha256(k.encode()).digest(), b"kora/schedule-fingerprint/1", hashlib.sha256).digest()
+
+
+def fingerprint(results: list, private: bool) -> str | None:
+    """h: keyed, cannot be confirmed by guessing without the key. s: plain, only where content is kept anyway."""
+    data = json.dumps(results, sort_keys=True, default=str, ensure_ascii=False).encode()
+    key = _key()
+    if key:
+        return "h:" + hmac.new(key, data, hashlib.sha256).hexdigest()
+    return None if private else "s:" + hashlib.sha256(data).hexdigest()
 
 
 def fixed(args: dict, spec: dict, task: str) -> bool:
@@ -85,7 +101,7 @@ def recall(store, skill, task: str) -> dict | None:
 
 def remember(store, skill, task: str, calls: list, results: list, job: int) -> None:
     k = key(skill, task)
-    row = (json.dumps(calls), fingerprint(results), signature(skill), time.time(), job)
+    row = (json.dumps(calls), fingerprint(results, bool(getattr(store, "private", False))), signature(skill), time.time(), job)
     if store.one("SELECT key FROM schedule_memory WHERE key=?", (k,)):
         store.x("UPDATE schedule_memory SET calls=?, fingerprint=?, skill_sig=?, at=?, job=? WHERE key=?", (*row, k))
     else:
@@ -100,12 +116,13 @@ def forget(store, skill, task: str) -> None:
     store.x("UPDATE schedule_memory SET fingerprint=NULL WHERE key=?", (key(skill, task),))
 
 
-def same(memory: dict | None, results: list, cfg, now: float | None = None) -> bool:
+def same(memory: dict | None, results: list, cfg, private: bool, now: float | None = None) -> bool:
     s = settings(cfg)
     hours = s["refresh_hours"]
     if not memory or not s["skip_same"] or not memory.get("fingerprint") or not hours:
         return False
-    return memory["fingerprint"] == fingerprint(results) and (now or time.time()) - memory["at"] < hours * 3600
+    fp = fingerprint(results, private)
+    return bool(fp) and hmac.compare_digest(memory["fingerprint"], fp) and (now or time.time()) - memory["at"] < hours * 3600
 
 
 def prefetched_block(done: list) -> str:

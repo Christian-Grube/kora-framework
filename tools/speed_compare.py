@@ -223,6 +223,7 @@ def run_scheduled(repo: Path, label: str, rounds: int) -> dict:
     home = Path(tempfile.mkdtemp(prefix="kora-speed-")) / "demo"
     shutil.copytree(repo / "demo", home, ignore=shutil.ignore_patterns("*.db*"))
     roles = home / "roles.yaml"
+    os.environ["KORA_SECRET_KEY"] = os.urandom(24).hex()     # 1.32.1: the fingerprint of same data is keyed
     roles.write_text(roles.read_text().replace("skills: [customer-mail, reorder-check]", "skills: [customer-mail, reorder-check, stock-keeper, sales-report]"))
     os.environ.update({"KORA_HOME": str(home), "ANTHROPIC_API_KEY": "sk-ant-not-a-key", "KORA_DB": str(home / "speed.db")})
     os.environ.pop("KORA_ENGINE", None)

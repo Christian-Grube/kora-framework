@@ -864,7 +864,7 @@ class Kora:
                 done = self._prefetch(memory["calls"], call)
                 if done is not None:
                     results = [out for _, _, out in done]
-                    if schedcache.same(memory, results, self.cfg) and not (self.store.job(jid) or {}).get("flags"):
+                    if schedcache.same(memory, results, self.cfg, self.store.private) and not (self.store.job(jid) or {}).get("flags"):
                         self.store.set_job(jid, status="empty", finished=time.time(),
                                            result="same data as the last run: nothing new")
                         self.store.audit(user=job["user"], job=jid, skill=skill.name, kind="schedule.same_data",
