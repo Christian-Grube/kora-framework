@@ -18,7 +18,7 @@ Every step is in the audit log with the person, the skill and the version; the t
 from __future__ import annotations
 import json, logging, re, time
 
-from . import engine as engine_mod, gateway, lint, schema, skillreview, skills as skills_mod
+from . import engine as engine_mod, gateway, lint, schema, skilllife, skillreview, skills as skills_mod
 from .access import AccessDenied, Identity
 
 log = logging.getLogger("kora.library")
@@ -73,6 +73,7 @@ class Library:
         self.broken = broken
         self.kora.access.paused = {r["name"]: r["paused_by"] or "" for r in self.store.q("SELECT name, paused_by FROM skill_state WHERE paused=1")}
         self.kora.overlaps = lint.overlaps(live)
+        skilllife.note_seen(self.store, live)
         return True
 
     # ------------------------------------------------------------------ checks
@@ -106,6 +107,8 @@ class Library:
             wrong.append("description is missing: the orchestrator chooses skills by it")
         if not s.instruction.strip():
             wrong.append("the instruction below the front matter is empty")
+        if not s.owner and skilllife.settings(self.cfg)[0] == "required":
+            wrong.append("owner is missing: name the person or team who answers for the skill (skill_library.owner: required)")
         return s, wrong + self.problems_of(s, self.kora.skills)
 
     def changes(self, name: str, new: skills_mod.Skill | None) -> dict:
@@ -190,6 +193,10 @@ class Library:
     def _may_release(self, me: Identity, p: dict, new: skills_mod.Skill, note: str | None) -> dict:
         """The score and the gate in front of a release. Returns what the audit entry says about them."""
         owner, said = self.kora.access.library(me, "owner"), bool((note or "").strip())
+        over = skilllife.overlaps_with(new, self.kora.skills)
+        if over and not said:                        # 1.31: two skills for the same requests need a reason
+            raise LibraryError(f"{p['name']} overlaps {len(over)} skill(s) in force; sharpen the description or not_for, "
+                               "or say in a note why both are needed", [o.text() for o in over], status=422)
         r = self.review_of(p, new)
         if r["level"] == "high" and not owner:
             raise LibraryError(f"this proposal scores {r['score']} of 100 in the review; a release needs skill_library: owner",
@@ -197,7 +204,7 @@ class Library:
         if r["level"] != "low" and not said:
             raise LibraryError(f"this proposal scores {r['score']} of 100 in the review; say in a note why it is right",
                                [f"{f['rule']}: {f['why']}" for f in r["findings"]], status=422)
-        seen = {"review": r["score"], "review_level": r["level"]}
+        seen = {"review": r["score"], "review_level": r["level"], **({"overlaps": [o.b if o.a == p["name"] else o.a for o in over]} if over else {})}
         how = skillreview.mode(self.kora)
         if how == "off":
             return seen | {"gate": "off"}
@@ -281,6 +288,7 @@ class Library:
                 out["changes"] = self.changes(p["name"], new)
                 out["current"] = self.text(p["name"])
                 if p["action"] == "save":
+                    out["overlaps"] = [o.text() for o in skilllife.overlaps_with(new, self.kora.skills)] if new else []
                     out["review"] = self.review_of(p, new)
                     out["gate"] = self.gate_of(p)
                     out["gate_mode"] = skillreview.mode(self.kora)
@@ -366,6 +374,7 @@ class Library:
         open_ = {r["name"]: r for r in self.store.q("SELECT id, name, action, proposed_by, proposed FROM skill_versions WHERE status=?", (OPEN,))}
         catalog = gateway.BACKEND.catalog()
         out = []
+        life = skilllife.view(self.kora) if full else {}      # 1.31: owner, last use, unused
         for s in sorted(self.kora.skills.values(), key=lambda s: s.name):
             if not full and s.name not in own:
                 continue
@@ -383,7 +392,8 @@ class Library:
                         "in_file": s.name in self.files, "broken": self.broken.get(s.name),
                         "paused_by": st.get("paused_by") if st.get("paused") else None,
                         "paused_at": st.get("at") if st.get("paused") else None, "pause_note": st.get("note") if st.get("paused") else None,
-                        "proposal": open_.get(s.name), "usage": usage.get(s.name) or {"jobs_30d": 0, "failed_30d": 0, "refused_30d": 0, "last": None}}
+                        "proposal": open_.get(s.name), "usage": usage.get(s.name) or {"jobs_30d": 0, "failed_30d": 0, "refused_30d": 0, "last": None},
+                        "life": life.get(s.name)}
             out.append(row)
         if full:                                     # proposed skills that do not exist yet
             for name, p in sorted(open_.items()):

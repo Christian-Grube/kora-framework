@@ -14,7 +14,7 @@ import json, logging, os, re, threading, time, uuid
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from croniter import croniter
 
-from . import answercheck, approvalrules, scopecheck, access as access_mod, engine as engine_mod, gateway, guard as guard_mod, health as health_mod, lint, schema, skills as skills_mod
+from . import answercheck, approvalrules, scopecheck, skilllife, access as access_mod, engine as engine_mod, gateway, guard as guard_mod, health as health_mod, lint, schema, skills as skills_mod
 from .config import Config
 from .store import PRIO, Store
 from . import planstream
@@ -189,6 +189,11 @@ class Kora:
             scopecheck.load_tests(cfg.home)
         except ValueError as e:
             wrong.append(str(e))
+        # 1.31: every skill names the person or team who answers for it
+        self.owner_warnings = [f"skill {n} names no owner (owner: a person or team in its front matter)"
+                               for n in skilllife.without_owner(self.skills)]
+        if skilllife.settings(cfg)[0] == "required":
+            wrong += [f"{w} (skill_library.owner: required)" for w in self.owner_warnings]
         if wrong:
             raise RuntimeError("the configuration does not fit together:\n  " + "\n  ".join(wrong))
         from .docking import Docking
@@ -1461,6 +1466,7 @@ class Kora:
             for role in rs or []:
                 groups_of_role.setdefault(role, []).append(grp)
         skills = []
+        life = skilllife.view(self)                 # 1.31: owner, last use, unused
         for sk in self.skills.values():
             cmds = sk.gateway_commands + ([sk.precheck] if sk.precheck and sk.precheck not in sk.gateway_commands else [])
             u = usage.get(sk.name, {})
@@ -1475,6 +1481,7 @@ class Kora:
                 "schedule": [e.get("cron") for e in self.cfg.schedule if e.get("skill") == sk.name],
                 "jobs": u.get("jobs", 0), "tokens": u.get("tokens", 0), "failed": u.get("failed", 0) or 0,
                 "empty": u.get("empty", 0) or 0, "last": u.get("last"),
+                **{k: life.get(sk.name, {}).get(k) for k in ("owner", "last_used", "idle_days", "unused")},
             })
         leader = q("SELECT holder FROM kora_leases WHERE name='scheduler' AND expires>=?", (now,))
         return {

@@ -1,6 +1,6 @@
 # Skill Permission Profile
 
-Version 0.3, draft. Text and schema are under the licence of this repository (Apache 2.0). Comments: open an issue.
+Version 0.4, draft. Text and schema are under the licence of this repository (Apache 2.0). Comments: open an issue.
 
 Changes: 0.3 adds approval rules to rule 4 (drafts the operator lets through without a person). 0.2 added `delegate` and rule 9 (handing work to other workers).
 
@@ -30,6 +30,7 @@ gateways:
 | `permission` | The highest level a call of this skill may have: `read`, `draft` or `act`. Each level includes the ones before it. Default: `read`. |
 | `gateways` | The systems this skill may reach, each with the list of commands it may call. A command that is not listed does not exist for the skill. |
 | `delegate` | Optional. The skills whose workers this skill's worker may hand parts of its task to. A skill that is not listed cannot be reached this way. |
+| `owner` | Recommended. The person or team who answers for the skill. Rights that nobody answers for stay granted after the need is gone; a platform should name skills without owner, and skills that did not run for a long time, so someone pauses or removes them. |
 
 A JSON Schema for these keys is in [skill-permission-profile.schema.json](skill-permission-profile.schema.json).
 

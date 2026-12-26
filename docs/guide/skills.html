@@ -54,10 +54,15 @@
 <ul><li><b>Propose</b> a new skill or a change: the full text, checked against this installation while you type (do the commands exist, is the model defined).</li><li><b>Release.</b> A second person with the same right releases the proposal. Only then do workers use it; every instance picks it up within seconds.</li><li><b>Review before the release.</b> KORA scores what a proposal adds to the skill: a new address, an order to hide something or to act without approval, a standing order to send data along. A proposal that stands out needs a note, one that stands out strongly also the right <code>owner</code>. A low score is no proof: read the change.</li><li><b>Test cases before the release.</b> The proposed skill runs against its test cases. If a case that passes today fails with the new text, the release is refused. Write cases for what a skill must never do, too.</li><li><b>Pause</b> a skill: it starts no jobs until it is resumed.</li><li><b>History.</b> If you name a Git repository, every released version becomes one commit there.</li></ul>
 <h2>Who may do what</h2>
 <p><code>skill_library: view</code> reads all skills, <code>manage</code> also pauses, <code>edit</code> also proposes and releases, <code>owner</code> also releases what the review flags strongly. The library changes what a skill does, never who may use it: a skill is usable by the roles that name it in <code>roles.yaml</code>, and a new skill is usable by nobody until a role names it.</p>
+<h2>Owner, use and overlap</h2>
+<p>Every skill names an <code>owner</code>: the person or team who answers for it when its system changes. A skill without one is named in <code>kora check</code>, in the watch and on its page; <code>skill_library: { owner: required }</code> refuses to start without, and refuses a proposal without.</p>
+<p>A skill that no worker ran for 90 days (<code>unused_days</code>, 0 switches it off) is named in the watch and on its page with the roles that hold it: pause or remove it, so it keeps no rights nobody needs. A new skill counts from the day KORA first saw it, and a skill with a schedule counts as in use.</p>
+<p>A proposal is compared with every skill in force. If it overlaps one, the proposal shows which, and the release needs a note that says why both are needed.</p>
 <h2>A skill in one file</h2>
 <pre class="code">---
 name: stock-keeper
 description: Stock levels of products, what is low, how many of an item are left.
+owner: team-warehouse
 model: haiku
 permission: read
 gateways:

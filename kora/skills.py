@@ -24,6 +24,7 @@ class Skill:
     path: Path | None = None
     version: int | None = None                                # set for a skill released in the skill library
     delegate: list = field(default_factory=list)              # 1.27: skills its worker may hand parts of the task to
+    owner: str = ""                                           # 1.31: the person or team who answers for the skill
 
     def allows(self, level: str) -> bool:
         return level in PROFILES.get(self.permission, set())
@@ -51,7 +52,7 @@ def parse_text(text: str, where: str, path: Path | None = None) -> Skill:
     for k in ("knowledge", "keywords", "delegate"):
         if meta.get(k) is not None and not isinstance(meta[k], list):
             raise ValueError(f"{where}: {k} must be a list")
-    for k in ("name", "description", "not_for", "model", "permission", "precheck", "activity"):
+    for k in ("name", "description", "not_for", "model", "permission", "precheck", "activity", "owner"):
         if meta.get(k) is not None and not isinstance(meta[k], str):
             raise ValueError(f"{where}: {k} must be text")
     return Skill(
@@ -59,7 +60,7 @@ def parse_text(text: str, where: str, path: Path | None = None) -> Skill:
         model=meta.get("model") or "sonnet", permission=meta.get("permission") or "read",
         gateway_commands=cmds, knowledge=meta.get("knowledge", []) or [], precheck=meta.get("precheck"),
         activity=meta.get("activity") or "", keywords=meta.get("keywords", []) or [], path=path,
-        delegate=[str(x) for x in (meta.get("delegate") or [])],
+        delegate=[str(x) for x in (meta.get("delegate") or [])], owner=(meta.get("owner") or "").strip(),
     )
 
 

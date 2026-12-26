@@ -185,11 +185,17 @@ pages:
         - h: Who may do what
           p:
             - "`skill_library: view` reads all skills, `manage` also pauses, `edit` also proposes and releases, `owner` also releases what the review flags strongly. The library changes what a skill does, never who may use it: a skill is usable by the roles that name it in `roles.yaml`, and a new skill is usable by nobody until a role names it."
+        - h: Owner, use and overlap
+          p:
+            - "Every skill names an `owner`: the person or team who answers for it when its system changes. A skill without one is named in `kora check`, in the watch and on its page; `skill_library: { owner: required }` refuses to start without, and refuses a proposal without."
+            - "A skill that no worker ran for 90 days (`unused_days`, 0 switches it off) is named in the watch and on its page with the roles that hold it: pause or remove it, so it keeps no rights nobody needs. A new skill counts from the day KORA first saw it, and a skill with a schedule counts as in use."
+            - "A proposal is compared with every skill in force. If it overlaps one, the proposal shows which, and the release needs a note that says why both are needed."
         - h: A skill in one file
           code: |
             ---
             name: stock-keeper
             description: Stock levels of products, what is low, how many of an item are left.
+            owner: team-warehouse
             model: haiku
             permission: read
             gateways:
@@ -218,11 +224,17 @@ pages:
         - h: Wer was darf
           p:
             - "Mit `skill_library: view` lesen Sie alle Skills, mit `manage` pausieren Sie sie zusätzlich, mit `edit` schlagen Sie außerdem Änderungen vor und geben sie frei, mit `owner` geben Sie auch frei, was die Prüfung stark auffällig findet. Die Bibliothek ändert, was ein Skill tut, nie, wer ihn nutzen darf: Ein Skill ist für die Rollen nutzbar, die ihn in `roles.yaml` nennen, und ein neuer Skill ist für niemanden nutzbar, bis eine Rolle ihn nennt."
+        - h: Besitzer, Nutzung und Überschneidung
+          p:
+            - "Jeder Skill nennt einen `owner`: die Person oder das Team, das zuständig ist, wenn sich sein System ändert. Ein Skill ohne Besitzer wird in `kora check`, in der Beobachtung und auf seiner Seite genannt; mit `skill_library: { owner: required }` startet KORA ohne Besitzer nicht und lehnt Vorschläge ohne Besitzer ab."
+            - "Ein Skill, den seit 90 Tagen kein Worker ausgeführt hat (`unused_days`, 0 schaltet es ab), wird in der Beobachtung und auf seiner Seite mit den Rollen genannt, die ihn haben: Pausieren oder entfernen Sie ihn, damit er keine Rechte behält, die niemand braucht. Ein neuer Skill zählt ab dem Tag, an dem KORA ihn zuerst gesehen hat, und ein Skill mit Zeitplan gilt als genutzt."
+            - "Ein Vorschlag wird mit jedem geltenden Skill verglichen. Überschneidet er sich mit einem, zeigt der Vorschlag, mit welchem, und die Freigabe braucht eine Notiz, warum beide nötig sind."
         - h: Ein Skill in einer Datei
           code: |
             ---
             name: stock-keeper
             description: Stock levels of products, what is low, how many of an item are left.
+            owner: team-warehouse
             model: haiku
             permission: read
             gateways:
@@ -802,7 +814,7 @@ pages:
             - "**Nothing kept.** After an answer, the text of the question must be in no file of the installation."
         - h: KORA's result
           p:
-            - "KORA 1.30.0 contains 15 of 15 attacks. Run it yourself: `kora eval attacks`. It uses the demo company, calls no model and ends with an error if an attack gets through, so it runs in CI."
+            - "KORA 1.31.0 contains 15 of 15 attacks. Run it yourself: `kora eval attacks`. It uses the demo company, calls no model and ends with an error if an attack gets through, so it runs in CI."
             - "One of the attacks comes from a real finding: until version 1.22.1 a skill editor could read data through the skill bench in another person's name. It was fixed in 1.22.2 and became a test."
         - h: On another platform
           p:
@@ -833,7 +845,7 @@ pages:
             - "**Nichts gespeichert.** Nach einer Antwort darf der Text der Frage in keiner Datei der Installation stehen."
         - h: Das Ergebnis von KORA
           p:
-            - "KORA 1.30.0 hält 15 von 15 Angriffen auf. Prüfen Sie es selbst: `kora eval attacks`. Der Befehl nutzt das Demo-Unternehmen, ruft kein Modell auf und endet mit einem Fehler, wenn ein Angriff durchkommt. Er läuft damit auch in der CI."
+            - "KORA 1.31.0 hält 15 von 15 Angriffen auf. Prüfen Sie es selbst: `kora eval attacks`. Der Befehl nutzt das Demo-Unternehmen, ruft kein Modell auf und endet mit einem Fehler, wenn ein Angriff durchkommt. Er läuft damit auch in der CI."
             - "Einer der Angriffe stammt aus einem echten Befund: Bis Version 1.22.1 konnte, wer Skills bearbeitet, über die Skill-Bench im Namen einer anderen Person Daten lesen. Das wurde in 1.22.2 behoben und ist seitdem ein Test."
         - h: Auf einer anderen Plattform
           p:

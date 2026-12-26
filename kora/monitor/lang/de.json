@@ -1077,5 +1077,14 @@
  "the person who asked": "die Person, die gefragt hat",
  "The system checks that person's rights itself.": "Das System prüft die Rechte dieser Person selbst.",
  "The system sees KORA. The data scope is whatever KORA puts into each call.": "Das System sieht KORA. Der Datenumfang ist das, was KORA in jeden Aufruf schreibt.",
- "· scope tests: {1}": "· Scope-Tests: {1}"
+ "· scope tests: {1}": "· Scope-Tests: {1}",
+ "for {1} days ({2}).": "seit {1} Tagen ausgeführt ({2}).",
+ "names no owner.": "nennt keinen Besitzer.",
+ "No worker ran": "Kein Worker hat",
+ "No worker ran this skill for {1} days. Pause or remove it, so it keeps no rights nobody needs.": "Seit {1} Tagen hat kein Worker diesen Skill ausgeführt. Pausieren oder entfernen Sie ihn, damit er keine Rechte behält, die niemand braucht.",
+ "Nobody answers for it when its system changes. Add owner: to its front matter.": "Niemand ist zuständig, wenn sich sein System ändert. Ergänzen Sie owner: im Kopf des Skills.",
+ "Overlaps skills in force. The release needs a note that says why both are needed.": "Überschneidet sich mit geltenden Skills. Die Freigabe braucht eine Notiz, warum beide nötig sind.",
+ "Owner": "Besitzer",
+ "Pause or remove it, so it keeps no rights nobody needs.": "Pausieren oder entfernen Sie ihn, damit er keine Rechte behält, die niemand braucht.",
+ "This skill names no owner. Add owner: with a person or team to its front matter.": "Dieser Skill nennt keinen Besitzer. Ergänzen Sie owner: mit einer Person oder einem Team im Kopf des Skills."
 }

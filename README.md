@@ -474,6 +474,21 @@ Measured on 24 manipulated and 24 ordinary lines (`kora eval review`, `tests/dat
 - **Override:** someone with `skill_library: owner` can release a proposal that fails, with a note. The audit entry says `gate: overridden`.
 - **Cost:** one run per test case on the model of the skill, and a second one on the version in force for each case that failed. Counted under Usage as `bench`.
 
+### Owner, use and overlap (1.31)
+
+A skill library grows. Three checks keep it from growing wild:
+
+- **Owner.** Every skill names the person or team who answers for it: `owner: team-warehouse` in the front matter. A skill without one is named in `kora check`, the log, the watch and on its page in the skill library. `skill_library: { owner: required }` refuses to start with a skill without owner and refuses a library proposal without one.
+- **Unused.** A skill that no worker ran for `skill_library.unused_days` days (default 90, 0 switches it off) is named in the watch and on its page, with the roles that hold it: pause or remove it, so it keeps no rights nobody needs. A skill counts from the day KORA first saw it, so a new one is not called unused; a skill with a schedule counts as in use, because a pre-check that finds nothing is it doing its job. The days come from the usage numbers, which name nobody and stay 400 days.
+- **Overlap.** A library proposal is compared with every skill in force (the same check as [Similar skills and routing](#similar-skills-and-routing)). If it overlaps one, the proposal shows which, and the release needs a note that says why both are needed; the audit entry names the skills it overlaps.
+
+```yaml
+# kora.yaml
+skill_library:
+  owner: required        # warn (default) | required
+  unused_days: 90        # 0: off
+```
+
 ### Skill history in Git
 
 The library keeps its versions in the database. Since 1.14 KORA writes the same history as a Git repository, so it can be read, compared and kept with the tools you already have. Every released version is one commit that holds `skills/<name>/SKILL.md` of every library skill in force after that release; a checkout can be used as a skills folder. As with every building block, you use yours or KORA's own:
@@ -917,6 +932,8 @@ KORA_TEST_DB_URL=postgresql://kora@127.0.0.1:5432/kora_test pytest    # the same
 GitHub Actions runs the tests on Python 3.11 to 3.13 and starts both containers as described above for every push and pull request.
 
 ## Status and roadmap
+
+Version 1.31.0: skills over time. Every skill names an `owner`; a skill without one is named in `kora check`, the watch and the skill library, and `skill_library.owner: required` refuses it. A skill no worker ran for 90 days (`unused_days`) is named with its roles, to be paused or removed. A library proposal that overlaps a skill in force shows which, and its release needs a note. See [Owner, use and overlap](#owner-use-and-overlap-131).
 
 Version 1.30.0: the data scope with technical users. KORA says per system whether it sees the person or a technical user, and names every command that a role with a data scope reaches through a technical user without filtering by that scope (`kora check`, the log, the page Connections; `scope_check: strict` refuses to start). Python gateways declare the scope keys their code filters by (`Gateway(..., scope=["region"])`). Scope tests in `scope_tests.yaml` run read commands as a person with a scope against the real systems and name texts that must never appear; `kora eval scope` runs them, names untested scoped commands and fails on a leak. See [With a technical user](#with-a-technical-user-the-scope-check-130).
 

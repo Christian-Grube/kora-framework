@@ -13,7 +13,7 @@ ORCHESTRATOR = {"router", "stream_plan", "answer_check", "answer_allow"}
 CACHE = {"reads", "max_entries"}
 UPDATES = {"check", "url"}
 BUDGET = {"currency", "month", "prices", "at_limit"}
-SKILL_LIBRARY = {"four_eyes", "git", "gate", "review_model"}
+SKILL_LIBRARY = {"four_eyes", "git", "gate", "review_model", "owner", "unused_days"}
 SKILL_GIT = {"url", "branch", "user", "people", "folder"}
 CONNECTIONS = {"four_eyes"}
 POOL = {"max_workers", "max_per_model", "max_planners", "worker_timeout", "parallel_tools", "max_sub_workers"}
@@ -34,7 +34,7 @@ ROLES_FILE = {"roles", "mapping"}
 ROLE = {"skills", "scope", "approver", "admin", "monitor", "skill_library", "connections", "description"}
 LIBRARY = ("view", "manage", "edit", "owner")
 # name, description, license, compatibility, metadata and allowed-tools are the keys of the Agent Skills format
-SKILL = {"name", "description", "not_for", "model", "permission", "gateways", "knowledge", "precheck", "activity",
+SKILL = {"name", "description", "owner", "not_for", "model", "permission", "gateways", "knowledge", "precheck", "activity",
          "keywords", "delegate", "license", "compatibility", "metadata", "allowed-tools"}
 MODEL = {"id", "engine", "quality", "base_url", "url", "api_key_env", "api_version", "no_key", "oauth", "headers",
          "timeout", "retries", "token_param", "send_model"}
@@ -207,6 +207,11 @@ def kora_yaml(raw, name: str = "kora.yaml") -> dict:
         lib["gate"] = "on" if lib["gate"] else "off"
     if lib.get("gate") is not None and lib["gate"] not in ("on", "required", "off"):
         raise ValueError(f"{name}: skill_library.gate must be on, required or off")
+    if lib.get("owner") is not None and lib["owner"] not in ("warn", "required"):
+        raise ValueError(f"{name}: skill_library.owner must be warn or required")
+    if lib.get("unused_days") is not None and (isinstance(lib["unused_days"], bool) or not isinstance(lib["unused_days"], int)
+                                               or not 0 <= lib["unused_days"] <= 3650):
+        raise ValueError(f"{name}: skill_library.unused_days must be a number of days (0 switches the check off)")
     if lib.get("review_model") is not None and not isinstance(lib["review_model"], str):
         raise ValueError(f"{name}: skill_library.review_model must be the name of a model, e.g. haiku")
     git = known(f"{name}: skill_library.git", lib.get("git"), SKILL_GIT)

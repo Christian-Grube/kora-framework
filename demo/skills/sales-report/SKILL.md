@@ -1,6 +1,7 @@
 ---
 name: sales-report
 description: Revenue, number of orders and top products for a month. Financial figures.
+owner: team-finance
 model: sonnet
 permission: read
 gateways:

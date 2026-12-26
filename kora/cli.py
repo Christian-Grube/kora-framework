@@ -213,6 +213,8 @@ def _run(args):
             print(f"WARN overlapping skills: {o.text()}. Sharpen the descriptions or add not_for.")
         for w in k.scope_warnings:
             print(f"WARN data scope: {w}")
+        for w in k.owner_warnings:
+            print(f"WARN {w}")
         from . import contracts
         from . import gateway as gwm
         issues, checked = contracts.check_all(gwm.REGISTRY) if gwm.BACKEND.kind == "local" else ([], [])

@@ -2,6 +2,7 @@
 name: stock-keeper
 description: Stock levels of products, what is low, how many of an item are left.
 not_for: ordering from suppliers (reorder-check) and quotes for customers (quote-writer).
+owner: team-warehouse
 model: haiku
 permission: read
 gateways:

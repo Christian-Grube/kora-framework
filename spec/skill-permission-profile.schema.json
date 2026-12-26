@@ -13,7 +13,9 @@
   "gateways": {"type": "object", "description": "System name -> the commands of that system the skill may call.",
                "additionalProperties": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true}},
   "delegate": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true, "maxItems": 10,
-               "description": "The skills whose workers this skill's worker may hand parts of its task to. None may have a wider permission."}
+               "description": "The skills whose workers this skill's worker may hand parts of its task to. None may have a wider permission."},
+  "owner": {"type": "string", "minLength": 1,
+            "description": "The person or team who answers for the skill: who is asked when its system changes, and who decides whether it is still needed."}
  },
  "additionalProperties": true
 }

@@ -2,6 +2,7 @@
 name: reorder-check
 description: Compare stock with minimum levels and draft a purchase order for what is low.
 not_for: questions about single stock levels without ordering (stock-keeper).
+owner: team-warehouse
 model: haiku
 permission: draft
 gateways:

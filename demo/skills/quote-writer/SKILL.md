@@ -1,6 +1,7 @@
 ---
 name: quote-writer
 description: Prepare a quote for a customer, with stock check and margin check. The quote waits for approval.
+owner: team-sales
 model: sonnet
 permission: draft
 gateways:

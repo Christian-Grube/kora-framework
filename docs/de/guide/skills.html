@@ -54,10 +54,15 @@
 <ul><li><b>Vorschlagen.</b> Einen neuen Skill oder eine Änderung, jeweils als vollständigen Text. Er wird schon beim Tippen gegen diese Installation geprüft: Gibt es die Befehle, ist das Modell definiert?</li><li><b>Freigeben.</b> Eine zweite Person mit demselben Recht gibt den Vorschlag frei. Erst dann nutzen Worker ihn; jede Instanz übernimmt ihn binnen Sekunden.</li><li><b>Prüfung vor der Freigabe.</b> KORA bewertet, was ein Vorschlag dem Skill hinzufügt: eine neue Adresse, eine Anweisung, etwas zu verbergen oder ohne Freigabe zu handeln, eine Daueranweisung, Daten mitzuschicken. Ein auffälliger Vorschlag braucht eine Notiz, ein stark auffälliger zusätzlich das Recht <code>owner</code>. Ein niedriger Wert ist kein Beweis: Lesen Sie die Änderung.</li><li><b>Testfälle vor der Freigabe.</b> Der vorgeschlagene Skill läuft gegen seine Testfälle. Schlägt ein Fall, der heute besteht, mit dem neuen Text fehl, wird die Freigabe abgelehnt. Schreiben Sie auch Fälle für das, was ein Skill nie tun darf.</li><li><b>Pausieren.</b> Der Skill startet keine Jobs, bis er fortgesetzt wird.</li><li><b>Verlauf.</b> Jede freigegebene Version wird auf Wunsch ein Commit in Ihrem eigenen Git-Repository.</li></ul>
 <h2>Wer was darf</h2>
 <p>Mit <code>skill_library: view</code> lesen Sie alle Skills, mit <code>manage</code> pausieren Sie sie zusätzlich, mit <code>edit</code> schlagen Sie außerdem Änderungen vor und geben sie frei, mit <code>owner</code> geben Sie auch frei, was die Prüfung stark auffällig findet. Die Bibliothek ändert, was ein Skill tut, nie, wer ihn nutzen darf: Ein Skill ist für die Rollen nutzbar, die ihn in <code>roles.yaml</code> nennen, und ein neuer Skill ist für niemanden nutzbar, bis eine Rolle ihn nennt.</p>
+<h2>Besitzer, Nutzung und Überschneidung</h2>
+<p>Jeder Skill nennt einen <code>owner</code>: die Person oder das Team, das zuständig ist, wenn sich sein System ändert. Ein Skill ohne Besitzer wird in <code>kora check</code>, in der Beobachtung und auf seiner Seite genannt; mit <code>skill_library: { owner: required }</code> startet KORA ohne Besitzer nicht und lehnt Vorschläge ohne Besitzer ab.</p>
+<p>Ein Skill, den seit 90 Tagen kein Worker ausgeführt hat (<code>unused_days</code>, 0 schaltet es ab), wird in der Beobachtung und auf seiner Seite mit den Rollen genannt, die ihn haben: Pausieren oder entfernen Sie ihn, damit er keine Rechte behält, die niemand braucht. Ein neuer Skill zählt ab dem Tag, an dem KORA ihn zuerst gesehen hat, und ein Skill mit Zeitplan gilt als genutzt.</p>
+<p>Ein Vorschlag wird mit jedem geltenden Skill verglichen. Überschneidet er sich mit einem, zeigt der Vorschlag, mit welchem, und die Freigabe braucht eine Notiz, warum beide nötig sind.</p>
 <h2>Ein Skill in einer Datei</h2>
 <pre class="code">---
 name: stock-keeper
 description: Stock levels of products, what is low, how many of an item are left.
+owner: team-warehouse
 model: haiku
 permission: read
 gateways:

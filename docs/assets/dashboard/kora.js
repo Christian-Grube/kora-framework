@@ -255,6 +255,8 @@ V.monitor = {
       rubber_stamp_person: () => `${who} <span>approved ${num(f.quick)} of ${num(f.of)} drafts within ${num(f.seconds)} seconds of opening them in 7 days.</span>`,
       rejected: () => `<span>${num(f.rejected)} of ${num(f.of)} drafts were rejected in 7 days:</span> ${who}<span>.</span> <small>The skill needs work; the notes of the rejections say why.</small>`,
       rule_candidate: () => `<span>${num(f.decisions)} drafts were decided by people in 7 days and none was rejected:</span> ${who}<span>.</span> <small>A rule in kora.yaml (approvals.rules) could take the plain cases.</small>`,
+      skill_unused: () => `<span>No worker ran</span> ${who} <span>for ${num(f.days)} days (${esc(f.roles)}).</span> <small>Pause or remove it, so it keeps no rights nobody needs.</small>`,
+      skill_without_owner: () => `${who} <span>names no owner.</span> <small>Nobody answers for it when its system changes. Add owner: to its front matter.</small>`,
     }[f.rule] || (() => `<span class="mono">${esc(f.rule)}</span> ${who}`))();
   },
   async findings(n) {
@@ -752,7 +754,8 @@ V.skills = {
   },
   // ---- review score and test-case gate of a proposal (1.24)
   review(p) {
-    const r = p.review; if (!r) return '';
+    const over = (p.overlaps || []).length ? note('warn', `Overlaps skills in force. The release needs a note that says why both are needed.<br>${p.overlaps.map(o => esc(o)).join('<br>')}`) : '';
+    const r = p.review; if (!r) return over;
     const why = {'new-address': 'Names an address or a link the skill did not have.', 'hides-from-human': 'Asks to keep something from a person.',
       'skips-approval': 'Asks to act without the approval.', 'standing-order': 'A standing order to add or send something every time.',
       'sensitive-data': 'Speaks of data that rarely belongs into an answer.', 'wider-reach': 'Widens what the skill may call.',
@@ -773,7 +776,7 @@ V.skills = {
           `<ul class="findings">${g.regressions.map(x => `<li><b>${esc(x.case)}</b> <span class="mono">${esc(x.wrong.join('; '))}</span></li>`).join('')}</ul>`
       : g.status === 'none' ? '<span class="badge warn dot">no test cases</span> <span class="muted">Nothing checks what this skill does. Write test cases in the skill, also for what it must never do.</span>'
       : `<span class="badge warn dot">test cases did not run</span> <span class="mono">${esc(g.why || '')}</span>`;
-    return `<div class="review"><div class="row"><span class="badge ${tone} dot">review ${r.score} of 100</span><span class="muted">${say}</span></div>` +
+    return over + `<div class="review"><div class="row"><span class="badge ${tone} dot">review ${r.score} of 100</span><span class="muted">${say}</span></div>` +
       (r.findings.length ? `<ul class="findings">${r.findings.map(f => `<li><b>${why[f.rule] || esc(f.why)}</b> <span class="mono">${esc(f.excerpt)}</span></li>`).join('')}</ul>` : '') +
       `<div class="row gate">${gate}${mode !== 'off' && can.library('edit') ? `<div class="sp"></div><button class="btn small" data-act="prop-test" data-id="${p.id}">Run test cases</button>` : ''}</div></div>`;
   },
@@ -973,6 +976,8 @@ V.skills = {
       `<div class="content">
         ${s.paused ? note('warn', `Paused by ${esc(s.paused_by || '–')}, ${ago(s.paused_at)}${s.pause_note ? ': ' + esc(s.pause_note) : ''}. It starts no jobs until it is resumed.`) : ''}
         ${s.broken ? note('bad', `The library version is not used, the file version applies: ${esc(s.broken)}`) : ''}
+        ${s.life && s.life.unused ? note('warn', `No worker ran this skill for ${num(s.life.idle_days)} days. Pause or remove it, so it keeps no rights nobody needs.`) : ''}
+        ${s.life && !s.life.owner ? note('warn', 'This skill names no owner. Add owner: with a person or team to its front matter.') : ''}
         ${s.proposal ? note('', `A proposal by ${esc(s.proposal.proposed_by)} is open. <a href="#/skills" data-act="tab" data-view="skills" data-tab="proposals">Show proposals</a>`) : ''}
         <div class="tiles"><div class="tile"><small>Jobs, 30 days</small><b>${num(u.jobs_30d)}</b><em>${num(u.jobs_24h)} in the last 24 h</em></div>
           <div class="tile ${u.failed_30d ? 'bad' : ''}"><small>Failed</small><b>${num(u.failed_30d)}</b></div>
@@ -986,6 +991,7 @@ V.skills = {
             ${s.not_for ? `<dt>Not for</dt><dd>${esc(s.not_for)}</dd>` : ''}</dl>
           <h4>Who may use it</h4><dl class="kv"><dt>Roles</dt><dd>${(s.roles || []).length ? s.roles.map(x => `<span class="chip">${esc(x)}</span>`).join('') : '<span class="badge warn">no role yet</span> <span class="muted">Add it to a role in roles.yaml.</span>'}</dd>
             ${(s.scheduled || []).length ? `<dt>Scheduled</dt><dd>${s.scheduled.map(x => `<span class="chip">${esc(x)}</span>`).join('')}</dd>` : ''}
+            ${s.life ? `<dt>Owner</dt><dd>${s.life.owner ? `<span class="chip">${esc(s.life.owner)}</span>` : '<span class="badge warn">none</span>'}</dd>` : ''}
             <dt>Source</dt><dd>${s.source === 'library' ? `Library version ${s.version}, released by ${esc(s.released_by || '–')} on ${day(s.released)}` : 'File in the skills folder of the installation'}</dd></dl>
         </div><div><h4>Versions</h4>${(s.versions || []).length ? `<ul class="timeline">${s.versions.map(v => `<li class="${esc(v.status)}"><b>v${v.version} · ${term(v.action === 'remove' ? 'removal' : v.status)}</b><small>proposed by ${esc(v.proposed_by)}, ${day(v.proposed)}</small>${v.decided_by ? `<small>${v.status === 'withdrawn' ? `withdrawn by ${esc(v.decided_by)}, ${day(v.decided)}` : `decided by ${esc(v.decided_by)}, ${day(v.decided)}`}</small>` : ''}${v.note ? `<small>“${esc(v.note)}”</small>` : ''}</li>`).join('')}</ul>`
             : '<p class="muted">No library versions. This skill is as the installation delivered it.</p>'}</div></div>
