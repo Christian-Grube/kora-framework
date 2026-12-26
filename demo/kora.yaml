@@ -65,6 +65,14 @@ schedule:                    # the scheduler never thinks; it only enqueues
 
 approvals:
   self_approval: false       # four-eyes principle: nobody approves a draft from their own request
+  # rules:                    # 1.28: plain drafts without a person (never from a job that read manipulated text)
+  #   - name: short replies to customers we know
+  #     command: mailbox.reply.draft
+  #     when:
+  #       recipient: {domain: [pixelarcade.example, bayside.example]}
+  #       body: {max_length: 1200}
+  #     max_per_day: 20
+  # batch: {sample: 2, share: 0.1}   # approve similar drafts together after opening a sample
 
 database: data/kora.db
 

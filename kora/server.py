@@ -6,7 +6,7 @@ Two layers:
   /api/...  internal API used by the monitor, the CLI and the MCP server.
 """
 from __future__ import annotations
-import asyncio, hmac, json, logging, os, time
+import asyncio, hmac, json, logging, math, os, time
 from pathlib import Path
 from urllib.parse import urlparse
 from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request, Response, Security, Query
@@ -166,6 +166,12 @@ class ModelIn(BaseModel):
 
 
 class DecisionIn(BaseModel):
+    note: str | None = Field(None, max_length=2000, description="Optional comment; for a rejection, the reason.")
+
+
+class BatchIn(BaseModel):
+    ids: list[int] = Field(..., min_length=2, max_length=200, description="Drafts of one command, to decide together.")
+    decision: str = Field(..., description="approve or reject")
     note: str | None = Field(None, max_length=2000, description="Optional comment; for a rejection, the reason.")
 
 
@@ -636,6 +642,64 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
         kora.after_decision(approval_id, me.assertion)
         return approval_out(kora.store.approval(approval_id), d["result"])
 
+    @app.post("/v1/approvals/{approval_id}/seen", operation_id="markDraftSeen", tags=["approvals"],
+              summary="Say that you opened a draft",
+              description="Your application calls it when a person opens a draft. KORA keeps who opened which draft when, "
+                          "no content. It is what approving several drafts together asks for (a sample must have been "
+                          "opened), and the time between opening and deciding is what shows approvals without reading.")
+    def v1_seen(approval_id: int, me: Identity = Depends(ident)):
+        a = visible(kora.store.approval(approval_id), me)
+        if kora.access.may_decide(me, a.get("skill")):
+            kora.store.mark_seen(approval_id, me.user)
+        return {"seen": approval_id}
+
+    @app.post("/v1/approvals/batch", operation_id="decideDrafts", tags=["approvals"],
+              summary="Approve or reject several drafts of one command together",
+              description="For many similar drafts. All must wait, belong to one command, carry no warning and come from "
+                          "other people's requests. Approving needs a sample: you must have opened at least "
+                          "approvals.batch.sample of them (default 2), or the share approvals.batch.share (default 10 %), "
+                          "whichever is more. Each draft is then decided on its own, as if one after the other.")
+    def v1_batch(body: BatchIn, me: Identity = Depends(ident)):
+        if body.decision not in ("approve", "reject"):
+            raise HTTPException(400, "decision must be approve or reject")
+        conf = {"sample": 2, "share": 0.1, "max": 50, **((kora.cfg.approvals or {}).get("batch") or {})}
+        ids = list(dict.fromkeys(body.ids))
+        if not 2 <= len(ids) <= conf["max"]:
+            raise HTTPException(400, f"decide from 2 to {conf['max']} drafts together (approvals.batch.max)")
+        rows = []
+        for i in ids:
+            a = visible(kora.store.approval(i), me)
+            may_decide(a, me)
+            if a["status"] != "pending":
+                raise HTTPException(409, f"draft #{i} does not wait any more")
+            if a.get("warning"):
+                raise HTTPException(409, f"draft #{i} carries a warning: decide it on its own")
+            if a["user"] == me.user:
+                raise HTTPException(409, f"draft #{i} comes from your own request: it needs another approver")
+            rows.append(a)
+        if len({(a["gateway"], a["command"]) for a in rows}) > 1:
+            raise HTTPException(409, "drafts of one command only: they are decided together because they are alike")
+        need = min(len(ids), max(int(conf["sample"]), math.ceil(len(ids) * float(conf["share"]))))
+        opened = kora.store.seen_by(me.user, ids)
+        if body.decision == "approve" and len(opened) < need:
+            raise HTTPException(409, f"open at least {need} of these {len(ids)} drafts before approving them together; "
+                                     f"you opened {len(opened)}")
+        done, failed = [], []
+        for a in rows:
+            try:
+                gateway.decide(kora.store, a["id"], me.user, body.decision, body.note,
+                               self_approval=bool(kora.cfg.approvals.get("self_approval")), via="batch",
+                               assertion=me.assertion)
+                done.append(a["id"])
+            except gateway.GatewayError as e:
+                failed.append({"id": a["id"], "error": str(e)})
+                if not isinstance(e, gateway.AlreadyApplied):
+                    continue
+            kora.after_decision(a["id"], me.assertion)
+        kora.store.audit(user=me.user, job=None, skill=None, kind="approval.batch", decision=body.decision,
+                         approvals=done, failed=[f["id"] for f in failed], opened=sorted(opened), via=me.via)
+        return {"decided": done, "failed": failed, "opened": len(opened), "needed": need}
+
     @app.post("/v1/approvals/{approval_id}/approve", response_model=ApprovalOut, operation_id="approveDraft",
               tags=["approvals"], summary="Approve a draft; the gateway applies it at once",
               description="Needs a role with approver: true, or approver: [skills] naming the draft's skill. Under the four-eyes principle nobody approves a draft "
@@ -943,6 +1007,15 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
             raise HTTPException(403, "needs a role with monitor: true")
         return kora.speed(days)
 
+    @app.get("/v1/admin/approvals", operation_id="getApprovalFigures", tags=["admin"],
+             summary="How drafts are decided: per command and skill, by rule and by people, and how fast after opening",
+             description="Numbers only, no content. Per approver only where kora.yaml sets approvals.watch.people: true.")
+    def v1_approval_figures(days: int = Query(30, ge=1, le=400), me: Identity = Depends(ident)):
+        if not me.monitor:
+            raise HTTPException(403, "needs a role with monitor: true")
+        from . import approvalstats
+        return approvalstats.build(kora, days)
+
     @app.get("/v1/admin/connections", operation_id="getConnections", tags=["admin"],
              summary="Everything KORA is connected to: entry points, gateways with health and numbers, rights matrix",
              description="Last 24 hours. Shows names of credentials and whether they are set, never their values; "
@@ -1159,7 +1232,9 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
         return {"user": me.user, "groups": me.groups, "roles": me.roles, "scope": me.scope, "approver": me.approver,
                 "approves": me.approves, "admin": me.admin, "monitor": me.monitor, "skill_library": me.library,
                 "connections": me.connections,
-                "via": me.via, "skills": sorted(kora.access.skills_for_roles(me.roles))}
+                "via": me.via, "skills": sorted(kora.access.skills_for_roles(me.roles)),
+                **({"batch": {"sample": 2, "share": 0.1, "max": 50, **((kora.cfg.approvals or {}).get("batch") or {})}}
+                   if me.approver else {})}
 
     @app.post("/api/ask", include_in_schema=False)
     async def ask(body: dict = Body(...), me: Identity = Depends(ident)):

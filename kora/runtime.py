@@ -14,7 +14,7 @@ import json, logging, os, re, threading, time, uuid
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from croniter import croniter
 
-from . import access as access_mod, engine as engine_mod, gateway, guard as guard_mod, health as health_mod, lint, schema, skills as skills_mod
+from . import approvalrules, access as access_mod, engine as engine_mod, gateway, guard as guard_mod, health as health_mod, lint, schema, skills as skills_mod
 from .config import Config
 from .store import PRIO, Store
 from . import planstream
@@ -166,6 +166,8 @@ class Kora:
             from .systems import Systems            # systems docked in the dashboard, and KORA's own secret store
             Systems(self.store).install()
         from .readcache import ReadCache
+        self.rules = approvalrules.Rules.from_config(cfg.approvals)   # 1.28: drafts the operator lets through
+        gateway.use_rules(self.rules)
         gateway.use_cache(ReadCache.from_config(cfg.cache))   # 1.25: read results for a few seconds, in memory, per person
         wrong = schema.problems(cfg, self.skills)
         for s in self.skills.values():

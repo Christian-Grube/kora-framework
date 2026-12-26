@@ -141,7 +141,7 @@ def test_a_part_stops_at_its_workers_deadline(project, monkeypatch):
     try:
         def work(system, task, tools, call_tool, model, max_steps=12):
             time.sleep(0.4)
-            call_tool("warehouse__stock_list", {})       # after the deadline of the worker that handed it on
+            call_tool("warehouse__stock__list", {})       # after the deadline of the worker that handed it on
             return engine_mod.Result("too late")
         monkeypatch.setattr(k.engine, "work", work)
         job = {"id": 1, "user": "sam", "roles": ["sales"], "scope": {}, "conversation": 1, "turn": None, "source": "prompt"}

@@ -54,7 +54,10 @@ def main(argv=None):
     sp = sub.add_parser("speed", help="how long requests take, by phase and per skill (median and 90th percentile). Numbers only")
     sp.add_argument("--days", type=int, default=7)
     sp.add_argument("--json", action="store_true", help="print JSON instead of the table")
-    sub.add_parser("approvals", help="pending approvals")
+    sp = sub.add_parser("approvals", help="pending approvals; with --figures how drafts are decided (by rule, by people, how fast)")
+    sp.add_argument("--figures", action="store_true", help="per command: drafts, by rule, approved, rejected, expired, median seconds after opening")
+    sp.add_argument("--days", type=int, default=30)
+    sp.add_argument("--json", action="store_true", help="with --figures: print JSON instead of the table")
     for d in ("approve", "reject"):
         x = sub.add_parser(d); x.add_argument("id", type=int)
     sub.add_parser("whoami")
@@ -303,6 +306,15 @@ def _run(args):
         finally:
             k.stop()
         print(json.dumps(r, indent=1) if args.json else speed.table(r)); return
+    if args.cmd == "approvals" and args.figures:
+        from . import approvalstats, config as config_mod
+        from .runtime import Kora
+        k = Kora(config_mod.load())
+        try:
+            r = approvalstats.build(k, args.days)
+        finally:
+            k.stop()
+        print(json.dumps(r, indent=1) if args.json else approvalstats.table(r)); return
     if args.cmd == "eval":
         if args.what == "skill":
             _eval_skill(args); return

@@ -23,6 +23,10 @@ TEXT = {
     "budget_forecast": "At this pace the month ends at about {forecast} {currency}, above the budget of {month}.",
     "cache": "{skill} asks the model {requests} times per run, but only {share} % of what it sends is read from the prompt cache.",
     "failures": "{failed} of {runs} runs of {skill} failed in 24 hours.",
+    "rubber_stamp": "In 7 days {quick} of {of} approved drafts were approved within {seconds} seconds of being opened. People may be approving without reading.",
+    "rubber_stamp_person": "{skill} approved {quick} of {of} drafts within {seconds} seconds of opening them in 7 days.",
+    "rejected": "{rejected} of {of} drafts of {skill} were rejected in 7 days. The skill needs work.",
+    "rule_candidate": "{decisions} drafts of {command} were decided by people in 7 days and none was rejected. A rule could take the plain cases.",
 }
 
 
@@ -120,6 +124,11 @@ def findings(kora, now: float | None = None) -> list[dict]:
             out.append(_finding(rule, "warn", spent=round(spent, 2), month=budget["month"], currency=cur))
         elif t.tm_mday >= 3 and forecast > budget["month"]:
             out.append(_finding("budget_forecast", "warn", forecast=round(forecast, 2), month=budget["month"], currency=cur))
+
+    # ---- approvals (1.28): drafts approved without reading, skills whose drafts are rejected, rules worth setting up
+    from . import approvalstats
+    for rule, subject, numbers in approvalstats.findings(kora, now):
+        out.append(_finding(rule, "info" if rule == "rule_candidate" else "warn", subject, **numbers))
     return sorted(out, key=lambda f: (f["level"] != "warn", f["rule"], f["subject"]))
 
 

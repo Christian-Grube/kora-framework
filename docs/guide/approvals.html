@@ -57,6 +57,17 @@
 <p>A draft is valid for seven days and then expires (<code>KORA_APPROVAL_TTL</code>). Once decided or expired, its content is deleted; who asked, who decided and the outcome stay.</p>
 <h2>In your own application</h2>
 <p>The approval gate is an API, so drafts can be decided where your people already work: <code>GET /v1/approvals</code>, <code>POST /v1/approvals/{id}/approve</code> and <code>/reject</code>, and a webhook when a draft is created or decided (signed, once you set a secret).</p>
+<h2>Many drafts</h2>
+<p>Someone who decides forty similar drafts a day stops reading them. KORA gives people fewer drafts instead of faster buttons.</p>
+<ul><li><b>Rules for the plain cases.</b> In <code>kora.yaml</code> the operator names a draft command and conditions on the draft's fields. A draft that meets them is carried out without a person; the rest waits as before. The conditions are checked against the draft as the gateway built it, outside the model. A rule never approves a draft from a job that read manipulated content or a draft with a warning, and it approves at most <code>max_per_day</code>. Its decisions appear in the history as <code>rule:&lt;name&gt;</code>.</li><li><b>Packages.</b> Drafts of one command form one package with <b>Approve all</b> and <b>Reject all</b>. Approving all needs a sample: open at least two of them, or a tenth, whichever is more. The server checks it. A draft with a warning or from your own request is never in a package.</li><li><b>Figures</b> (monitor right). Per command: drafts, decided by rule, approved, rejected, expired, and the median time from opening to deciding. The watch reports when most drafts are approved within seconds of being opened, when a skill's drafts are often rejected, and when a command has had 50 decisions without one rejection, so that a rule could take the plain cases. Figures per approver only with <code>approvals.watch.people: true</code>; in many companies the works council decides about them.</li></ul>
+<pre class="code">approvals:
+  rules:
+    - name: short replies to customers we know
+      command: mailbox.reply.draft
+      when:
+        recipient: {domain: [pixelarcade.example, bayside.example]}
+        body: {max_length: 1200}
+      max_per_day: 20</pre>
 <p class="more">Reference: <a href="https://github.com/Christian-Grube/kora-framework#approval-gate-in-your-application">README</a></p>
 <div class="pager"><a href="ask.html"><small>← Back</small>Ask and overview</a><a href="./"><small>Guide</small>All pages</a><a href="skills.html"><small>Next →</small>Skills and the skill library</a></div>
 </main>

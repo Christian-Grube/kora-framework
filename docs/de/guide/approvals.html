@@ -57,6 +57,17 @@
 <p>Ein Entwurf gilt sieben Tage und verfällt dann (<code>KORA_APPROVAL_TTL</code>). Nach der Entscheidung oder dem Verfall wird sein Inhalt gelöscht; wer angefragt hat, wer entschieden hat und das Ergebnis bleiben erhalten.</p>
 <h2>In Ihrer eigenen Anwendung</h2>
 <p>Die Freigabe ist eine API. Entwürfe lassen sich also dort entscheiden, wo Ihre Leute ohnehin arbeiten: <code>GET /v1/approvals</code>, <code>POST /v1/approvals/{id}/approve</code> und <code>/reject</code>, dazu ein Webhook, wenn ein Entwurf entsteht oder entschieden wird (signiert, sobald Sie ein Secret setzen).</p>
+<h2>Viele Entwürfe</h2>
+<p>Wer am Tag vierzig ähnliche Entwürfe entscheidet, hört auf, sie zu lesen. KORA gibt Menschen weniger Entwürfe statt schnellerer Knöpfe.</p>
+<ul><li><b>Regeln für die einfachen Fälle.</b> In <code>kora.yaml</code> nennt der Betrieb einen Entwurfsbefehl und Bedingungen an die Felder des Entwurfs. Ein Entwurf, der sie erfüllt, wird ohne Menschen ausgeführt; alle anderen warten wie bisher. Die Bedingungen werden am Entwurf geprüft, wie das Gateway ihn gebaut hat, außerhalb des Modells. Eine Regel gibt nie einen Entwurf aus einem Job frei, der manipuliert wirkenden Inhalt gelesen hat, nie einen Entwurf mit Warnung und höchstens <code>max_per_day</code> am Tag. Ihre Entscheidungen stehen im Verlauf als <code>rule:&lt;name&gt;</code>.</li><li><b>Pakete.</b> Entwürfe eines Befehls bilden ein Paket mit <b>Alle freigeben</b> und <b>Alle ablehnen</b>. Alle freizugeben braucht eine Stichprobe: Öffnen Sie mindestens zwei davon oder ein Zehntel, je nachdem, was mehr ist. Das prüft der Server. Ein Entwurf mit Warnung oder aus Ihrer eigenen Anfrage ist nie Teil eines Pakets.</li><li><b>Kennzahlen</b> (Recht monitor). Je Befehl: Entwürfe, per Regel entschieden, freigegeben, abgelehnt, abgelaufen und der Median der Zeit vom Öffnen bis zur Entscheidung. Der Watch meldet, wenn die meisten Entwürfe Sekunden nach dem Öffnen freigegeben werden, wenn die Entwürfe eines Skills oft abgelehnt werden und wenn ein Befehl 50 Entscheidungen ohne eine Ablehnung hatte, sodass eine Regel die einfachen Fälle übernehmen könnte. Kennzahlen je freigebender Person nur mit <code>approvals.watch.people: true</code>; in vielen Unternehmen entscheidet darüber der Betriebsrat.</li></ul>
+<pre class="code">approvals:
+  rules:
+    - name: kurze Antworten an bekannte Kunden
+      command: mailbox.reply.draft
+      when:
+        recipient: {domain: [pixelarcade.example, bayside.example]}
+        body: {max_length: 1200}
+      max_per_day: 20</pre>
 <p class="more">Nachschlagen: <a href="https://github.com/Christian-Grube/kora-framework#approval-gate-in-your-application">README</a></p>
 <div class="pager"><a href="ask.html"><small>← Zurück</small>Fragen und Übersicht</a><a href="./"><small>Handbuch</small>Alle Seiten</a><a href="skills.html"><small>Weiter →</small>Skills und die Skill-Bibliothek</a></div>
 </main>

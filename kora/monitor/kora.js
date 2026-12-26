@@ -251,6 +251,10 @@ V.monitor = {
       budget_forecast: () => `<span>At this pace the month ends above its budget.</span> <small>See Usage.</small>`,
       cache: () => `${who} <span>asks the model ${num(f.requests)} times per run, but only ${num(f.share)} % of what it sends is read from the prompt cache.</span> <small>Something in its prompt changes with every request.</small>`,
       failures: () => `<span>${num(f.failed)} of ${num(f.runs)} runs failed in 24 hours:</span> ${who}<span>.</span>`,
+      rubber_stamp: () => `<span>In 7 days ${num(f.quick)} of ${num(f.of)} approved drafts were approved within ${num(f.seconds)} seconds of being opened.</span> <small>People may be approving without reading. A rule for the plain cases leaves them fewer drafts; see Approvals, Figures.</small>`,
+      rubber_stamp_person: () => `${who} <span>approved ${num(f.quick)} of ${num(f.of)} drafts within ${num(f.seconds)} seconds of opening them in 7 days.</span>`,
+      rejected: () => `<span>${num(f.rejected)} of ${num(f.of)} drafts were rejected in 7 days:</span> ${who}<span>.</span> <small>The skill needs work; the notes of the rejections say why.</small>`,
+      rule_candidate: () => `<span>${num(f.decisions)} drafts were decided by people in 7 days and none was rejected:</span> ${who}<span>.</span> <small>A rule in kora.yaml (approvals.rules) could take the plain cases.</small>`,
     }[f.rule] || (() => `<span class="mono">${esc(f.rule)}</span> ${who}`))();
   },
   async findings(n) {
@@ -594,15 +598,17 @@ V.approvals = {
     S.tab.approvals = S.tab.approvals || 'waiting';
     $('#view').innerHTML = head('Approvals', S.me.approver ? (S.me.approves ? `You decide drafts of ${esc(S.me.approves.join(', '))}, and you see your own.` : 'You decide the drafts of every skill. A draft from your own request needs another approver.')
       : 'Drafts from your own requests. Deciding them needs a role with approver.') +
-      `<div class="tabs" role="tablist"><button data-act="tab" data-view="approvals" data-tab="waiting">Waiting<span class="n" id="ap-n">0</span></button><button data-act="tab" data-view="approvals" data-tab="history">Decided</button></div><section class="card"><div class="body flush scroll" id="ap"></div></section>`;
+      `<div class="tabs" role="tablist"><button data-act="tab" data-view="approvals" data-tab="waiting">Waiting<span class="n" id="ap-n">0</span></button><button data-act="tab" data-view="approvals" data-tab="history">Decided</button>${S.me.monitor ? '<button data-act="tab" data-view="approvals" data-tab="figures">Figures</button>' : ''}</div><div id="ap-batch"></div><section class="card"><div class="body flush scroll" id="ap"></div></section>`;
     this.tabs(); await this.load();
   },
   tabs() { document.querySelectorAll('[data-view=approvals]').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab.approvals)); },
   async load() {
+    if (S.tab.approvals === 'figures') return this.figures();
     const waiting = S.tab.approvals === 'waiting';
     const rows = (await get('/v1/approvals?status=' + (waiting ? 'pending' : 'all') + '&limit=200') || []).filter(a => waiting || a.status !== 'pending');
     S.approvalRows = rows;
     if (!$('#ap')) return;
+    this.bars();
     if (waiting) $('#ap-n').textContent = rows.length;
     $('#ap').innerHTML = rows.length ? `<table><thead><tr><th>Draft</th><th>Requested by</th><th>${waiting ? 'Waiting since' : 'Decided'}</th><th>Status</th><th></th></tr></thead><tbody>` +
       rows.map(a => `<tr class="click" data-act="approval" data-id="${a.id}"><td><b>#${a.id} ${esc(a.action)}</b><small>${esc(a.summary)}</small></td><td>${esc(a.requested_by)}</td>` +
@@ -610,10 +616,57 @@ V.approvals = {
         `<td>${a.warning ? '<span class="badge warn dot">warning</span> ' : ''}<span class="badge ${a.status === 'applied' ? 'ok' : a.status === 'pending' ? 'info' : a.status === 'rejected' ? 'bad' : ''}">${term(a.status)}</span></td><td class="num"><span class="btn small ghost">Open</span></td></tr>`).join('') + '</tbody></table>'
       : empty(waiting ? 'Nothing waits for a decision' : 'No decided drafts', waiting ? 'When a skill drafts something that changes a system, it stops here until a person decides.' : '');
   },
+  // 1.28: drafts of one command, decided together after a sample was opened
+  groups() {
+    const g = {};
+    if (S.tab.approvals !== 'waiting' || !S.me.approver) return g;
+    for (const a of S.approvalRows || []) if (a.status === 'pending' && !a.warning && a.requested_by !== S.me.user) (g[a.action] = g[a.action] || []).push(a.id);
+    for (const k of Object.keys(g)) if (g[k].length < 2) delete g[k];
+    return g;
+  },
+  need(n) { const b = S.me.batch || {sample: 2, share: 0.1}; return Math.min(n, Math.max(b.sample, Math.ceil(n * b.share))); },
+  bars() {
+    const box = $('#ap-batch');
+    if (!box) return;
+    S.seen = S.seen || new Set();
+    const g = this.groups(), max = (S.me.batch || {}).max || 50;
+    box.innerHTML = Object.entries(g).map(([action, all]) => {
+      const ids = all.slice(0, max), need = this.need(ids.length), opened = ids.filter(i => S.seen.has(i)).length, ready = opened >= need;
+      return `<section class="card batch"><div class="body"><b>${num(ids.length)} × ${esc(action)}</b> <span class="muted">${ready ? `Sample checked: ${opened} of ${ids.length} opened.` : `Open ${need} of them first, then you can approve them together. Opened: ${opened}.`}</span>` +
+        `<div class="sp"></div><button class="btn small" data-act="batch" data-action="${esc(action)}" data-d="reject">Reject all ${ids.length}</button> <button class="btn small primary" data-act="batch" data-action="${esc(action)}" data-d="approve" ${ready ? '' : 'disabled'}>Approve all ${ids.length}</button></div></section>`;
+    }).join('');
+  },
+  async batch(action, d) {
+    const ids = (this.groups()[action] || []).slice(0, (S.me.batch || {}).max || 50);
+    const r = await api('POST', '/v1/approvals/batch', {ids, decision: d});
+    if (!r.ok) { toast(why(r), 'bad'); return this.load(); }
+    const x = r.data;
+    toast(x.failed.length ? `${x.decided.length} decided, ${x.failed.length} could not be decided.` : (d === 'approve' ? `${x.decided.length} drafts were approved and carried out.` : `${x.decided.length} drafts were rejected.`), x.failed.length ? 'warn' : 'ok');
+    this.load(); poll();
+  },
+  async figures() {
+    const f = await get('/v1/admin/approvals?days=30');
+    $('#ap-batch').innerHTML = '';
+    if (!f || !$('#ap')) return;
+    const cmds = Object.entries(f.commands), a = f.approvers;
+    $('#ap').innerHTML = (cmds.length ? `<table><thead><tr><th>Command</th><th class="num">Drafts</th><th class="num">By rule</th><th class="num">Approved</th><th class="num">Rejected</th><th class="num">Expired</th><th class="num">Median s</th></tr></thead><tbody>` +
+      cmds.map(([k, v]) => `<tr><td><b>${esc(k)}</b>${v.rejected_share != null && v.rejected_share >= 0.4 ? ' <span class="badge warn">often rejected</span>' : ''}</td><td class="num">${num(v.drafts)}</td><td class="num">${num(v.by_rule)}</td><td class="num">${num(v.approved)}</td><td class="num">${num(v.rejected)}</td><td class="num">${num(v.expired)}</td><td class="num">${v.median_seconds == null ? '–' : v.median_seconds}</td></tr>`).join('') + '</tbody></table>'
+      : empty('No drafts in 30 days', '')) +
+      `<div class="body"><p>${a.approved_after_opening ? `Approved within ${a.within_seconds} seconds of opening: ${a.quick} of ${a.approved_after_opening}.` : 'No draft was approved after being opened in the dashboard.'}</p>` +
+      (f.suggestions || []).map(c => `<p>${note('info', `${esc(c.command)}: ${c.decisions} decisions, none rejected. A rule could take the plain cases.`)}</p>`).join('') +
+      (f.rules.length ? `<p class="muted">Rules: ${esc(f.rules.join(', '))}</p>` : '') +
+      (f.people ? `<table><thead><tr><th>Approver</th><th class="num">Decisions</th><th class="num">Approved</th><th class="num">Quick</th><th class="num">Median s</th></tr></thead><tbody>` +
+        Object.entries(f.people).map(([n, p]) => `<tr><td>${esc(n)}</td><td class="num">${num(p.decisions)}</td><td class="num">${num(p.approved)}</td><td class="num">${num(p.quick)}</td><td class="num">${p.median_seconds == null ? '–' : p.median_seconds}</td></tr>`).join('') + '</tbody></table>'
+        : `<p class="muted">Figures per approver are off (approvals.watch.people).</p>`) + '</div>';
+  },
   tick(s) { if (S.tab.approvals === 'waiting' && !$('#dialog').open && (S.n % 5 === 0 || s.approvals.filter(a => !a.hidden).length !== (S.approvalRows || []).length)) this.load(); },
   open(id) {
     const a = (S.approvalRows || []).find(x => x.id === id);
     if (!a) return;
+    if (a.status === 'pending' && S.me.approver && a.requested_by !== S.me.user) {
+      S.seen = S.seen || new Set();
+      if (!S.seen.has(id)) { S.seen.add(id); api('POST', `/v1/approvals/${id}/seen`); this.bars(); }
+    }
     const d = a.details || {}, pending = a.status === 'pending';
     const rows = Object.entries(d).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${typeof v === 'object' && v !== null ? `<pre class="code">${esc(JSON.stringify(v, null, 2))}</pre>` : esc(v)}</dd>`).join('');
     dialog(dlgHead(`<span class="skill-ic big">${icon('check')}</span>`, `Draft #${a.id}`, esc(a.action), `<span class="badge ${pending ? 'info' : a.status === 'applied' ? 'ok' : 'bad'}">${term(a.status)}</span>`) +
@@ -1776,6 +1829,7 @@ const ACT = {
   tab: el => { S.tab[el.dataset.view] = el.dataset.tab; closeDialog(); if (S.route !== el.dataset.view) location.hash = '#/' + el.dataset.view; else V[el.dataset.view].enter(); },
   approval: el => V.approvals.open(+el.dataset.id),
   decide: el => V.approvals.decide(+el.dataset.id, el.dataset.d),
+  batch: el => V.approvals.batch(el.dataset.action, el.dataset.d),
   skill: el => V.skills.open(el.dataset.name),
   'skill-new': () => V.skills.edit(null),
   'skill-edit': () => V.skills.edit(S.skill),

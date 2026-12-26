@@ -25,7 +25,9 @@ API_KEY = {"name", "key_env", "user", "groups", "roles", "scope", "on_behalf_of"
 SCHEDULER_IDENTITY = {"user", "roles"}
 SCHEDULE = {"skill", "cron", "task"}
 GATEWAY_SERVICE = {"url"}
-APPROVALS = {"self_approval"}
+APPROVALS = {"self_approval", "rules", "batch", "watch"}
+BATCH = {"sample", "share", "max"}                       # 1.28: approve similar drafts together, after a sample
+APPROVAL_WATCH = {"min_decisions", "seconds", "share", "people"}
 GUARD = {"mode", "classifier", "extra_patterns"}
 CLASSIFIER = {"model", "when"}
 ROLES_FILE = {"roles", "mapping"}
@@ -151,7 +153,18 @@ def kora_yaml(raw, name: str = "kora.yaml") -> dict:
         known(f"{name}: auth (mode oidc)", auth, AUTH, required=("issuer", "audience", "jwks_url"))
     known(f"{name}: scheduler_identity", raw.get("scheduler_identity"), SCHEDULER_IDENTITY)
     known(f"{name}: gateway", raw.get("gateway"), GATEWAY_SERVICE)
-    known(f"{name}: approvals", raw.get("approvals"), APPROVALS)
+    appr = known(f"{name}: approvals", raw.get("approvals"), APPROVALS)
+    from .approvalrules import parse as parse_rules
+    parse_rules(appr.get("rules"), f"{name}: approvals.rules")
+    for key, allowed, limits in (("batch", BATCH, {"sample": (1, 20), "share": (0, 1), "max": (2, 200)}),
+                                 ("watch", APPROVAL_WATCH, {"min_decisions": (1, 10000), "seconds": (1, 600), "share": (0, 1)})):
+        sec = known(f"{name}: approvals.{key}", appr.get(key), allowed)
+        for k, (lo, hi) in limits.items():
+            v = sec.get(k)
+            if v is not None and (isinstance(v, bool) or not isinstance(v, (int, float)) or not lo <= v <= hi):
+                raise ValueError(f"{name}: approvals.{key}.{k} must be a number from {lo} to {hi}")
+        if key == "watch" and sec.get("people") is not None and not isinstance(sec["people"], bool):
+            raise ValueError(f"{name}: approvals.watch.people must be true or false")
     upd = known(f"{name}: updates", raw.get("updates"), UPDATES)
     if upd.get("check") is not None and not isinstance(upd["check"], bool):
         raise ValueError(f"{name}: updates.check must be true or false")
@@ -299,6 +312,20 @@ def problems(cfg, skills: dict) -> list[str]:
                 out.append(f"skill {s.name}: knowledge file {f!r} not found in {cfg.knowledge_dir.name}/")
         if s.model not in cfg.models and "claude" not in str(s.model).lower():
             out.append(f"skill {s.name}: model {s.model!r} is not defined in models: of kora.yaml" + _near(s.model, cfg.models))
+    from . import gateway as gateway_mod
+    for r in (cfg.approvals or {}).get("rules") or []:
+        cmd = r.get("command") if isinstance(r, dict) else None
+        if gateway_mod.REGISTRY and isinstance(cmd, str):
+            try:
+                level = gateway_mod.find(cmd)[1].level
+            except KeyError:
+                out.append(f"kora.yaml: approval rule {r.get('name')!r} names the command {cmd!r}, which no gateway has")
+                continue
+            if level != "draft":
+                out.append(f"kora.yaml: approval rule {r.get('name')!r} names {cmd}, a command of level {level}; rules decide drafts only")
+        for sk in (r.get("skills") or []) if isinstance(r, dict) else []:
+            if sk not in skills:
+                out.append(f"kora.yaml: approval rule {r.get('name')!r} names the skill {sk!r}, which does not exist" + _near(sk, skills))
     if cfg.router and cfg.router not in cfg.models and "claude" not in str(cfg.router).lower():
         out.append(f"kora.yaml: orchestrator.router {cfg.router!r} is not defined in models:" + _near(cfg.router, cfg.models))
     if cfg.orchestrator_model not in cfg.models and "claude" not in str(cfg.orchestrator_model).lower():

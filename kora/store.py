@@ -62,6 +62,9 @@ TABLES: dict[str, list[tuple[str, str]]] = {
                   ("note", "long"), ("warning", "long"),                      # 1.2 and 1.3
                   ("expires", "real"), ("follow_up", "long"),
                   ("draft_key", "short")],                                    # 1.18: what the draft is about, named by the gateway                # 1.8: validity; steps to run after approval
+    # 1.28: who opened which draft when. Needed for approving similar drafts together after a sample, and for the
+    # time between opening and deciding. No content.
+    "approval_seen": [("id", "id"), ("approval", "int"), ("user", "short"), ("at", "real")],
     "audit": [("id", "id"), ("ts", "real"), ("user", "short"), ("job", "int"), ("skill", "short"), ("kind", "short"),
               ("detail", "long")],
     "schedule_state": [("entry", "ikey"), ("paused", "int0"), ("paused_by", "short"), ("last_run", "real"),
@@ -104,7 +107,7 @@ TABLES: dict[str, list[tuple[str, str]]] = {
     "skill_git": [("version", "ikey"), ("seq", "int"), ("sha", "short"), ("sha0", "short")],   # sha0: written without names
 }
 INDEXES = [("jobs_status", "jobs", "status"), ("jobs_turn", "jobs", "turn"), ("turns_status", "turns", "status"),
-           ("messages_conversation", "messages", "conversation"), ("approvals_status", "approvals", "status"),
+           ("messages_conversation", "messages", "conversation"), ("approvals_status", "approvals", "status"), ("approval_seen_approval", "approval_seen", "approval"),
            ("local_tokens_hash", "local_tokens", "hash"), ("local_sessions_user", "local_sessions", "user")]
 LOCKS = ("claim", "accounts", "connections", "skills_git")
 APPLY_STALE = 900          # seconds after which a carry-out that never ended counts as interrupted
@@ -1001,6 +1004,20 @@ class Store:
                       (job, user, gateway, command, summary, json.dumps(payload), "pending", now, warning, key,
                        now + vault_mod.seconds("KORA_APPROVAL_TTL", 7 * 86400)))
 
+    def mark_seen(self, aid: int, user: str) -> None:
+        """A person opened this draft. The first time counts."""
+        if not self.one("SELECT id FROM approval_seen WHERE approval=? AND user=?", (aid, user)):
+            self.x("INSERT INTO approval_seen(approval, user, at) VALUES(?,?,?)", (aid, user, time.time()))
+
+    def seen_by(self, user: str, ids) -> dict[int, float]:
+        """approval id -> when this person first opened it, for those of ids they opened."""
+        ids = [int(i) for i in ids]
+        if not ids:
+            return {}
+        rows = self.q(f"SELECT approval, min(at) at FROM approval_seen WHERE user=? AND approval IN ({','.join('?' * len(ids))}) "
+                      "GROUP BY approval", (user, *ids))
+        return {r["approval"]: r["at"] for r in rows}
+
     def fail_waiting_prompts(self, models, error: str) -> list[int]:
         """Fail the waiting jobs of questions on these models (they are not reachable): a person gets the
         answer now instead of waiting. Scheduled jobs stay. Returns the turns to move on."""
@@ -1125,6 +1142,7 @@ class Store:
             "approvals": self.changed("DELETE FROM approvals WHERE status NOT IN ('pending','applying') AND coalesce(decided,created)<? "
                                       "AND id < (SELECT max(id) FROM approvals)", (cut,)),
             "audit": self.changed("DELETE FROM audit WHERE ts<?", (cut,)),
+            "approval_seen": self.changed("DELETE FROM approval_seen WHERE at<?", (cut,)),
             "jobs": self.changed("DELETE FROM jobs WHERE status NOT IN ('waiting','running','blocked') AND created<? "
                                  "AND id NOT IN (SELECT job FROM approvals)", (cut,)),
             "turns": self.changed("DELETE FROM turns WHERE status IN ('answered','failed') AND created<?", (cut,)),

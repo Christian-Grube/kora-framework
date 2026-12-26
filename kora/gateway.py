@@ -23,6 +23,7 @@ REGISTRY: dict[str, "Gateway"] = {}
 # While a system from the dashboard is checked it is built into its own dict, not into the registry: a system
 # that is only being looked at never answers a call.
 _BUILD: contextvars.ContextVar[dict | None] = contextvars.ContextVar("kora_gateway_build", default=None)
+RULES = None                  # approvalrules.Rules: drafts the operator lets through without a person (1.28)
 SYSTEMS = None                # systems.Systems of this process, where gateways run here (local mode, gateway service)
 
 
@@ -520,11 +521,45 @@ def invoke(store, skills: dict, job_id: int, full: str, args: dict | None = None
                                  summary=result["summary"], payload=result.get("payload", {}), warning=warning, key=key)
         result = {"approval": aid, "status": "waiting for human approval", "summary": shown}
         notify("approval.created", approval_view(store.approval(aid)))
+        rule = by_rule(store, aid, job, skill.name)
+        if rule:
+            result = {"approval": aid, "status": f"carried out without a person: the operator's rule {rule!r} approved it",
+                      "summary": shown}
     if spec["level"] == "act":                  # something changed there: no stale figures from the cache
         forget(full.partition(".")[0])
     store.audit(user=job["user"], job=job_id, skill=skill.name, kind="gateway.call", command=full,
                 args=clean, scope=job["scope"], level=spec["level"], backend=BACKEND.kind, **({"cached": True} if cached else {}))
     return result
+
+
+def use_rules(rules) -> None:
+    """The approval rules of this installation (approvalrules.Rules); runtime.Kora sets them at start."""
+    global RULES
+    RULES = rules
+
+
+def by_rule(store, aid: int, job: dict, skill: str) -> str | None:
+    """Let a rule of the operator approve a new draft. Returns the rule's name, or None: the draft waits for a person.
+    The lock keeps max_per_day within this process; it is held while the draft is carried out."""
+    if RULES is None or not RULES.rules:
+        return None
+    full = None
+    with RULES.lock():
+        a = store.approval(aid)
+        full = f"{a['gateway']}.{a['command']}"
+        rule, why = RULES.pick(store, a, job, skill)
+        if rule is None:
+            if why:
+                store.audit(user=job["user"], job=job["id"], skill=skill, kind="approval.rule_skipped", approval=aid,
+                            command=full, reason=why)
+            return None
+        try:
+            decide(store, aid, rule.decider, "approve", via="rule")
+        except GatewayError as e:              # not carried out: the draft is pending again and waits for a person
+            store.audit(user=job["user"], job=job["id"], skill=skill, kind="approval.rule_failed", approval=aid,
+                        command=full, rule=rule.name, error=_short_error(e))
+            return None
+    return rule.name
 
 
 def _apply_error(e: Exception) -> GatewayError:
