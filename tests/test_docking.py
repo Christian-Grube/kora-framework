@@ -75,7 +75,7 @@ def test_a_secret_is_sealed_bound_to_its_address_and_never_in_the_database_in_cl
     monkeypatch.delenv("KORA_DB_URL", raising=False)
     s = Store(tmp_path / "k.db")
     vault = SecretStore(s)
-    vault.put("system:crm", "CRM_TOKEN", "tok-4711-very-secret", ["https://crm.example.com"], "robin")
+    vault.put("system:crm", "CRM_TOKEN", "tok-4711-very-secret", ["https://crm.example.com"], "robin")  # gitleaks:allow (made-up test token)
     assert vault.get("system:crm", "CRM_TOKEN", "https://crm.example.com/api/x") == "tok-4711-very-secret"
     assert vault.get("system:crm", "OTHER", "https://crm.example.com") is None
     for elsewhere in ("https://evil.example.net/api", "http://crm.example.com/api", "https://crm.example.com:8443/", "https://crm.example.com.evil.net/"):
