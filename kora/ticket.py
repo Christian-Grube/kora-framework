@@ -6,7 +6,7 @@ HMAC-SHA256; the gateway service checks signature and expiry and enforces the co
 The worker never holds a ticket and never holds a system credential.
 """
 from __future__ import annotations
-import base64, hashlib, hmac, json, os, time
+import base64, hashlib, hmac, json, os, secrets, time
 
 
 class TicketError(Exception):
@@ -23,9 +23,45 @@ def _unb64(s: str) -> bytes:
 
 def secret_from_env() -> bytes:
     s = os.environ.get("KORA_GATEWAY_SECRET", "")
+    if not s and os.environ.get("KORA_GATEWAY_SECRET_FILE"):
+        s = secret_file(os.environ["KORA_GATEWAY_SECRET_FILE"])
     if len(s) < 32:
         raise TicketError("KORA_GATEWAY_SECRET must be set to at least 32 characters (same value in core and gateway)")
     return s.encode()
+
+
+def secret_file(path: str, wait: float = 10.0) -> str:
+    """The shared secret from a file both services can read (1.35.1, the demo's docker compose): the first one to
+    start writes a random value, readable by its own user only, and every later start reads it. Written whole under
+    another name and then linked, so nobody reads half a value; two first starts at once end with the same value."""
+    deadline = time.monotonic() + wait
+    while True:
+        try:
+            with open(path, encoding="utf-8") as f:
+                s = f.read().strip()
+            if len(s) >= 32:
+                return s
+            raise TicketError(f"{path} holds no usable secret (at least 32 characters): remove it to have a new one written")
+        except FileNotFoundError:
+            pass
+        tmp = f"{path}.{os.getpid()}.{secrets.token_hex(4)}"
+        try:
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except OSError as e:
+            if time.monotonic() < deadline:     # a read-only reader waits for the service that may write it
+                time.sleep(0.2)
+                continue
+            raise TicketError(f"no gateway secret: {path} does not exist and cannot be written ({e.strerror}); set "
+                              f"KORA_GATEWAY_SECRET or start the gateway first") from None
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(secrets.token_urlsafe(48) + "\n")
+            try:
+                os.link(tmp, path)              # fails if another start was faster: then its value counts
+            except FileExistsError:
+                pass
+        finally:
+            os.unlink(tmp)
 
 
 def sign(claims: dict, secret: bytes, ttl: int) -> str:

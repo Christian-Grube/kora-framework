@@ -1091,5 +1091,6 @@
  "General answers": "Allgemeine Antworten",
  "questions without company data, on the model they need": "Fragen ohne Unternehmensdaten, auf dem Modell, das sie brauchen",
  "The installation you are working in. Installations share nothing.": "Die Installation, in der Sie arbeiten. Installationen teilen nichts miteinander.",
- "{1} idle": "{1} frei"
+ "{1} idle": "{1} frei",
+ "There is no Claude key yet, so the demo runs without a model. Enter the key here to use one; it is stored encrypted and never shown again.": "Es gibt noch keinen Claude-Schlüssel, deshalb läuft die Demo ohne Modell. Tragen Sie den Schlüssel hier ein, um eines zu nutzen; er wird verschlüsselt gespeichert und nie wieder angezeigt."
 }

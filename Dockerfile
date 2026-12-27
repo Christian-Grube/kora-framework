@@ -6,7 +6,7 @@ COPY kora ./kora
 RUN pip install --no-cache-dir . && useradd --system --uid 10001 --no-create-home kora
 COPY demo /app/demo
 # KORA runs as its own user without root rights; it only writes to the data folder
-RUN mkdir -p /app/demo/data && chown kora /app/demo/data
+RUN mkdir -p /app/demo/data /app/shared && chown kora /app/demo/data /app/shared
 ENV KORA_HOME=/app/demo KORA_PORT=8080
 USER kora
 EXPOSE 8080

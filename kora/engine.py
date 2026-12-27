@@ -749,6 +749,15 @@ def make(cfg):
     if cfg.engine == "offline":
         return OfflineEngine(cfg)
     r = Router(cfg)
-    r.engine_for(cfg.orchestrator_model)       # unknown engines and missing settings show at start, not at the first request
+    first = r.engine_for(cfg.orchestrator_model)   # unknown engines and missing settings show at start, not at the first request
+    if (os.environ.get("KORA_ENGINE_FALLBACK") == "offline" and isinstance(first, AnthropicEngine)
+            and first.platform == "anthropic" and not first.has_key):
+        # 1.35.1, the demo's docker compose: no Claude key yet, so run without a model instead of failing every
+        # question; the key entered in the dashboard switches to the model without a restart
+        log.warning("no key for the Claude API: the demo runs without a model until a key is entered in the dashboard "
+                    "or ANTHROPIC_API_KEY is set")
+        e = OfflineEngine(cfg)
+        e.fallback = True
+        return e
     check_orchestrator(cfg)
     return r

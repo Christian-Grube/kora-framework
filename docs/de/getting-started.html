@@ -33,7 +33,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
 <meta name="theme-color" content="#0b1020">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"KORA einrichten: installieren, Systeme anbinden, Skills bauen","description":"So installieren Sie KORA, binden Ihre Systeme an, schreiben Skills, regeln Rechte und Single Sign-on und starten einen ersten Piloten.","url":"https://kora-framework.dev/de/getting-started.html","inLanguage":"de","dateModified":"2026-12-26","author":{"@type":"Person","name":"Christian Grube","url":"https://kora-framework.dev/"},"image":"https://kora-framework.dev/assets/social-de.jpg","isPartOf":{"@id":"https://kora-framework.dev/#site"},"about":{"@id":"https://kora-framework.dev/#software"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"KORA","item":"https://kora-framework.dev/de/"},{"@type":"ListItem","position":2,"name":"Loslegen","item":"https://kora-framework.dev/de/getting-started.html"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"KORA einrichten: installieren, Systeme anbinden, Skills bauen","description":"So installieren Sie KORA, binden Ihre Systeme an, schreiben Skills, regeln Rechte und Single Sign-on und starten einen ersten Piloten.","url":"https://kora-framework.dev/de/getting-started.html","inLanguage":"de","dateModified":"2026-12-27","author":{"@type":"Person","name":"Christian Grube","url":"https://kora-framework.dev/"},"image":"https://kora-framework.dev/assets/social-de.jpg","isPartOf":{"@id":"https://kora-framework.dev/#site"},"about":{"@id":"https://kora-framework.dev/#software"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"KORA","item":"https://kora-framework.dev/de/"},{"@type":"ListItem","position":2,"name":"Loslegen","item":"https://kora-framework.dev/de/getting-started.html"}]}]}</script>
 <!-- /seo -->
 </head>
 <body>
@@ -58,15 +58,9 @@
 <h2>1. Die Demo starten</h2>
 <pre class="code">git clone https://github.com/Christian-Grube/kora-framework
 cd kora-framework
-# .env: ANTHROPIC_API_KEY eintragen oder KORA_ENGINE=offline setzen (kein Schlüssel nötig)
-cp .env.example .env
-# .env.gateway: Zugangsdaten der Systeme; nur der Gateway-Container liest sie
-cp .env.gateway.example .env.gateway
-# denselben Zufallswert (mindestens 32 Zeichen) als
-# KORA_GATEWAY_SECRET in .env und .env.gateway eintragen:
-#   python -c "import secrets; print(secrets.token_urlsafe(48))"
 # zwei Container, kora und gateway. Dashboard: http://localhost:8080
 docker compose up --build</pre>
+<p>Es ist keine Datei vorzubereiten: Das gemeinsame Geheimnis der beiden Container entsteht beim ersten Start. Ohne Claude-Schlüssel läuft die Demo ohne Modell; tragen Sie den Schlüssel im Dashboard unter <em>Erste Schritte</em> ein, dann wechselt KORA ohne Neustart auf das Modell. Oder Sie tragen <code>ANTHROPIC_API_KEY</code> vorher in <code>.env</code> ein (<code>cp .env.example .env</code>). Zugangsdaten der Systeme gehören in <code>.env.gateway</code>, die nur der Gateway-Container liest. Für alles über die Demo hinaus setzen Sie <code>KORA_GATEWAY_SECRET</code> selbst, denselben Wert in beiden Dateien.</p>
 <p>Oder ohne Docker:</p>
 <pre class="code">python -m venv .venv &amp;&amp; . .venv/bin/activate
 pip install -e .

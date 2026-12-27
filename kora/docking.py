@@ -654,9 +654,10 @@ class Docking:
 
     def setup(self, systems: int) -> dict:
         """The two things a fresh installation needs before it is of use, for the checklist in the dashboard."""
-        offline = isinstance(self.kora.engine, engine_mod.OfflineEngine)
+        fallback = bool(getattr(self.kora.engine, "fallback", False))   # 1.35.1: no key yet, the demo runs without a model
+        offline = isinstance(self.kora.engine, engine_mod.OfflineEngine) and not fallback
         st = self.key_state(self.cfg.orchestrator_model)
         ready = offline or not st.get("needed") or not st.get("missing")
-        return {"engine": {"done": ready and not offline, "offline": offline, "model": self.cfg.orchestrator_model,
-                           "missing": [] if ready else st.get("missing", [])},
+        return {"engine": {"done": ready and not offline, "offline": offline, "fallback": fallback,
+                           "model": self.cfg.orchestrator_model, "missing": [] if ready else st.get("missing", [])},
                 "systems": {"done": systems > 0, "count": systems}}

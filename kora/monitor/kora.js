@@ -1178,7 +1178,7 @@ V.connections = {
     const k = d.docking || {}, st = k.setup;
     if (!k.can || !st || (st.engine.done && st.systems.done)) return '';
     const e = st.engine, s = st.systems;
-    const eText = e.offline ? 'KORA runs offline and calls no model. Start it without the offline switch to use a model.' : e.done ? 'The model that plans has what it needs.' : 'The model that plans has no key yet. Enter it here; it is stored encrypted and never shown again.';
+    const eText = e.offline ? 'KORA runs offline and calls no model. Start it without the offline switch to use a model.' : e.fallback ? 'There is no Claude key yet, so the demo runs without a model. Enter the key here to use one; it is stored encrypted and never shown again.' : e.done ? 'The model that plans has what it needs.' : 'The model that plans has no key yet. Enter it here; it is stored encrypted and never shown again.';
     const eBtn = !e.done && !e.offline ? `<button class="btn primary small" data-act="ai-key" data-model="${esc(e.model)}">Enter the key</button>` : '';
     const sBtn = !s.done && k.enabled ? '<button class="btn primary small" data-act="sys-new">Dock a system</button>' : '';
     return `<section class="card setup"><header><h2>Getting started</h2><div class="sp"></div><small>what this installation still needs</small></header><div class="body"><ol class="steps">

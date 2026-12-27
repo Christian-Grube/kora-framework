@@ -530,6 +530,23 @@ def test_the_page_says_which_model_runs_where_and_which_key_is_missing(live):
     assert not setup["engine"]["done"] and setup["engine"]["missing"] == ["key"]
 
 
+def test_the_demo_without_a_key_runs_without_a_model_and_switches_once_the_key_is_entered(live, monkeypatch):
+    """1.35.1: docker compose sets KORA_ENGINE_FALLBACK=offline; the key entered in the dashboard needs no restart."""
+    from kora import engine as engine_mod
+    c, k, calls = live
+    monkeypatch.setenv("KORA_ENGINE_FALLBACK", "offline")
+    k.reload_engine()
+    assert isinstance(k.engine, engine_mod.OfflineEngine)
+    e = c.get(P, headers=H("robin")).json()["docking"]["setup"]["engine"]
+    assert e["fallback"] and not e["offline"] and not e["done"] and e["missing"] == ["key"]
+    alias = k.cfg.orchestrator_model
+    assert c.post(f"{P}/models/{alias}/secrets/key", json={"value": "sk-ant-test-4712"}, headers=H("robin")).status_code == 200
+    assert not isinstance(k.engine, engine_mod.OfflineEngine)
+    assert k.engine.engine_for(alias).client.api_key == "sk-ant-test-4712"
+    assert c.get(P, headers=H("robin")).json()["docking"]["setup"]["engine"]["done"]
+    assert c.post(f"{P}/models/{alias}/secrets/key/remove", headers=H("robin")).status_code == 200
+
+
 def test_the_key_of_the_claude_api_can_be_entered_in_the_dashboard(live):
     c, k, calls = live
     alias = k.cfg.orchestrator_model

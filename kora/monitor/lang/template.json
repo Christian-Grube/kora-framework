@@ -870,6 +870,7 @@
  "The token is removed.": "",
  "The two passwords differ.": "",
  "The work as it moves through KORA. Every dot is a change in the status the monitor shows: a request, a job, a call, a draft. Skills and numbers, without names and without text.": "",
+ "There is no Claude key yet, so the demo runs without a model. Enter the key here to use one; it is stored encrypted and never shown again.": "",
  "There is no pair of answers that you rated differently and the judge graded, so the two cannot be compared.": "",
  "These recovery codes replace the app when the phone is lost. Each works once. Keep them where only you find them, not on the phone.": "",
  "This calls the models and costs tokens: {1} test cases on each model, and the grading. They are counted on the page Usage under Skill bench.": "",

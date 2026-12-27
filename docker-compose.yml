@@ -1,19 +1,26 @@
-# Start the demo:
-#   cp .env.example .env                  (Claude key, or KORA_ENGINE=offline)
-#   cp .env.gateway.example .env.gateway  (system credentials; only the gateway container gets them)
-#   put the same long random value into KORA_GATEWAY_SECRET in both files, then:  docker compose up
+# Start the demo:  docker compose up --build   (then open http://localhost:8080)
+#   No file to prepare. Without a Claude key the demo runs without a model; enter the key in the dashboard
+#   (Getting started) or put ANTHROPIC_API_KEY into .env (cp .env.example .env). The secret both services share
+#   is written at the first start into the volume kora-shared.
+#   For more than the demo: set KORA_GATEWAY_SECRET in .env and .env.gateway yourself (it then wins), remove
+#   KORA_ENGINE_FALLBACK and KORA_ALLOW_DEV_AUTH, and put system credentials into .env.gateway only.
 services:
   kora:                       # orchestrator, workers, scheduler, REST/MCP, dashboard. No system credential.
     build: .
     ports: ["127.0.0.1:8080:8080"]   # only this machine: the demo runs in auth mode dev
-    env_file: [.env]
+    env_file:
+      - path: .env
+        required: false               # optional: the demo starts without it
     environment:
       KORA_HOME: /app/demo
       KORA_HOST: 0.0.0.0              # inside the container; reachable from the host only (see ports)
       KORA_ALLOW_DEV_AUTH: "1"        # demo only. In production use auth mode oidc or local and remove this line
+      KORA_ENGINE_FALLBACK: offline   # demo only: without a Claude key run without a model instead of failing
       KORA_GATEWAY_URL: http://gateway:8710
+      KORA_GATEWAY_SECRET_FILE: /app/shared/gateway-secret   # used when KORA_GATEWAY_SECRET is not set
     volumes:
       - kora-data:/app/demo/data
+      - kora-shared:/app/shared:ro    # the core only reads the secret the gateway wrote
     depends_on:
       gateway: { condition: service_healthy }
     networks: [default, internal]
@@ -21,15 +28,19 @@ services:
   gateway:                    # the only container that holds system credentials. Not published to the host.
     build: .
     command: ["kora", "gateway"]
-    env_file: [.env.gateway]
+    env_file:
+      - path: .env.gateway
+        required: false
     environment:
       KORA_HOME: /app/demo
       KORA_GATEWAY_HOST: 0.0.0.0    # reachable inside the compose network only; the port is not published
       KORA_HEALTH_PORT: "8710"      # the image's health check asks this port
+      KORA_GATEWAY_SECRET_FILE: /app/shared/gateway-secret   # written at the first start, unless KORA_GATEWAY_SECRET is set
     expose: ["8710"]
     volumes:
       - gateway-data:/app/demo/data     # applied approvals, and the systems docked in the dashboard with their
                                         # secrets and the key that encrypts them (secret.key): back this volume up
+      - kora-shared:/app/shared         # the secret shared with the core
     networks: [internal]                # only kora can reach it; no route to the outside world needed for the demo
 
 networks:
@@ -40,3 +51,4 @@ networks:
 volumes:
   kora-data:
   gateway-data:
+  kora-shared:

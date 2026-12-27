@@ -40,13 +40,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Start both containers as in the README
+      - name: Start both containers as in the README, with no file prepared and no key
         run: |
-          cp .env.example .env
-          cp .env.gateway.example .env.gateway
-          S=$(python3 -c "import secrets; print(secrets.token_urlsafe(48))")
-          sed -i "s/^KORA_GATEWAY_SECRET=$/KORA_GATEWAY_SECRET=$S/" .env .env.gateway
-          sed -i 's/^# KORA_ENGINE=offline/KORA_ENGINE=offline/' .env
           docker compose up -d --build
           for i in $(seq 1 60); do curl -sf localhost:8080/v1/health && break; sleep 2; done
       - name: Ask, refuse, approve, admin
@@ -64,5 +59,12 @@ jobs:
           curl -sf -X POST localhost:8080/v1/approvals/$ID/approve -H 'X-KORA-User: robin' | j "assert d['status']=='applied', d"
           curl -sf localhost:8080/v1/admin/schedule -H 'X-KORA-User: robin' | j "assert len(d)==2, d"
           if curl -sf -m 3 localhost:8710/v1/health; then echo "gateway port is published"; exit 1; fi
+          curl -sf localhost:8080/api/status -H 'X-KORA-User: robin' | j "assert d['engine']=='offline', d"
+      - name: A restart keeps the shared secret
+        run: |
+          docker compose restart
+          for i in $(seq 1 60); do curl -sf localhost:8080/v1/health && break; sleep 2; done
+          curl -sf localhost:8080/v1/ask -H 'Content-Type: application/json' -H 'X-KORA-User: robin' \
+            -d '{"question":"stock","timeout_seconds":60}' | python3 -c "import sys,json; d=json.load(sys.stdin); assert d['status']=='answered', d"
       - if: failure()
         run: docker compose logs

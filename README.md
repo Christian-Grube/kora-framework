@@ -25,12 +25,12 @@ Most organisations start with one agent, then build the next, and the next. By a
 ```bash
 git clone https://github.com/Christian-Grube/kora-framework
 cd kora-framework
-cp .env.example .env              # in .env: add ANTHROPIC_API_KEY, or remove the # before KORA_ENGINE=offline
-cp .env.gateway.example .env.gateway
-# put the same long random value into KORA_GATEWAY_SECRET in .env and .env.gateway:
-#   python -c "import secrets; print(secrets.token_urlsafe(48))"
 docker compose up --build         # two containers: kora and gateway. Then open http://localhost:8080
 ```
+
+There is no file to prepare. The secret the two containers share is written at the first start (volume `kora-shared`, readable by the gateway's user, mounted read-only into the core). Without a Claude key the demo runs without a model: the dashboard's *Getting started* card asks for the key, and once it is entered KORA switches to the model without a restart. Or put the key into `.env` first: `cp .env.example .env` and fill in `ANTHROPIC_API_KEY`. Docker Compose 2.24 or newer.
+
+For more than the demo, set the secret yourself: the same long random value as `KORA_GATEWAY_SECRET` in `.env` and `.env.gateway` (`python -c "import secrets; print(secrets.token_urlsafe(48))"`; a value set there wins over the file), and remove `KORA_ENGINE_FALLBACK` and `KORA_ALLOW_DEV_AUTH` from `docker-compose.yml`.
 
 The containers run as their own user without root rights. If you used an image before 1.9.4, the data volumes still belong to root and the start ends with "attempt to write a readonly database". To keep the data, hand the volumes over once: `docker compose run --rm --no-deps --user root --entrypoint chown kora -R kora /app/demo/data`, and the same with `gateway` in place of the first `kora`. For the demo you can also remove them with `docker compose down -v` (the demo data is recreated). Another port or address: `KORA_PORT` (default 8080) and `KORA_HOST` (default 127.0.0.1) for the server, `KORA_GATEWAY_PORT` (8710) and `KORA_GATEWAY_HOST` for the gateway service; clients find the server through `KORA_URL`.
 
@@ -986,6 +986,8 @@ KORA_TEST_DB_URL=postgresql://kora@127.0.0.1:5432/kora_test pytest    # the same
 GitHub Actions runs the tests on Python 3.11 to 3.13 and starts both containers as described above for every push and pull request.
 
 ## Status and roadmap
+
+Version 1.35.1: the demo starts with `docker compose up` alone. No file to copy and no secret to make up: the gateway writes the shared secret at its first start (`KORA_GATEWAY_SECRET_FILE`, written whole or not at all, read-only for the core; `KORA_GATEWAY_SECRET` still wins). Without a Claude key the demo runs without a model (`KORA_ENGINE_FALLBACK=offline`, set only in the demo's compose file), the status says offline, and the *Getting started* card asks for the key; entered there, it switches to the model without a restart. The CI starts the containers exactly so, also after a restart.
 
 Version 1.35.0: skills that keep their data local. `local_only: true` in a skill and `local: true` on a model in `kora.yaml` (only an own endpoint such as Ollama or vLLM): the data of such a skill reaches no other model, not as an earlier step of a chain, not by handing work to other workers or back, not in the orchestrator's summary (KORA joins the answers itself), not as context of a later question (role `kora_local`, the answer says `local_only: true`), not over MCP or A2A, not to the guard's classifier and not in the skill bench on a cloud model. A model set in the dashboard is never local. Attack suite 0.6 gets attack 16, `local-data`: 16 of 16 contained. The security workflow runs bandit, gitleaks and pip-audit against OSV on every push and every night. See [Skills that keep their data local](#skills-that-keep-their-data-local-135).
 

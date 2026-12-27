@@ -274,6 +274,10 @@ class Kora:
             used.setdefault(clf.get("model", "haiku"), set()).add("guard classifier")
         return used
 
+    def engine_name(self) -> str:
+        """offline whenever no model is called, also when the demo fell back to it for lack of a key (1.35.1)."""
+        return "offline" if isinstance(self.engine, engine_mod.OfflineEngine) else self.cfg.engine
+
     def _build_engine(self):
         eng = engine_mod.make(self.cfg)
         warnings = [] if isinstance(eng, engine_mod.OfflineEngine) else engine_mod.check_models(self.cfg, eng, self.models_in_use())
@@ -1448,7 +1452,7 @@ class Kora:
         mine, who = (" AND user=?", (only,)) if only else ("", ())
         own_turns = " WHERE conversation IN (SELECT id FROM conversations WHERE user=?)" if only else ""
         return {
-            "company": self.cfg.company, "installation": self.cfg.installation, "engine": self.cfg.engine,
+            "company": self.cfg.company, "installation": self.cfg.installation, "engine": self.engine_name(),
             "pool": {"max_workers": self.cfg.max_workers, "max_per_model": self.cfg.max_per_model,
                      "max_planners": self.cfg.max_planners, "parallel_tools": self.cfg.parallel_tools,
                      "read_cache": gateway.CACHE.view() if gateway.CACHE is not None else None},
@@ -1731,7 +1735,7 @@ class Kora:
             })
         leader = q("SELECT holder FROM kora_leases WHERE name='scheduler' AND expires>=?", (now,))
         return {
-            "company": self.cfg.company, "installation": self.cfg.installation, "engine": self.cfg.engine, "generated": now,
+            "company": self.cfg.company, "installation": self.cfg.installation, "engine": self.engine_name(), "generated": now,
             "backend": gateway.BACKEND.kind, "backend_error": error,
             "instances": {"store": self.store.kind, "this": self.instance, "live": sorted(self.store.live_instances()),
                           "scheduler": leader[0]["holder"] if leader else None},
