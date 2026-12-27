@@ -101,6 +101,10 @@ def call(name: str, args: dict) -> str:
         if r.status_code >= 400:
             raise Refused(_detail(r))
         d = r.json()
+        if d.get("status") == "answered" and d.get("local_only"):
+            # 1.35: an MCP client is a model, often in the cloud; the answer of a local skill stays in KORA
+            return ("This answer draws on data that stays on local models, so it is not passed to this client. "
+                    f"Read it in the KORA dashboard (conversation {d['conversation']}, turn {d['turn']}).")
         if d.get("status") == "answered":
             return d["answer"] + f"\n\n(conversation {d['conversation']}, turn {d['turn']})"
         return f"Still working (status {d['status']}). Fetch later with answer(turn={d['turn']})."

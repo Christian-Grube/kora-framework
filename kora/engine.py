@@ -640,6 +640,19 @@ def where(cfg, alias: str | None) -> dict:
     return {"platform": name, "model_id": spec.get("id") or alias, "quality": quality}
 
 
+def is_local(cfg, alias: str | None) -> bool:
+    """1.35: whether a model runs on machines the operator controls (`local: true` in kora.yaml, checked when the file
+    is read). Only kora.yaml can say so: a model set in the dashboard is never local, so nobody turns a cloud endpoint
+    into a local one there. Data of a local_only skill goes to no other model."""
+    if not alias or alias in (getattr(cfg, "managed_models", None) or ()):
+        return False
+    try:
+        spec = cfg.model_spec(alias)
+    except ValueError:
+        return False
+    return spec.get("local") is True and (spec.get("engine") or cfg.engine_file or cfg.engine) == "openai"
+
+
 def quality_of(cfg, alias: str) -> str | None:
     spec = cfg.model_spec(alias)
     q = spec.get("quality")

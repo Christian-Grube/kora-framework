@@ -154,6 +154,7 @@ class Guard:
         self.classifier_errors = 0
         self._last_warn = 0.0
         self.classifier_when = (conf.get("classifier") or {}).get("when", "uncertain")
+        self.classifier_local = False             # 1.35: whether the classifier's model may read data of local skills
         self._cache: dict[str, bool] = {}
         self.mode = conf.get("mode", "warn")
         if self.mode not in ("warn", "block", "off"):
@@ -161,7 +162,9 @@ class Guard:
         self.rules = [(r, w, re.compile(p, re.I)) for r, w, p in _RULES]
         self.rules += [("custom", 2, re.compile(p, re.I)) for p in conf.get("extra_patterns") or []]
 
-    def scan(self, value) -> Verdict:
+    def scan(self, value, local: bool = False) -> Verdict:
+        """local: the text is data of a local_only skill; the classifier reads it only if its model is local too,
+        otherwise the rules alone decide (1.35)."""
         v = Verdict()
         if self.mode == "off":
             return v
@@ -181,7 +184,7 @@ class Guard:
                         seen.add(rule)
                         v.findings.append(Finding(rule, weight, _excerpt(t, m)))
                         break
-        if self.classify and not v.suspect:
+        if self.classify and not v.suspect and (not local or self.classifier_local):
             for text in _strings(value, []):
                 if len(text) < 25 or (self.classifier_when != "always" and not v.findings):
                     continue
@@ -202,7 +205,7 @@ class Guard:
                     break
         return v
 
-    def check(self, result):
+    def check(self, result, local: bool = False):
         """Scan a gateway result. Lists are checked item by item, so one manipulated mail does not hide the
         others. Returns (result for the worker, Verdict over everything found)."""
         if self.mode == "off":
@@ -210,14 +213,14 @@ class Guard:
         if isinstance(result, list):
             total, out = Verdict(), []
             for item in result:
-                v = self.scan(item)
+                v = self.scan(item, local)
                 if v.suspect:
                     total.findings += v.findings
                     out.append(self.withhold(v) if self.mode == "block" else self.mark(item, v))
                 else:
                     out.append(item)
             return out, total
-        v = self.scan(result)
+        v = self.scan(result, local)
         if not v.suspect:
             return result, v
         return (self.withhold(v) if self.mode == "block" else self.mark(result, v)), v

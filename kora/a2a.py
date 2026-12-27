@@ -206,7 +206,8 @@ def agent_card(kora, base_url: str, version: str) -> dict:
         security.append({"apiKey": []})
     skills = [{"id": s.name, "name": s.name, "description": s.description,
                "tags": [str(k) for k in (s.keywords or [])][:10]}
-              for _, s in sorted(kora.skills.items()) if not getattr(s, "companies", None)]   # 1.34: no company's own skill
+              for _, s in sorted(kora.skills.items())
+              if not getattr(s, "companies", None) and not getattr(s, "local_only", False)]   # 1.34, 1.35
     inst = getattr(kora.cfg, "installation", "")
     return {"protocolVersion": "0.3.0", "name": f"KORA {inst}" if inst else "KORA", "version": version,
             "description": (f"KORA for {kora.cfg.company}. Ask questions or hand over tasks in plain language. "
@@ -218,12 +219,17 @@ def agent_card(kora, base_url: str, version: str) -> dict:
             "securitySchemes": schemes, "security": security, "skills": skills}
 
 
-def task_view(turn: dict, pending: list[str]) -> dict:
+LOCAL_WITHHELD = ("This answer draws on data that stays on local models, and another agent is no place for it. "
+                  "A person can read it in KORA.")
+
+
+def task_view(turn: dict, pending: list[str], local: bool = False) -> dict:
+    """local (1.35): the answer holds data of a local_only skill; an agent may run on any model, so it gets a note."""
     state = STATE.get(turn["status"], "working")
     task = {"kind": "task", "id": str(turn["id"]), "contextId": str(turn["conversation"]),
             "status": {"state": state, "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(turn.get("finished") or time.time()))}}
     if state in ("completed", "failed"):
-        text = turn.get("answer") or ""
+        text = LOCAL_WITHHELD if local else (turn.get("answer") or "")
         if pending:
             text += ("\n\nWaiting for approval by a person in KORA (agents cannot approve): " + "; ".join(pending))
         task["artifacts"] = [{"artifactId": f"answer-{turn['id']}", "name": "answer", "parts": [{"kind": "text", "text": text}]}]

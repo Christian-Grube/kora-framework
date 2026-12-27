@@ -35,10 +35,10 @@ ROLES_FILE = {"roles", "mapping"}
 ROLE = {"skills", "scope", "approver", "admin", "monitor", "skill_library", "connections", "description"}
 LIBRARY = ("view", "manage", "edit", "owner")
 # name, description, license, compatibility, metadata and allowed-tools are the keys of the Agent Skills format
-SKILL = {"name", "description", "owner", "draft_language", "companies", "not_for", "model", "permission", "gateways", "knowledge", "precheck", "activity",
+SKILL = {"name", "description", "owner", "draft_language", "companies", "local_only", "not_for", "model", "permission", "gateways", "knowledge", "precheck", "activity",
          "keywords", "delegate", "license", "compatibility", "metadata", "allowed-tools"}
 MODEL = {"id", "engine", "quality", "base_url", "url", "api_key_env", "api_version", "no_key", "oauth", "headers",
-         "timeout", "retries", "token_param", "send_model"}
+         "timeout", "retries", "token_param", "send_model", "local"}
 MODEL_OAUTH = {"token_url", "client_id_env", "client_secret_env"}
 SYSTEM_AUTH = {"type", "token_url", "client_id_env", "client_secret_env", "scope", "audience", "grant",
                "subject_token_type", "params", "user_env", "password_env", "token_env", "header", "key_env",
@@ -277,9 +277,34 @@ def kora_yaml(raw, name: str = "kora.yaml") -> dict:
     for alias, m in items(f"{name}: models", raw.get("models")).items():
         if isinstance(m, dict):
             known(f"{name}: models.{alias}", m, MODEL)
+            why = local_problem(m, raw.get("engine") or "anthropic")
+            if why:
+                raise ValueError(f"{name}: models.{alias}: {why}")
             if m.get("oauth") is not None:
                 known(f"{name}: models.{alias}.oauth", m["oauth"], MODEL_OAUTH)
     return raw
+
+
+def local_problem(m: dict, default_engine: str) -> str | None:
+    """1.35: `local: true` says a model runs on machines the operator controls, so data of a local_only skill may go
+    to it. Only a model behind an own endpoint can be that: never a cloud platform, never the OpenAI API itself."""
+    if m.get("local") is None:
+        return None
+    if not isinstance(m["local"], bool):
+        return "local must be true or false"
+    if not m["local"]:
+        return None
+    if (m.get("engine") or default_engine) != "openai":
+        return ("local: true fits only a model behind an own endpoint (engine: openai with base_url, such as Ollama or "
+                "vLLM), not one on " + str(m.get("engine") or default_engine))
+    base = str(m.get("base_url") or m.get("url") or "")
+    host = base.split("//", 1)[-1].split("/", 1)[0].split(":", 1)[0].lower()
+    if not host:
+        return "local: true needs the address of the own endpoint (base_url or url)"
+    if host == "api.openai.com" or host.endswith((".openai.azure.com", ".openai.com", ".anthropic.com", ".googleapis.com",
+                                                     ".amazonaws.com", ".mistral.ai", ".ondemand.com")):
+        return f"local: true, but {host} is a cloud service"
+    return None
 
 
 def roles_yaml(raw, name: str = "roles.yaml") -> dict:
@@ -343,6 +368,7 @@ def problems(cfg, skills: dict) -> list[str]:
         if not croniter.is_valid(str(e["cron"])):
             out.append(f"kora.yaml: schedule entry {n}: {e['cron']!r} is not a cron expression")
     from .skills import delegate_problems
+    from .engine import is_local as engine_local
     for s in skills.values():
         out += delegate_problems(s, skills)
         for f in s.knowledge:
@@ -350,6 +376,9 @@ def problems(cfg, skills: dict) -> list[str]:
                 out.append(f"skill {s.name}: knowledge file {f!r} not found in {cfg.knowledge_dir.name}/")
         if s.model not in cfg.models and "claude" not in str(s.model).lower():
             out.append(f"skill {s.name}: model {s.model!r} is not defined in models: of kora.yaml" + _near(s.model, cfg.models))
+        elif getattr(s, "local_only", False) and not engine_local(cfg, s.model):
+            out.append(f"skill {s.name}: local_only, but its model {s.model!r} is not marked local: true in models: of "
+                       "kora.yaml; give it a model on an own endpoint (Ollama, vLLM)")
     from . import gateway as gateway_mod
     for r in (cfg.approvals or {}).get("rules") or []:
         cmd = r.get("command") if isinstance(r, dict) else None

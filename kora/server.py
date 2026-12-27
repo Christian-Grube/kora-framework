@@ -92,11 +92,12 @@ def clean_context(raw) -> list[dict] | None:
         raise HTTPException(422, f"context must be a list of at most {MAX_CONTEXT} messages")
     out = []
     for m in raw:
-        if not isinstance(m, dict) or not isinstance(m.get("text"), str) or m.get("role") not in ("user", "kora", "assistant"):
-            raise HTTPException(422, "each context message needs role (user or kora) and text")
+        if not isinstance(m, dict) or not isinstance(m.get("text"), str) or m.get("role") not in ("user", "kora", "assistant", "kora_local"):
+            raise HTTPException(422, "each context message needs role (user, kora or kora_local) and text")
         if len(m["text"]) > MAX_TEXT:
             raise HTTPException(413, f"a context message is longer than {MAX_TEXT} characters")
-        out.append({"role": "user" if m["role"] == "user" else "kora", "text": m["text"]})
+        # 1.35: kora_local marks an answer that came with local_only: true; it reaches no cloud model
+        out.append({"role": m["role"] if m["role"] in ("user", "kora_local") else "kora", "text": m["text"]})
     return out
 
 
@@ -113,6 +114,8 @@ class AskOut(BaseModel):
     turn_id: int
     jobs: list[JobOut]
     pending_approvals: list[str] = Field(default_factory=list, description="Drafts from this request that wait for a human.")
+    local_only: bool = Field(False, description="The answer draws on data of a skill that keeps its data on local models. "
+                             "Do not hand it to a cloud model; send it back as context with role kora_local.")
 
 
 class SkillOut(BaseModel):
@@ -547,7 +550,7 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
                     seen.add(a["id"]); pend.append({"id": a["id"], "summary": a["summary"]})
         return AskOut(answer=t["answer"], status=t["status"], conversation_id=t["conversation"], turn_id=tid,
                       jobs=[JobOut(skill=j["skill"], status=j["status"], error=j["error"]) for j in t["jobs"]],
-                      pending_approvals=[p["summary"] for p in pend])
+                      pending_approvals=[p["summary"] for p in pend], local_only=t["local_only"])
 
     @app.post("/v1/ask", response_model=AskOut, operation_id="askKora", tags=["v1"],
               summary="Ask KORA a question or give it a task",
@@ -1268,7 +1271,8 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
         if not c or c["user"] != me.user:
             raise HTTPException(404, "no such turn")    # the same answer as for a turn that does not exist
         jobs = [{k: j[k] for k in ("id", "skill", "model", "status", "error")} for j in kora.store.turn_jobs(tid)]
-        return {"conversation": t["conversation"], "turn": tid, "status": t["status"], "answer": t["answer"], "jobs": jobs}
+        return {"conversation": t["conversation"], "turn": tid, "status": t["status"], "answer": t["answer"], "jobs": jobs,
+                "local_only": t["status"] == "answered" and kora.local_turn(tid)}
 
     @app.get("/api/turns/{tid}", include_in_schema=False)
     def turn(tid: int, me: Identity = Depends(ident)):
@@ -1373,7 +1377,7 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
             raise LookupError(tid)                     # someone else's task looks like no task at all
         pend = [p["summary"] for p in kora.store.q(
             "SELECT a.summary FROM approvals a JOIN jobs j ON j.id=a.job WHERE j.turn=? AND a.status='pending'", (tid,))]
-        return a2a.task_view(t, pend)
+        return a2a.task_view(t, pend, kora.local_turn(tid) if t["status"] == "answered" else False)
 
     @app.post("/a2a", tags=["a2a"], summary="A2A JSON-RPC: message/send, tasks/get, tasks/cancel")
     async def a2a_rpc(request: Request, me: Identity = Depends(ident)):

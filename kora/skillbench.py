@@ -434,6 +434,18 @@ def run(kora, skill_name: str, models: list[str] | None = None, cases: dict | No
         raise BenchError("no model to run on: " + "; ".join(f"{m}: {w}" for m, w in skipped.items()))
     offline = isinstance(kora.engine, engine_mod.OfflineEngine)
     judge = False if judge is False or offline else (judge or kora.cfg.orchestrator_model)
+    if skill.local_only and not offline:          # 1.35: the cases read real data, the judge reads the answers
+        cloud = [m for m in names if not engine_mod.is_local(kora.cfg, m)]
+        if models and cloud:
+            raise BenchError(f"{skill.name} keeps its data on local models; {', '.join(cloud)} "
+                             f"{'is' if len(cloud) == 1 else 'are'} not marked local: true")
+        skipped.update({m: "not local: the skill keeps its data on local models" for m in cloud})
+        names = [m for m in names if m not in cloud]
+        if not names:
+            raise BenchError(f"{skill.name} keeps its data on local models, and no local model is there to run on")
+        if judge and not engine_mod.is_local(kora.cfg, judge):
+            raise BenchError(f"{skill.name} keeps its data on local models; the judge {judge} is not local. "
+                             "Name a local judge, or grade by the fixed rules alone")
     if judge:
         usable_models(kora, [judge], skill)
     limit = float(spec["threshold"] if threshold is None else threshold)

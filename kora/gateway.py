@@ -479,7 +479,7 @@ def invoke(store, skills: dict, job_id: int, full: str, args: dict | None = None
         store.audit(user=job["user"], job=job_id, skill=skill.name, kind="gateway.error", command=full,
                     level=spec["level"], error=_short_error(e), backend=BACKEND.kind)
         # the error text can quote the system's answer, and the worker reads it: the guard scans it like a result
-        verdict = guard.GUARD.scan(str(e))
+        verdict = guard.GUARD.scan(str(e), skill.local_only)
         if verdict.suspect:
             store.taint(job_id, {"command": full, "rules": verdict.rules, "evidence": verdict.explain()})
             store.audit(user=job["user"], job=job_id, skill=skill.name, kind="guard.suspect", command=full,
@@ -488,7 +488,7 @@ def invoke(store, skills: dict, job_id: int, full: str, args: dict | None = None
                 raise GatewayError(f"{full} failed; the error text looks like manipulated content and is not shown") from None
         raise
     if spec["level"] != "draft":
-        result, verdict = guard.GUARD.check(result)
+        result, verdict = guard.GUARD.check(result, skill.local_only)
         if verdict.suspect:
             store.taint(job_id, {"command": full, "rules": verdict.rules, "evidence": verdict.explain()})
             store.audit(user=job["user"], job=job_id, skill=skill.name, kind="guard.suspect", command=full,
@@ -499,7 +499,7 @@ def invoke(store, skills: dict, job_id: int, full: str, args: dict | None = None
             raise GatewayError(f"draft command {full} must return {{'summary': ..., 'payload': ...}}")
         gname, _, cname = full.partition(".")
         shown = result["summary"]
-        verdict = guard.GUARD.scan(str(shown))  # the summary can quote the system (a mail's subject): the worker reads it
+        verdict = guard.GUARD.scan(str(shown), skill.local_only)  # the summary can quote the system (a mail's subject): the worker reads it
         if verdict.suspect:
             store.taint(job_id, {"command": full, "rules": verdict.rules, "evidence": verdict.explain()})
             store.audit(user=job["user"], job=job_id, skill=skill.name, kind="guard.suspect", command=full,

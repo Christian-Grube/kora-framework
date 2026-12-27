@@ -217,7 +217,8 @@ async function askKora() {
   }
   S.asking = false;
   if ($('#answer')) $('#answer').innerHTML = `<div class="answer">${(d.answer ? esc(d.answer) : ui('No answer.'))}</div>`;
-  S.hist.push({role: 'user', text: text.slice(0, 20000)}, {role: 'kora', text: String(d.answer || '').slice(0, 20000)});
+  // 1.35: the answer of a local skill goes back as kora_local, so KORA hands it to no cloud model
+  S.hist.push({role: 'user', text: text.slice(0, 20000)}, {role: d.local_only ? 'kora_local' : 'kora', text: String(d.answer || '').slice(0, 20000)});
   S.hist = S.hist.slice(-20);
 }
 
