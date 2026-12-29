@@ -31,29 +31,29 @@ TITLE_MAX, ABOUT_MIN, ABOUT_MAX = 65, 50, 160
 # The pages written by hand. `path` is the English file; the German one lies under de/ with the same name.
 PAGES = [
     {"path": "index.html", "kind": "home",
-     "title": {"en": "KORA · Open-source framework for AI agents in companies",
-               "de": "KORA · Open-Source-Framework für KI-Agenten im Unternehmen"},
-     "about": {"en": "KORA runs AI agents like a well-run company: one orchestrator, a pool of workers, skills with their own model "
-                     "and rights, and human approval. Open source.",
-               "de": "KORA betreibt KI-Agenten wie ein gut geführtes Unternehmen: ein Orchestrator, viele Worker, Skills mit eigenem "
-                     "Modell und Rechten, Freigabe durch Menschen."}},
+     "title": {"en": "KORA Framework · The open framework for governed AI agents",
+               "de": "KORA Framework · Offenes Framework für kontrollierte KI-Agenten"},
+     "about": {"en": "KORA Framework runs AI agents like a well-run company: one orchestrator, many workers, skills with their own "
+                     "model and rights, human approval. Open source.",
+               "de": "KORA Framework führt KI-Agenten wie ein gut geführtes Unternehmen: ein Orchestrator, viele Worker, Skills mit "
+                     "eigenen Rechten, Freigabe durch Menschen."}},
     {"path": "concept.html", "kind": "article", "crumb": {"en": "Concept", "de": "Konzept"},
-     "title": {"en": "KORA concept paper: orchestrating AI agents in a company",
-               "de": "KORA-Konzept: KI-Agenten im Unternehmen orchestrieren"},
+     "title": {"en": "KORA Framework concept: orchestrating AI agents in a company",
+               "de": "KORA Framework · Konzept: KI-Agenten im Unternehmen orchestrieren"},
      "about": {"en": "The concept in full: orchestrator, job queue, elastic worker pool, skills with model and permissions, shared "
                      "knowledge, approval gate, scaling and deployment.",
                "de": "Das Konzept im Ganzen: Orchestrator, Job-Warteschlange, elastischer Worker-Pool, Skills mit Modell und Rechten, "
                      "gemeinsames Wissen, Freigabe, Skalierung."}},
     {"path": "getting-started.html", "kind": "article", "crumb": {"en": "Get started", "de": "Loslegen"},
-     "title": {"en": "Get started with KORA: install, connect systems, add skills",
-               "de": "KORA einrichten: installieren, Systeme anbinden, Skills bauen"},
-     "about": {"en": "How to install KORA, connect your systems, write skills, set permissions and single sign-on, and run a first "
+     "title": {"en": "Get started with KORA Framework: install, connect, add skills",
+               "de": "KORA Framework einrichten: installieren, anbinden, Skills bauen"},
+     "about": {"en": "How to install KORA Framework, connect your systems, write skills, set permissions and single sign-on, and run a first "
                      "pilot in your company.",
-               "de": "So installieren Sie KORA, binden Ihre Systeme an, schreiben Skills, regeln Rechte und Single Sign-on und starten "
+               "de": "So installieren Sie KORA Framework, binden Ihre Systeme an, schreiben Skills, regeln Rechte und Single Sign-on und starten "
                      "einen ersten Piloten."}},
     {"path": "feasibility-check.html", "kind": "article", "crumb": {"en": "Feasibility check", "de": "Machbarkeitscheck"},
-     "title": {"en": "Feasibility check: can your company run AI agents with KORA?",
-               "de": "Machbarkeitscheck: KI-Agenten mit KORA im Unternehmen"},
+     "title": {"en": "Feasibility check: can your company run KORA Framework?",
+               "de": "Machbarkeitscheck: KI-Agenten mit KORA Framework im Unternehmen"},
      "about": {"en": "A step-by-step feasibility check for a person or an AI assistant: what KORA needs, how to verify each point, "
                      "fallbacks, and a ready-to-use prompt.",
                "de": "Ein Machbarkeitscheck in Schritten, für Menschen oder einen KI-Assistenten: was KORA braucht, wie Sie jeden "
@@ -65,8 +65,8 @@ ICONS = ('<link rel="icon" href="/favicon.ico" sizes="48x48">\n<link rel="icon" 
          '<meta name="theme-color" content="#0b1020">')
 FAVICON = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#0b1020"/>'
            '<circle cx="16" cy="16" r="6" fill="#38e8ff"/><circle cx="16" cy="16" r="11" fill="none" stroke="#8b5cf6" stroke-width="2"/></svg>\n')
-CARD = {"en": ("Run AI agents like a well-run company.", "Open-source framework · one orchestrator, many workers, human approval"),
-        "de": ("KI-Agenten führen wie ein gut geführtes Unternehmen.", "Open-Source-Framework · ein Orchestrator, viele Worker, Freigabe durch Menschen")}
+CARD = {"en": ("Run AI agents like a well-run company.", "KORA Framework · The open framework for governed AI agents"),
+        "de": ("KI-Agenten führen wie ein gut geführtes Unternehmen.", "KORA Framework · Das offene Framework für kontrollierte KI-Agenten")}
 
 
 def version() -> tuple[str, str]:

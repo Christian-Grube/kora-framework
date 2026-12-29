@@ -1,7 +1,7 @@
 [project]
 name = "kora-framework"
 version = "1.35.1"
-description = "KORA: an open framework for running AI agents in real companies. Orchestrator, job queue, elastic worker pool, skills with model and permissions, roles, gateways, approval gate."
+description = "KORA Framework: the open framework for governed AI agents in real companies. Orchestrator, job queue, elastic worker pool, skills with model and permissions, roles, gateways, approval gate."
 readme = "README.md"
 license = "Apache-2.0"
 authors = [{ name = "Christian Grube" }]

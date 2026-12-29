@@ -1,8 +1,10 @@
 # KORA Framework
 
+*The open framework for governed AI agents.*
+
 [![CI](https://github.com/Christian-Grube/kora-framework/actions/workflows/ci.yml/badge.svg)](https://github.com/Christian-Grube/kora-framework/actions/workflows/ci.yml)
 
-**Run AI agents like a well-run company.** KORA (Knowledge-Orchestrated Runtime for Agents) is an open-source framework for putting AI agents to productive work in real organisations: one orchestrator, an elastic pool of parallel workers, skills that carry their own model and permissions, role-based access from your identity provider, gateways to business systems, and a human approval gate.
+**Run AI agents like a well-run company.** KORA Framework (Knowledge-Orchestrated Runtime for Agents, KORA for short) is an open-source framework for putting AI agents to productive work in real organisations: one orchestrator, an elastic pool of parallel workers, skills that carry their own model and permissions, role-based access from your identity provider, gateways to business systems, and a human approval gate.
 
 [Website](https://kora-framework.dev) · [Concept](https://kora-framework.dev/concept.html) · [Get started](https://kora-framework.dev/getting-started.html) · [Guide](https://kora-framework.dev/guide/) · [Live demo](https://kora-framework.dev/demo.html) · [Feasibility check](https://kora-framework.dev/feasibility-check.html) · [Deutsch](https://kora-framework.dev/de/)
 

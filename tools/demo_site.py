@@ -35,10 +35,10 @@ BAR = {
            '<a href="/privacy.html" target="_top">Datenschutz</a></div>'),
 }
 HEAD = {
-    "en": ("KORA live demo · the dashboard with a recorded run",
+    "en": ("KORA Framework live demo · the dashboard with a recorded run",
            "The KORA dashboard as it ships, replaying a recorded run of a fictional retailer: worker pool, approvals, skill library, "
            "connections and audit log."),
-    "de": ("KORA Live-Demo · das Dashboard mit einem aufgezeichneten Lauf",
+    "de": ("KORA Framework Live-Demo · Dashboard mit aufgezeichnetem Lauf",
            "Das KORA-Dashboard, wie es ausgeliefert wird, mit einem aufgezeichneten Lauf eines erfundenen Händlers: Worker-Pool, "
            "Freigaben, Skill-Bibliothek, Audit-Log."),
 }
