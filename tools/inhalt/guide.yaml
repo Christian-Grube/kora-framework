@@ -84,6 +84,74 @@ pages:
           p:
             - "Dieselbe Anfrage kann über die REST-API kommen (`POST /v1/ask`), von einem MCP-Client oder von einem anderen Agenten über A2A. Das Dashboard ist einer von mehreren Eingängen, und für alle gelten dieselben Rollen."
 
+  - slug: views
+    shot: {user: sam, route: overview, query: "view=order-desk/shop.orders.list", size: [1360, 1460], at: 12, crop: [232, 827, 1360, 1447]}
+    ref: "#lists-records-and-forms-136"
+    en:
+      title: Lists, records and forms
+      short: Look through data, open a record and enter something, without a screen built for it.
+      lead: Some work is not a question. You want to look through a list, open one record or enter something with required fields. KORA shows that as a table, a record or a form, from the description of the command behind it. No model reads the rows, and a click needs no model.
+      alt: A list of orders in the dashboard with a filter sentence, two active filters, sortable columns and order numbers that open the record
+      sections:
+        - h: What you see
+          list:
+            - "**Lists and forms.** On the overview page: the lists and forms of the skills your roles include. One click opens them, without a question and without a model."
+            - "**A list.** A table with the rows of one page, the number of rows, and Previous and Next. A column heading sorts; a second click turns the order round."
+            - "**Filters.** Type a sentence (“customer Pixel Arcade and total over 500, sort by day descending”) or pick column, comparison and value. Each active filter is a chip that one click removes."
+            - "**A record.** The underlined value of a row opens the record behind it, read at that moment."
+            - "**A form.** The fields of a command with their required marks, choices and ranges. What is wrong is said at the field while you type."
+        - h: When it comes with an answer
+          p:
+            - "Ask “open the order list for Pixel Arcade” and the worker of the skill chooses the list and the first filter. KORA then shows the list below the answer. The worker is only told that you are shown it; it does not get the rows, so it cannot summarise them wrongly, and they cost no tokens."
+            - "Ask for a new sale and say only the customer and the quantity: the worker passes on what it understood, KORA sees that the product and the delivery day are missing and shows the form with the two values filled in. Nothing is drafted until you complete and send it."
+        - h: What a click does
+          p:
+            - "Sorting, filtering, the next page, opening a row and sending a form go straight to KORA. It runs each as a job without a worker. The checks are the same as for a worker: your roles, the commands and the permission profile of the skill, your data scope, and an entry in the audit log. That is why a click answers in the time the system behind it needs, not in the time a model needs."
+            - "A sent form is checked against the command's parameters and becomes a draft that waits for approval, like every draft. No model reads or changes what you entered."
+            - "The system behind the gateway filters, sorts and pages, so a list of many thousand rows only ever sends one page."
+        - h: A sentence as a filter
+          p:
+            - "The sentence goes to a small, fast model together with the names and types of the columns. It never sees a row. KORA checks its answer against the columns: a column that cannot be filtered or a value of the wrong type comes back as a question to you, not as a wrong list. Without a model, as in this demo, a few fixed patterns are understood."
+        - h: Where it is set up
+          p:
+            - "A view belongs to a gateway command: `view: {kind: list, columns: ...}` on a read command, `kind: record` on a command that returns one object, `kind: form` on a draft command. Required fields, choices and ranges come from the command's parameters. A skill offers a view by including the command; who may use the skill is set through roles as always."
+            - "Another application can use the same views: the answer of `POST /v1/ask` names them, `POST /v1/views/open` reads a page or a record, `POST /v1/views/submit` sends a form."
+        - h: What is kept
+          p:
+            - "Nothing of what a list or record showed. The audit log says who opened which command and when. In privacy mode the values a worker understood for a form live in memory until you have read the answer."
+    de:
+      title: Listen, Datensätze und Formulare
+      short: Daten durchsehen, einen Datensatz öffnen und etwas eingeben, ohne dass dafür eine Oberfläche gebaut wird.
+      lead: Manche Arbeit ist keine Frage. Sie wollen eine Liste durchsehen, einen Datensatz öffnen oder etwas mit Pflichtfeldern eingeben. KORA zeigt das als Tabelle, Datensatz oder Formular, aus der Beschreibung des Befehls dahinter. Kein Modell liest die Zeilen, und ein Klick braucht kein Modell.
+      alt: Eine Liste von Bestellungen im Dashboard mit einem Filtersatz, zwei aktiven Filtern, sortierbaren Spalten und Bestellnummern, die den Datensatz öffnen
+      sections:
+        - h: Was Sie sehen
+          list:
+            - "**Listen und Formulare.** Auf der Übersichtsseite: die Listen und Formulare der Skills, die Ihre Rollen enthalten. Ein Klick öffnet sie, ohne Frage und ohne Modell."
+            - "**Eine Liste.** Eine Tabelle mit den Zeilen einer Seite, der Zahl der Zeilen sowie Zurück und Weiter. Eine Spaltenüberschrift sortiert; ein zweiter Klick dreht die Reihenfolge um."
+            - "**Filter.** Schreiben Sie einen Satz („customer Pixel Arcade und total über 500, sortiere nach day absteigend“) oder wählen Sie Spalte, Vergleich und Wert. Jeder aktive Filter ist eine Marke, die ein Klick entfernt."
+            - "**Ein Datensatz.** Der unterstrichene Wert einer Zeile öffnet den Datensatz dahinter, in diesem Moment gelesen."
+            - "**Ein Formular.** Die Felder eines Befehls mit Pflichtmarkierung, Auswahlwerten und Grenzen. Was nicht stimmt, steht schon beim Tippen am Feld."
+        - h: Wenn es mit einer Antwort kommt
+          p:
+            - "Fragen Sie „open the order list for Pixel Arcade“, dann wählt der Worker des Skills die Liste und den ersten Filter. KORA zeigt die Liste unter der Antwort. Der Worker erfährt nur, dass sie Ihnen gezeigt wird; die Zeilen bekommt er nicht. Er kann sie also nicht falsch zusammenfassen, und sie kosten keine Token."
+            - "Bitten Sie um einen neuen Verkauf und nennen nur Kunde und Menge: Der Worker gibt weiter, was er verstanden hat, KORA sieht, dass Produkt und Liefertag fehlen, und zeigt das Formular mit den beiden Werten vorbelegt. Entworfen wird erst, wenn Sie es vervollständigt und gesendet haben."
+        - h: Was ein Klick tut
+          p:
+            - "Sortieren, Filtern, die nächste Seite, das Öffnen einer Zeile und das Senden eines Formulars gehen direkt an KORA. Jeder Klick läuft als Job ohne Worker. Geprüft wird wie bei einem Worker: Ihre Rollen, die Befehle und das Berechtigungsprofil des Skills, Ihr Datenbereich, dazu ein Eintrag im Audit-Log. Deshalb antwortet ein Klick so schnell wie das System dahinter und nicht so langsam wie ein Modell."
+            - "Ein gesendetes Formular wird gegen die Parameter des Befehls geprüft und wird ein Entwurf, der auf Freigabe wartet, wie jeder Entwurf. Kein Modell liest oder verändert Ihre Eingaben."
+            - "Gefiltert, sortiert und geblättert wird im System hinter dem Gateway. Auch eine Liste mit vielen tausend Zeilen schickt deshalb immer nur eine Seite."
+        - h: Ein Satz als Filter
+          p:
+            - "Der Satz geht zusammen mit Namen und Typen der Spalten an ein kleines, schnelles Modell. Eine Zeile sieht es nie. KORA prüft die Antwort gegen die Spalten: Eine Spalte, die sich nicht filtern lässt, oder ein Wert vom falschen Typ kommt als Rückfrage zu Ihnen und nicht als falsche Liste. Ohne Modell, wie in dieser Demo, werden einige feste Muster verstanden."
+        - h: Wo es eingerichtet wird
+          p:
+            - "Eine View gehört zu einem Gateway-Befehl: `view: {kind: list, columns: ...}` an einem Lesebefehl, `kind: record` an einem Befehl, der ein Objekt liefert, `kind: form` an einem Entwurfsbefehl. Pflichtfelder, Auswahlwerte und Grenzen kommen aus den Parametern des Befehls. Ein Skill bietet eine View an, indem er den Befehl enthält; wer den Skill nutzen darf, regeln wie immer die Rollen."
+            - "Eine andere Anwendung kann dieselben Views nutzen: Die Antwort von `POST /v1/ask` nennt sie, `POST /v1/views/open` liest eine Seite oder einen Datensatz, `POST /v1/views/submit` sendet ein Formular."
+        - h: Was gespeichert wird
+          p:
+            - "Nichts von dem, was eine Liste oder ein Datensatz gezeigt hat. Das Audit-Log hält fest, wer wann welchen Befehl geöffnet hat. Im Datenschutzmodus liegen die Werte, die ein Worker für ein Formular verstanden hat, im Arbeitsspeicher, bis Sie die Antwort gelesen haben."
+
   - slug: approvals
     shot: {user: robin, route: approvals, size: [1360, 780], at: 12}
     ref: "#approval-gate-in-your-application"

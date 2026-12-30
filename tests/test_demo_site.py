@@ -63,3 +63,57 @@ def test_the_recording_holds_only_the_example_company():
     assert robin["admin"] and lee["monitor"] and not lee["admin"] and pat["approves"] == ["quote-writer"]
     assert not (alex["approver"] or alex["monitor"] or alex["admin"] or alex["skill_library"])
     assert "/v1/admin/audit?limit=200" in data["still"]["robin"] and "/v1/admin/audit?limit=200" not in data["still"]["lee"]
+
+
+NODE = __import__("shutil").which("node")
+VIEW_STUB = """
+globalThis.window = globalThis;
+globalThis.location = {search: ''};
+globalThis.document = {documentElement: {classList: {add() {}}}};
+require(process.argv[2]); require(process.argv[3]);
+const as = who => ({'X-KORA-User': who});
+const list = {skill: 'order-desk', command: 'shop.orders.list'};
+(async () => {
+  const out = {};
+  out.mine = (await KORA_API('GET', '/v1/views', undefined, as('sam'))).data;
+  out.none = (await KORA_API('GET', '/v1/views', undefined, as('alex'))).data;
+  out.page = (await KORA_API('POST', '/v1/views/open', {...list, filters: [['customer', 'eq', 'Pixel Arcade'], ['qty', 'min', '5']], sort: '-total', limit: 5}, as('sam'))).data;
+  out.next = (await KORA_API('POST', '/v1/views/open', {...list, filters: out.page.filters, sort: '-total', limit: 5, offset: 5}, as('sam'))).data.rows.map(r => r.id);
+  out.said = (await KORA_API('POST', '/v1/views/query', {...list, text: 'customer pixel arcade and qty over 5, sort by total descending'}, as('sam'))).data;
+  out.unclear = (await KORA_API('POST', '/v1/views/query', {...list, text: 'make me a sandwich'}, as('sam'))).data.unclear;
+  out.bad = (await KORA_API('POST', '/v1/views/open', {...list, filters: [['id', 'eq', 1]]}, as('sam'))).status;
+  out.one = (await KORA_API('POST', '/v1/views/open', {skill: 'order-desk', command: 'shop.orders.get', args: {id: out.page.rows[0].id}}, as('sam'))).data.record;
+  out.refused = (await KORA_API('POST', '/v1/views/open', list, as('alex'))).status;
+  out.form = (await KORA_API('POST', '/v1/views/describe', {skill: 'order-entry', command: 'shop.sale.draft'}, as('sam'))).data.fields.map(f => f.name);
+  out.sent = await KORA_API('POST', '/v1/views/submit', {skill: 'order-entry', command: 'shop.sale.draft', values: {customer: 'Bayside High'}}, as('sam'));
+  out.other = (await KORA_API('POST', '/v1/approvals/1/approve', {}, as('robin'))).status;
+  console.log(JSON.stringify(out));
+})();
+"""
+
+
+def test_the_demo_shows_lists_records_and_forms_from_the_recording_and_changes_nothing(tmp_path):
+    """1.36: the lists of the demo are filtered in the browser from recorded rows; sending a form is refused."""
+    import subprocess
+    import pytest
+    if not NODE:
+        pytest.skip("node is not installed")
+    stub = tmp_path / "run.js"
+    stub.write_text(VIEW_STUB)
+    dash = DOCS / "assets" / "dashboard"
+    r = subprocess.run([NODE, str(stub), str(dash / "demo-data.js"), str(dash / "demo-api.js")], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    out = json.loads(r.stdout)
+    assert {"skill": "order-desk", "command": "shop.orders.list", "kind": "list", "title": "Orders"} in out["mine"] and out["none"] == []
+    rows = out["page"]["rows"]
+    assert len(rows) == 5 and out["page"]["total"] > 5 and all(x["customer"] == "Pixel Arcade" and x["qty"] >= 5 for x in rows)
+    assert [x["total"] for x in rows] == sorted((x["total"] for x in rows), reverse=True) and not set(out["next"]) & {x["id"] for x in rows}
+    assert out["said"] == {"filters": [["customer", "eq", "Pixel Arcade"], ["qty", "min", 5]], "sort": "-total"} and out["unclear"]
+    assert out["bad"] == 422 and out["refused"] == 403 and out["one"]["id"] == rows[0]["id"] and out["one"]["product"]
+    assert out["form"] == ["customer", "sku", "quantity", "day", "note"]
+    assert out["sent"]["status"] == 403 and "changes nothing" in out["sent"]["data"]["detail"] and out["other"] == 403
+    text = (dash / "demo-data.js").read_text()
+    data = json.loads(text[text.index("{"):text.rindex(";")])["views"]
+    assert set(data["rows"]) == {"order-desk/shop.orders.list"} and len(data["rows"]["order-desk/shop.orders.list"]) == demo_site.VIEW_ROWS
+    assert len(data["records"]["order-desk/shop.orders.get"]) == demo_site.VIEW_ROWS
+    assert set(data["describe"]) == {"order-desk/shop.orders.list", "order-desk/shop.orders.get", "order-entry/shop.sale.draft"}

@@ -6,6 +6,8 @@ roles:
     skills: [stock-keeper, customer-mail, quote-writer, margin-check]
   finance-basic:
     skills: [sales-report, margin-check, stock-keeper]
+  order-desk:                             # 1.36: looks through the orders and enters new ones (lists, records, forms)
+    skills: [order-desk, order-entry]
   finance-west:
     skills: [sales-report]
     scope: { region: from-directory }     # taken from the user's directory attribute "region"
@@ -34,6 +36,7 @@ roles:
 mapping:                                  # groups from Entra ID, SAP Cloud Identity Services, Okta, Keycloak ...
   TR-Staff:        [staff]
   TR-Sales:        [sales]
+  TR-Order-Desk:   [order-desk]
   TR-Finance:      [finance-basic]
   TR-Finance-West: [finance-west]
   TR-Managers:     [manager]

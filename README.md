@@ -785,6 +785,51 @@ Only `kora.yaml` can mark a model local: only an entry with `engine: openai` and
 
 What it does not cover: the gateways a local skill calls are yours to choose, and drafts of a local skill still go to the approver and to the `approval.created` webhook as before, because a person decides on them. Attack 16 of the suite, `local-data`, checks the detours.
 
+## Lists, records and forms (1.36)
+
+Much of what a small business application does is three things: show a list that can be filtered and sorted, show one record, and take an entry with required fields. A gateway command can say that its result or its parameters are such a view, and KORA shows it to the person. No screen has to be built for it.
+
+```python
+@shop.command("orders.list", "read", "All orders, newest first.",
+              view={"kind": "list", "title": "Orders", "key": "id", "detail": "orders.get", "page": 25, "columns": {
+                  "id": {"label": "Order", "type": "integer", "sort": True},
+                  "day": {"label": "Day", "type": "date", "filter": True, "sort": True},
+                  "customer": {"label": "Customer", "filter": True, "sort": True, "enum": ["Bayside High", "Pixel Arcade"]},
+                  "total": {"label": "Total", "type": "number", "filter": True, "sort": True}}})
+def orders_list(ctx, filters=None, sort=None, offset=0, limit=25):
+    ...                                   # the database filters, sorts and pages
+    return {"rows": page, "total": total}
+
+@shop.command("orders.get", "read", "One order.", params={"id": {"type": "integer", "required": True}},
+              view={"kind": "record", "title": "Order", "fields": {"id": "Order", "customer": "Customer"}})
+def orders_get(ctx, id=None): ...
+
+@shop.command("sale.draft", "draft", "Book a new sale. Creates an approval.",
+              params={"customer": {"type": "string", "required": True, "title": "Customer", "enum": [...]},
+                      "quantity": {"type": "integer", "required": True, "minimum": 1, "maximum": 500},
+                      "day": {"type": "string", "format": "date", "required": True, "title": "Delivery day"}},
+              view={"kind": "form", "title": "New sale"})
+def sale_draft(ctx, customer=None, quantity=None, day=None): ...
+```
+
+In a YAML gateway the same goes under `view:` of a command. A view that does not fit (a list without columns, a form on a command that is not a draft) stops the gateway from loading.
+
+What happens with it:
+
+- **A worker asks for a list or a record.** KORA does not call the system for the worker. It notes the view at the request and tells the worker that the person is shown it. The answer carries `views`, and the dashboard (or your application) opens them. **No model reads the rows.**
+- **A worker drafts with values missing.** For a form command the model may leave out what the person did not say. If something required is missing or wrong, no draft is made: the person gets the form with what the worker understood filled in. With everything in place the draft is made as before.
+- **A click needs no model.** Opening a page, sorting, filtering, opening a row and sending a form go to KORA directly: `POST /v1/views/open` and `POST /v1/views/submit`. KORA runs each as a job without a worker, so the same checks apply as for a worker's call: the person's roles, the commands and the profile of the skill, the data scope, the audit record, and for a form the approval gate. The guard, which protects models from manipulated text, does not scan rows that reach no model; the summary of a draft made from a form is checked by its rules, without the classifier model. `GET /v1/views` lists what a person can open without asking, and `?view=<skill>/<command>` on the dashboard address opens one at once.
+- **A sentence becomes a filter.** `POST /v1/views/query` gives a sentence ("only Pixel Arcade over 500, newest first") to a small model (`general.light`, or the skill's own model for a `local_only` skill) together with the columns, never the rows. KORA checks what comes back against the columns; what does not fit comes back as a question. Without a model a few fixed patterns are understood.
+- **One place checks.** Required fields, types, ranges and choices come from the command's parameters (`required`, `enum`, `minimum`, `maximum`, `maxLength`, `format: date`); which columns filter and sort comes from the view. The same check runs whether the values came from a model, a form or a click.
+
+Filtering, sorting and paging are the job of the system behind the gateway: the command gets `filters` (entries `[column, op, value]` with `eq`, `contains`, `min`, `max`), `sort` (a column, with a leading minus for descending), `offset` and `limit`, and returns one page with the total. A command that returns a short list whole is filtered in KORA. A page holds at most 200 rows.
+
+In privacy mode the views noted at a request, including the values a worker understood, are kept like the answer: in memory, until it is read. What a click reads is never stored; the audit log records that a view was opened, by whom and with which command, not what it showed.
+
+What this is not: a way to let a model write an interface at run time. The building blocks are fixed and ship with KORA; the model only chooses the command and fills in values. And a click has no sign-in of the person at the target system (principal propagation needs the request the person asked in); it reads with the gateway's technical user and the person's data scope.
+
+The demo has it: sign in as sam or robin, open **Orders** or **New sale** under "Lists and forms", or ask "Open the order list for Pixel Arcade".
+
 ## Skill bench: which model fits a skill
 
 The Usage page shows what a skill costs on the model it has. The skill bench answers the question before that: which model is good enough for this skill, and which of those is the cheapest. It runs one skill on several models against the same test cases and compares quality and cost. Run it when you write or change a skill, or when a new model or price list arrives; nothing starts it by itself.
@@ -988,6 +1033,8 @@ KORA_TEST_DB_URL=postgresql://kora@127.0.0.1:5432/kora_test pytest    # the same
 GitHub Actions runs the tests on Python 3.11 to 3.13 and starts both containers as described above for every push and pull request.
 
 ## Status and roadmap
+
+Version 1.36.0: lists, records and forms. A gateway command can carry a view (`kind: list | record | form`), and KORA shows it to the person: a table that filters, sorts and pages in the system behind the gateway, a record that opens with a click on a row, a form built from the command's parameters with the worker's values filled in. No model reads the rows or changes the entries; a click runs as a job without a worker under the same roles, scope, audit and approval; a small model turns a sentence into a filter that KORA checks against the columns. The demo company has an order desk and a form for a new sale.
 
 Version 1.35.1: the demo starts with `docker compose up` alone. No file to copy and no secret to make up: the gateway writes the shared secret at its first start (`KORA_GATEWAY_SECRET_FILE`, written whole or not at all, read-only for the core; `KORA_GATEWAY_SECRET` still wins). Without a Claude key the demo runs without a model (`KORA_ENGINE_FALLBACK=offline`, set only in the demo's compose file), the status says offline, and the *Getting started* card asks for the key; entered there, it switches to the model without a restart. The CI starts the containers exactly so, also after a restart.
 

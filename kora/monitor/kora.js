@@ -171,13 +171,22 @@ V.overview = {
           <textarea id="q" aria-label="Your request" placeholder="Show me the stock and the sales figures for August 1996, and prepare a quote for Bayside High: 120 neon windbreakers."></textarea>
           <div class="row"><button class="btn primary" data-act="ask">Ask</button><span class="muted" id="ask-state"></span></div>
           <div id="answer"></div></div></section>
+        <section class="card"><header><h2>Lists and forms</h2><div class="sp"></div><small>opened without a model</small></header><div class="body" id="myviews"></div></section>
         <section class="card"><header><h2>My requests</h2><div class="sp"></div><small id="turns-n"></small></header><div class="body flush list" id="turns"></div></section>
       </div><div class="grid">
         <section class="card"><header><h2>Working for me</h2><div class="sp"></div><small id="mine-n"></small></header><div class="body flush list" id="mine"></div></section>
         <section class="card"><header><h2>Waiting for a decision</h2><div class="sp"></div><a href="#/approvals">Open approvals</a></header><div class="body flush list" id="drafts"></div></section>
         <section class="card"><header><h2>My skills</h2><div class="sp"></div><a href="#/skills">Open skills</a></header><div class="body" id="myskills"></div></section>
-      </div></div>`;
+      </div></div><div id="answer-views"></div>`;
+    VW.open = {};
     this.skills();
+    myViews();
+    // a link can open one list or form at once: ?view=<skill>/<gateway command>. The server decides whether the person may
+    const direct = (new URLSearchParams(location.search).get('view') || '').match(/^([\w-]{1,80})\/([\w.-]{1,120})$/);
+    if (direct) get('/v1/views').then(mine => {
+      const hit = (mine || []).find(x => x.skill === direct[1] && x.command === direct[2]);
+      if (hit && $('#answer-views') && !$('#answer-views').children.length) mountView(hit, $('#answer-views'));
+    });
   },
   async skills() {
     const s = await get('/v1/library/skills') || [];
@@ -203,7 +212,7 @@ V.overview = {
 async function askKora() {
   if (S.asking) return;
   const q = $('#q'), text = q.value.trim() || q.placeholder, state = $('#ask-state');
-  S.asking = true; state.textContent = 'The orchestrator is planning …'; $('#answer').innerHTML = '';
+  S.asking = true; state.textContent = 'The orchestrator is planning …'; $('#answer').innerHTML = ''; showViews([], $('#answer-views'));
   // KORA keeps no conversation (privacy mode): this page keeps it, in memory only, and sends it along
   let r = await api('POST', '/api/ask', {text, context: S.hist.slice(-20)});
   if (!r.ok) { state.textContent = ''; S.asking = false; return toast(why(r), 'bad'); }
@@ -217,9 +226,212 @@ async function askKora() {
   }
   S.asking = false;
   if ($('#answer')) $('#answer').innerHTML = `<div class="answer">${(d.answer ? esc(d.answer) : ui('No answer.'))}</div>`;
+  if ((d.views || []).length && $('#answer-views')) { showViews(d.views, $('#answer-views')); $('#answer-views').scrollIntoView({block: 'nearest', behavior: 'smooth'}); }
   // 1.35: the answer of a local skill goes back as kora_local, so KORA hands it to no cloud model
   S.hist.push({role: 'user', text: text.slice(0, 20000)}, {role: d.local_only ? 'kora_local' : 'kora', text: String(d.answer || '').slice(0, 20000)});
   S.hist = S.hist.slice(-20);
+}
+
+// ---- 1.36: lists, records and forms. They come with an answer, or the person opens them directly.
+// What they show goes between the gateway and this page: no model reads the rows or the entries, and a click needs
+// no model. The server checks every query and every entry; this page checks entries too, only to say so sooner.
+const VW = {n: 0, open: {}};
+const vwCall = (what, v, more) => api('POST', '/v1/views/' + what, {skill: v.skill, command: v.command, ...(more || {})});
+const vwOps = c => c.enum ? ['eq'] : c.type === 'string' ? ['contains', 'eq'] : c.type === 'boolean' ? ['eq'] : ['min', 'max', 'eq'];
+const vwOpName = {eq: 'is', contains: 'contains', min: 'at least', max: 'at most'};
+const vwNumeric = c => c.type === 'integer' || c.type === 'number';
+function vwCell(c, row) {                         // one value of a row or a record, escaped
+  const x = row[c.name];
+  if (x === null || x === undefined || x === '') return '<span class="faint">–</span>';
+  if (typeof x === 'object') return `<span class="mono">${esc(JSON.stringify(x))}</span>`;
+  if (c.type === 'number' && typeof x === 'number') return esc(x.toLocaleString(shown() || 'en', {minimumFractionDigits: 2, maximumFractionDigits: 2}));
+  if (c.type === 'boolean') return x ? 'yes' : 'no';
+  return esc(x);
+}
+function showViews(blocks, host, keep) {
+  if (!host) return;
+  if (!keep) { host.innerHTML = ''; VW.open = {}; }
+  (blocks || []).slice(0, 8).forEach(b => mountView(b, host));
+}
+function mountView(block, host) {
+  const id = ++VW.n;
+  VW.open[id] = {id, kind: block.kind, skill: block.skill, command: block.command, args: block.args || {}, filters: block.filters || [],
+                 sort: block.sort || null, offset: 0, values: {...(block.values || {})}, given: Object.keys(block.values || {}).length > 0, wrong: Object.keys(block.problems || {}), said: ''};
+  host.insertAdjacentHTML('beforeend', `<section class="card vw section" id="vw-${id}"><div class="body"><span class="muted">Loading …</span></div></section>`);
+  return loadView(id);
+}
+function vwFail(el, r) {
+  el.innerHTML = `<header><h2>Not available</h2><div class="sp"></div><button class="btn ghost small" data-act="vw-close" data-vw="${el.id.slice(3)}">Close</button></header><div class="body"><div class="vw-note bad"></div></div>`;
+  $('.vw-note', el).textContent = why(r);
+}
+async function loadView(id) {
+  const v = VW.open[id], el = $('#vw-' + id);
+  if (!v || !el) return;
+  if (v.kind === 'form') {
+    if (!v.desc) {
+      const r = await vwCall('describe', v);
+      if (!r.ok) return vwFail(el, r);
+      v.desc = r.data;
+      for (const f of v.desc.fields) if (v.values[f.name] === undefined && f.default !== undefined && !f.required) v.values[f.name] = f.default;
+    }
+    return drawForm(v, el);
+  }
+  el.classList.add('busy');
+  const r = await vwCall('open', v, v.kind === 'list' ? {args: v.args, filters: v.filters, sort: v.sort, offset: v.offset} : {args: v.args});
+  el.classList.remove('busy');
+  if (!r.ok) return vwFail(el, r);
+  v.desc = r.data;
+  if (v.kind === 'list') drawList(v, el); else drawRecord(v, el);
+}
+function drawList(v, el) {
+  const d = v.desc, cols = d.columns, rows = d.rows || [], id = v.id;
+  const col = n => cols.find(c => c.name === n) || {label: n};
+  const can = cols.filter(c => c.filter);
+  const count = !rows.length ? 'No rows' : d.total === null ? `Rows ${num(d.offset + 1)} to ${num(d.offset + rows.length)}`
+    : `Rows ${num(d.offset + 1)} to ${num(d.offset + rows.length)} of ${num(d.total)}`;
+  const more = d.total === null ? rows.length === d.limit : d.offset + rows.length < d.total;
+  const chips = v.filters.map((f, i) => `<button class="vw-chip" data-act="vw-drop" data-vw="${id}" data-i="${i}" title="Remove this filter"><b>${esc(col(f[0]).label)}</b><i>${vwOpName[f[1]]}</i><em>${esc(f[2])}</em><span aria-hidden="true">✕</span></button>`).join('');
+  const arrow = c => v.sort === c.name ? ' ▲' : v.sort === '-' + c.name ? ' ▼' : '';
+  el.innerHTML = `<header><h2>${esc(d.title)}</h2><span class="badge">${esc(v.skill)}</span><div class="sp"></div><small>${count}</small><button class="btn ghost small" data-act="vw-close" data-vw="${id}">Close</button></header>
+    <div class="vw-bar">
+      <input type="text" class="vw-say" data-vw="${id}" maxlength="500" placeholder="Say what you want to see: a column and a value, or how to sort" aria-label="Filter and sort in a sentence">
+      <button class="btn small" data-act="vw-say" data-vw="${id}">Apply</button>
+      ${can.length ? `<span class="vw-or">or</span><select class="vw-col" data-vw="${id}" aria-label="Column">${can.map(c => `<option value="${ui(c.name)}">${esc(c.label)}</option>`).join('')}</select>
+      <select class="vw-op" aria-label="Comparison">${vwOps(can[0]).map(o => `<option value="${o}">${vwOpName[o]}</option>`).join('')}</select>
+      <span class="vw-val-box">${vwValue(can[0])}</span>
+      <button class="btn small" data-act="vw-add" data-vw="${id}">Add filter</button>` : ''}
+    </div>
+    ${chips ? `<div class="vw-chips">${chips}<button class="btn ghost small" data-act="vw-reset" data-vw="${id}">Remove all filters</button></div>` : ''}
+    <div class="vw-note" id="vw-note-${id}" role="status"></div>
+    <div class="vw-detail" id="vw-detail-${id}"></div>
+    <div class="body flush scroll">${rows.length ? `<table class="vw-table"><thead><tr>${cols.map(c => `<th class="${vwNumeric(c) ? 'num' : ''}">${c.sort
+      ? `<button class="vw-sort" data-act="vw-sort" data-vw="${id}" data-col="${ui(c.name)}" title="Sort by this column">${esc(c.label)}${arrow(c)}</button>` : esc(c.label)}</th>`).join('')}</tr></thead><tbody>` +
+      rows.map(r => `<tr>${cols.map(c => `<td class="${vwNumeric(c) ? 'num' : ''}">${c.name === d.key && d.detail
+        ? `<button class="vw-link" data-act="vw-row" data-vw="${id}" data-key="${ui(r[c.name])}" title="Open the details">${esc(r[c.name])}</button>` : vwCell(c, r)}</td>`).join('')}</tr>`).join('') + '</tbody></table>'
+      : empty('Nothing matches', 'Remove a filter to see more.')}</div>
+    <div class="vw-foot"><button class="btn small" data-act="vw-page" data-vw="${id}" data-d="-1" ${d.offset > 0 ? '' : 'disabled'}>Previous</button>
+      <button class="btn small" data-act="vw-page" data-vw="${id}" data-d="1" ${more ? '' : 'disabled'}>Next</button><div class="sp"></div>
+      <small class="muted">Read for you from the system. No model saw these rows.</small></div>`;
+  if (v.said) { $('#vw-note-' + id).textContent = v.said; v.said = ''; }
+  if (v.detail !== undefined) openRow(id, v.detail);
+}
+function vwValue(c) {
+  if (c.enum) return `<select class="vw-val" aria-label="Value">${c.enum.map(x => `<option value="${ui(x)}">${esc(x)}</option>`).join('')}</select>`;
+  return `<input class="vw-val" type="${c.type === 'date' ? 'date' : 'text'}" aria-label="Value" ${vwNumeric(c) ? 'inputmode="decimal"' : ''}>`;
+}
+function vwColumn(sel) {                           // another column was picked: its comparisons and its values
+  const v = VW.open[sel.dataset.vw], bar = sel.closest('.vw-bar');
+  const c = v && v.desc.columns.find(x => x.name === sel.value);
+  if (!c) return;
+  $('.vw-op', bar).innerHTML = vwOps(c).map(o => `<option value="${o}">${vwOpName[o]}</option>`).join('');
+  $('.vw-val-box', bar).innerHTML = vwValue(c);
+}
+function recordHtml(d, id, inner) {
+  const rec = d.record || {};
+  const fields = d.fields && d.fields.length ? d.fields : Object.keys(rec).map(n => ({name: n, label: n, type: typeof rec[n] === 'number' ? 'number' : 'string'}));
+  return `<header><h2>${esc(d.title)}</h2><span class="badge">${esc(d.skill)}</span><div class="sp"></div><button class="btn ghost small" data-act="${inner ? 'vw-row-close' : 'vw-close'}" data-vw="${id}">Close</button></header>
+    <dl class="vw-dl">${fields.map(f => `<div><dt>${esc(f.label)}</dt><dd>${vwCell(f, rec)}</dd></div>`).join('')}</dl>`;
+}
+function drawRecord(v, el) { el.innerHTML = recordHtml(v.desc, v.id, false); }
+async function openRow(id, key) {
+  const v = VW.open[id], host = $('#vw-detail-' + id);
+  if (!v || !host || !v.desc.detail) return;
+  v.detail = key;
+  const r = await api('POST', '/v1/views/open', {skill: v.skill, command: v.desc.detail, args: {[v.desc.detail_param || v.desc.key]: key}});
+  if (v.detail !== key || !$('#vw-detail-' + id)) return;                      // another row was opened meanwhile
+  if (!r.ok) { host.innerHTML = '<div class="vw-note bad"></div>'; $('.vw-note', host).textContent = why(r); return; }
+  host.innerHTML = `<div class="vw-rec">${recordHtml(r.data, id, true)}</div>`;
+  host.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+}
+// what is wrong with one entry, in the words of this page; '' when it is fine. The server checks again.
+function vwWrong(f, x) {
+  x = x === undefined || x === null ? '' : String(x).trim();
+  if (!x) return f.required ? 'Required' : '';
+  if (f.type === 'integer' && !/^-?\d+$/.test(x)) return 'Enter a whole number';
+  if (f.type === 'number' && !/^-?\d+([.,]\d+)?$/.test(x)) return 'Enter a number';
+  if (f.type === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(x)) return 'Enter a date';
+  if (f.enum && !f.enum.map(String).includes(x)) return 'Choose one of the list';
+  if (vwNumeric(f)) {
+    const n = parseFloat(x.replace(',', '.'));
+    if (f.minimum !== undefined && n < f.minimum) return `At least ${num(f.minimum)}`;
+    if (f.maximum !== undefined && n > f.maximum) return `At most ${num(f.maximum)}`;
+  }
+  if (f.maxLength && x.length > f.maxLength) return `At most ${num(f.maxLength)} characters`;
+  return '';
+}
+function drawForm(v, el) {
+  const d = v.desc, id = v.id;
+  const control = f => {
+    const x = v.values[f.name] === undefined || v.values[f.name] === null ? '' : String(v.values[f.name]), at = `id="vw-f-${id}-${ui(f.name)}" data-vwf="${ui(f.name)}" data-vw="${id}"`;
+    if (f.enum) return `<select ${at}><option value="">Please choose</option>${f.enum.map(o => `<option value="${ui(o)}" ${String(o) === x ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+    if (f.type === 'boolean') return `<select ${at}><option value=""></option><option value="true" ${x === 'true' ? 'selected' : ''}>yes</option><option value="false" ${x === 'false' ? 'selected' : ''}>no</option></select>`;
+    return `<input ${at} type="${f.type === 'date' ? 'date' : 'text'}" value="${ui(x)}" ${vwNumeric(f) ? 'inputmode="decimal"' : ''} ${f.maxLength ? `maxlength="${+f.maxLength}"` : ''}>`;
+  };
+  el.innerHTML = `<header><h2>${esc(d.title)}</h2><span class="badge">${esc(v.skill)}</span><div class="sp"></div><button class="btn ghost small" data-act="vw-close" data-vw="${id}">Close</button></header>
+    <div class="body"><p class="muted vw-lead">${v.given ? 'Filled in from your request. Complete what is missing and send it.' : 'Fields with a star are required.'} It is checked and then waits for approval. No model changes what you enter.</p>
+    <div class="vw-form">${d.fields.map(f => { const w = v.wrong.includes(f.name) ? vwWrong(f, v.values[f.name]) || 'Check this entry' : '';
+      return `<div class="field ${w ? 'bad' : ''}" data-field="${ui(f.name)}"><label for="vw-f-${id}-${ui(f.name)}">${esc(f.label)}${f.required ? ' <span class="vw-star" title="Required">*</span>' : ''}</label>${control(f)}<small class="vw-err">${w}</small></div>`; }).join('')}</div>
+    <div class="row"><button class="btn primary" data-act="vw-send" data-vw="${id}">Send for approval</button><span class="muted" id="vw-state-${id}"></span></div></div>`;
+}
+function vwEntry(el) {                              // an entry changed: keep it and say at once what is wrong with it
+  const v = VW.open[el.dataset.vw];
+  const f = v && v.desc && (v.desc.fields || []).find(x => x.name === el.dataset.vwf);
+  if (!f) return;
+  v.values[f.name] = el.value;
+  const box = el.closest('.field'), w = vwWrong(f, el.value);
+  box.classList.toggle('bad', !!w);
+  $('.vw-err', box).textContent = w;
+}
+async function sendForm(id) {
+  const v = VW.open[id], el = $('#vw-' + id);
+  if (!v || !el || v.sending) return;
+  v.wrong = v.desc.fields.filter(f => vwWrong(f, v.values[f.name])).map(f => f.name);
+  if (v.wrong.length) { drawForm(v, el); const first = $('.field.bad input, .field.bad select', el); if (first) first.focus(); return; }
+  const values = {};
+  for (const f of v.desc.fields) if (v.values[f.name] !== undefined && String(v.values[f.name]).trim() !== '') values[f.name] = v.values[f.name];
+  v.sending = true; $('#vw-state-' + id).textContent = 'Checking …';
+  const r = await vwCall('submit', v, {values});
+  v.sending = false;
+  if (!r.ok) {
+    const p = r.data && r.data.detail && r.data.detail.problems;
+    if (p && !Array.isArray(p)) { v.wrong = Object.keys(p); return drawForm(v, el); }
+    if ($('#vw-state-' + id)) $('#vw-state-' + id).textContent = '';
+    return toast(why(r), 'bad');
+  }
+  const a = r.data || {};
+  el.innerHTML = `<header><h2>${esc(v.desc.title)}</h2><span class="badge ok">sent</span><div class="sp"></div><button class="btn ghost small" data-act="vw-close" data-vw="${id}">Close</button></header>
+    <div class="body"><div class="vw-note ok"><b>${a.approval ? `It waits for approval as #${num(a.approval)}.` : 'It was carried out.'}</b> ${esc(a.summary || '')}</div>
+    <div class="row"><a class="btn small" href="#/approvals">Open approvals</a><button class="btn small" data-act="vw-again" data-vw="${id}">Enter another one</button></div></div>`;
+  poll();
+}
+async function sayView(id) {
+  const v = VW.open[id], box = $(`.vw-say[data-vw="${id}"]`);
+  if (!v || !box || !box.value.trim() || v.saying) return;
+  v.saying = true; $('#vw-note-' + id).textContent = 'Reading your sentence …';
+  const r = await vwCall('query', v, {text: box.value.trim(), filters: v.filters, sort: v.sort});
+  v.saying = false;
+  if (!$('#vw-note-' + id)) return;
+  if (!r.ok) { $('#vw-note-' + id).textContent = why(r); return; }
+  if (r.data.unclear) { $('#vw-note-' + id).textContent = data(r.data.unclear); return; }
+  v.filters = r.data.filters || []; v.sort = r.data.sort || null; v.offset = 0;
+  v.detail = r.data.open === undefined || r.data.open === null ? undefined : r.data.open;
+  loadView(id);
+}
+function addFilter(id) {
+  const v = VW.open[id], bar = $(`#vw-${id} .vw-bar`);
+  if (!v || !bar) return;
+  const col = $('.vw-col', bar).value, op = $('.vw-op', bar).value, val = $('.vw-val', bar).value.trim();
+  if (!val) return $('.vw-val', bar).focus();
+  v.filters = [...v.filters.filter(f => !(f[0] === col && f[1] === op)), [col, op, val]];
+  v.offset = 0; v.detail = undefined;
+  loadView(id);
+}
+async function myViews() {
+  const mine = await get('/v1/views');
+  const box = $('#myviews');
+  if (!box) return;
+  box.innerHTML = (mine || []).length ? mine.map(x => `<button class="btn small" data-act="vw-open" data-skill="${ui(x.skill)}" data-command="${ui(x.command)}" data-kind="${ui(x.kind)}" title="${esc(x.skill)}">${icon(x.kind === 'form' ? 'plus' : 'list')}${esc(x.title)}</button>`).join(' ')
+    : '<span class="muted">Your skills offer no list or form. A gateway command gets one with a view in its description.</span>';
 }
 
 // ---- monitor: the load of everyone (monitor right: numbers and skills; admins also see who)
@@ -1842,6 +2054,18 @@ const ACT = {
   menu: () => $('#app').classList.toggle('open'),
   theme: () => theme(true),
   ask: () => askKora(),
+  'vw-open': el => { const host = $('#answer-views'); mountView({kind: el.dataset.kind, skill: el.dataset.skill, command: el.dataset.command}, host); host.lastElementChild.scrollIntoView({block: 'nearest', behavior: 'smooth'}); },
+  'vw-close': el => { delete VW.open[el.dataset.vw]; const x = $('#vw-' + el.dataset.vw); if (x) x.remove(); },
+  'vw-sort': el => { const v = VW.open[el.dataset.vw]; if (!v) return; v.sort = v.sort === el.dataset.col ? '-' + el.dataset.col : el.dataset.col; v.offset = 0; v.detail = undefined; loadView(v.id); },
+  'vw-page': el => { const v = VW.open[el.dataset.vw]; if (!v) return; v.offset = Math.max(0, v.offset + (+el.dataset.d) * (v.desc.limit || 25)); v.detail = undefined; loadView(v.id); },
+  'vw-drop': el => { const v = VW.open[el.dataset.vw]; if (!v) return; v.filters.splice(+el.dataset.i, 1); v.offset = 0; v.detail = undefined; loadView(v.id); },
+  'vw-reset': el => { const v = VW.open[el.dataset.vw]; if (!v) return; v.filters = []; v.sort = null; v.offset = 0; v.detail = undefined; loadView(v.id); },
+  'vw-row': el => openRow(+el.dataset.vw, el.dataset.key),
+  'vw-row-close': el => { const v = VW.open[el.dataset.vw]; if (v) v.detail = undefined; const x = $('#vw-detail-' + el.dataset.vw); if (x) x.innerHTML = ''; },
+  'vw-say': el => sayView(+el.dataset.vw),
+  'vw-add': el => addFilter(+el.dataset.vw),
+  'vw-send': el => sendForm(+el.dataset.vw),
+  'vw-again': el => { const v = VW.open[el.dataset.vw]; if (!v) return; v.values = {}; v.wrong = []; v.given = false; loadView(v.id); },
   tab: el => { S.tab[el.dataset.view] = el.dataset.tab; closeDialog(); if (S.route !== el.dataset.view) location.hash = '#/' + el.dataset.view; else V[el.dataset.view].enter(); },
   approval: el => V.approvals.open(+el.dataset.id),
   decide: el => V.approvals.decide(+el.dataset.id, el.dataset.d),
@@ -1909,6 +2133,13 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.id === 'q') askKora();
   if (e.key === 'Enter' && e.target.id === 'au-u') V.audit.load();
+  if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('vw-say')) sayView(+e.target.dataset.vw);
+  if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('vw-val')) addFilter(+e.target.closest('.vw').id.slice(3));
+});
+document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.vwf) vwEntry(e.target); });
+document.addEventListener('change', e => {
+  if (e.target.classList && e.target.classList.contains('vw-col')) vwColumn(e.target);
+  if (e.target.dataset && e.target.dataset.vwf) vwEntry(e.target);
 });
 window.addEventListener('hashchange', () => { if (S.me) route(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });

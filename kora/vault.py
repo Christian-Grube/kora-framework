@@ -21,7 +21,7 @@ import os
 import threading
 import time
 
-TEXT_FIELDS = {"turns": ("question", "answer", "context"), "jobs": ("task", "result", "error")}
+TEXT_FIELDS = {"turns": ("question", "answer", "context", "blocks"), "jobs": ("task", "result", "error")}
 
 
 def private_mode() -> bool:

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lists, records and forms · KORA Framework</title>
+<meta name="description" content="Some work is not a question. You want to look through a list, open one record or enter something with required fields.">
+<link rel="canonical" href="https://kora-framework.dev/guide/views.html">
+<link rel="stylesheet" href="../assets/fonts.css">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="alternate" hreflang="en" href="https://kora-framework.dev/guide/views.html">
+<link rel="alternate" hreflang="de" href="https://kora-framework.dev/de/guide/views.html">
+<link rel="alternate" hreflang="x-default" href="https://kora-framework.dev/guide/views.html">
+<!-- seo -->
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="KORA Framework">
+<meta property="og:title" content="Lists, records and forms · KORA Framework">
+<meta property="og:description" content="Some work is not a question. You want to look through a list, open one record or enter something with required fields.">
+<meta property="og:url" content="https://kora-framework.dev/guide/views.html">
+<meta property="og:image" content="https://kora-framework.dev/assets/social-en.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Run AI agents like a well-run company.">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="de_DE">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Lists, records and forms · KORA Framework">
+<meta name="twitter:description" content="Some work is not a question. You want to look through a list, open one record or enter something with required fields.">
+<meta name="twitter:image" content="https://kora-framework.dev/assets/social-en.jpg">
+<meta name="author" content="Christian Grube">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#0b1020">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Lists, records and forms · KORA Framework","description":"Some work is not a question. You want to look through a list, open one record or enter something with required fields.","url":"https://kora-framework.dev/guide/views.html","inLanguage":"en","dateModified":"2026-12-29","author":{"@type":"Person","name":"Christian Grube","url":"https://kora-framework.dev/"},"image":"https://kora-framework.dev/assets/social-en.jpg","isPartOf":{"@id":"https://kora-framework.dev/#site"},"about":{"@id":"https://kora-framework.dev/#software"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"KORA","item":"https://kora-framework.dev/"},{"@type":"ListItem","position":2,"name":"Guide","item":"https://kora-framework.dev/guide/"},{"@type":"ListItem","position":3,"name":"Lists, records and forms","item":"https://kora-framework.dev/guide/views.html"}]}]}</script>
+<!-- /seo -->
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="/">KORA<span>.</span><small>Framework</small></a>
+  <button class="burger" type="button" aria-label="Menu" aria-expanded="false" onclick="var n=this.closest('nav');this.setAttribute('aria-expanded',n.classList.toggle('open'))"><span></span></button>
+  <div class="links" onclick="if(event.target.closest('a'))this.closest('nav').classList.remove('open')"><a href="/">Overview</a><a href="../concept.html">Concept</a><a href="../feasibility-check.html">Feasibility check</a><a href="../getting-started.html">Get started</a><a href="../guide/">Guide</a><a href="../kora-concept.pdf">PDF</a><a href="https://github.com/Christian-Grube/kora-framework" class="lang gh" rel="noopener" title="Code on GitHub" aria-label="GitHub"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" style="vertical-align:-2px;margin-right:6px"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><a href="../de/guide/views.html" class="lang">DE</a></div>
+</div></nav>
+
+<main class="doc guide">
+<div class="eyebrow"><a href="./">Guide</a></div>
+<h1>Lists, records and forms</h1>
+<p class="lead">Some work is not a question. You want to look through a list, open one record or enter something with required fields. KORA shows that as a table, a record or a form, from the description of the command behind it. No model reads the rows, and a click needs no model.</p>
+<figure class="shot"><a href="../demo.html?user=sam&view=order-desk/shop.orders.list#/overview"><img src="../assets/guide/views-en.webp" alt="A list of orders in the dashboard with a filter sentence, two active filters, sortable columns and order numbers that open the record"></a><figcaption><a href="../demo.html?user=sam&view=order-desk/shop.orders.list#/overview">Open this page in the live demo →</a></figcaption></figure>
+<h2>What you see</h2>
+<ul><li><b>Lists and forms.</b> On the overview page: the lists and forms of the skills your roles include. One click opens them, without a question and without a model.</li><li><b>A list.</b> A table with the rows of one page, the number of rows, and Previous and Next. A column heading sorts; a second click turns the order round.</li><li><b>Filters.</b> Type a sentence (“customer Pixel Arcade and total over 500, sort by day descending”) or pick column, comparison and value. Each active filter is a chip that one click removes.</li><li><b>A record.</b> The underlined value of a row opens the record behind it, read at that moment.</li><li><b>A form.</b> The fields of a command with their required marks, choices and ranges. What is wrong is said at the field while you type.</li></ul>
+<h2>When it comes with an answer</h2>
+<p>Ask “open the order list for Pixel Arcade” and the worker of the skill chooses the list and the first filter. KORA then shows the list below the answer. The worker is only told that you are shown it; it does not get the rows, so it cannot summarise them wrongly, and they cost no tokens.</p>
+<p>Ask for a new sale and say only the customer and the quantity: the worker passes on what it understood, KORA sees that the product and the delivery day are missing and shows the form with the two values filled in. Nothing is drafted until you complete and send it.</p>
+<h2>What a click does</h2>
+<p>Sorting, filtering, the next page, opening a row and sending a form go straight to KORA. It runs each as a job without a worker. The checks are the same as for a worker: your roles, the commands and the permission profile of the skill, your data scope, and an entry in the audit log. That is why a click answers in the time the system behind it needs, not in the time a model needs.</p>
+<p>A sent form is checked against the command's parameters and becomes a draft that waits for approval, like every draft. No model reads or changes what you entered.</p>
+<p>The system behind the gateway filters, sorts and pages, so a list of many thousand rows only ever sends one page.</p>
+<h2>A sentence as a filter</h2>
+<p>The sentence goes to a small, fast model together with the names and types of the columns. It never sees a row. KORA checks its answer against the columns: a column that cannot be filtered or a value of the wrong type comes back as a question to you, not as a wrong list. Without a model, as in this demo, a few fixed patterns are understood.</p>
+<h2>Where it is set up</h2>
+<p>A view belongs to a gateway command: <code>view: {kind: list, columns: ...}</code> on a read command, <code>kind: record</code> on a command that returns one object, <code>kind: form</code> on a draft command. Required fields, choices and ranges come from the command's parameters. A skill offers a view by including the command; who may use the skill is set through roles as always.</p>
+<p>Another application can use the same views: the answer of <code>POST /v1/ask</code> names them, <code>POST /v1/views/open</code> reads a page or a record, <code>POST /v1/views/submit</code> sends a form.</p>
+<h2>What is kept</h2>
+<p>Nothing of what a list or record showed. The audit log says who opened which command and when. In privacy mode the values a worker understood for a form live in memory until you have read the answer.</p>
+<p class="more">Reference: <a href="https://github.com/Christian-Grube/kora-framework#lists-records-and-forms-136">README</a></p>
+<div class="pager"><a href="ask.html"><small>← Back</small>Ask and overview</a><a href="./"><small>Guide</small>All pages</a><a href="approvals.html"><small>Next →</small>Approvals</a></div>
+</main>
+
+<footer><div class="wrap"><div>KORA Framework · <a href="/">kora-framework.dev</a></div><div>Created by Christian Grube · <a href="mailto:chris@kora-framework.dev">chris@kora-framework.dev</a> · <a href="https://github.com/Christian-Grube/kora-framework">GitHub</a> · <a href="/impressum.html">Legal notice</a> · <a href="/privacy.html">Privacy</a></div></div></footer>
+</body>
+</html>

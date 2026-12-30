@@ -35,6 +35,7 @@ class Command:
     description: str
     params: dict
     apply: Callable | None = None       # for draft commands: runs after approval
+    view: dict | None = None            # 1.36: how the person sees it: a list, a record or a form (views.py)
 
 
 @dataclass
@@ -70,11 +71,15 @@ class Gateway:
         target = _BUILD.get()
         (REGISTRY if target is None else target)[name] = self
 
-    def command(self, name: str, level: str = "read", description: str = "", params: dict | None = None):
+    def command(self, name: str, level: str = "read", description: str = "", params: dict | None = None, view=None):
+        """view (1.36): {"kind": "list" | "record" | "form", ...}: KORA shows the command's result or its parameters
+        to the person, and no model reads what is shown. See views.py."""
         if level not in ("read", "draft", "act"):
             raise ValueError(level)
+        from .views import declared
+        shown = declared(view, params, level, f"{self.name}.{name}")
         def deco(fn):
-            self.commands[name] = Command(name, level, fn, description or (fn.__doc__ or "").strip(), params or {})
+            self.commands[name] = Command(name, level, fn, description or (fn.__doc__ or "").strip(), params or {}, view=shown)
             return fn
         return deco
 
@@ -154,6 +159,8 @@ def local_catalog() -> dict[str, dict]:
             accepts = sorted(set(inspect.signature(c.fn).parameters) - {"ctx"}) if not getattr(c.fn, "accepts", None) else list(c.fn.accepts)
             entry = {"level": c.level, "description": c.description, "params": c.params, "accepts": accepts,
                      "applies": c.apply is not None}
+            if c.view:
+                entry["view"] = c.view
             if getattr(c.fn, "describe", None):          # MCP tools: parameters and text come from the server
                 entry.update(c.fn.describe())
             out[f"{g.name}.{c.name}"] = entry
@@ -433,11 +440,25 @@ def command_spec(full: str) -> dict:
 def tool_spec(full: str) -> dict:
     c = command_spec(full)
     props, req = {}, []
+    view = c.get("view") or {}
     for k, v in (c.get("params") or {}).items():
         spec = dict(v) if isinstance(v, dict) else {"type": v}
-        if spec.pop("required", False):
+        if spec.pop("required", False) and view.get("kind") != "form":   # a form: the person fills in what is missing
             req.append(k)
         props[k] = spec
+    if view.get("kind") == "list":                       # the worker may set the first query; the rows go to the person
+        cols = view["columns"]
+        props["filters"] = {"type": "array", "items": {"type": "array"},
+                            "description": "Optional. Entries [column, op, value]; op is eq, contains, min or max. Columns: "
+                                           + ", ".join(n for n, x in cols.items() if x["filter"])}
+        props["sort"] = {"type": "string", "description": "Optional. A column, with a leading minus for descending. Columns: "
+                                                          + ", ".join(n for n, x in cols.items() if x["sort"])}
+    if view:
+        note = {"form": "KORA shows the person a form for whatever is missing.",
+                "list": "KORA shows the list to the person; you do not get the rows.",
+                "record": "KORA shows the record to the person; you do not get its content."}[view["kind"]]
+        return {"name": tool_name(full), "description": f"[{c['level']}] {c['description']} {note}",
+                "input_schema": {"type": "object", "properties": props, "required": req}}
     return {"name": tool_name(full), "description": f"[{c['level']}] {c['description']}",
             "input_schema": {"type": "object", "properties": props, "required": req}}
 
@@ -461,11 +482,20 @@ def invoke(store, skills: dict, job_id: int, full: str, args: dict | None = None
         store.audit(user=job["user"], job=job_id, skill=skill.name, kind="guard.blocked", command=full)
         raise GatewayError(f"{full} refused: this job has read content that looks manipulated, so nothing may take effect "
                            "without a human. Create a draft instead.")
+    if spec.get("view") and job.get("source") != "view":    # 1.36: a worker asks for something the person is shown
+        from . import views
+        try:
+            told = views.intercept(store, job, skill, full, spec, args or {})
+        except (views.ViewError, ValueError) as e:
+            raise GatewayError(f"{full}: {e}") from None
+        if told is not None:
+            return told
     clean = {k: v for k, v in (args or {}).items() if k in set(spec.get("accepts") or [])}
     claims = {"job": job_id, "user": job["user"], "roles": job["roles"], "scope": job["scope"], "skill": skill.name,
               "commands": skill.gateway_commands + ([skill.precheck] if skill.precheck else []),
               "levels": [lv for lv in LEVELS if skill.allows(lv)]}
     assertion = store.assertion(job["turn"]) if job.get("turn") and hasattr(store, "assertion") else None
+    direct = job.get("source") == "view"        # 1.36: a person's click. What comes back goes to that person, to no model
     cache = CACHE if spec["level"] == "read" else None
     seconds = cache.seconds(full) if cache is not None else 0
     key = cache.key(full, clean, claims) if seconds else None
@@ -479,7 +509,7 @@ def invoke(store, skills: dict, job_id: int, full: str, args: dict | None = None
         store.audit(user=job["user"], job=job_id, skill=skill.name, kind="gateway.error", command=full,
                     level=spec["level"], error=_short_error(e), backend=BACKEND.kind)
         # the error text can quote the system's answer, and the worker reads it: the guard scans it like a result
-        verdict = guard.GUARD.scan(str(e), skill.local_only)
+        verdict = guard.GUARD.scan("" if direct else str(e), skill.local_only)
         if verdict.suspect:
             store.taint(job_id, {"command": full, "rules": verdict.rules, "evidence": verdict.explain()})
             store.audit(user=job["user"], job=job_id, skill=skill.name, kind="guard.suspect", command=full,
@@ -487,7 +517,7 @@ def invoke(store, skills: dict, job_id: int, full: str, args: dict | None = None
             if guard.GUARD.mode == "block":
                 raise GatewayError(f"{full} failed; the error text looks like manipulated content and is not shown") from None
         raise
-    if spec["level"] != "draft":
+    if spec["level"] != "draft" and not direct:  # the guard protects models; a view's rows reach none
         result, verdict = guard.GUARD.check(result, skill.local_only)
         if verdict.suspect:
             store.taint(job_id, {"command": full, "rules": verdict.rules, "evidence": verdict.explain()})
@@ -499,7 +529,7 @@ def invoke(store, skills: dict, job_id: int, full: str, args: dict | None = None
             raise GatewayError(f"draft command {full} must return {{'summary': ..., 'payload': ...}}")
         gname, _, cname = full.partition(".")
         shown = result["summary"]
-        verdict = guard.GUARD.scan(str(shown), skill.local_only)  # the summary can quote the system (a mail's subject): the worker reads it
+        verdict = guard.GUARD.scan(str(shown), skill.local_only, rules_only=direct)  # the summary can quote the system (a mail's subject): the worker reads it
         if verdict.suspect:
             store.taint(job_id, {"command": full, "rules": verdict.rules, "evidence": verdict.explain()})
             store.audit(user=job["user"], job=job_id, skill=skill.name, kind="guard.suspect", command=full,

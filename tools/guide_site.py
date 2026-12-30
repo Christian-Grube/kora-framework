@@ -83,7 +83,8 @@ def section(sec: dict) -> str:
 
 def demo_link(page: dict) -> str:
     shot = page["shot"]
-    return f"../demo.html?user={shot['user']}#/{shot['route']}"
+    more = f"&{shot['query']}" if shot.get("query") else ""              # e.g. a list that opens at once
+    return f"../demo.html?user={shot['user']}{more}#/{shot['route']}"
 
 
 def one(lang: str, data: dict, i: int, base: str, foot: str) -> str:
@@ -169,7 +170,7 @@ def shots() -> None:
             shot = page["shot"]
             w, h = shot["size"]
             for lang, folder in LANGS.items():
-                url = (DOCS / folder / "demo.html").as_uri() + f"?user={shot['user']}&theme=dark&shot=1&at={shot.get('at', 0)}#/{shot['route']}"
+                url = (DOCS / folder / "demo.html").as_uri() + f"?user={shot['user']}&theme=dark&shot=1&at={shot.get('at', 0)}" + (f"&{shot['query']}" if shot.get("query") else "") + f"#/{shot['route']}"
                 png = Path(tmp) / f"{page['slug']}-{lang}.png"
                 subprocess.run([browser, "--no-sandbox", "--hide-scrollbars", "--force-device-scale-factor=1", f"--window-size={w},{h}",  # nosec B603
                                 "--virtual-time-budget=5000", f"--screenshot={png}", url], check=True, capture_output=True, timeout=120)

@@ -162,9 +162,10 @@ class Guard:
         self.rules = [(r, w, re.compile(p, re.I)) for r, w, p in _RULES]
         self.rules += [("custom", 2, re.compile(p, re.I)) for p in conf.get("extra_patterns") or []]
 
-    def scan(self, value, local: bool = False) -> Verdict:
+    def scan(self, value, local: bool = False, rules_only: bool = False) -> Verdict:
         """local: the text is data of a local_only skill; the classifier reads it only if its model is local too,
-        otherwise the rules alone decide (1.35)."""
+        otherwise the rules alone decide (1.35). rules_only: no model reads the text at all (1.36: what a person
+        entered in a form)."""
         v = Verdict()
         if self.mode == "off":
             return v
@@ -184,7 +185,7 @@ class Guard:
                         seen.add(rule)
                         v.findings.append(Finding(rule, weight, _excerpt(t, m)))
                         break
-        if self.classify and not v.suspect and (not local or self.classifier_local):
+        if self.classify and not rules_only and not v.suspect and (not local or self.classifier_local):
             for text in _strings(value, []):
                 if len(text) < 25 or (self.classifier_when != "always" and not v.findings):
                     continue

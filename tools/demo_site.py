@@ -5,7 +5,8 @@
                                                          drive a running demo installation and record what the dashboard would be sent
 
 The recording holds only what the server answered to the demo people of the bundled example company. Start the
-installation for it with KORA_ENGINE=offline, KORA_OFFLINE_DELAY=3 and KORA_INSTANCE=kora-1 on a fresh database.
+installation for it with KORA_ENGINE=offline, KORA_OFFLINE_DELAY=3, KORA_INSTANCE=kora-1 and KORA_VIEWS_PER_MINUTE=100000
+on a fresh database (the recording reads the rows of the lists one record at a time).
 """
 import argparse
 import json
@@ -244,7 +245,7 @@ def record(url: str, seconds: int) -> None:
     still, taken = {}, time.time()
     for u in PEOPLE:
         mine = still[u] = {"/api/whoami": c.get(u, "/api/whoami")}
-        paths = ["/v1/approvals?status=pending&limit=200", "/v1/approvals?status=all&limit=200", "/v1/library/skills", "/v1/library/proposals", "/v1/library/git",
+        paths = ["/v1/views", "/v1/approvals?status=pending&limit=200", "/v1/approvals?status=all&limit=200", "/v1/library/skills", "/v1/library/proposals", "/v1/library/git",
                  "/v1/admin/schedule", "/v1/admin/connections", "/v1/admin/connections/changes", "/v1/admin/audit?limit=200",
                  "/v1/admin/users", "/v1/admin/updates", "/v1/admin/watch", "/v1/admin/usage?days=7", "/v1/admin/usage?days=30", "/v1/admin/usage?days=90",
                  "/v1/admin/speed?days=7", "/v1/admin/speed?days=30", "/v1/admin/speed?days=90", "/v1/admin/approvals?days=30"]
@@ -265,12 +266,49 @@ def record(url: str, seconds: int) -> None:
                 if bench is not None:               # the dialogs of the model comparison open in the demo too
                     mine["/v1/library/skills/" + s["name"] + "/bench"] = bench
     data = {"people": PEOPLE, "step": STEP, "times": times, "frames": frames, "states": states, "still": still, "taken": taken,
-            "moving": moving, "extra": extra}
+            "moving": moving, "extra": extra, "views": views(c, still)}
     text = json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "demo-data.js").write_text("/* Recorded with tools/demo_site.py from the bundled example company. Do not edit by hand. */\n"
                                       "window.KORA_DEMO = " + text + ";\n")
     print(f"recorded {len(states)} different states, {len(text) // 1024} KB")
+
+
+VIEW_ROWS = 300     # the newest rows of every list go into the recording, with the record behind each
+
+
+def views(c: Client, still: dict) -> dict:
+    """The lists, records and forms of the demo, read after everything else so they are in no recorded log."""
+    out = {"describe": {}, "rows": {}, "records": {}}
+    for user in PEOPLE:
+        for v in still[user].get("/v1/views") or []:
+            key, ask = f'{v["skill"]}/{v["command"]}', {"skill": v["skill"], "command": v["command"]}
+            if key in out["describe"]:
+                continue
+            status, d = c.call("POST", "/v1/views/describe", user, ask)
+            if status != 200:
+                continue
+            out["describe"][key] = d
+            if v["kind"] != "list":
+                continue
+            rows = out["rows"][key] = []
+            while len(rows) < VIEW_ROWS:
+                status, page = c.call("POST", "/v1/views/open", user, {**ask, "offset": len(rows), "limit": min(200, VIEW_ROWS - len(rows))})
+                if status != 200 or not page["rows"]:
+                    break
+                rows += page["rows"]
+            if d.get("detail"):
+                deep, records, shape = f'{v["skill"]}/{d["detail"]}', {}, None
+                for r in rows:
+                    status, one = c.call("POST", "/v1/views/open", user, {"skill": v["skill"], "command": d["detail"],
+                                                                          "args": {d["detail_param"]: r[d["key"]]}})
+                    if status == 200:
+                        records[str(r[d["key"]])] = one.pop("record")
+                        shape = {k: x for k, x in one.items() if k != "args"}
+                if shape:
+                    out["describe"][deep], out["records"][deep] = shape, records
+            print(f"  view {key}: {len(rows)} rows")
+    return out
 
 
 if __name__ == "__main__":

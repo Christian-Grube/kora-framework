@@ -14,5 +14,9 @@
   expect: [customer-mail]
 - question: Which products are below minimum and need reordering?
   expect: [reorder-check]
+- question: Open the order list for Pixel Arcade
+  expect: [order-desk]
+- question: Book a new sale for Bayside High, 20 yo-yos
+  expect: [order-entry]
 - question: What is the weather in Seattle?
   expect: []

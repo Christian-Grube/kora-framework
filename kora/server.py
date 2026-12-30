@@ -22,6 +22,7 @@ from . import watch as watch_mod
 from typing import Annotated
 
 from . import skillbench
+from . import views as views_mod
 from .access import AccessDenied, Identity
 from .health import BudgetReached
 from .runtime import Kora
@@ -30,6 +31,7 @@ from . import __version__ as VERSION
 
 MONITOR = Path(__file__).parent / "monitor" / "index.html"
 MAX_TEXT = 20_000                    # characters per question, as for A2A messages
+VIEWS_PER_MINUTE = int(os.environ.get("KORA_VIEWS_PER_MINUTE", "240"))   # clicks in lists and forms, per person
 MAX_ID = 2**63 - 1                   # ids beyond this do not exist in any supported database
 MAX_BODY = int(os.environ.get("KORA_MAX_BODY", str(1024 * 1024)))  # bytes per request body (question plus context)
 ASSETS = {"kora.css": "text/css; charset=utf-8", "kora.js": "text/javascript; charset=utf-8",
@@ -116,6 +118,21 @@ class AskOut(BaseModel):
     pending_approvals: list[str] = Field(default_factory=list, description="Drafts from this request that wait for a human.")
     local_only: bool = Field(False, description="The answer draws on data of a skill that keeps its data on local models. "
                              "Do not hand it to a cloud model; send it back as context with role kora_local.")
+    views: list[dict] = Field(default_factory=list, description="Lists, records and forms KORA shows with the answer (1.36). "
+                              "Each names skill, command and kind; open it with POST /v1/views/open or send a form with "
+                              "POST /v1/views/submit. A view carries no rows: its content is read when it is opened.")
+
+
+class ViewIn(BaseModel):
+    skill: str = Field(..., max_length=200)
+    command: str = Field(..., max_length=200, description="Gateway command with a view, e.g. shop.orders.list")
+    args: dict = Field(default_factory=dict, description="The command's own parameters, e.g. the id of a record.")
+    filters: list = Field(default_factory=list, description="Lists: entries [column, op, value]; op is eq, contains, min or max.")
+    sort: str | None = Field(None, max_length=80, description="Lists: a column, with a leading minus for descending.")
+    offset: int = Field(0, ge=0, le=10_000_000)
+    limit: int | None = Field(None, ge=1, le=200)
+    values: dict = Field(default_factory=dict, description="Forms: the values the person entered.")
+    text: str | None = Field(None, max_length=500, description="Lists: a sentence to turn into filters and sorting.")
 
 
 class SkillOut(BaseModel):
@@ -550,7 +567,7 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
                     seen.add(a["id"]); pend.append({"id": a["id"], "summary": a["summary"]})
         return AskOut(answer=t["answer"], status=t["status"], conversation_id=t["conversation"], turn_id=tid,
                       jobs=[JobOut(skill=j["skill"], status=j["status"], error=j["error"]) for j in t["jobs"]],
-                      pending_approvals=[p["summary"] for p in pend], local_only=t["local_only"])
+                      pending_approvals=[p["summary"] for p in pend], local_only=t["local_only"], views=t["views"])
 
     @app.post("/v1/ask", response_model=AskOut, operation_id="askKora", tags=["v1"],
               summary="Ask KORA a question or give it a task",
@@ -581,6 +598,57 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
         allowed = kora.access.skills_for_roles(me.roles)
         return [SkillOut(name=s.name, description=s.description, permission=s.permission)
                 for n, s in sorted(kora.skills.items()) if n in allowed]
+
+    # ------------------------------------------------------------------ /v1 views (1.36): lists, records, forms
+    def view_call(me: Identity, fn, *a):
+        """Run one view call for the person. The answers name what is wrong, never what a system said in detail."""
+        count_ask(me, VIEWS_PER_MINUTE, "view")
+        try:
+            return fn(kora, me, *a)
+        except views_mod.ViewError as e:
+            raise HTTPException(e.status, {"message": str(e), "problems": e.problems} if e.problems else str(e))
+        except AccessDenied as e:
+            raise HTTPException(403, str(e))
+        except gateway.GatewayUnavailable as e:
+            raise HTTPException(503, str(e))
+        except gateway.GatewayError as e:
+            raise HTTPException(409, str(e))
+        except Exception as e:                          # the target system failed: its words stay in the audit
+            log.warning("view: %s failed with %s", a[1] if len(a) > 1 else "?", type(e).__name__)
+            raise HTTPException(502, "the system behind this view did not answer as expected")
+
+    @app.get("/v1/views", operation_id="listViews", tags=["views"],
+             summary="The lists and forms the caller can open directly, from the skills their roles include")
+    def v1_views(me: Identity = Depends(ident)):
+        return views_mod.available(kora, me)
+
+    @app.post("/v1/views/describe", operation_id="describeView", tags=["views"],
+              summary="Columns of a list, fields of a record or of a form. No data")
+    def v1_view_describe(body: ViewIn, me: Identity = Depends(ident)):
+        return view_call(me, views_mod.describe_for, body.skill, body.command)
+
+    @app.post("/v1/views/open", operation_id="openView", tags=["views"],
+              summary="One page of a list, or one record, read for the caller",
+              description="No model takes part. KORA checks the caller's roles, the skill's commands and the query, "
+                          "the gateway reads with the caller's data scope, and the call is written to the audit log.")
+    def v1_view_open(body: ViewIn, me: Identity = Depends(ident)):
+        q = {"filters": body.filters, "sort": body.sort, "offset": body.offset,
+             **({"limit": body.limit} if body.limit else {})}
+        return view_call(me, views_mod.open_view, body.skill, body.command, body.args, q)
+
+    @app.post("/v1/views/submit", operation_id="submitForm", tags=["views"],
+              summary="Send a form: the values are checked and become a draft that waits for approval",
+              description="No model reads or changes the values. 422 names the fields that are missing or wrong.")
+    def v1_view_submit(body: ViewIn, me: Identity = Depends(ident)):
+        return view_call(me, views_mod.submit, body.skill, body.command, body.values)
+
+    @app.post("/v1/views/query", operation_id="queryFromSentence", tags=["views"],
+              summary="Turn a sentence into filters and sorting of a list",
+              description="A small model sees the sentence and the columns, never the rows. KORA checks its answer "
+                          "against the columns; what does not fit comes back as a question in unclear.")
+    def v1_view_query(body: ViewIn, me: Identity = Depends(ident)):
+        return view_call(me, views_mod.translate, body.skill, body.command, body.text or "",
+                         {"filters": body.filters, "sort": body.sort})
 
     @app.get("/v1/health", operation_id="health", tags=["v1"], summary="Liveness check, no authentication")
     def v1_health():
@@ -1272,7 +1340,8 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
             raise HTTPException(404, "no such turn")    # the same answer as for a turn that does not exist
         jobs = [{k: j[k] for k in ("id", "skill", "model", "status", "error")} for j in kora.store.turn_jobs(tid)]
         return {"conversation": t["conversation"], "turn": tid, "status": t["status"], "answer": t["answer"], "jobs": jobs,
-                "local_only": t["status"] == "answered" and kora.local_turn(tid)}
+                "local_only": t["status"] == "answered" and kora.local_turn(tid),
+                "views": views_mod.blocks_of(t) if t["status"] == "answered" else []}
 
     @app.get("/api/turns/{tid}", include_in_schema=False)
     def turn(tid: int, me: Identity = Depends(ident)):

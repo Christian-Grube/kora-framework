@@ -278,13 +278,15 @@ class OfflineEngine:
                  if t["name"] != "kora_delegate"]     # handing work on needs a model that decides what to hand on
         outs = run_tools(call_tool, asked, used)    # like a model that asks for all of them in one step
         parts = [_short(n.split("__", 1)[-1], out) for (n, _), (out, _err) in zip(asked, outs)]
-        return Result("; ".join(parts) or "nothing to do", tool_seconds=round(used.tools, 3))
+        return Result("; ".join(p for p in parts if p) or "nothing to do", tool_seconds=round(used.tools, 3))
 
     def summarize(self, question: str, results: list[tuple[str, str]]) -> Result:
         return Result("\n".join(f"{skill}: {text}" for skill, text in results))
 
 
 def _short(name: str, out) -> str:
+    if isinstance(out, dict) and "shown_to_person" in out:     # 1.36: a view: the person sees it, the model does not
+        return f"{name}: shown below as a {out['shown_to_person']}" if out["shown_to_person"] else ""
     if isinstance(out, dict) and "summary" in out:
         return f"{name}: {out['summary']} ({out.get('status', '')})"
     if isinstance(out, list):

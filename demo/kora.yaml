@@ -42,8 +42,8 @@ auth:
 
 dev_users:                   # only used in dev mode
   alex:  { groups: [TR-Staff] }
-  sam:   { groups: [TR-Sales] }
-  robin: { groups: [TR-Finance, TR-Managers, TR-KORA-Admins, TR-Integrators] }   # also docks systems
+  sam:   { groups: [TR-Sales, TR-Order-Desk] }                # also looks through the orders and enters new ones
+  robin: { groups: [TR-Finance, TR-Managers, TR-KORA-Admins, TR-Integrators, TR-Order-Desk] }   # also docks systems
   jo:    { groups: [TR-Finance-West], region: west }
   pat:   { groups: [TR-Sales, TR-Sales-Leads] }           # approves quotes, and only quotes
   kim:   { groups: [TR-Skill-Editors] }                  # writes skills in the dashboard

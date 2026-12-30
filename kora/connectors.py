@@ -511,6 +511,6 @@ def _register(gw: Gateway, conn: RestConnector, name: str, c: dict):
 
     fn.accepts = list(params)
     fn.__name__ = name.replace(".", "_")
-    gw.command(name, level=level, description=c.get("description", name), params=params)(fn)
+    gw.command(name, level=level, description=c.get("description", name), params=params, view=c.get("view"))(fn)
     if level == "draft":
         gw.on_approve(name)(lambda payload: pick(conn.request(payload, payload.get("user"), payload.get("approved_by")), c.get("pick")))

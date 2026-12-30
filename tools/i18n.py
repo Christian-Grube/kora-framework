@@ -175,7 +175,7 @@ def texts(source: str, html: bool = False) -> set[str]:
     return keys
 
 
-WORDS = {"never", "ready", "nowhere"}        # single words in lower case that are texts; all others are taken for values
+WORDS = {"never", "ready", "nowhere", "is", "contains", "yes", "no", "or"}        # single words in lower case that are texts; all others are taken for values
 # states and levels the server reports. The dashboard shows them through term(), so they are texts although they are
 # in no file of the dashboard
 TERMS = {"pending", "applied", "rejected", "expired", "done", "failed", "running", "waiting", "blocked", "planning", "answered",
