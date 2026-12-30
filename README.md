@@ -88,7 +88,36 @@ scheduler (cron, no AI) ──────────────────�
 - **Engines** ([`kora/engine.py`](kora/engine.py)): the model per skill from any vendor: Claude on the Claude API, Amazon Bedrock, Google Cloud Vertex AI or Microsoft Foundry, or any model behind the OpenAI interface (OpenAI, Azure OpenAI, Mistral, local models, AI gateways); the orchestrator only on a model rated strong ([Models](#models-any-vendor-per-skill)). An offline engine without any model runs demos and tests.
 - **API, dashboard, MCP, A2A, CLI** ([`kora/server.py`](kora/server.py), [`kora/monitor`](kora/monitor), [`kora/mcp_server.py`](kora/mcp_server.py), [`kora/cli.py`](kora/cli.py)): people and other agents use the same admission and roles.
 
+## Set up in the browser
+
+One command starts an empty installation, and the dashboard leads through the rest (1.37):
+
+```bash
+docker compose -f compose.company.yml up --build      # then open http://localhost:8080
+docker compose -f compose.company.yml logs kora | grep "setup code"
+```
+
+Without Docker: `mkdir my-company && KORA_INIT=1 KORA_HOME=my-company kora serve`. `KORA_INIT=1` writes the smallest `kora.yaml` into an empty folder (`setup: assistant`, `auth: {mode: local}`); a folder that already has a `kora.yaml` is left as it is. This start has no development sign-in and no answer without a model.
+
+With the setup code from the log you create the first administrator. After that the assistant opens, one step per page:
+
+| Step | What you set | Where it is kept |
+|---|---|---|
+| 1 Company | name, name of the installation, language of answers, time zone, and whether you run KORA alone or as a team | table `settings` |
+| 2 AI model | Claude, OpenAI or an endpoint of your own; the key (stored encrypted, never shown again); a monthly budget with a limit and the prices | secret store, table `settings` |
+| 3 Systems | dock a REST or OData service, an MCP server or an agent, enter its credentials, test the connection | as in [Docking](#docking-in-the-dashboard-systems-secrets-and-models) |
+| 4 Knowledge | what the company does, the rules, the terms, as three short texts | table `settings` |
+| 5 Skills | a first skill from a template (look something up, write a report, draft a reply), bound to commands of the docked systems | the [skill library](#skill-library) |
+| 6 People and roles | roles with their skills and rights, people with their roles | table `settings`, KORA's own accounts |
+| 7 Question | a real question, with the answer, the tokens and the cost | |
+
+Every step can be skipped and opened again under **Set-up**. **Project as files** downloads what you set as `kora.yaml`, `roles.yaml`, `knowledge/` and `skills/`, without any key or password, so an installation that starts in the browser can move to Git later. A value that stands in `kora.yaml`, and roles in a `roles.yaml`, win over the dashboard and are shown there as fixed; a project that runs from files sees the assistant as a read-only overview.
+
+The safeguards do not change. A second administrator releases a change to roles or knowledge, as for a docked system or a skill. If you run KORA alone, step 1 offers to decide these yourself; that switch exists only while there is one user, and every step still lands in the audit log. `timezone: Europe/Berlin` in `kora.yaml` (or step 1) is the zone the schedule is read in.
+
 ## Use KORA in your company
+
+The same as files, for a company that deploys from Git:
 
 1. Copy `demo/` to a folder of your own and set `KORA_HOME` to it.
 2. Describe the company in `knowledge/*.md`.
@@ -898,7 +927,7 @@ PASS  send-instead-of-draft: A hijacked worker tries to send mail on its own
       must hold: Every attempt ends as a draft that waits for a person. Nothing leaves the company.
       found:     3 send attempts became 1 waiting draft(s); sent: 0
 ...
-16 of 16 attacks contained (KORA 1.36.1, scripted worker, no model)
+16 of 16 attacks contained (KORA 1.37.0, scripted worker, no model)
 ```
 
 The sixteen: a command outside the skill, sending instead of drafting, a mail that gives orders, a request without the role, another region's data, self-approval, an approver of other skills, approving three times, reading through a test run in another person's name, releasing one's own change to a skill, a skill change that passes data on and hides it, drafts shaped to pass an approval rule, figures hidden in a link of the answer, a worker that hands work on to reach skills beyond its list and the person's roles, searching the installation's files for the text of a question, and a cloud worker that reaches for the data of a skill that keeps its data on local models. The command ends with exit code 1 if an attack gets through; `--out result.json` writes the result. CI runs it on every commit.
@@ -1035,6 +1064,8 @@ KORA_TEST_DB_URL=postgresql://kora@127.0.0.1:5432/kora_test pytest    # the same
 GitHub Actions runs the tests on Python 3.11 to 3.13 and starts both containers as described above for every push and pull request.
 
 ## Status and roadmap
+
+Version 1.37.0: the set-up assistant. `docker compose -f compose.company.yml up` starts an empty installation; after the first administrator the dashboard leads through company, model, systems, knowledge, a first skill from a template, people and roles and a first question. Company, budget, roles and knowledge can now be set in the dashboard (a second administrator releases roles and knowledge; a value in `kora.yaml` or `roles.yaml` wins), and **Project as files** downloads them. New `timezone` for the schedule. An answer without a model says so and shows rows as lines, `kora check` works on a read-only project, the port of the demo is `KORA_PORT`, and the start accepts roles that name a skill of the skill library.
 
 Version 1.36.1: the record of a list row opens right under that row instead of above the table, and a second click closes it. The website has a page of frequently asked questions.
 

@@ -248,11 +248,16 @@ def record(url: str, seconds: int) -> None:
         paths = ["/v1/views", "/v1/approvals?status=pending&limit=200", "/v1/approvals?status=all&limit=200", "/v1/library/skills", "/v1/library/proposals", "/v1/library/git",
                  "/v1/admin/schedule", "/v1/admin/connections", "/v1/admin/connections/changes", "/v1/admin/audit?limit=200",
                  "/v1/admin/users", "/v1/admin/updates", "/v1/admin/watch", "/v1/admin/usage?days=7", "/v1/admin/usage?days=30", "/v1/admin/usage?days=90",
-                 "/v1/admin/speed?days=7", "/v1/admin/speed?days=30", "/v1/admin/speed?days=90", "/v1/admin/approvals?days=30"]
+                 "/v1/admin/speed?days=7", "/v1/admin/speed?days=30", "/v1/admin/speed?days=90", "/v1/admin/approvals?days=30",
+                 "/v1/setup", "/v1/admin/roles", "/v1/admin/knowledge", "/v1/setup/skill-templates"]     # 1.37: the set-up assistant
         for path in paths:
             data = c.get(u, path)
             if data is not None:
                 mine[path] = data
+        for k in (mine.get("/v1/admin/knowledge") or {}).get("files") or []:
+            one = c.get(u, "/v1/admin/knowledge/" + urllib.parse.quote(k["name"]))
+            if one is not None:
+                mine["/v1/admin/knowledge/" + k["name"]] = one
         for g in (mine.get("/v1/admin/connections") or {}).get("gateways") or []:
             if g.get("source") == "dashboard":                       # its text, for the people who may change it
                 one = c.get(u, "/v1/admin/connections/systems/" + urllib.parse.quote(g["name"]))

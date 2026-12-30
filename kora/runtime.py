@@ -176,6 +176,8 @@ class Kora:
         if self.access.mode == "local":             # people sign in to KORA itself
             from .accounts import Accounts
             self.accounts = self.access.accounts = Accounts(self)
+        from .setup import Setup
+        self.setup = Setup(self)                    # 1.37: company, budget, roles and knowledge set in the dashboard
         self.skills = skills_mod.load_all(cfg.skills_dir)
         self.access.companies = {n: list(sk.companies) for n, sk in self.skills.items() if sk.companies}   # 1.34
         if cfg.gateway_url:                         # gateways in their own service; this process holds no system credential
@@ -191,7 +193,9 @@ class Kora:
         self.rules = approvalrules.Rules.from_config(cfg.approvals)   # 1.28: drafts the operator lets through
         gateway.use_rules(self.rules)
         gateway.use_cache(ReadCache.from_config(cfg.cache))   # 1.25: read results for a few seconds, in memory, per person
-        wrong = schema.problems(cfg, self.skills)
+        # 1.37: a role set in the dashboard names skills of the skill library, which are loaded further down
+        released = {r["name"] for r in self.store.q("SELECT DISTINCT name FROM skill_versions WHERE status='active'")}
+        wrong = schema.problems(cfg, self.skills, released)
         for s in self.skills.values():
             for c in s.gateway_commands + ([s.precheck] if s.precheck else []):
                 try:
@@ -317,20 +321,41 @@ class Kora:
         self.library.refresh(force=True)
 
     # ------------------------------------------------------------------ knowledge
+    def knowledge_texts(self) -> dict[str, str]:
+        """The knowledge texts by name: the files of the knowledge folder, and what was written in the dashboard (1.37)."""
+        out = dict(self.cfg.knowledge_extra)
+        if self.cfg.knowledge_dir.is_dir():
+            for p in self.cfg.knowledge_dir.glob("*.md"):
+                out[p.name] = p.read_text()             # a file applies instead of a text of the same name
+        return out
+
     def knowledge_index(self) -> str:
         lines = []
-        for p in sorted(self.cfg.knowledge_dir.glob("*.md")):
-            first = next((l.strip("# ").strip() for l in p.read_text().splitlines() if l.strip()), "")
-            lines.append(f"- {p.name}: {first}")
+        for name, text in sorted(self.knowledge_texts().items()):
+            first = next((l.strip("# ").strip() for l in text.splitlines() if l.strip()), "")
+            lines.append(f"- {name}: {first}")
         return "\n".join(lines) or "(empty)"
 
     def knowledge_for(self, skill) -> str:
-        out = []
+        texts, out = self.knowledge_texts(), []
         for name in skill.knowledge:
-            p = self.cfg.knowledge_dir / name
-            if p.exists():
-                out.append(f"## {name}\n{p.read_text()}")
+            if name in texts:
+                out.append(f"## {name}\n{texts[name]}")
+            elif (self.cfg.knowledge_dir / name).exists():
+                out.append(f"## {name}\n{(self.cfg.knowledge_dir / name).read_text()}")
         return "\n\n".join(out) or "(none)"
+
+    def cron(self, expr: str):
+        """A schedule entry as an iterator over its next runs, read in the time zone of the installation (1.37)."""
+        tz = self.cfg.timezone
+        if tz:
+            try:
+                from datetime import datetime
+                from zoneinfo import ZoneInfo
+                return croniter(expr, datetime.now(ZoneInfo(tz)))
+            except Exception as e:                      # a zone the server does not know: its own time applies
+                log.warning("time zone %s is not known here: %s", tz, type(e).__name__)
+        return croniter(expr, time.time())
 
     # ------------------------------------------------------------------ orchestrator
     def ask(self, ident: access_mod.Identity, text: str, conversation: int | None = None, background: bool = True,
@@ -1314,7 +1339,7 @@ class Kora:
             last = self.store.job(st["last_job"]) if st.get("last_job") else None
             out.append({"entry": n, "skill": e["skill"], "cron": e["cron"], "task": e.get("task") or self.skills[e["skill"]].description,
                         "paused": bool(st.get("paused")), "paused_by": st.get("paused_by"),
-                        "next_run": None if st.get("paused") else self._next.get(n) or croniter(e["cron"], time.time()).get_next(float),
+                        "next_run": None if st.get("paused") else self._next.get(n) or self.cron(e["cron"]).get_next(float),
                         "last_run": st.get("last_run"), "last_job": st.get("last_job"),
                         "last_status": last["status"] if last else None})
         return out
@@ -1338,12 +1363,16 @@ class Kora:
         return jid
 
     def run_scheduler(self):
-        its = {n: croniter(e["cron"], time.time()) for n, e in enumerate(self.cfg.schedule, 1)}
+        its = {n: self.cron(e["cron"]) for n, e in enumerate(self.cfg.schedule, 1)}
         self._next.update({n: it.get_next(float) for n, it in its.items()})
         log.info("scheduler started with %d entries (instance %s)", len(its), self.instance)
-        last_reap = 0.0
+        last_reap, zone = 0.0, self.cfg.timezone
         while not self._stop.is_set():
             now = time.time()
+            if self.cfg.timezone != zone:            # the time zone was changed in the dashboard: read the entries anew
+                zone = self.cfg.timezone
+                its = {n: self.cron(e["cron"]) for n, e in enumerate(self.cfg.schedule, 1)}
+                self._next.update({n: it.get_next(float) for n, it in its.items()})
             leader = self.store.lease("scheduler", self.instance, ttl=LEADER_TTL)   # only one instance runs the schedule
             if leader:
                 state = self.store.schedule_state()
@@ -1376,6 +1405,7 @@ class Kora:
                 self.sweep_own()
                 self.library.refresh()               # skills released or paused on another instance
                 self.docking.refresh()               # systems docked or models changed on another instance
+                self.setup.refresh()                 # company, budget, roles or knowledge set on another instance
                 self.mirror.tick()                   # the Git history: a release elsewhere, or a push that failed
             # Every instance advances its clock, leader or not: a new leader does not repeat what the old one ran.
             for n, it in its.items():

@@ -4,10 +4,12 @@
 #   is written at the first start into the volume kora-shared.
 #   For more than the demo: set KORA_GATEWAY_SECRET in .env and .env.gateway yourself (it then wins), remove
 #   KORA_ENGINE_FALLBACK and KORA_ALLOW_DEV_AUTH, and put system credentials into .env.gateway only.
+# Your own company instead of the demo:  docker compose -f compose.company.yml up --build   (see that file)
 services:
   kora:                       # orchestrator, workers, scheduler, REST/MCP, dashboard. No system credential.
     build: .
-    ports: ["127.0.0.1:8080:8080"]   # only this machine: the demo runs in auth mode dev
+    ports: ["127.0.0.1:${KORA_PORT:-8080}:8080"]   # only this machine: the demo runs in auth mode dev.
+                                                   # Port 8080 taken?  KORA_PORT=8090 docker compose up
     env_file:
       - path: .env
         required: false               # optional: the demo starts without it

@@ -52,6 +52,12 @@ class Config:
     managed_models: set = field(default_factory=set)       # aliases that come from the dashboard
     engine_secret: object = None                           # (kind, url) -> value from KORA's secret store, or None
     cache: dict = field(default_factory=dict)              # 1.25: read results kept in memory for a few seconds (readcache.py)
+    setup: str = ""                                        # 1.37: "assistant": the dashboard leads through the set-up by itself
+    timezone: str = ""                                     # 1.37: the time zone the schedule is read in ("" = the server's)
+    file_keys: set = field(default_factory=set)            # 1.37: the keys kora.yaml has; such a value is not changed in the dashboard
+    roles_file: bool = False                               # 1.37: roles.yaml names roles; then the dashboard only shows them
+    file_values: dict = field(default_factory=dict)        # 1.37: what the files say, before the dashboard's settings are laid over
+    knowledge_extra: dict = field(default_factory=dict)    # 1.37: knowledge texts written in the dashboard (name -> text)
     database: Path | str | None = None             # SQLite file, or postgresql://..., hana://..., vcap:postgresql, vcap:hana
 
     @property
@@ -91,9 +97,33 @@ def _number(name: str, value, default):
         raise ValueError(f"{name} must be a whole number, not {value!r}") from None
 
 
+EMPTY = """# Written by KORA at the first start of an empty project folder (KORA_INIT=1).
+# The assistant in the dashboard sets up the rest: company, models, systems, knowledge, skills, people and roles.
+# What it sets is kept in the database. A value you write into this file applies instead and is then only shown
+# in the dashboard. "Project as files" on the last page of the assistant downloads everything as files.
+setup: assistant
+auth:
+  mode: local        # KORA keeps the users; the first administrator is created with the setup code from the log
+"""
+
+
+def init_home(home: str | os.PathLike | None = None) -> bool:
+    """A project folder without kora.yaml gets the smallest one there is. True if this call wrote it."""
+    home = Path(home or os.environ.get("KORA_HOME", ".")).resolve()
+    home.mkdir(parents=True, exist_ok=True)
+    try:
+        with open(home / "kora.yaml", "x", encoding="utf-8") as f:      # two processes at once: one of them writes it
+            f.write(EMPTY)
+    except FileExistsError:
+        return False
+    return True
+
+
 def load(home: str | os.PathLike | None = None) -> Config:
     from . import schema
     home = Path(home or os.environ.get("KORA_HOME", ".")).resolve()
+    if os.environ.get("KORA_INIT") == "1" and not (home / "kora.yaml").is_file():
+        init_home(home)
     if not (home / "kora.yaml").is_file():
         raise ValueError(f"no kora.yaml in {home}. Start in the project folder or set KORA_HOME to it "
                          f"(the demo company is in the folder demo)")
@@ -141,6 +171,10 @@ def load(home: str | os.PathLike | None = None) -> Config:
         prompt_cache={False: "off", None: "5m", True: "5m"}.get(raw.get("prompt_cache"), raw.get("prompt_cache")),
         updates=raw.get("updates") or {},
         cache=raw.get("cache") or {},
+        setup=str(raw.get("setup") or ""),
+        timezone=str(raw.get("timezone") or ""),
+        file_keys=set(raw),
+        roles_file=bool((roles or {}).get("roles")),
     )
     cfg.file_models, cfg.file_orchestrator = dict(cfg.models), cfg.orchestrator_model
     db = str(os.environ.get("KORA_DB_URL") or os.environ.get("KORA_DB") or raw.get("database") or "data/kora.db")
@@ -152,5 +186,8 @@ def load(home: str | os.PathLike | None = None) -> Config:
         cfg.database = db                          # a database server: several instances can share it
     else:
         cfg.database = (home / db) if not Path(db).is_absolute() else Path(db)
-        cfg.database.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            cfg.database.parent.mkdir(parents=True, exist_ok=True)
+        except OSError:                             # a folder that cannot be written: said where the database is opened
+            pass
     return cfg

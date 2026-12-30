@@ -464,3 +464,58 @@ label.check{display:flex;align-items:center;gap:8px;padding:6px 0;flex-wrap:wrap
 .vw-star{color:var(--bad)}
 .vw-lead{margin:0 0 14px}
 #myviews{display:flex;gap:8px;flex-wrap:wrap}
+
+/* the set-up assistant (1.37): one step, one calm screen */
+.as{max-width:940px;margin:0 auto;padding-bottom:24px}
+.as-top{margin:6px 0 20px}
+.as-top h1{font:650 28px/1.2 var(--sans);letter-spacing:-.015em}
+.as-top .lead{color:var(--muted);font-size:15px;line-height:1.6;margin-top:8px;max-width:68ch}
+.as-n{font:600 12px/1 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin-bottom:10px}
+.as-bar{height:8px;border-radius:999px;background:var(--surface-3);overflow:hidden;margin-top:18px}
+.as-bar i{display:block;width:0;height:100%;border-radius:999px;background:var(--accent);transition:width .3s}
+.as-bar+p{margin-top:8px}
+.as-rail{list-style:none;display:flex;gap:6px;margin:0 0 26px;padding:0}
+.as-rail li{flex:1;min-width:0}
+.as-rail a{display:flex;align-items:center;gap:7px;padding:8px 9px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-size:12.5px;font-weight:600}
+.as-rail a:hover{text-decoration:none;border-color:var(--line-2)}
+.as-rail span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.as-rail i,.as-list i{font:700 11px/1 var(--sans);font-style:normal;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--surface-3);flex:none}
+.as-rail i svg,.as-list i svg{width:13px;height:13px}
+.as-rail .on a{border-color:var(--accent);color:var(--text)} .as-rail .on i{background:var(--accent);color:var(--accent-ink)}
+.as-rail .done i,.as-list .done i{background:var(--ok-soft);color:var(--ok)}
+.as-list{list-style:none;margin:0;padding:0}
+.as-list li{border-bottom:1px solid var(--line)} .as-list li:last-child{border-bottom:0}
+.as-list a{display:flex;gap:14px;align-items:center;padding:14px 18px;color:var(--text)}
+.as-list a:hover{background:var(--surface-2);text-decoration:none}
+.as-list a>div{flex:1;min-width:0}
+.as-list small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.as-foot{display:flex;align-items:center;gap:10px;margin-top:22px;flex-wrap:wrap}
+.as-foot a.btn:hover{text-decoration:none}
+.as .card>.body{padding:20px}
+.as .card>.body.flush{padding:0}
+.as-form{max-width:620px}
+.as-two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.as-three{grid-template-columns:repeat(3,minmax(0,1fr));max-height:none}
+.as input[type=number]{background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+.as textarea{min-height:110px;line-height:1.55}
+.as-text{min-height:130px}
+.as-prices{display:grid;gap:8px;max-width:520px}
+.as-price{display:grid;grid-template-columns:minmax(0,1fr) 120px 120px;gap:8px;align-items:center}
+.as-sys{margin-bottom:12px}
+.as-sys small{color:var(--muted);font-size:12.5px;flex-basis:100%;padding-left:24px}
+.as-preview{max-height:420px;font-size:12px}
+.as-hint{margin-top:14px;max-width:78ch}
+.as-cost{margin-top:14px}
+.as .note .btn{margin-left:6px}
+.as-code{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.as-code code{flex:1;min-width:0;font:12px/1.5 var(--mono);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;word-break:break-word}
+.as-code .row{margin:6px 0 10px}
+@media (max-width:860px){.as-rail span{display:none}.as-rail a{justify-content:center}.as-two,.as-three{grid-template-columns:1fr}}
+.as .picks{margin-top:12px;max-height:none}
+.as .card>.body>p.muted{max-width:78ch}
+.as-price-head{font-size:12px;font-weight:600;color:var(--muted)}
+.answer-table{white-space:normal;margin:6px 0;font-size:13px;background:var(--surface);border:1px solid var(--line);border-radius:8px;border-collapse:separate;border-spacing:0;overflow:hidden}
+.answer-table th,.answer-table td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--line)}
+.answer-table tr:last-child td{border-bottom:0}
+.answer-table th{font-size:12px;color:var(--muted)}
+.as .as-foot+.note,.as .as-foot~.note{margin-top:14px}

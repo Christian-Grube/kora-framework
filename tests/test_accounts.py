@@ -100,7 +100,8 @@ def test_weak_passwords_are_refused(local):
 def test_first_administrator_needs_the_code_from_the_log(local, caplog):
     k, app = local
     c = browser(app)
-    assert c.get("/auth/mode").json() == {"mode": "local", "setup": True, "password_min": 12, "mfa": "optional"}
+    assert c.get("/auth/mode").json() == {"mode": "local", "setup": True, "password_min": 12, "mfa": "optional",
+                                         "assistant": False}
     assert c.get("/api/whoami").status_code == 401
     with caplog.at_level("WARNING"):
         k.start(); k.stop()
@@ -491,7 +492,8 @@ def test_other_modes_list_people_read_only(tmp_path, monkeypatch):
     from kora.server import create_app
     k = Kora(config.load(home))
     c = TestClient(create_app(k, start=False))
-    assert c.get("/auth/mode").json() == {"mode": "dev", "setup": False, "password_min": None, "mfa": None}
+    assert c.get("/auth/mode").json() == {"mode": "dev", "setup": False, "password_min": None, "mfa": None,
+                                         "assistant": False}
     r = c.get("/v1/admin/users", headers={"X-KORA-User": "robin"}).json()
     assert r["manage"] is False and r["source"] == "file" and {u["user"] for u in r["users"]} >= {"alex", "robin"}
     assert c.get("/v1/admin/users", headers={"X-KORA-User": "alex"}).status_code == 403

@@ -1,0 +1,67 @@
+# Your own company, set up in the browser:
+#
+#   docker compose -f compose.company.yml up --build
+#
+# then open http://localhost:8080 . The project starts empty. The log of the service kora shows a setup code
+# (docker compose -f compose.company.yml logs kora | grep "setup code"); with it you create the first
+# administrator, and the assistant in the dashboard leads through the rest: company, model, systems, knowledge,
+# skills, people and roles. Port 8080 taken?  KORA_PORT=8090 docker compose -f compose.company.yml up
+#
+# Different from the demo (docker-compose.yml): KORA keeps its own users with passwords (auth mode local), there
+# is no development sign-in, and without a model key KORA says so instead of answering without a model.
+# Everything the assistant sets is kept in the volumes below; "Project as files" on its last page downloads it
+# as kora.yaml, roles.yaml, knowledge/ and skills/. To reach it from other machines put a reverse proxy with
+# HTTPS in front and keep the port bound to this machine.
+services:
+  kora:                       # orchestrator, workers, scheduler, REST/MCP, dashboard. No system credential.
+    build: .
+    ports: ["127.0.0.1:${KORA_PORT:-8080}:8080"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      KORA_HOME: /app/company
+      KORA_INIT: "1"                  # an empty project folder gets the smallest kora.yaml (setup: assistant)
+      KORA_HOST: 0.0.0.0              # inside the container; reachable from the host only (see ports)
+      KORA_GATEWAY_URL: http://gateway:8710
+      KORA_GATEWAY_SECRET_FILE: /app/shared/gateway-secret
+    volumes:
+      - company:/app/company          # kora.yaml, and later your own files if you add some
+      - kora-data:/app/company/data   # the database: users, settings from the assistant, skills, audit log
+      - kora-shared:/app/shared:ro
+    depends_on:
+      gateway: { condition: service_healthy }
+    networks: [default, internal]
+    restart: unless-stopped
+
+  gateway:                    # the only container that holds system credentials. Not published to the host.
+    build: .
+    command: ["kora", "gateway"]
+    env_file:
+      - path: .env.gateway
+        required: false
+    environment:
+      KORA_HOME: /app/company
+      KORA_INIT: "1"
+      KORA_GATEWAY_HOST: 0.0.0.0
+      KORA_HEALTH_PORT: "8710"
+      KORA_GATEWAY_SECRET_FILE: /app/shared/gateway-secret
+    expose: ["8710"]
+    volumes:
+      - company:/app/company
+      - gateway-data:/app/company/data  # the systems docked in the dashboard with their secrets and the key that
+                                        # encrypts them (secret.key): back this volume up
+      - kora-shared:/app/shared
+    networks: [internal, systems]       # systems: the way out to the systems you dock (CRM, shop, mail, ...)
+    restart: unless-stopped
+
+networks:
+  internal:
+    internal: true                      # kora reaches the gateway here, nothing else
+  systems: {}
+
+volumes:
+  company:
+  kora-data:
+  gateway-data:
+  kora-shared:

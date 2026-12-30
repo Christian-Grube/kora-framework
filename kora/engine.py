@@ -278,10 +278,17 @@ class OfflineEngine:
                  if t["name"] != "kora_delegate"]     # handing work on needs a model that decides what to hand on
         outs = run_tools(call_tool, asked, used)    # like a model that asks for all of them in one step
         parts = [_short(n.split("__", 1)[-1], out) for (n, _), (out, _err) in zip(asked, outs)]
-        return Result("; ".join(p for p in parts if p) or "nothing to do", tool_seconds=round(used.tools, 3))
+        parts = [p for p in parts if p]
+        return Result(("\n" if any("\n" in p for p in parts) else "; ").join(parts) or "nothing to do", tool_seconds=round(used.tools, 3))
 
     def summarize(self, question: str, results: list[tuple[str, str]]) -> Result:
-        return Result("\n".join(f"{skill}: {text}" for skill, text in results))
+        # 1.37: said in the answer itself, so nobody takes the unedited data for what KORA writes with a model
+        return Result(OFFLINE_NOTE + "\n\n" + "\n\n".join(f"{skill}:\n{text}" if "\n" in text else f"{skill}: {text}"
+                                                         for skill, text in results))
+
+
+OFFLINE_NOTE = ("No model is connected. This is what the systems returned, unedited; with a model KORA writes an "
+                "answer from it. Enter the key of a model on the page Connections.")
 
 
 def _short(name: str, out) -> str:
@@ -289,6 +296,10 @@ def _short(name: str, out) -> str:
         return f"{name}: shown below as a {out['shown_to_person']}" if out["shown_to_person"] else ""
     if isinstance(out, dict) and "summary" in out:
         return f"{name}: {out['summary']} ({out.get('status', '')})"
+    if isinstance(out, list) and out and all(isinstance(x, dict) for x in out):      # rows: one line each, values apart
+        rows = ["  - " + " | ".join(str(v) for v in x.values()) for x in out[:12]]
+        more = [f"  (+{len(out)-12} more)"] if len(out) > 12 else []
+        return f"{name} ({len(out)} rows: {', '.join(str(k) for k in out[0])})\n" + "\n".join(rows + more)
     if isinstance(out, list):
         return f"{name}: " + ", ".join(_flat(x) for x in out[:12]) + (f" (+{len(out)-12} more)" if len(out) > 12 else "")
     return f"{name}: {_flat(out)}"

@@ -21,7 +21,7 @@ nav .wrap{display:flex;align-items:center;gap:20px;height:64px}
 .logo{font:700 20px var(--display);letter-spacing:.06em;color:var(--text)}
 .logo span{color:var(--cyan)}
 .logo small{font:500 12px var(--sans);letter-spacing:.02em;color:var(--muted);margin-left:6px}
-nav .links{display:flex;align-items:center;gap:13px;margin-left:auto;font-size:14px;white-space:nowrap}
+nav .links{display:flex;align-items:center;gap:22px;margin-left:auto;font-size:14px;white-space:nowrap}
 nav .links a{color:var(--muted)}
 nav .links a:hover{color:var(--text);text-decoration:none}
 nav .links a.lang{font:600 12px var(--mono);letter-spacing:.08em;border:1px solid var(--line);border-radius:8px;padding:3px 8px;color:var(--text)}
@@ -112,7 +112,6 @@ footer .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
 @media (max-width:860px){
   .hero .grid,.split{grid-template-columns:1fr}
   .split.rev>:first-child{order:0}
-  nav .links a:not(.lang){display:none}
   section{padding:72px 0}
 }
 .print-only{display:none}
@@ -190,7 +189,15 @@ footer .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
   pre.code{white-space:pre-wrap;overflow:visible;font-size:8pt}
   .doc p{orphans:3;widows:3}
 }
-@media (max-width:1420px){nav .links a[href$="#anywhere"],nav .links a[href$="#scale"]{display:none}}
+/* menu groups (1.37): Product, Docs and Concept open on hover, focus or a tap */
+nav .menu{position:relative}
+nav .menu>button{font:inherit;color:var(--muted);background:none;border:0;padding:8px 0;cursor:pointer;display:flex;align-items:center;gap:6px}
+nav .menu>button:after{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);opacity:.7}
+nav .menu:hover>button,nav .menu:focus-within>button,nav .menu.on>button{color:var(--text)}
+nav .sub{display:none;position:absolute;top:100%;left:-14px;min-width:210px;padding:8px;background:#0e1428;border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+nav .menu:hover .sub,nav .menu:focus-within .sub,nav .menu.on .sub{display:block}
+nav .sub a{display:block;padding:8px 10px;border-radius:8px}
+nav .sub a:hover{background:rgba(255,255,255,.06)}
 
 .video{position:relative;aspect-ratio:16/9;margin-top:28px;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:#000;box-shadow:0 30px 80px rgba(0,0,0,.45)}
 .video button{all:unset;cursor:pointer;display:block;width:100%;height:100%;position:relative}
@@ -222,7 +229,11 @@ nav.open .burger span:after{transform:translateY(-5px) rotate(-45deg)}
   .burger{display:block}
   nav .links{display:none;position:absolute;top:64px;left:0;right:0;flex-direction:column;align-items:stretch;gap:0;margin:0;padding:8px 16px 16px;background:#0b1020;box-shadow:0 20px 40px rgba(0,0,0,.5);border-bottom:1px solid var(--line);max-height:calc(100dvh - 64px);overflow-y:auto;overscroll-behavior:contain}
   nav.open .links{display:flex}
-  nav .links a,nav .links a:not(.lang),nav .links a[href$="#anywhere"],nav .links a[href$="#scale"]{display:block;padding:12px 8px;font-size:16px;border-bottom:1px solid var(--line)}
+  nav .links a,nav .links a:not(.lang){display:block;padding:12px 8px;font-size:16px;border-bottom:1px solid var(--line)}
+  nav .menu>button{width:100%;padding:16px 8px 6px;font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;cursor:default}
+  nav .menu>button:after{display:none}
+  nav .sub,nav .menu:hover .sub{display:block;position:static;min-width:0;padding:0;background:none;border:0;border-radius:0;box-shadow:none}
+  nav .sub a{padding:12px 8px;border-radius:0}
   nav .links a.lang{display:inline-block;align-self:flex-start;margin-top:12px;border-bottom:1px solid var(--line);padding:6px 12px;font-size:13px}
   nav .links a.gh{font-size:13px}nav .links a.gh svg{margin-right:6px!important}
 }

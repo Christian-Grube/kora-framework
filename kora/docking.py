@@ -577,6 +577,8 @@ class Docking:
                 summary = json.loads(r["summary"] or "{}")
             except ValueError:
                 summary = {}
+            if r["kind"] in ("roles", "knowledge"):  # 1.37: an administrator releases these (setup.py), on their own page
+                continue
             out.append({"id": r["id"], "kind": r["kind"], "name": r["name"], "action": r["action"], "status": r["status"],
                         "summary": summary, "proposed_by": r["proposed_by"], "proposed": r["proposed"],
                         "decided_by": r["decided_by"], "decided": r["decided"], "mine": r["proposed_by"] == me.user,
@@ -586,7 +588,7 @@ class Docking:
                         "before": self._before(r) if pending and me.connections and me.via is None else None})
         return out
 
-    def decide(self, me: Identity, cid: int, decision: str) -> dict:
+    def decide(self, me: Identity, cid: int, decision: str, setup: bool = False) -> dict:
         if decision not in ("approve", "reject", "withdraw"):
             raise DockingError("decision must be approve, reject or withdraw")
         self._heal()
@@ -596,6 +598,9 @@ class Docking:
         if r["status"] != "pending":
             raise DockingError(f"change {cid} is already {r['status']}", status=409)
         mine = r["proposed_by"] == me.user
+        if (r["kind"] in ("roles", "knowledge")) != bool(setup):
+            raise DockingError("roles and knowledge are released by an administrator on the page Users" if not setup
+                               else f"change {cid} is not a change to roles or knowledge", status=403)
         if decision == "withdraw" and not mine:
             raise DockingError("only the person who proposed a change withdraws it", status=403)
         if decision == "approve" and mine and self.four_eyes():
@@ -625,6 +630,12 @@ class Docking:
                 out = self._remove_system(r["proposed_by"], r["name"], me.user)
             elif r["kind"] == "mirror":
                 out = self.kora.mirror.save(r["proposed_by"], r["content"], summary.get("version"), me.user)
+            elif r["kind"] in ("roles", "knowledge"):
+                from .setup import SetupError
+                try:
+                    out = self.kora.setup.release(r, me)
+                except SetupError as e:
+                    raise DockingError(str(e), e.problems, e.status) from None
             else:
                 out = self._save_models(r["proposed_by"], r["content"], summary.get("version"), me.user)
             done = True

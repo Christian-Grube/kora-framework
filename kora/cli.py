@@ -194,7 +194,16 @@ def _run(args):
     if args.cmd == "check":
         from . import config
         from .runtime import Kora
-        cfg = config.load(); k = Kora(cfg)
+        cfg = config.load()
+        scratch = None
+        if isinstance(cfg.database, Path) and not os.access(cfg.database if cfg.database.exists() else cfg.database.parent, os.W_OK):
+            # 1.37: checking needs no write access. A project folder mounted read-only is checked with a database
+            # that is thrown away; what the dashboard set is then not part of the check
+            import tempfile
+            scratch = tempfile.TemporaryDirectory(prefix="kora-check-")
+            print(f"note: {cfg.database.parent} cannot be written; checking the files with a temporary database")
+            cfg.database = Path(scratch.name) / "kora.db"
+        k = Kora(cfg)
         from . import gateway as g
         print(f"company: {cfg.company}\nengine:  {cfg.engine}\nskills:  {', '.join(k.skills)}")
         from . import engine as eng

@@ -6,7 +6,8 @@ COPY kora ./kora
 RUN pip install --no-cache-dir . && useradd --system --uid 10001 --no-create-home kora
 COPY demo /app/demo
 # KORA runs as its own user without root rights; it only writes to the data folder
-RUN mkdir -p /app/demo/data /app/shared && chown kora /app/demo/data /app/shared
+# /app/company: the empty project of compose.company.yml, set up with the assistant in the dashboard
+RUN mkdir -p /app/demo/data /app/shared /app/company/data && chown kora /app/demo/data /app/shared /app/company /app/company/data
 ENV KORA_HOME=/app/demo KORA_PORT=8080
 USER kora
 EXPOSE 8080

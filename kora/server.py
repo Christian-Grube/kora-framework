@@ -275,7 +275,7 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
                                  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
                                  "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
             r.headers.setdefault("Cache-Control", "no-store")
-        if request.url.path.startswith(("/auth/", "/v1/admin/users", "/v1/admin/connections")):     # sessions, one-time passwords: never cached
+        if request.url.path.startswith(("/auth/", "/v1/admin/users", "/v1/admin/connections", "/v1/admin/knowledge", "/v1/admin/roles", "/v1/setup")):     # sessions, one-time passwords: never cached
             r.headers["Cache-Control"] = "no-store"
         return r
 
@@ -455,7 +455,7 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
         """What the sign-in page needs before anybody is signed in. Nothing about who has an account."""
         a = kora.accounts
         return {"mode": kora.access.mode, "setup": bool(a and a.setup_open()), "password_min": a.password_min if a else None,
-                "mfa": a.mfa if a else None}
+                "mfa": a.mfa if a else None, "assistant": kora.cfg.setup == "assistant"}
 
     @app.post("/auth/setup", include_in_schema=False)
     def auth_setup(request: Request, response: Response, body: dict = Body(...)):
@@ -1199,6 +1199,114 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
         if not 1 <= change <= MAX_ID:
             raise HTTPException(404, "no such change")
         return dock(kora.docking.decide, me, change, decision)
+
+    # ------------------------------------------------------------------ the set-up assistant (1.37)
+    from .setup import SetupError
+
+    def setup_admin(request: Request, me: Identity = Depends(admin)) -> Identity:
+        """Company, budget, roles and knowledge reach every skill and every person: they are set by an administrator
+        signed in at the dashboard as themselves. An API key or a personal token reads, it does not set."""
+        if me.via is not None or (kora.accounts is not None and getattr(request.state, "session", None) is None):
+            raise HTTPException(403, "this needs an administrator signed in at the dashboard, not a key or token")
+        return me
+
+    def setup_call(fn, *a, **kw):
+        try:
+            return fn(*a, **kw)
+        except SetupError as e:
+            raise HTTPException(e.status, {"message": str(e), "problems": e.problems} if e.problems else str(e))
+
+    @app.get("/v1/setup", operation_id="getSetup", tags=["admin"],
+             summary="The set-up assistant: its steps and how far they are, and what the files already decide")
+    def v1_setup(me: Identity = Depends(admin)):
+        return {**kora.setup.state(me), "company": kora.setup.company(), "budget": kora.setup.budget()}
+
+    @app.put("/v1/setup/company", operation_id="setCompany", tags=["admin"],
+             summary="Name of the company and of the installation, language, time zone, and whether one person runs KORA alone",
+             description="A value kora.yaml names is not changed here (409). `single: true` switches off the second "
+                         "person for connections, skills and own drafts; it can be set while there is one user.")
+    def v1_setup_company(body: dict = Body(...), me: Identity = Depends(setup_admin)):
+        return setup_call(kora.setup.set_company, me, body)
+
+    @app.put("/v1/setup/budget", operation_id="setBudget", tags=["admin"],
+             summary="What a month may cost, the prices of the models per million tokens, and what happens at the limit",
+             description="Same shape as `budget` in kora.yaml: month, currency, at_limit (warn, hold_scheduled, stop), "
+                         "prices {model: {in, out}}. An empty body removes the budget.")
+    def v1_setup_budget(body: dict = Body(...), me: Identity = Depends(setup_admin)):
+        return setup_call(kora.setup.set_budget, me, body)
+
+    @app.post("/v1/setup/steps/{step}", operation_id="markSetupStep", tags=["admin"],
+              summary="Mark a step of the assistant done, skipped or open; the step `finish` closes the assistant")
+    def v1_setup_step(step: str, body: dict = Body(default={}), me: Identity = Depends(setup_admin)):
+        return setup_call(kora.setup.mark, me, step, (body or {}).get("state") or "done")
+
+    @app.get("/v1/admin/roles", operation_id="getRoles", tags=["admin"],
+             summary="The roles as they apply, where they come from, and changes that wait for a second administrator")
+    def v1_roles(me: Identity = Depends(admin)):
+        return kora.setup.roles(me)
+
+    @app.put("/v1/admin/roles", operation_id="setRoles", tags=["admin"],
+             summary="Set the roles (same shape as roles.yaml). With roles.yaml in the project they are changed there",
+             description="Checked like roles.yaml. One role keeps admin: true, no user loses their last role, and you "
+                         "do not take your own right away. By default a second administrator releases the change.")
+    def v1_roles_set(body: dict = Body(...), me: Identity = Depends(setup_admin)):
+        return setup_call(kora.setup.set_roles, me, body)
+
+    @app.get("/v1/admin/knowledge", operation_id="listKnowledge", tags=["admin"],
+             summary="The knowledge texts skills can load: files of the knowledge folder and texts written in the dashboard")
+    def v1_knowledge(me: Identity = Depends(admin)):
+        return kora.setup.knowledge(me)
+
+    @app.get("/v1/admin/knowledge/{name}", operation_id="getKnowledge", tags=["admin"], summary="One knowledge text")
+    def v1_knowledge_one(name: str, me: Identity = Depends(admin)):
+        return setup_call(kora.setup.knowledge_text, name)
+
+    @app.put("/v1/admin/knowledge/{name}", operation_id="setKnowledge", tags=["admin"],
+             summary="Write a knowledge text (name like rules.md). An empty text removes it",
+             description="A file of the same name in the knowledge folder applies instead and is changed there. The "
+                         "audit log notes the name and the length, never the text.")
+    def v1_knowledge_set(name: str, body: dict = Body(...), me: Identity = Depends(setup_admin)):
+        (text,) = fields(body, "text")
+        return setup_call(kora.setup.set_knowledge, me, name, text)
+
+    @app.post("/v1/setup/changes/{change}/{decision}", operation_id="decideSetupChange", tags=["admin"],
+              summary="approve (release), reject or withdraw a change to roles or knowledge that waits for a second administrator")
+    def v1_setup_change(change: int, decision: str, me: Identity = Depends(setup_admin)):
+        if not 1 <= change <= MAX_ID:
+            raise HTTPException(404, "no such change")
+        return dock(kora.docking.decide, me, change, decision, setup=True)
+
+    @app.get("/v1/setup/skill-templates", operation_id="getSkillTemplates", tags=["admin"],
+             summary="Templates for a first skill, and the commands of the docked systems they can be bound to")
+    def v1_setup_templates(me: Identity = Depends(lib("edit"))):
+        return kora.setup.templates()
+
+    @app.post("/v1/setup/skills", operation_id="createSkillFromTemplate", tags=["admin"],
+              summary="Make a skill from a template. It goes through the skill library like any other skill",
+              description="Body: template, name, what (what the skill is about), commands, optionally model, knowledge, "
+                          "owner, lang (de: the skill text in German); `preview: true` returns the SKILL.md without proposing it. Where the library asks "
+                          "for a second person the skill waits there as a proposal.")
+    def v1_setup_skill(request: Request, body: dict = Body(...), me: Identity = Depends(lib("edit"))):
+        if (body or {}).get("preview"):
+            name, text = setup_call(kora.setup.skill_text, body)
+            return {"name": name, "text": text, "problems": kora.library.check(name, text)[1]}
+        if me.via is not None:
+            raise HTTPException(403, "a skill is proposed by a person signed in, not by a key or token")
+        return library_call(lambda: setup_call(kora.setup.create_skill, me, body))
+
+    @app.get("/v1/setup/cost/{turn}", operation_id="getRequestCost", tags=["admin"],
+             summary="Tokens of one of your own requests, and what they cost where the prices are named")
+    def v1_setup_cost(turn: int, me: Identity = Depends(ident)):
+        if not 1 <= turn <= MAX_ID:
+            raise HTTPException(404, "no such request")
+        return setup_call(kora.setup.cost_of, turn, me)
+
+    @app.get("/v1/setup/export", operation_id="exportProject", tags=["admin"],
+             summary="Everything set in the dashboard as the files of a project folder (ZIP). No secret is in it",
+             responses={200: {"content": {"application/zip": {}}}})
+    def v1_setup_export(me: Identity = Depends(setup_admin)):
+        return Response(setup_call(kora.setup.export, me), media_type="application/zip",
+                        headers={"Content-Disposition": 'attachment; filename="kora-project.zip"', "Cache-Control": "no-store"})
 
     # ------------------------------------------------------------------ the skill history in Git (1.14)
     @app.get("/v1/library/git", operation_id="getSkillHistory", tags=["library"],

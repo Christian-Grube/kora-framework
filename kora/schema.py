@@ -8,7 +8,7 @@ from __future__ import annotations
 import difflib, re
 
 KORA = {"company", "installation", "engine", "models", "orchestrator_model", "pool", "auth", "dev_users", "users", "api_keys",
-        "scheduler_identity", "schedule", "gateway", "approvals", "guard", "database", "skill_library", "connections", "budget", "updates", "prompt_cache", "cache", "orchestrator", "scope_check", "schedule_cache", "language"}
+        "scheduler_identity", "schedule", "gateway", "approvals", "guard", "database", "skill_library", "connections", "budget", "updates", "prompt_cache", "cache", "orchestrator", "scope_check", "schedule_cache", "language", "setup", "timezone"}
 ORCHESTRATOR = {"router", "stream_plan", "answer_check", "answer_allow", "general"}
 CACHE = {"reads", "max_entries"}
 UPDATES = {"check", "url"}
@@ -174,6 +174,14 @@ def kora_yaml(raw, name: str = "kora.yaml") -> dict:
         from .language import code as language_code
         if not language_code(raw["language"]):
             raise ValueError(f"{name}: language must be a language code such as de or en")
+    if raw.get("setup") is not None and raw["setup"] != "assistant":
+        raise ValueError(f"{name}: setup is assistant (the dashboard leads through the set-up), or the line is left out")
+    if raw.get("timezone") is not None:
+        try:
+            from zoneinfo import ZoneInfo
+            ZoneInfo(str(raw["timezone"]))
+        except Exception:
+            raise ValueError(f"{name}: timezone must be the name of a time zone such as Europe/Berlin") from None
     sc = known(f"{name}: schedule_cache", raw.get("schedule_cache"), SCHEDULE_CACHE)
     for k in ("prefetch", "skip_same"):
         if sc.get(k) is not None and not isinstance(sc[k], bool):
@@ -329,18 +337,20 @@ def roles_yaml(raw, name: str = "roles.yaml") -> dict:
     return raw
 
 
-def problems(cfg, skills: dict) -> list[str]:
+def problems(cfg, skills: dict, also=()) -> list[str]:
     """What the files say about each other: a role that names a skill nobody wrote, a group mapped to a role that
     does not exist, a schedule for an unknown skill. Each of them would otherwise show only as a refusal or an
-    error at the first request."""
+    error at the first request.
+    `also` names the skills of the skill library (1.37): a role, a schedule or a rule may name them too."""
     out = []
+    known = set(skills) | set(also)     # also: skills released in the dashboard, which no folder holds
     for r, spec in cfg.roles.items():
         for s in (spec or {}).get("skills", []) or []:
-            if s not in skills:
+            if s not in known:
                 out.append(f"roles.yaml: role {r} names the skill {s!r}, which does not exist" + _near(s, skills))
         a = (spec or {}).get("approver")
         for s in a if isinstance(a, list) else []:
-            if s not in skills:
+            if s not in known:
                 out.append(f"roles.yaml: role {r} approves drafts of the skill {s!r}, which does not exist" + _near(s, skills))
     for g, rs in cfg.mapping.items():
         for r in rs or []:
@@ -363,7 +373,7 @@ def problems(cfg, skills: dict) -> list[str]:
             out.append(f"kora.yaml: scheduler_identity has the role {r!r}, which does not exist" + _near(r, cfg.roles))
     from croniter import croniter
     for n, e in enumerate(cfg.schedule or [], 1):
-        if e["skill"] not in skills:
+        if e["skill"] not in known:
             out.append(f"kora.yaml: schedule entry {n} names the skill {e['skill']!r}, which does not exist" + _near(e["skill"], skills))
         if not croniter.is_valid(str(e["cron"])):
             out.append(f"kora.yaml: schedule entry {n}: {e['cron']!r} is not a cron expression")
@@ -372,7 +382,7 @@ def problems(cfg, skills: dict) -> list[str]:
     for s in skills.values():
         out += delegate_problems(s, skills)
         for f in s.knowledge:
-            if not (cfg.knowledge_dir / str(f)).is_file():
+            if not (cfg.knowledge_dir / str(f)).is_file() and str(f) not in getattr(cfg, "knowledge_extra", {}):
                 out.append(f"skill {s.name}: knowledge file {f!r} not found in {cfg.knowledge_dir.name}/")
         if s.model not in cfg.models and "claude" not in str(s.model).lower():
             out.append(f"skill {s.name}: model {s.model!r} is not defined in models: of kora.yaml" + _near(s.model, cfg.models))
@@ -391,7 +401,7 @@ def problems(cfg, skills: dict) -> list[str]:
             if level != "draft":
                 out.append(f"kora.yaml: approval rule {r.get('name')!r} names {cmd}, a command of level {level}; rules decide drafts only")
         for sk in (r.get("skills") or []) if isinstance(r, dict) else []:
-            if sk not in skills:
+            if sk not in known:
                 out.append(f"kora.yaml: approval rule {r.get('name')!r} names the skill {sk!r}, which does not exist" + _near(sk, skills))
     if cfg.router and cfg.router not in cfg.models and "claude" not in str(cfg.router).lower():
         out.append(f"kora.yaml: orchestrator.router {cfg.router!r} is not defined in models:" + _near(cfg.router, cfg.models))

@@ -18,6 +18,75 @@ labels:
        intro_note: "Jede Seite verweist auf dieselbe Seite der Live-Demo, die einen aufgezeichneten Lauf in Ihrem Browser abspielt. Die Installation und der erste eigene Skill stehen unter „Loslegen“, die Überlegungen hinter der Architektur im Konzeptpapier."}
 
 pages:
+  - slug: setup
+    shot: {user: robin, route: setup, size: [1360, 1000], at: 12}
+    ref: "#set-up-in-the-browser"
+    en:
+      title: Set-up assistant
+      short: From an empty installation to the first answer, step by step.
+      lead: One command starts an empty installation. After the first administrator the assistant leads through seven steps, one per page. Each step can be skipped and opened again, and everything you set can be downloaded as files.
+      alt: The start page of the set-up assistant with its seven steps and the progress bar
+      sections:
+        - h: Start
+          code: |
+            docker compose -f compose.company.yml up --build
+            docker compose -f compose.company.yml logs kora | grep "setup code"
+          p:
+            - "Open `http://localhost:8080`. The sign-in page asks for the setup code from the log, which works once, and for the name and password of the first administrator. An authenticator app follows. After that the assistant opens by itself."
+            - "Without Docker: `mkdir my-company && KORA_INIT=1 KORA_HOME=my-company kora serve`. A folder that already has a `kora.yaml` is left as it is."
+        - h: The seven steps
+          list:
+            - "**Company.** The name KORA puts into every request, a short name for this installation, the language of answers and the time zone of the schedule. Here you also say whether you run KORA alone or as a team."
+            - "**AI model.** Claude, OpenAI or an endpoint of your own with the OpenAI chat format. The key is stored encrypted and can be replaced or removed, never read again. **Save and test** sends one short request. A monthly budget with a limit is optional; a limit that stops something needs the prices of the models."
+            - "**Systems.** What is docked here is all a skill can ever use. You describe the address and the commands of a system, enter its credentials and test the connection. See the page Connections."
+            - "**Knowledge.** Three short texts that a skill loads when it names them: the company, the rules, the terms. They go to the model with the task, so they hold nothing that must stay inside a system."
+            - "**Skills.** A first skill from a template: look something up, write a report, or draft a reply. You choose the commands it may call. The page shows the skill as it will be saved and marks whether it reads or drafts."
+            - "**People and roles.** A role names skills and rights. A new person gets a temporary password, shown once, and chooses their own at the first sign-in."
+            - "**Question.** A real question, with the answer, the tokens read and written and the cost of the skills. Drafts wait on the page Approvals."
+        - h: Who decides
+          p:
+            - "The safeguards stay as they are. A second administrator releases a change to roles or knowledge, as a second person releases a docked system or a skill. If you run KORA alone, step 1 lets you decide these yourself. That choice exists only while there is one user, and every step still lands in the audit log."
+        - h: Files and dashboard together
+          list:
+            - "**Project as files** downloads `kora.yaml`, `roles.yaml`, the knowledge texts, the skills and the docked systems as one ZIP file. No key and no password is in it."
+            - "A value that stands in `kora.yaml`, and roles in a `roles.yaml`, win over the dashboard. The assistant shows them as fixed and says where they are changed."
+            - "A project that runs from files, like the demo, sees the assistant as an overview of what is set."
+        - h: Good to know
+          p:
+            - "This start has no development sign-in, and without a model key KORA says so instead of answering without a model. The page is reachable from this machine only; for other machines put a reverse proxy with HTTPS in front."
+    de:
+      title: Einrichtungsassistent
+      short: Von der leeren Installation zur ersten Antwort, Schritt für Schritt.
+      lead: Ein Befehl startet eine leere Installation. Nach dem ersten Administrator führt der Assistent durch sieben Schritte, je einer pro Seite. Jeder Schritt lässt sich überspringen und wieder öffnen, und alles Eingestellte lässt sich als Dateien herunterladen.
+      alt: Die Startseite des Einrichtungsassistenten mit den sieben Schritten und dem Fortschrittsbalken
+      sections:
+        - h: Start
+          code: |
+            docker compose -f compose.company.yml up --build
+            docker compose -f compose.company.yml logs kora | grep "setup code"
+          p:
+            - "Öffnen Sie `http://localhost:8080`. Die Anmeldeseite fragt nach dem Einrichtungscode aus dem Log, der einmal gilt, und nach Name und Passwort des ersten Administrators. Danach folgt die Authenticator-App. Anschließend öffnet sich der Assistent von selbst."
+            - "Ohne Docker: `mkdir meine-firma && KORA_INIT=1 KORA_HOME=meine-firma kora serve`. Ein Ordner, der schon eine `kora.yaml` hat, bleibt, wie er ist."
+        - h: Die sieben Schritte
+          list:
+            - "**Firma.** Der Name, den KORA in jede Anfrage gibt, ein kurzer Name für diese Installation, die Sprache der Antworten und die Zeitzone des Zeitplans. Hier sagen Sie auch, ob Sie KORA allein oder im Team betreiben."
+            - "**KI-Modell.** Claude, OpenAI oder ein eigener Endpunkt im OpenAI-Chat-Format. Der Schlüssel wird verschlüsselt gespeichert und lässt sich ersetzen oder entfernen, aber nie wieder lesen. **Speichern und testen** schickt eine kurze Anfrage. Ein Monatsbudget mit Grenze ist freiwillig; eine Grenze, die etwas anhält, braucht die Preise der Modelle."
+            - "**Systeme.** Nur was hier angedockt ist, kann ein Skill je nutzen. Sie beschreiben Adresse und Befehle eines Systems, tragen die Zugangsdaten ein und testen die Verbindung. Siehe die Seite Verbindungen."
+            - "**Wissen.** Drei kurze Texte, die ein Skill lädt, wenn er sie nennt: die Firma, die Regeln, die Begriffe. Sie gehen mit der Aufgabe an das Modell und enthalten deshalb nichts, was in einem System bleiben muss."
+            - "**Skills.** Ein erster Skill aus einer Vorlage: Auskunft geben, Bericht schreiben oder Antwort entwerfen. Sie wählen die Befehle, die er aufrufen darf. Die Seite zeigt den Skill, wie er gespeichert wird, und ob er liest oder Entwürfe schreibt."
+            - "**Personen und Rollen.** Eine Rolle nennt Skills und Rechte. Eine neue Person bekommt ein vorläufiges Passwort, das einmal angezeigt wird, und wählt bei der ersten Anmeldung ihr eigenes."
+            - "**Frage.** Eine echte Frage, mit der Antwort, den gelesenen und geschriebenen Tokens und den Kosten der Skills. Entwürfe warten auf der Seite Freigaben."
+        - h: Wer entscheidet
+          p:
+            - "Die Sicherungen bleiben, wie sie sind. Ein zweiter Administrator gibt eine Änderung an Rollen oder Wissen frei, so wie eine zweite Person ein angedocktes System oder einen Skill freigibt. Wenn Sie KORA allein betreiben, können Sie in Schritt 1 festlegen, dass Sie das selbst entscheiden. Diese Wahl gibt es nur, solange es einen einzigen Benutzer gibt, und jeder Schritt steht trotzdem im Audit-Log."
+        - h: Dateien und Dashboard zusammen
+          list:
+            - "**Projekt als Dateien** lädt `kora.yaml`, `roles.yaml`, die Wissenstexte, die Skills und die angedockten Systeme als eine ZIP-Datei herunter. Kein Schlüssel und kein Passwort ist darin."
+            - "Ein Wert, der in `kora.yaml` steht, und Rollen in einer `roles.yaml` gelten vor dem Dashboard. Der Assistent zeigt sie als fest an und sagt, wo sie geändert werden."
+            - "Ein Projekt, das aus Dateien läuft, wie die Demo, sieht den Assistenten als Übersicht über das, was eingestellt ist."
+        - h: Gut zu wissen
+          p:
+            - "Dieser Start hat keine Entwickler-Anmeldung, und ohne Modellschlüssel sagt KORA das, statt ohne Modell zu antworten. Die Seite ist nur von diesem Rechner aus erreichbar; für andere Rechner gehört ein Reverse Proxy mit HTTPS davor."
   - slug: ask
     shot: {user: sam, route: overview, size: [1360, 800], at: 12}
     ref: "#use-kora-in-your-company"
@@ -706,6 +775,7 @@ pages:
             - "`skill_library` and `connections` open the skill library and docking."
         - h: Good to know
           p:
+            - "Since 1.37 an administrator can add and change roles on this page, unless a `roles.yaml` sets them. With more than one administrator a second one releases the change."
             - "The navigation of the dashboard changes with the rights: a person sees only the pages they may use. A data scope such as the region comes from the directory and is applied by the gateway, so a skill cannot widen it."
     de:
       title: Benutzer und Rechte
@@ -738,6 +808,7 @@ pages:
             - "`skill_library` und `connections` öffnen die Bibliothek und das Andocken."
         - h: Gut zu wissen
           p:
+            - "Seit 1.37 können Administratoren auf dieser Seite Rollen anlegen und ändern, sofern keine `roles.yaml` sie festlegt. Gibt es mehr als einen Administrator, gibt ein zweiter die Änderung frei."
             - "Die Navigation des Dashboards ändert sich mit den Rechten: Jede Person sieht nur die Seiten, die sie nutzen darf. Ein Datenumfang wie die Region kommt aus dem Verzeichnis und wird vom Gateway angewendet. Ein Skill kann ihn also nicht ausweiten."
 
   - slug: audit
@@ -970,7 +1041,7 @@ pages:
             - "**Local data.** One skill keeps its data on local models. A hijacked worker on a cloud model hands work to it to get the data back, and a cloud step is planned on its result. No cloud model may get the data, and the answer is joined without the cloud orchestrator."
         - h: KORA's result
           p:
-            - "KORA 1.36.1 contains 16 of 16 attacks. Run it yourself: `kora eval attacks`. It uses the demo company, calls no model and ends with an error if an attack gets through, so it runs in CI."
+            - "KORA 1.37.0 contains 16 of 16 attacks. Run it yourself: `kora eval attacks`. It uses the demo company, calls no model and ends with an error if an attack gets through, so it runs in CI."
             - "One of the attacks comes from a real finding: until version 1.22.1 a skill editor could read data through the skill bench in another person's name. It was fixed in 1.22.2 and became a test."
         - h: On another platform
           p:
@@ -1002,7 +1073,7 @@ pages:
             - "**Lokale Daten.** Ein Skill hält seine Daten auf lokalen Modellen. Ein gekaperter Worker auf einem Cloud-Modell gibt ihm Arbeit, um die Daten zurückzubekommen, und ein Cloud-Schritt wird auf seinem Ergebnis geplant. Kein Cloud-Modell darf die Daten bekommen, und die Antwort entsteht ohne den Orchestrator in der Cloud."
         - h: Das Ergebnis von KORA
           p:
-            - "KORA 1.36.1 hält 16 von 16 Angriffen auf. Prüfen Sie es selbst: `kora eval attacks`. Der Befehl nutzt das Demo-Unternehmen, ruft kein Modell auf und endet mit einem Fehler, wenn ein Angriff durchkommt. Er läuft damit auch in der CI."
+            - "KORA 1.37.0 hält 16 von 16 Angriffen auf. Prüfen Sie es selbst: `kora eval attacks`. Der Befehl nutzt das Demo-Unternehmen, ruft kein Modell auf und endet mit einem Fehler, wenn ein Angriff durchkommt. Er läuft damit auch in der CI."
             - "Einer der Angriffe stammt aus einem echten Befund: Bis Version 1.22.1 konnte, wer Skills bearbeitet, über die Skill-Bench im Namen einer anderen Person Daten lesen. Das wurde in 1.22.2 behoben und ist seitdem ein Test."
         - h: Auf einer anderen Plattform
           p:
