@@ -198,7 +198,7 @@ Berichte Umsatz und Aufträge für den angefragten Monat. Nenne die drei stärks
     monitor: true                   # sieht die Last aller, ohne Namen und Text
     skills: []
   skill-editor:
-    skill_library: edit             # view: alle Skills lesen, manage: auch pausieren, edit: auch vorschlagen und freigeben
+    skill_library: edit             # view: alle Skills lesen, manage: auch pausieren, edit: auch vorschlagen und freigeben, owner: auch freigeben, was die Prüfung markiert
     skills: []
   kora-admin:
     admin: true                     # Scheduler, Verbindungen, Audit-Log; für sich allein keine Geschäftsdaten
@@ -231,7 +231,7 @@ mapping:
 <ol>
   <li>KORA starten. Solange es keinen Benutzer gibt, schreibt KORA einen einmaligen Einrichtungscode in sein Protokoll (60 Minuten gültig; <code>kora user setup-code</code> gibt einen neuen aus).</li>
   <li>Das Dashboard öffnen. Es fragt nach dem Code und legt das erste Administratorkonto an: Name und Passwort, Authenticator-App, Wiederherstellungscodes.</li>
-  <li>Auf der Seite Users die Personen anlegen und ihre Rollen wählen. Jede Person bekommt ein vorläufiges Passwort, das einmal angezeigt wird, und wählt bei der ersten Anmeldung ihr eigenes.</li>
+  <li>Auf der Seite Benutzer die Personen anlegen und ihre Rollen wählen. Jede Person bekommt ein vorläufiges Passwort, das einmal angezeigt wird, und wählt bei der ersten Anmeldung ihr eigenes.</li>
   <li>Für die Kommandozeile und den MCP-Server legt eine Person im Konto-Dialog ein persönliches Token an und setzt es als <code>KORA_TOKEN</code>.</li>
 </ol>
 <p>Die Anmeldung braucht HTTPS oder den Browser auf demselben Rechner (<code>localhost</code>). Hinter einem Reverse Proxy, der TLS beendet, steht der Proxy in <code>KORA_TRUSTED_PROXIES</code> (Adressen oder Netze; ein Proxy auf demselben Rechner gilt ohne Eintrag als vertraut). Er schickt <code>X-Forwarded-Proto: https</code> mit und überschreibt <code>X-Forwarded-For</code>; KORA glaubt diese Kopfzeilen sonst niemandem. Mit einem Datenbankserver ist <code>KORA_SECRET_KEY</code> zu setzen (mindestens 32 Zeichen, auf jeder Instanz gleich); damit werden die geheimen Schlüssel der Authenticator-Apps verschlüsselt. Konten lassen sich auch auf dem Server über die Kommandozeile verwalten: <code>kora user add</code>, <code>list</code>, <code>reset</code>, <code>roles</code>, <code>disable</code>, <code>enable</code>, <code>mfa-reset</code>, <code>delete</code>.</p>
@@ -243,7 +243,7 @@ mapping:
   <li><b>Jedes System, das REST aufrufen kann:</b> <code>/openapi.json</code> als Tool oder Aktion importieren und <code>POST /v1/ask</code> mit einem API-Schlüssel aufrufen (Header <code>X-API-Key</code>). Ein vertrauenswürdiges System darf die Person in <code>X-KORA-On-Behalf-Of</code> nennen; KORA wendet dann deren Rollen an. Schlüssel stehen unter <code>api_keys</code> in <code>kora.yaml</code>, die Geheimnisse selbst in Umgebungsvariablen.</li>
   <li><b>Kommandozeile:</b> <code>kora ask</code>, <code>kora approvals</code>, <code>kora approve 12</code>.</li>
   <li><b>Agenten anderer Hersteller (A2A):</b> KORA ist ein A2A-Server. Die Agent Card liegt unter <code>/.well-known/agent-card.json</code>, der JSON-RPC-Endpunkt unter <code>/a2a</code> (<code>message/send</code>, <code>tasks/get</code>, <code>tasks/cancel</code>). Agenten melden sich an wie jedes Frontend, mit OIDC-Token oder API-Schlüssel, und arbeiten mit den Rollen dieser Identität. Sie dürfen fragen, aber nie freigeben. <code>KORA_A2A_PER_MINUTE</code> begrenzt die Nachrichten je Aufrufer (Standard 30).</li>
-  <li><b>Dashboard:</b> <code>http://&lt;host&gt;:8080</code> für die eigene Arbeit, Freigaben, die Skill-Bibliothek, Monitor, Zeitplan, Verbindungen und das Audit-Log, jede Seite für die Personen, deren Rolle das Recht trägt.</li>
+  <li><b>Dashboard:</b> <code>http://&lt;host&gt;:8080</code> für die eigene Arbeit, Freigaben, die Skill-Bibliothek, Monitor, Live, Verbrauch, Zeitplan, Verbindungen, Benutzer und das Audit-Log, jede Seite für die Personen, deren Rolle das Recht trägt.</li>
 </ul>
 <p><b>KORA speichert keine Inhalte.</b> Standardmäßig landen Fragen, Antworten, die Aufgaben der Worker und ihre Ergebnisse weder in der Datenbank noch in den Logs. Den Gesprächsverlauf hält der Aufrufer und schickt die wichtigen Nachrichten mit jeder Anfrage in <code>context</code> mit, die älteste zuerst, höchstens 20; KORA plant mit den letzten zehn:</p>
 <pre class="code">curl -s http://localhost:8080/v1/ask \
@@ -265,11 +265,11 @@ kora db init                     # Tabellen anlegen
 kora db copy                     # optional: data/kora.db übernehmen
 kora serve                       # auf jeder Instanz</pre>
 <p>Das Docker-Image installiert KORA ohne diese Extras; ergänzen Sie das Extra in der <code>pip install</code>-Zeile des <code>Dockerfile</code>, wenn das Image gegen PostgreSQL oder SAP HANA Cloud laufen soll.</p>
-<p>Welche Instanz einen Job übernimmt, entscheidet die Datenbank, sodass jeder Job genau einmal läuft, und die Obergrenzen je Modell gelten über alle Instanzen; <code>pool.max_planners</code> begrenzt die Planung je Instanz (Standard 4). Eine Instanz führt den Zeitplaner; stoppt sie, übernimmt nach 15 Sekunden eine andere. Laufen mehrere Gateway-Dienste, setzen Sie <code>KORA_GATEWAY_DB</code>, damit ein freigegebener Entwurf genau einmal angewendet wird. Für einen HDI-Container gibt <code>kora db ddl --dialect hana</code> die Tabellen aus. SAP HANA Cloud ist bisher nur mit einem simulierten Treiber getestet.</p>
+<p>Welche Instanz einen Job übernimmt, entscheidet die Datenbank, sodass jeder Job genau einmal läuft, und die Obergrenzen je Modell gelten über alle Instanzen; <code>pool.max_planners</code> begrenzt die Planung je Instanz (Standard 16). Eine Instanz führt den Zeitplaner; stoppt sie, übernimmt nach 15 Sekunden eine andere. Laufen mehrere Gateway-Dienste, setzen Sie <code>KORA_GATEWAY_DB</code>, damit ein freigegebener Entwurf genau einmal angewendet wird. Für einen HDI-Container gibt <code>kora db ddl --dialect hana</code> die Tabellen aus. SAP HANA Cloud ist bisher nur mit einem simulierten Treiber getestet.</p>
 <p>Weil der Text einer Anfrage nur im Arbeitsspeicher der Instanz liegt, die sie angenommen hat, plant, bearbeitet und beantwortet diese Instanz die ganze Anfrage. Die Last verteilt sich nach Anfragen, nicht nach Schritten. Wer Antworten später über <code>/v1/answers/{id}</code> abholt, muss dieselbe Instanz erreichen oder schon im Aufruf, der die Frage stellt, auf die Antwort warten. Bei einem Neustart gehen die laufenden Anfragen verloren; der Aufrufer fragt dann neu.</p>
 
 <h2>9. Pilot fahren und messen</h2>
-<p>Wählen Sie einen Bereich für vier bis sechs Wochen. Messen Sie die Antwortzeit, den Anteil der Entwürfe, die ohne Änderung freigegeben werden, die Tokens je Job (im Monitor und unter <code>/api/status</code>), den Anteil zeitgesteuerter Läufe ohne Tokenverbrauch und die abgelehnten Anfragen. In großen Unternehmen lohnt sich vorher der <a href="feasibility-check.html">Machbarkeitscheck</a>.</p>
+<p>Wählen Sie einen Bereich für vier bis sechs Wochen. Messen Sie die Antwortzeit, den Anteil der Entwürfe, die ohne Änderung freigegeben werden, Tokens und Kosten je Lauf eines Skills (Seite Verbrauch und <code>kora report</code>), den Anteil zeitgesteuerter Läufe ohne Tokenverbrauch und die abgelehnten Anfragen. In großen Unternehmen lohnt sich vorher der <a href="feasibility-check.html">Machbarkeitscheck</a>.</p>
 
 <h2>Checkliste zum Anpassen</h2>
 <table>

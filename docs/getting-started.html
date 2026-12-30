@@ -198,7 +198,7 @@ Report revenue and orders for the requested month. Name the top three products.<
     monitor: true                   # sees the load of everyone, without names and text
     skills: []
   skill-editor:
-    skill_library: edit             # view: read all skills, manage: also pause, edit: also propose and release
+    skill_library: edit             # view: read all skills, manage: also pause, edit: also propose and release, owner: also release what the review flags
     skills: []
   kora-admin:
     admin: true                     # scheduler, connections, audit log; no business data by itself
@@ -243,7 +243,7 @@ mapping:
   <li><b>Any system that can call REST:</b> import <code>/openapi.json</code> as a tool or action and call <code>POST /v1/ask</code> with an API key (header <code>X-API-Key</code>). A trusted system may name the person in <code>X-KORA-On-Behalf-Of</code>; KORA then applies that person's roles. Keys are declared under <code>api_keys</code> in <code>kora.yaml</code>; the secrets stay in environment variables.</li>
   <li><b>CLI:</b> <code>kora ask</code>, <code>kora approvals</code>, <code>kora approve 12</code>.</li>
   <li><b>Agents of other vendors (A2A):</b> KORA is an A2A server. The agent card is at <code>/.well-known/agent-card.json</code>, the JSON-RPC endpoint at <code>/a2a</code> (<code>message/send</code>, <code>tasks/get</code>, <code>tasks/cancel</code>). Remote agents sign in like any other front end, with an OIDC token or an API key, and run under that identity's roles. They can ask, never approve. <code>KORA_A2A_PER_MINUTE</code> limits messages per caller (default 30).</li>
-  <li><b>Dashboard:</b> <code>http://&lt;host&gt;:8080</code> for your own work, approvals, the skill library, monitoring, schedule, connections and the audit log, each page for the people whose role carries the right.</li>
+  <li><b>Dashboard:</b> <code>http://&lt;host&gt;:8080</code> for your own work, approvals, the skill library, monitoring, the live view, usage, schedule, connections, users and the audit log, each page for the people whose role carries the right.</li>
 </ul>
 <p><b>KORA keeps no content.</b> By default, questions, answers, the tasks of the workers and their results are never written to the database or the logs. The caller keeps the conversation and sends the messages that matter with each request in <code>context</code>, oldest first, at most 20 messages, of which KORA plans with the last ten:</p>
 <pre class="code">curl -s http://localhost:8080/v1/ask \
@@ -265,11 +265,11 @@ kora db init                     # create the tables
 kora db copy                     # optional: move data/kora.db over
 kora serve                       # on every instance</pre>
 <p>The Docker image installs KORA without these extras; add the extra to the <code>pip install</code> line of the <code>Dockerfile</code> if you run the image against PostgreSQL or SAP HANA Cloud.</p>
-<p>Jobs are claimed in the database, so each runs once, and the per-model ceilings hold across all instances; <code>pool.max_planners</code> limits planning per instance (default 4). One instance holds the scheduler; another takes over after 15 seconds if it stops. With several gateway services, set <code>KORA_GATEWAY_DB</code> so an approved draft is applied once. For an HDI container, <code>kora db ddl --dialect hana</code> prints the tables. SAP HANA Cloud has so far only been tested with a simulated driver.</p>
+<p>Jobs are claimed in the database, so each runs once, and the per-model ceilings hold across all instances; <code>pool.max_planners</code> limits planning per instance (default 16). One instance holds the scheduler; another takes over after 15 seconds if it stops. With several gateway services, set <code>KORA_GATEWAY_DB</code> so an approved draft is applied once. For an HDI container, <code>kora db ddl --dialect hana</code> prints the tables. SAP HANA Cloud has so far only been tested with a simulated driver.</p>
 <p>Because the text of a request lives only in the memory of the instance that took it, that instance plans, works on and gathers the whole request. Load spreads by requests, not by steps. Callers that fetch answers later with <code>/v1/answers/{id}</code> need to reach the same instance, or wait for the answer in the asking request. A restart loses the requests that were running; the caller asks again.</p>
 
 <h2>9. Run a pilot and measure</h2>
-<p>Pick one area for four to six weeks. Measure answer time, the share of drafts approved without changes, tokens per job (in the monitor and <code>/api/status</code>), the share of scheduled runs that ended at zero tokens, and refused requests. In a large organisation, use the <a href="feasibility-check.html">feasibility check</a> first.</p>
+<p>Pick one area for four to six weeks. Measure answer time, the share of drafts approved without changes, tokens and cost per run of a skill (page Usage and <code>kora report</code>), the share of scheduled runs that ended at zero tokens, and refused requests. In a large organisation, use the <a href="feasibility-check.html">feasibility check</a> first.</p>
 
 <h2>Adaptation checklist</h2>
 <table>

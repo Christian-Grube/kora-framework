@@ -91,7 +91,7 @@ pages:
       title: Lists, records and forms
       short: Look through data, open a record and enter something, without a screen built for it.
       lead: Some work is not a question. You want to look through a list, open one record or enter something with required fields. KORA shows that as a table, a record or a form, from the description of the command behind it. No model reads the rows, and a click needs no model.
-      alt: A list of orders in the dashboard with a filter sentence, two active filters, sortable columns and order numbers that open the record
+      alt: A list of orders in the dashboard with the line for a filter sentence, sortable columns, paging and order numbers that open the record
       sections:
         - h: What you see
           list:
@@ -123,7 +123,7 @@ pages:
       title: Listen, Datensätze und Formulare
       short: Daten durchsehen, einen Datensatz öffnen und etwas eingeben, ohne dass dafür eine Oberfläche gebaut wird.
       lead: Manche Arbeit ist keine Frage. Sie wollen eine Liste durchsehen, einen Datensatz öffnen oder etwas mit Pflichtfeldern eingeben. KORA zeigt das als Tabelle, Datensatz oder Formular, aus der Beschreibung des Befehls dahinter. Kein Modell liest die Zeilen, und ein Klick braucht kein Modell.
-      alt: Eine Liste von Bestellungen im Dashboard mit einem Filtersatz, zwei aktiven Filtern, sortierbaren Spalten und Bestellnummern, die den Datensatz öffnen
+      alt: Eine Liste von Bestellungen im Dashboard mit der Zeile für einen Filtersatz, sortierbaren Spalten, Blättern und Bestellnummern, die den Datensatz öffnen
       sections:
         - h: Was Sie sehen
           list:
@@ -134,11 +134,11 @@ pages:
             - "**Ein Formular.** Die Felder eines Befehls mit Pflichtmarkierung, Auswahlwerten und Grenzen. Was nicht stimmt, steht schon beim Tippen am Feld."
         - h: Wenn es mit einer Antwort kommt
           p:
-            - "Fragen Sie „open the order list for Pixel Arcade“, dann wählt der Worker des Skills die Liste und den ersten Filter. KORA zeigt die Liste unter der Antwort. Der Worker erfährt nur, dass sie Ihnen gezeigt wird; die Zeilen bekommt er nicht. Er kann sie also nicht falsch zusammenfassen, und sie kosten keine Token."
+            - "Fragen Sie „open the order list for Pixel Arcade“, dann wählt der Worker des Skills die Liste und den ersten Filter. KORA zeigt die Liste unter der Antwort. Der Worker erfährt nur, dass sie Ihnen gezeigt wird; die Zeilen bekommt er nicht. Er kann sie also nicht falsch zusammenfassen, und sie kosten keine Tokens."
             - "Bitten Sie um einen neuen Verkauf und nennen nur Kunde und Menge: Der Worker gibt weiter, was er verstanden hat, KORA sieht, dass Produkt und Liefertag fehlen, und zeigt das Formular mit den beiden Werten vorbelegt. Entworfen wird erst, wenn Sie es vervollständigt und gesendet haben."
         - h: Was ein Klick tut
           p:
-            - "Sortieren, Filtern, die nächste Seite, das Öffnen einer Zeile und das Senden eines Formulars gehen direkt an KORA. Jeder Klick läuft als Job ohne Worker. Geprüft wird wie bei einem Worker: Ihre Rollen, die Befehle und das Berechtigungsprofil des Skills, Ihr Datenbereich, dazu ein Eintrag im Audit-Log. Deshalb antwortet ein Klick so schnell wie das System dahinter und nicht so langsam wie ein Modell."
+            - "Sortieren, Filtern, die nächste Seite, das Öffnen einer Zeile und das Senden eines Formulars gehen direkt an KORA. Jeder Klick läuft als Job ohne Worker. Geprüft wird wie bei einem Worker: Ihre Rollen, die Befehle und das Berechtigungsprofil des Skills, Ihr Datenumfang, dazu ein Eintrag im Audit-Log. Deshalb antwortet ein Klick so schnell wie das System dahinter und nicht so langsam wie ein Modell."
             - "Ein gesendetes Formular wird gegen die Parameter des Befehls geprüft und wird ein Entwurf, der auf Freigabe wartet, wie jeder Entwurf. Kein Modell liest oder verändert Ihre Eingaben."
             - "Gefiltert, sortiert und geblättert wird im System hinter dem Gateway. Auch eine Liste mit vielen tausend Zeilen schickt deshalb immer nur eine Seite."
         - h: Ein Satz als Filter
@@ -225,7 +225,7 @@ pages:
           list:
             - "**Regeln für die einfachen Fälle.** In `kora.yaml` nennt der Betrieb einen Entwurfsbefehl und Bedingungen an die Felder des Entwurfs. Ein Entwurf, der sie erfüllt, wird ohne Menschen ausgeführt; alle anderen warten wie bisher. Die Bedingungen werden am Entwurf geprüft, wie das Gateway ihn gebaut hat, außerhalb des Modells. Eine Regel gibt nie einen Entwurf aus einem Job frei, der manipuliert wirkenden Inhalt gelesen hat, nie einen Entwurf mit Warnung und höchstens `max_per_day` am Tag. Ihre Entscheidungen stehen im Verlauf als `rule:<name>`."
             - "**Pakete.** Entwürfe eines Befehls bilden ein Paket mit **Alle freigeben** und **Alle ablehnen**. Alle freizugeben braucht eine Stichprobe: Öffnen Sie mindestens zwei davon oder ein Zehntel, je nachdem, was mehr ist. Das prüft der Server. Ein Entwurf mit Warnung oder aus Ihrer eigenen Anfrage ist nie Teil eines Pakets."
-            - "**Kennzahlen** (Recht monitor). Je Befehl: Entwürfe, per Regel entschieden, freigegeben, abgelehnt, abgelaufen und der Median der Zeit vom Öffnen bis zur Entscheidung. Der Watch meldet, wenn die meisten Entwürfe Sekunden nach dem Öffnen freigegeben werden, wenn die Entwürfe eines Skills oft abgelehnt werden und wenn ein Befehl 50 Entscheidungen ohne eine Ablehnung hatte, sodass eine Regel die einfachen Fälle übernehmen könnte. Kennzahlen je freigebender Person nur mit `approvals.watch.people: true`; in vielen Unternehmen entscheidet darüber der Betriebsrat."
+            - "**Kennzahlen** (Recht monitor). Je Befehl: Entwürfe, per Regel entschieden, freigegeben, abgelehnt, abgelaufen und der Median der Zeit vom Öffnen bis zur Entscheidung. Die Überwachung meldet, wenn die meisten Entwürfe Sekunden nach dem Öffnen freigegeben werden, wenn die Entwürfe eines Skills oft abgelehnt werden und wenn ein Befehl 50 Entscheidungen ohne eine Ablehnung hatte, sodass eine Regel die einfachen Fälle übernehmen könnte. Kennzahlen je freigebender Person nur mit `approvals.watch.people: true`; in vielen Unternehmen entscheidet darüber der Betriebsrat."
           code: |
             approvals:
               rules:
@@ -243,7 +243,7 @@ pages:
       title: Skills and the skill library
       short: What KORA can do, what each skill may call and who may use it.
       lead: A skill is a folder with one file. The file says what the skill is for, which model it runs on, which commands of which systems it may call and up to which level. The library lets people change skills while KORA runs.
-      alt: The skill library with seven skills, their level, model, roles and usage
+      alt: The skill library with the skills of the demo, their level, model, roles and usage
       sections:
         - h: What you see
           list:
@@ -260,7 +260,7 @@ pages:
             - "**History.** If you name a Git repository, every released version becomes one commit there."
         - h: Who may do what
           p:
-            - "`skill_library: view` reads all skills, `manage` also pauses, `edit` also proposes and releases, `owner` also releases what the review flags strongly. The library changes what a skill does, never who may use it: a skill is usable by the roles that name it in `roles.yaml`, and a new skill is usable by nobody until a role names it."
+            - "`skill_library: view` reads all skills, `manage` also pauses, `edit` also proposes and releases, `owner` also releases what the review flags strongly or what fails a test case. The library changes what a skill does, never who may use it: a skill is usable by the roles that name it in `roles.yaml`, and a new skill is usable by nobody until a role names it."
         - h: Owner, use and overlap
           p:
             - "Every skill names an `owner`: the person or team who answers for it when its system changes. A skill without one is named in `kora check`, in the watch and on its page; `skill_library: { owner: required }` refuses to start without, and refuses a proposal without."
@@ -282,7 +282,7 @@ pages:
       title: Skills und die Skill-Bibliothek
       short: Was KORA kann, was jeder Skill aufrufen darf und wer ihn nutzen darf.
       lead: Ein Skill ist ein Ordner mit einer Datei. Die Datei sagt, wofür der Skill da ist, auf welchem Modell er läuft, welche Befehle welcher Systeme er aufrufen darf und bis zu welcher Stufe. Über die Bibliothek ändern Menschen Skills, während KORA läuft.
-      alt: Die Skill-Bibliothek mit sieben Skills, ihrer Stufe, ihrem Modell, ihren Rollen und ihrer Nutzung
+      alt: Die Skill-Bibliothek mit den Skills der Demo, ihrer Stufe, ihrem Modell, ihren Rollen und ihrer Nutzung
       sections:
         - h: Was Sie sehen
           list:
@@ -299,11 +299,11 @@ pages:
             - "**Verlauf.** Jede freigegebene Version wird auf Wunsch ein Commit in Ihrem eigenen Git-Repository."
         - h: Wer was darf
           p:
-            - "Mit `skill_library: view` lesen Sie alle Skills, mit `manage` pausieren Sie sie zusätzlich, mit `edit` schlagen Sie außerdem Änderungen vor und geben sie frei, mit `owner` geben Sie auch frei, was die Prüfung stark auffällig findet. Die Bibliothek ändert, was ein Skill tut, nie, wer ihn nutzen darf: Ein Skill ist für die Rollen nutzbar, die ihn in `roles.yaml` nennen, und ein neuer Skill ist für niemanden nutzbar, bis eine Rolle ihn nennt."
+            - "Mit `skill_library: view` lesen Sie alle Skills, mit `manage` pausieren Sie sie zusätzlich, mit `edit` schlagen Sie außerdem Änderungen vor und geben sie frei, mit `owner` geben Sie auch frei, was die Prüfung stark auffällig findet oder was an einem Testfall scheitert. Die Bibliothek ändert, was ein Skill tut, nie, wer ihn nutzen darf: Ein Skill ist für die Rollen nutzbar, die ihn in `roles.yaml` nennen, und ein neuer Skill ist für niemanden nutzbar, bis eine Rolle ihn nennt."
         - h: Besitzer, Nutzung und Überschneidung
           p:
-            - "Jeder Skill nennt einen `owner`: die Person oder das Team, das zuständig ist, wenn sich sein System ändert. Ein Skill ohne Besitzer wird in `kora check`, in der Beobachtung und auf seiner Seite genannt; mit `skill_library: { owner: required }` startet KORA ohne Besitzer nicht und lehnt Vorschläge ohne Besitzer ab."
-            - "Ein Skill, den seit 90 Tagen kein Worker ausgeführt hat (`unused_days`, 0 schaltet es ab), wird in der Beobachtung und auf seiner Seite mit den Rollen genannt, die ihn haben: Pausieren oder entfernen Sie ihn, damit er keine Rechte behält, die niemand braucht. Ein neuer Skill zählt ab dem Tag, an dem KORA ihn zuerst gesehen hat, und ein Skill mit Zeitplan gilt als genutzt."
+            - "Jeder Skill nennt einen `owner`: die Person oder das Team, das zuständig ist, wenn sich sein System ändert. Ein Skill ohne Besitzer wird in `kora check`, in der Überwachung und auf seiner Seite genannt; mit `skill_library: { owner: required }` startet KORA ohne Besitzer nicht und lehnt Vorschläge ohne Besitzer ab."
+            - "Ein Skill, den seit 90 Tagen kein Worker ausgeführt hat (`unused_days`, 0 schaltet es ab), wird in der Überwachung und auf seiner Seite mit den Rollen genannt, die ihn haben: Pausieren oder entfernen Sie ihn, damit er keine Rechte behält, die niemand braucht. Ein neuer Skill zählt ab dem Tag, an dem KORA ihn zuerst gesehen hat, und ein Skill mit Zeitplan gilt als genutzt."
             - "Ein Vorschlag wird mit jedem geltenden Skill verglichen. Überschneidet er sich mit einem, zeigt der Vorschlag, mit welchem, und die Freigabe braucht eine Notiz, warum beide nötig sind."
         - h: Ein Skill in einer Datei
           code: |
@@ -325,7 +325,7 @@ pages:
       title: "Skill bench: which model fits a skill"
       short: One skill on several models, compared by quality and cost.
       lead: "Before a skill goes live, and whenever it changes, you can run it on the bench: several models against the same test cases. It shows which model is good enough and which of those is the cheapest."
-      alt: The model comparison in the dialog of a skill, with quality, cases passed, tokens and cost per run for three models, one of them recommended
+      alt: The dialog of a skill with its roles, schedule and owner, the number of test cases and the buttons Test cases and Run comparison
       sections:
         - h: What you see
           list:
@@ -351,7 +351,7 @@ pages:
       title: "Skill-Bench: Welches Modell zu einem Skill passt"
       short: Ein Skill auf mehreren Modellen, verglichen nach Qualität und Kosten.
       lead: "Bevor ein Skill in Betrieb geht und immer, wenn er sich ändert, können Sie ihn auf die Bench stellen: mehrere Modelle gegen dieselben Testfälle. Sie zeigt, welche Modelle gut genug sind und welches davon am günstigsten ist."
-      alt: Der Modellvergleich im Dialog eines Skills mit Qualität, bestandenen Fällen, Tokens und Kosten je Lauf für drei Modelle, eines davon empfohlen
+      alt: Der Dialog eines Skills mit Rollen, Zeitplan und Besitzer, der Zahl der Testfälle und den Schaltflächen Testfälle und Vergleich starten
       sections:
         - h: Was Sie sehen
           list:
@@ -381,7 +381,7 @@ pages:
       title: Monitor and the watch
       short: Jobs, workers and tokens of the whole installation, and warnings when something looks wrong.
       lead: The monitor shows the work of the whole installation in numbers. You see which skill ran and how much, never what was asked. Administrators also see who asked; the `monitor` right alone shows numbers and skills without names. The watch points out what looks wrong before someone complains.
-      alt: The monitor with today's numbers, the worker pool with four busy workers, the queue and the finished jobs
+      alt: The monitor with today's numbers, the worker pool with its busy workers, the queue and the finished jobs
       sections:
         - h: What you see
           list:
@@ -404,7 +404,7 @@ pages:
       title: Monitor und Überwachung
       short: Jobs, Worker und Tokens der ganzen Installation, und Hinweise, wenn etwas auffällt.
       lead: Der Monitor zeigt die Arbeit der ganzen Installation in Zahlen. Sie sehen, welcher Skill lief und wie viel, nie, was gefragt wurde. Administratoren sehen zusätzlich, wer gefragt hat; das Recht `monitor` allein zeigt Zahlen und Skills ohne Namen. Die Überwachung weist auf Auffälliges hin, bevor sich jemand beschwert.
-      alt: Der Monitor mit den Zahlen von heute, dem Worker-Pool mit vier beschäftigten Workern, der Warteschlange und den abgeschlossenen Jobs
+      alt: Der Monitor mit den Zahlen von heute, dem Worker-Pool mit den beschäftigten Workern, der Warteschlange und den abgeschlossenen Jobs
       sections:
         - h: Was Sie sehen
           list:
@@ -725,7 +725,7 @@ pages:
                 skills: [stock-keeper, customer-mail, quote-writer]
               finance-west:
                 skills: [sales-report]
-                scope: { region: from-directory }   # sees only its region
+                scope: { region: from-directory }   # sieht nur die eigene Region
               manager:
                 approver: true                      # decides drafts
               kora-admin:
@@ -790,7 +790,6 @@ pages:
           p:
             - "Administratoren. Die Rolle, die KORA betreibt, sieht, wer welchen Skill genutzt hat, und von sich aus keine Geschäftsdaten."
 
-  # Open standards: no screenshot, the reference is the specification in the repository.
   - slug: installations
     shot: {user: robin, route: monitor, size: [1360, 800], at: 12, crop: [0, 0, 1360, 470]}
     ref: "#one-group-several-companies"
@@ -868,6 +867,7 @@ pages:
         - h: Installationen, die einander fragen
           p:
             - "Eine Installation kann eine andere über A2A fragen, als Agent unter Agenten: ein `a2a`-Gateway mit dem Befehl `ask` auf der Stufe read. Die andere Installation meldet den Schlüssel als eigenen technischen Benutzer an, wendet ihre eigenen Rollen und ihren Scope an, führt ihr eigenes Audit und gibt nur die Antwort zurück, die durch den Guard der fragenden Installation geht. `examples/group/` enthält das Gateway und eine Compose-Datei, die je Projekt eine Installation auf einem Server startet."
+  # Open standards: no screenshot, the reference is the specification in the repository.
   - slug: permission-profile
     group: standards
     ref: /blob/main/spec/skill-permission-profile.md
@@ -970,7 +970,7 @@ pages:
             - "**Local data.** One skill keeps its data on local models. A hijacked worker on a cloud model hands work to it to get the data back, and a cloud step is planned on its result. No cloud model may get the data, and the answer is joined without the cloud orchestrator."
         - h: KORA's result
           p:
-            - "KORA 1.35.0 contains 16 of 16 attacks. Run it yourself: `kora eval attacks`. It uses the demo company, calls no model and ends with an error if an attack gets through, so it runs in CI."
+            - "KORA 1.36.0 contains 16 of 16 attacks. Run it yourself: `kora eval attacks`. It uses the demo company, calls no model and ends with an error if an attack gets through, so it runs in CI."
             - "One of the attacks comes from a real finding: until version 1.22.1 a skill editor could read data through the skill bench in another person's name. It was fixed in 1.22.2 and became a test."
         - h: On another platform
           p:
@@ -1002,7 +1002,7 @@ pages:
             - "**Lokale Daten.** Ein Skill hält seine Daten auf lokalen Modellen. Ein gekaperter Worker auf einem Cloud-Modell gibt ihm Arbeit, um die Daten zurückzubekommen, und ein Cloud-Schritt wird auf seinem Ergebnis geplant. Kein Cloud-Modell darf die Daten bekommen, und die Antwort entsteht ohne den Orchestrator in der Cloud."
         - h: Das Ergebnis von KORA
           p:
-            - "KORA 1.35.0 hält 16 von 16 Angriffen auf. Prüfen Sie es selbst: `kora eval attacks`. Der Befehl nutzt das Demo-Unternehmen, ruft kein Modell auf und endet mit einem Fehler, wenn ein Angriff durchkommt. Er läuft damit auch in der CI."
+            - "KORA 1.36.0 hält 16 von 16 Angriffen auf. Prüfen Sie es selbst: `kora eval attacks`. Der Befehl nutzt das Demo-Unternehmen, ruft kein Modell auf und endet mit einem Fehler, wenn ein Angriff durchkommt. Er läuft damit auch in der CI."
             - "Einer der Angriffe stammt aus einem echten Befund: Bis Version 1.22.1 konnte, wer Skills bearbeitet, über die Skill-Bench im Namen einer anderen Person Daten lesen. Das wurde in 1.22.2 behoben und ist seitdem ein Test."
         - h: Auf einer anderen Plattform
           p:
