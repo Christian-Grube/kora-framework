@@ -333,15 +333,32 @@ function recordHtml(d, id, inner) {
     <dl class="vw-dl">${fields.map(f => `<div><dt>${esc(f.label)}</dt><dd>${vwCell(f, rec)}</dd></div>`).join('')}</dl>`;
 }
 function drawRecord(v, el) { el.innerHTML = recordHtml(v.desc, v.id, false); }
+function vwRowShut(id) {                           // take the open record of a list away again
+  const el = $('#vw-' + id), top = $('#vw-detail-' + id);
+  if (el) { el.querySelectorAll('tr.vw-under').forEach(x => x.remove()); el.querySelectorAll('tr.on').forEach(x => x.classList.remove('on')); }
+  if (top) top.innerHTML = '';
+}
+// the record of a row opens right under that row. Only a record whose row is not on this page (a sentence can name
+// one) opens above the table.
 async function openRow(id, key) {
-  const v = VW.open[id], host = $('#vw-detail-' + id);
-  if (!v || !host || !v.desc.detail) return;
+  const v = VW.open[id];
+  if (!v || !$('#vw-' + id) || !v.desc.detail) return;
   v.detail = key;
   const r = await api('POST', '/v1/views/open', {skill: v.skill, command: v.desc.detail, args: {[v.desc.detail_param || v.desc.key]: key}});
-  if (v.detail !== key || !$('#vw-detail-' + id)) return;                      // another row was opened meanwhile
-  if (!r.ok) { host.innerHTML = '<div class="vw-note bad"></div>'; $('.vw-note', host).textContent = why(r); return; }
-  host.innerHTML = `<div class="vw-rec">${recordHtml(r.data, id, true)}</div>`;
-  host.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+  const el = $('#vw-' + id);
+  if (v.detail !== key || !el) return;                                         // another row was opened meanwhile
+  vwRowShut(id);
+  const link = [...el.querySelectorAll('.vw-link')].find(b => b.dataset.key === String(key));
+  let host = $('#vw-detail-' + id);
+  if (link) {
+    const tr = link.closest('tr');
+    tr.classList.add('on');
+    tr.insertAdjacentHTML('afterend', `<tr class="vw-under"><td colspan="${tr.children.length}"></td></tr>`);
+    host = tr.nextElementSibling.firstElementChild;
+  }
+  if (!r.ok) { host.innerHTML = '<div class="vw-note bad"></div>'; $('.vw-note', host).textContent = why(r); }
+  else host.innerHTML = `<div class="vw-rec">${recordHtml(r.data, id, true)}</div>`;
+  (link ? host.parentElement : host).scrollIntoView({block: 'nearest', behavior: 'smooth'});
 }
 // what is wrong with one entry, in the words of this page; '' when it is fine. The server checks again.
 function vwWrong(f, x) {
@@ -2060,8 +2077,8 @@ const ACT = {
   'vw-page': el => { const v = VW.open[el.dataset.vw]; if (!v) return; v.offset = Math.max(0, v.offset + (+el.dataset.d) * (v.desc.limit || 25)); v.detail = undefined; loadView(v.id); },
   'vw-drop': el => { const v = VW.open[el.dataset.vw]; if (!v) return; v.filters.splice(+el.dataset.i, 1); v.offset = 0; v.detail = undefined; loadView(v.id); },
   'vw-reset': el => { const v = VW.open[el.dataset.vw]; if (!v) return; v.filters = []; v.sort = null; v.offset = 0; v.detail = undefined; loadView(v.id); },
-  'vw-row': el => openRow(+el.dataset.vw, el.dataset.key),
-  'vw-row-close': el => { const v = VW.open[el.dataset.vw]; if (v) v.detail = undefined; const x = $('#vw-detail-' + el.dataset.vw); if (x) x.innerHTML = ''; },
+  'vw-row': el => { const v = VW.open[el.dataset.vw]; if (v && String(v.detail) === el.dataset.key && el.closest('tr.on')) { v.detail = undefined; return vwRowShut(v.id); } openRow(+el.dataset.vw, el.dataset.key); },
+  'vw-row-close': el => { const v = VW.open[el.dataset.vw]; if (v) v.detail = undefined; vwRowShut(el.dataset.vw); },
   'vw-say': el => sayView(+el.dataset.vw),
   'vw-add': el => addFilter(+el.dataset.vw),
   'vw-send': el => sendForm(+el.dataset.vw),

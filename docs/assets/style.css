@@ -104,6 +104,8 @@ footer .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
 .doc p,.doc li{color:#c9cfe6}
 .doc ul,.doc ol{margin:12px 0 0 22px}
 .doc li{margin:6px 0}
+.faq-jump{font-size:14px;margin-top:18px}
+.faq h3{margin-top:34px}
 .doc table{font-size:14px}
 .doc .prompt{background:#070b17;border:1px dashed rgba(56,232,255,.4);border-radius:14px;padding:20px;white-space:pre-wrap;font:14px/1.6 var(--mono);color:#cbd3f0;margin-top:16px}
 

@@ -449,6 +449,10 @@ label.check{display:flex;align-items:center;gap:8px;padding:6px 0;flex-wrap:wrap
 .vw-table tbody tr:hover{background:var(--surface-2)}
 .vw-foot{display:flex;gap:8px;align-items:center;padding:10px 16px}
 .vw-rec{border-bottom:1px solid var(--line);background:var(--surface-2)}
+.vw-table tr.on,.vw-table tr.on:hover{background:var(--accent-soft)}
+.vw-table tr.vw-under>td{padding:0;white-space:normal;text-align:left}
+.vw-table tr.vw-under:hover{background:none}
+.vw-under .vw-rec{border-left:3px solid var(--accent)}
 .vw-rec>header{display:flex;align-items:center;gap:10px;padding:13px 16px}
 .vw-rec>header h2{margin:0;font-size:15px}
 .vw-dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px 18px;margin:0;padding:4px 16px 18px}

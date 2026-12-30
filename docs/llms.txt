@@ -54,6 +54,7 @@ Key facts:
 - [Concept](https://kora-framework.dev/concept.html): architecture, chains (4.12), lists, records and forms (4.13), skills that keep their data local (4.14), lifecycle, identity and access (section 9), principal propagation (9.6), SAP via BTP (9.7), privacy mode (9.9), scaling and several instances, deployment, known limits (section 10)
 - [Guide](https://kora-framework.dev/guide/): one page per function of the dashboard, with a screenshot
 - [Feasibility check](https://kora-framework.dev/feasibility-check.html): nine capabilities, each with what KORA offers today, governance questions, pilot plan, prompt for internal AI assistants
+- [FAQ](https://kora-framework.dev/faq.html): short answers on what KORA is, models, stored data, manipulated text, cost, lists and forms, status and open points
 - [Live demo](https://kora-framework.dev/demo.html): the dashboard as it ships, replaying a recorded run of the demo company; switch the person to see what each right shows
 - [Concept PDF](https://kora-framework.dev/kora-concept.pdf)
 - [German version](https://kora-framework.dev/de/)

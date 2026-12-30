@@ -58,6 +58,13 @@ PAGES = [
                      "fallbacks, and a ready-to-use prompt.",
                "de": "Ein Machbarkeitscheck in Schritten, für Menschen oder einen KI-Assistenten: was KORA braucht, wie Sie jeden "
                      "Punkt prüfen, Ausweichlösungen, fertiger Prompt."}},
+    {"path": "faq.html", "kind": "faq", "crumb": {"en": "FAQ", "de": "FAQ"},
+     "title": {"en": "KORA Framework FAQ: models, data, security, cost and status",
+               "de": "KORA Framework FAQ: Modelle, Daten, Sicherheit, Kosten, Stand"},
+     "about": {"en": "Short answers about KORA Framework: what it is, which models it runs on, what it stores, how it handles "
+                     "manipulated text, what it costs and what is open.",
+               "de": "Kurze Antworten zu KORA Framework: was es ist, mit welchen Modellen es läuft, was es speichert, wie es mit "
+                     "manipulierten Texten umgeht, was es kostet."}},
 ]
 LEGAL = ["impressum.html", "privacy.html", "de/impressum.html", "de/datenschutz.html", "404.html"]     # not for the index: icons only
 ICONS = ('<link rel="icon" href="/favicon.ico" sizes="48x48">\n<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n'
@@ -93,6 +100,16 @@ def urls(path: str) -> dict[str, str]:
     """The address of a page in each language; `path` as under docs/, English."""
     tail = "" if path == "index.html" else path[:-len("index.html")] if path.endswith("/index.html") else path
     return {"en": f"{SITE}/{tail}", "de": f"{SITE}/de/{tail}"}
+
+
+def questions(page: str) -> list[tuple[str, str]]:
+    """The questions of a page of questions with their answers as plain text: every h3 and what follows it up to the next heading."""
+    main = page[page.index("<main"):page.index("</main>")]
+    out = []
+    for m in re.finditer(r"<h3[^>]*>(.*?)</h3>(.*?)(?=<h[23][ >]|$)", main, flags=re.S):
+        plain = lambda s: html.unescape(" ".join(re.sub(r"<[^>]+>", " ", s).split()))  # noqa: E731
+        out.append((plain(m.group(1)), re.sub(r" ([.,;:)])", r"\1", plain(m.group(2))).replace("( ", "(")))
+    return out
 
 
 def block(lang: str, path: str, title: str, about: str, kind: str = "article", crumbs: list[tuple[str, str]] | None = None,
@@ -136,6 +153,10 @@ def block(lang: str, path: str, title: str, about: str, kind: str = "article", c
             graph = [{"@type": "TechArticle", "headline": title, "description": about, "url": here[lang], "inLanguage": lang,
                       "dateModified": ver[1], "author": person, "image": image,
                       "isPartOf": {"@id": SITE + "/#site"}, "about": {"@id": SITE + "/#software"}}]
+            if kind == "faq":
+                graph[0] = {"@type": "FAQPage", "name": title, "description": about, "url": here[lang], "inLanguage": lang,
+                            "dateModified": ver[1], "isPartOf": {"@id": SITE + "/#site"}, "about": {"@id": SITE + "/#software"},
+                            "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in questions((DOCS / ("" if lang == "en" else "de/") / path).read_text(encoding="utf-8"))]}
             if crumbs:
                 graph.append({"@type": "BreadcrumbList", "itemListElement": [
                     {"@type": "ListItem", "position": i + 1, "name": name, "item": where} for i, (name, where) in enumerate(crumbs)]})
