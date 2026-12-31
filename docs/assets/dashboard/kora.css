@@ -519,3 +519,5 @@ label.check{display:flex;align-items:center;gap:8px;padding:6px 0;flex-wrap:wrap
 .answer-table tr:last-child td{border-bottom:0}
 .answer-table th{font-size:12px;color:var(--muted)}
 .as .as-foot+.note,.as .as-foot~.note{margin-top:14px}
+.as-look{margin-top:22px}
+.as-code.plain{margin-top:0;padding-top:0;border-top:0}

@@ -46,7 +46,7 @@
 <main class="doc">
 <div class="eyebrow">Get started</div>
 <h1>Bring KORA into your company</h1>
-<p class="lead">Run the demo company in five minutes. Then set up your own company in the browser, where an assistant leads through it step by step, or as files: your knowledge, your systems, your skills, your roles. Everything below works with the code in the <a href="https://github.com/Christian-Grube/kora-framework">GitHub repository</a>.</p>
+<p class="lead">Start KORA with one command and set up your own company in the browser: an assistant leads through it step by step, from the model to the first answer. The demo company and the way through files come after that, for those who need them. Everything below works with the code in the <a href="https://github.com/Christian-Grube/kora-framework">GitHub repository</a>.</p>
 
 <h2>What you need</h2>
 <ul>
@@ -55,11 +55,30 @@
   <li>Later, for production: your identity provider (OIDC) and access to the systems you want to connect.</li>
 </ul>
 
-<h2>1. Run the demo</h2>
+<h2 id="assistant">1. Start KORA and set up your company in the browser</h2>
+<p>One command starts an empty installation, and the set-up assistant in the dashboard leads through the rest. No example data is loaded:</p>
 <pre class="code">git clone https://github.com/Christian-Grube/kora-framework
 cd kora-framework
-# two containers, kora and gateway. Dashboard: http://localhost:8080
-docker compose up --build</pre>
+docker compose -f compose.company.yml up --build
+# the code for the first administrator, shown once in the log
+docker compose -f compose.company.yml logs kora | grep "setup code"</pre>
+<p>Open <code>http://localhost:8080</code>, enter the setup code and create the first administrator with an authenticator app. Then the assistant leads through seven steps, one per page:</p>
+<ol>
+  <li><b>Company.</b> Its name, a short name for this installation, the language of answers and the time zone of the schedule. If you run KORA alone, say so here: then you decide yourself what a second person would otherwise release.</li>
+  <li><b>AI model.</b> Claude, OpenAI or an endpoint of your own. The key is stored encrypted and never shown again; <b>Save and test</b> sends one short request. A monthly budget with a hard limit is optional.</li>
+  <li><b>Systems.</b> Dock a REST or OData service, an MCP server or an agent, enter its credentials and test the connection.</li>
+  <li><b>Knowledge.</b> Three short texts: what the company does, the rules that always apply, the terms you use.</li>
+  <li><b>Skills.</b> A first skill from a template (look something up, write a report, draft a reply). You choose the commands of the docked systems it may call; the page shows the skill as it will be saved and whether it reads or drafts.</li>
+  <li><b>People and roles.</b> A role names skills and rights; a person gets a temporary password, shown once.</li>
+  <li><b>Question.</b> Ask something real and see the answer, the tokens and the cost.</li>
+</ol>
+<p>Every step can be skipped and opened again under <b>Set-up</b>. <b>Project as files</b> downloads what you set as <code>kora.yaml</code>, <code>roles.yaml</code>, <code>knowledge/</code> and <code>skills/</code>, without any key or password, so you can move to the file way below at any time. A value that stands in <code>kora.yaml</code> wins over the dashboard. Without Docker: <code>mkdir my-company &amp;&amp; KORA_INIT=1 KORA_HOME=my-company kora serve</code>. The <a href="guide/setup.html">guide</a> describes each step.</p>
+<p>From section 3 on this page describes the second way: the same project as files, for a company that deploys from Git and signs in through its identity provider. Both ways can be mixed.</p>
+
+<h2 id="demo">2. Only look around first: the demo company</h2>
+<p>You do not need the demo to set up your own company, and its data never ends up in your installation. If you want to see a complete company at work first, open the <a href="demo.html">live demo</a> in the browser, or run the demo company as a second installation next to your own:</p>
+<pre class="code"># two containers, kora and gateway, with their own data. Dashboard: http://localhost:8090
+KORA_PORT=8090 docker compose -p kora-demo up --build</pre>
 <p>No file to prepare: the secret the two containers share is written at the first start. Without a Claude key the demo runs without a model; enter the key in the dashboard under <em>Getting started</em>, and KORA switches to the model without a restart. Or put <code>ANTHROPIC_API_KEY</code> into <code>.env</code> first (<code>cp .env.example .env</code>). System credentials go into <code>.env.gateway</code>, which only the gateway container reads. For anything beyond the demo set <code>KORA_GATEWAY_SECRET</code> yourself, the same value in both files.</p>
 <p>Or without Docker:</p>
 <pre class="code">python -m venv .venv &amp;&amp; . .venv/bin/activate
@@ -74,24 +93,6 @@ KORA_USER=robin kora ask "Show me the stock and the sales figures for August 199
   <tr><td><code>robin</code></td><td>finance-basic, manager, kora-admin</td><td>figures for all regions; may approve drafts</td></tr>
   <tr><td><code>jo</code></td><td>finance-west</td><td>the same question returns region west only</td></tr>
 </table>
-
-<h2 id="assistant">2. Set up your own company in the browser</h2>
-<p>The shortest way from the demo to your own installation is the set-up assistant in the dashboard. One command starts an empty project:</p>
-<pre class="code">docker compose -f compose.company.yml up --build
-# the code for the first administrator, shown once in the log
-docker compose -f compose.company.yml logs kora | grep "setup code"</pre>
-<p>Open <code>http://localhost:8080</code>, enter the setup code and create the first administrator with an authenticator app. Then the assistant leads through seven steps, one per page:</p>
-<ol>
-  <li><b>Company.</b> Its name, a short name for this installation, the language of answers and the time zone of the schedule. If you run KORA alone, say so here: then you decide yourself what a second person would otherwise release.</li>
-  <li><b>AI model.</b> Claude, OpenAI or an endpoint of your own. The key is stored encrypted and never shown again; <b>Save and test</b> sends one short request. A monthly budget with a hard limit is optional.</li>
-  <li><b>Systems.</b> Dock a REST or OData service, an MCP server or an agent, enter its credentials and test the connection.</li>
-  <li><b>Knowledge.</b> Three short texts: what the company does, the rules that always apply, the terms you use.</li>
-  <li><b>Skills.</b> A first skill from a template (look something up, write a report, draft a reply). You choose the commands of the docked systems it may call; the page shows the skill as it will be saved and whether it reads or drafts.</li>
-  <li><b>People and roles.</b> A role names skills and rights; a person gets a temporary password, shown once.</li>
-  <li><b>Question.</b> Ask something real and see the answer, the tokens and the cost.</li>
-</ol>
-<p>Every step can be skipped and opened again under <b>Set-up</b>. <b>Project as files</b> downloads what you set as <code>kora.yaml</code>, <code>roles.yaml</code>, <code>knowledge/</code> and <code>skills/</code>, without any key or password, so you can move to the file way below at any time. A value that stands in <code>kora.yaml</code> wins over the dashboard. Without Docker: <code>mkdir my-company &amp;&amp; KORA_INIT=1 KORA_HOME=my-company kora serve</code>. The <a href="guide/setup.html">guide</a> describes each step.</p>
-<p>The rest of this page is the second way: the same project as files, for a company that deploys from Git and signs in through its identity provider. Both ways can be mixed.</p>
 
 <h2>3. Or: your own project as files</h2>
 <p>A KORA project is one folder. Copy <code>demo/</code> and point <code>KORA_HOME</code> to it.</p>

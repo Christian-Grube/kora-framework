@@ -1865,9 +1865,12 @@ V.setup = {
     const st = S.as.state, done = st.steps.filter(x => x.state !== 'open').length, next = st.steps.find(x => x.state === 'open');
     $('.as').innerHTML = `<div class="as-top"><h1>Set up KORA</h1><p class="lead">Seven steps lead from an empty installation to the first answer. Each one can be skipped and opened again later. What you set here is kept in the database and can be downloaded as files at any time.</p>
       <div class="as-bar" role="progressbar" aria-valuemin="0" aria-valuemax="7" aria-valuenow="${num(done)}"><i></i></div><p class="muted small">${num(done)} of 7 steps done or skipped</p></div>
-      <section class="card"><div class="body flush"><ol class="as-list">${AS_STEPS.map((s, i) => { const x = this.of(s.id); return `<li class="${x}"><a href="#/setup/${s.id}"><i>${asDot(x) || i + 1}</i><div><b>${s.head}</b><small>${s.lead}</small></div><span class="badge ${x === 'done' ? 'ok' : ''}">${x === 'done' ? 'done' : x === 'skipped' ? 'skipped' : 'open'}</span></a></li>`; }).join('')}</ol></div></section>
+      <section class="card"><div class="body flush"><ol class="as-list">${AS_STEPS.map((s, i) => { const x = this.of(s.id); return `<li class="${x}"><a href="#/setup/${s.id}"><i>${asDot(x) || i + 1}</i><div><b>${s.head}</b><small>${s.lead}</small></div>${x === 'done' ? '<span class="badge ok">done</span>' : x === 'skipped' ? '<span class="badge">skipped</span>' : '<span class="badge">open</span>'}</a></li>`; }).join('')}</ol></div></section>
       <div class="as-foot"><button class="btn" data-act="as-export">Project as files</button><div class="sp"></div>${st.assistant && !st.finished ? '<button class="btn" data-act="as-finish">Close the assistant</button>' : ''}<a class="btn primary" href="#/setup/${next ? next.id : 'question'}">${done ? (next ? 'Continue' : 'Open the last step') : 'Start'}</a></div>
-      ${st.assistant ? '' : note('', 'This installation runs from files. What kora.yaml and roles.yaml decide is shown here and changed there.')}`;
+      ${st.assistant ? '' : note('', 'This installation runs from files. What kora.yaml and roles.yaml decide is shown here and changed there.')}
+      ${st.assistant && !st.finished ? `<section class="card as-look"><header><h2>Only want to look around first?</h2></header><div class="body"><p class="muted">This installation starts empty and stays that way: no example data is loaded into it. The example company, a made-up retailer with five systems and eight skills, runs as a second installation next to this one, with its own data:</p>
+        <div class="as-code plain"><div class="row"><code data-keep>KORA_PORT=8090 docker compose -p kora-demo up --build</code><button type="button" class="btn small" data-act="copy-cmd">Copy</button></div></div>
+        <p class="muted small">Run it in the folder of the code. It opens on port 8090 and needs no model key. Stop it when you have seen enough; nothing of it reaches this installation.</p></div></section>` : ''}`;
     $('.as-bar i').style.width = Math.round(done / 7 * 100) + '%';      // set here: the page allows no style in markup
   },
   // ---- the frame of a step
@@ -2586,7 +2589,7 @@ const ACT = {
   'signout-all': () => V.account.out(true),
   'copy-once': () => copy($('#once-v').textContent),
   'copy-codes': () => copy(S.codes || ''),
-  'copy-cmd': () => copy($('#su-cmd').textContent),
+  'copy-cmd': el => copy($('code', el.parentNode).textContent),
   'as-next': () => V.setup.next(false), 'as-skip': () => V.setup.next(true), 'as-finish': () => V.setup.finish(), 'as-export': () => V.setup.export(),
   'as-model': () => V.setup.saveModel(), 'as-skill': () => V.setup.createSkill(), 'as-ask': () => V.setup.ask(),
   'as-chg': el => V.setup.change(+el.dataset.id, el.dataset.d),

@@ -46,7 +46,7 @@
 <main class="doc">
 <div class="eyebrow">Loslegen</div>
 <h1>KORA ins eigene Unternehmen bringen</h1>
-<p class="lead">Starten Sie das Demo-Unternehmen in fünf Minuten. Richten Sie danach Ihre eigene Firma im Browser ein, wo ein Assistent Schritt für Schritt hindurchführt, oder als Dateien: Ihr Wissen, Ihre Systeme, Ihre Skills, Ihre Rollen. Alles auf dieser Seite funktioniert mit dem Code im <a href="https://github.com/Christian-Grube/kora-framework">GitHub-Repository</a>.</p>
+<p class="lead">Starten Sie KORA mit einem Befehl und richten Sie Ihre eigene Firma im Browser ein: Ein Assistent führt Schritt für Schritt hindurch, vom Modell bis zur ersten Antwort. Das Demo-Unternehmen und der Weg über Dateien folgen danach, für alle, die sie brauchen. Alles auf dieser Seite funktioniert mit dem Code im <a href="https://github.com/Christian-Grube/kora-framework">GitHub-Repository</a>.</p>
 
 <h2>Was Sie brauchen</h2>
 <ul>
@@ -55,11 +55,30 @@
   <li>Später für den Betrieb: Ihren Identity Provider (OIDC) und Zugang zu den Systemen, die Sie anbinden wollen.</li>
 </ul>
 
-<h2>1. Die Demo starten</h2>
+<h2 id="assistant">1. KORA starten und die eigene Firma im Browser einrichten</h2>
+<p>Ein Befehl startet eine leere Installation, und der Einrichtungsassistent im Dashboard führt durch den Rest. Beispieldaten werden nicht geladen:</p>
 <pre class="code">git clone https://github.com/Christian-Grube/kora-framework
 cd kora-framework
-# zwei Container, kora und gateway. Dashboard: http://localhost:8080
-docker compose up --build</pre>
+docker compose -f compose.company.yml up --build
+# der Code für den ersten Administrator, einmal im Log
+docker compose -f compose.company.yml logs kora | grep "setup code"</pre>
+<p>Öffnen Sie <code>http://localhost:8080</code>, geben Sie den Einrichtungscode ein und legen Sie den ersten Administrator mit einer Authenticator-App an. Danach führt der Assistent durch sieben Schritte, je einer pro Seite:</p>
+<ol>
+  <li><b>Firma.</b> Ihr Name, ein kurzer Name für diese Installation, die Sprache der Antworten und die Zeitzone des Zeitplans. Wenn Sie KORA allein betreiben, sagen Sie es hier: Dann entscheiden Sie selbst, was sonst eine zweite Person freigibt.</li>
+  <li><b>KI-Modell.</b> Claude, OpenAI oder ein eigener Endpunkt. Der Schlüssel wird verschlüsselt gespeichert und nie wieder angezeigt; <b>Speichern und testen</b> schickt eine kurze Anfrage. Ein Monatsbudget mit harter Grenze ist freiwillig.</li>
+  <li><b>Systeme.</b> Einen REST- oder OData-Dienst, einen MCP-Server oder einen Agenten andocken, die Zugangsdaten eintragen und die Verbindung testen.</li>
+  <li><b>Wissen.</b> Drei kurze Texte: was die Firma macht, die Regeln, die immer gelten, und die Begriffe, die Sie verwenden.</li>
+  <li><b>Skills.</b> Ein erster Skill aus einer Vorlage (Auskunft geben, Bericht schreiben, Antwort entwerfen). Sie wählen die Befehle der angedockten Systeme, die er aufrufen darf; die Seite zeigt den Skill, wie er gespeichert wird, und ob er liest oder Entwürfe schreibt.</li>
+  <li><b>Personen und Rollen.</b> Eine Rolle nennt Skills und Rechte; eine Person bekommt ein vorläufiges Passwort, das einmal angezeigt wird.</li>
+  <li><b>Frage.</b> Stellen Sie eine echte Frage und sehen Sie die Antwort, die Tokens und die Kosten.</li>
+</ol>
+<p>Jeder Schritt lässt sich überspringen und unter <b>Einrichtung</b> wieder öffnen. <b>Projekt als Dateien</b> lädt herunter, was Sie eingestellt haben: <code>kora.yaml</code>, <code>roles.yaml</code>, <code>knowledge/</code> und <code>skills/</code>, ohne Schlüssel und ohne Passwort. So können Sie jederzeit auf den Dateiweg unten wechseln. Ein Wert, der in <code>kora.yaml</code> steht, gilt vor dem Dashboard. Ohne Docker: <code>mkdir meine-firma &amp;&amp; KORA_INIT=1 KORA_HOME=meine-firma kora serve</code>. Das <a href="guide/setup.html">Handbuch</a> beschreibt jeden Schritt.</p>
+<p>Ab Abschnitt 3 beschreibt diese Seite den zweiten Weg: dasselbe Projekt als Dateien, für ein Unternehmen, das aus Git ausliefert und sich über seinen Identity Provider anmeldet. Beide Wege lassen sich mischen.</p>
+
+<h2 id="demo">2. Erst nur umsehen: das Demo-Unternehmen</h2>
+<p>Für die eigene Firma brauchen Sie die Demo nicht, und ihre Daten gelangen nie in Ihre Installation. Wenn Sie zuerst ein vollständiges Unternehmen bei der Arbeit sehen wollen, öffnen Sie die <a href="demo.html">Live-Demo</a> im Browser oder starten Sie das Demo-Unternehmen als zweite Installation neben Ihrer eigenen:</p>
+<pre class="code"># zwei Container, kora und gateway, mit eigenen Daten. Dashboard: http://localhost:8090
+KORA_PORT=8090 docker compose -p kora-demo up --build</pre>
 <p>Es ist keine Datei vorzubereiten: Das gemeinsame Geheimnis der beiden Container entsteht beim ersten Start. Ohne Claude-Schlüssel läuft die Demo ohne Modell; tragen Sie den Schlüssel im Dashboard unter <em>Erste Schritte</em> ein, dann wechselt KORA ohne Neustart auf das Modell. Oder Sie tragen <code>ANTHROPIC_API_KEY</code> vorher in <code>.env</code> ein (<code>cp .env.example .env</code>). Zugangsdaten der Systeme gehören in <code>.env.gateway</code>, die nur der Gateway-Container liest. Für alles über die Demo hinaus setzen Sie <code>KORA_GATEWAY_SECRET</code> selbst, denselben Wert in beiden Dateien.</p>
 <p>Oder ohne Docker:</p>
 <pre class="code">python -m venv .venv &amp;&amp; . .venv/bin/activate
@@ -74,24 +93,6 @@ KORA_USER=robin kora ask "Show me the stock and the sales figures for August 199
   <tr><td><code>robin</code></td><td>finance-basic, manager, kora-admin</td><td>Zahlen für alle Regionen, darf Entwürfe freigeben</td></tr>
   <tr><td><code>jo</code></td><td>finance-west</td><td>dieselbe Frage liefert nur die Region West</td></tr>
 </table>
-
-<h2 id="assistant">2. Die eigene Firma im Browser einrichten</h2>
-<p>Der kürzeste Weg von der Demo zur eigenen Installation ist der Einrichtungsassistent im Dashboard. Ein Befehl startet ein leeres Projekt:</p>
-<pre class="code">docker compose -f compose.company.yml up --build
-# der Code für den ersten Administrator, einmal im Log
-docker compose -f compose.company.yml logs kora | grep "setup code"</pre>
-<p>Öffnen Sie <code>http://localhost:8080</code>, geben Sie den Einrichtungscode ein und legen Sie den ersten Administrator mit einer Authenticator-App an. Danach führt der Assistent durch sieben Schritte, je einer pro Seite:</p>
-<ol>
-  <li><b>Firma.</b> Ihr Name, ein kurzer Name für diese Installation, die Sprache der Antworten und die Zeitzone des Zeitplans. Wenn Sie KORA allein betreiben, sagen Sie es hier: Dann entscheiden Sie selbst, was sonst eine zweite Person freigibt.</li>
-  <li><b>KI-Modell.</b> Claude, OpenAI oder ein eigener Endpunkt. Der Schlüssel wird verschlüsselt gespeichert und nie wieder angezeigt; <b>Speichern und testen</b> schickt eine kurze Anfrage. Ein Monatsbudget mit harter Grenze ist freiwillig.</li>
-  <li><b>Systeme.</b> Einen REST- oder OData-Dienst, einen MCP-Server oder einen Agenten andocken, die Zugangsdaten eintragen und die Verbindung testen.</li>
-  <li><b>Wissen.</b> Drei kurze Texte: was die Firma macht, die Regeln, die immer gelten, und die Begriffe, die Sie verwenden.</li>
-  <li><b>Skills.</b> Ein erster Skill aus einer Vorlage (Auskunft geben, Bericht schreiben, Antwort entwerfen). Sie wählen die Befehle der angedockten Systeme, die er aufrufen darf; die Seite zeigt den Skill, wie er gespeichert wird, und ob er liest oder Entwürfe schreibt.</li>
-  <li><b>Personen und Rollen.</b> Eine Rolle nennt Skills und Rechte; eine Person bekommt ein vorläufiges Passwort, das einmal angezeigt wird.</li>
-  <li><b>Frage.</b> Stellen Sie eine echte Frage und sehen Sie die Antwort, die Tokens und die Kosten.</li>
-</ol>
-<p>Jeder Schritt lässt sich überspringen und unter <b>Einrichtung</b> wieder öffnen. <b>Projekt als Dateien</b> lädt herunter, was Sie eingestellt haben: <code>kora.yaml</code>, <code>roles.yaml</code>, <code>knowledge/</code> und <code>skills/</code>, ohne Schlüssel und ohne Passwort. So können Sie jederzeit auf den Dateiweg unten wechseln. Ein Wert, der in <code>kora.yaml</code> steht, gilt vor dem Dashboard. Ohne Docker: <code>mkdir meine-firma &amp;&amp; KORA_INIT=1 KORA_HOME=meine-firma kora serve</code>. Das <a href="guide/setup.html">Handbuch</a> beschreibt jeden Schritt.</p>
-<p>Der Rest dieser Seite ist der zweite Weg: dasselbe Projekt als Dateien, für ein Unternehmen, das aus Git ausliefert und sich über seinen Identity Provider anmeldet. Beide Wege lassen sich mischen.</p>
 
 <h2>3. Oder: das eigene Projekt als Dateien</h2>
 <p>Ein KORA-Projekt ist ein Ordner. Kopieren Sie <code>demo/</code> und lassen Sie <code>KORA_HOME</code> darauf zeigen.</p>
