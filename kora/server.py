@@ -1157,6 +1157,13 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
             raise HTTPException(403, "changing connections needs a person signed in at the dashboard, not a key or token")
         return me
 
+    def connector(me: Identity = Depends(ident)) -> Identity:
+        """1.41: who may check and propose a system: a role with `connections: manage`, also through a key, a token or
+        an MCP client. A proposal made this way docks nothing; a person releases it in the dashboard."""
+        if not me.connections:
+            raise HTTPException(403, "needs a role with connections: manage")
+        return me
+
     def dock(fn, *a, **kw):
         try:
             return fn(*a, **kw)
@@ -1175,7 +1182,7 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
 
     @app.post("/v1/admin/connections/systems/check", operation_id="checkSystem", tags=["admin"],
               summary="Read the text of a system and say what it would dock; changes nothing")
-    def v1_system_check(body: dict = Body(...), me: Identity = Depends(docker)):
+    def v1_system_check(body: dict = Body(...), me: Identity = Depends(connector)):
         text = dock(kora.docking.system_form, body)
         try:
             return {"ok": True, **kora.docking.check_system(text)}
@@ -1188,6 +1195,16 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
             except Exception:
                 spec = None
             return {"ok": False, "message": str(e), "problems": e.problems, "text": text, "spec": spec if isinstance(spec, dict) else None}
+
+    @app.post("/v1/admin/connections/systems/propose", status_code=201, operation_id="proposeSystem", tags=["admin"],
+              summary="Propose a system or a change to one; a person releases it in the dashboard",
+              description="For a key, a token or an MCP client (1.41). Nothing is docked: the change waits on the page "
+                          "Connections until a person who is signed in there releases it. Secrets are never part of it; "
+                          "they are entered in the dashboard after the release.")
+    def v1_system_propose(body: dict = Body(...), me: Identity = Depends(connector)):
+        expect = body.get("expect")
+        return dock(lambda: kora.docking.propose_system(me, kora.docking.system_form(body),
+                                                        expect if isinstance(expect, int) and not isinstance(expect, bool) else None, hold=True))
 
     @app.post("/v1/admin/connections/systems", operation_id="dockSystem", tags=["admin"],
               summary="Dock a system or change one; with four-eyes it waits for a second person")

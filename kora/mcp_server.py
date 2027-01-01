@@ -33,7 +33,66 @@ TOOLS = [
     {"name": "schedule", "description": "Admin: scheduler entries with next and last run. With action pause, resume or run for one entry.",
      "inputSchema": {"type": "object", "properties": {
          "entry": {"type": "integer"}, "action": {"type": "string", "enum": ["list", "pause", "resume", "run"]}}}},
+    # 1.41: setting KORA up from an MCP client. Everything here proposes; people release in the dashboard.
+    {"name": "setup_options", "description": "What a skill can be made of in this installation: the model names, the commands of the docked systems with their level (read, draft, act), the knowledge texts and the roles. Read this before you write a skill. Needs skill_library: edit.",
+     "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "skills", "description": "The skills of the library. Without a name: the list. With a name: that skill with its text, commands and state.",
+     "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}}}},
+    {"name": "skill_check", "description": "Check the text of a skill (a SKILL.md: front matter with name, description, model, permission, gateways; then the instruction) without proposing it. Returns the problems and what it would change. Changes nothing.",
+     "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "content": {"type": "string", "description": "The whole SKILL.md text."}},
+                     "required": ["name", "content"]}},
+    {"name": "skill_propose", "description": "Propose a new skill or a changed one. Workers use it only after a person has released the proposal in the dashboard (page Skills, Proposals); a new skill is usable only by roles that name it. Run skill_check first. Never put a credential into a skill.",
+     "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "content": {"type": "string", "description": "The whole SKILL.md text."},
+                                                      "note": {"type": "string", "description": "What changed and why, for the person who releases it."}},
+                     "required": ["name", "content"]}},
+    {"name": "skill_proposals", "description": "The skill proposals that wait for a release, and the ones decided lately.",
+     "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "skill_cases", "description": "Set the test cases of a skill for the skill bench, as YAML (cases: [{name, task, expect: {calls, no_calls, contains, not_contains}}]). Use only entries that exist in the systems; a placeholder in << >> must be filled in by a person before a comparison runs.",
+     "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "content": {"type": "string", "description": "The test cases as YAML."}},
+                     "required": ["name", "content"]}},
+    {"name": "systems", "description": "The systems KORA is connected to, each with its commands and their level, the changes that wait for a release, and examples of system descriptions to start from. Names of credentials and whether they are set, never a value. Needs connections: manage or admin.",
+     "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "system_check", "description": "Check the description of a system without proposing it. It is YAML: gateway (the name), description, base_url (or type: mcp | a2a | mailbox with its address), auth with the NAMES of its secrets (key_env, token_env ...), and commands, each with description, path, level (read, draft, act) and params. The tool systems returns examples to start from. Returns what it would dock, or the problems. Changes nothing.",
+     "inputSchema": {"type": "object", "properties": {"text": {"type": "string", "description": "The description of the system as YAML."}}, "required": ["text"]}},
+    {"name": "system_propose", "description": "Propose a system with its commands, or a change to one. Nothing is docked: a person releases it in the dashboard (page Connections) and enters the secrets there. The description names secrets, it never holds their values: do not pass a password, key or token to this tool.",
+     "inputSchema": {"type": "object", "properties": {"text": {"type": "string", "description": "The description of the system as YAML."},
+                                                      "expect": {"type": "integer", "description": "The version you read, when you change a docked system."}},
+                     "required": ["text"]}},
 ]
+MOST = 60000     # characters of one tool result
+SETUP = ("setup_options", "skills", "skill_check", "skill_propose", "skill_proposals", "skill_cases", "system_check", "system_propose")
+
+
+def _name(v) -> str:
+    """A name that becomes part of an address: nothing that could lead elsewhere."""
+    v = str(v or "")
+    if not v or len(v) > 80 or any(c.isspace() or ord(c) < 32 or c in "/\\?#%" for c in v) or v in (".", ".."):
+        raise Refused("that is not a valid name")
+    return v
+
+
+def _setup(c, name: str, args: dict):
+    """The tools of 1.41: each is one call of the API, with the rights of the caller."""
+    if name == "setup_options":
+        return c.get("/v1/library/options")
+    if name == "skills":
+        return c.get("/v1/library/skills/" + _name(args["name"])) if args.get("name") else c.get("/v1/library/skills")
+    if name == "skill_check":
+        return c.post("/v1/library/proposals/check", json={"name": _name(args["name"]), "content": str(args["content"])})
+    if name == "skill_propose":
+        return c.post("/v1/library/proposals", json={"name": _name(args["name"]), "content": str(args["content"]), "note": args.get("note")})
+    if name == "skill_proposals":
+        return c.get("/v1/library/proposals")
+    if name == "skill_cases":
+        return c.post(f"/v1/library/skills/{_name(args['name'])}/cases", json={"content": str(args["content"])})
+    if name == "system_check":
+        return c.post("/v1/admin/connections/systems/check", json={"text": str(args["text"])})
+    if name == "system_propose":
+        body = {"text": str(args["text"])}
+        if isinstance(args.get("expect"), int) and not isinstance(args.get("expect"), bool):
+            body["expect"] = args["expect"]
+        return c.post("/v1/admin/connections/systems/propose", json=body)
+    return None
 
 
 def _client() -> httpx.Client:
@@ -96,6 +155,19 @@ def call(name: str, args: dict) -> str:
             if r.status_code >= 400:
                 raise Refused(_detail(r))
             return json.dumps(r.json(), indent=1, default=str)
+        elif name == "systems":
+            r = c.get("/v1/admin/connections")
+            if r.status_code >= 400:
+                raise Refused(_detail(r))
+            d = r.json()
+            dock = d.get("docking") or {}
+            return json.dumps({"systems": d.get("gateways"), "waiting": dock.get("changes"), "four_eyes": dock.get("four_eyes"),
+                               "examples": [{"label": t.get("label"), "text": t.get("text")} for t in dock.get("templates") or []]}, indent=1, default=str)[:MOST]
+        elif name in SETUP:
+            r = _setup(c, name, args)
+            if r.status_code >= 400:
+                raise Refused(_detail(r))
+            return json.dumps(r.json(), indent=1, default=str, ensure_ascii=False)[:MOST]
         else:
             raise ValueError(name)
         if r.status_code >= 400:

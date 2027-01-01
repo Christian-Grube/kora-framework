@@ -1,2 +1,2 @@
 """KORA: Knowledge-Orchestrated Runtime for Agents."""
-__version__ = "1.40.0"
+__version__ = "1.41.0"

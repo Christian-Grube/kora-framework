@@ -307,13 +307,15 @@ class Docking:
     def system_text(self, name: str) -> dict:
         return self._manage("get", name=name)
 
-    def propose_system(self, me: Identity, text, expect: int | None = None) -> dict:
+    def propose_system(self, me: Identity, text, expect: int | None = None, hold: bool = False) -> dict:
+        """hold (1.41): the change waits for a person in the dashboard even where one person alone may change
+        connections. That is how a key, a token or an MCP client proposes a system without docking it."""
         info = self.check_system(text)
         if info["blocked"]:
             raise DockingError("this change takes away commands that skills use", info["blocked"], 409)
         if expect is not None and expect != info["version"]:       # the editor was opened on an older version
             raise DockingError(f"{info['name']} was changed in the meantime (version {info['version']}); look at it again", status=409)
-        if self.four_eyes():
+        if self.four_eyes() or hold:
             return self._propose(me, "system", info["name"], "save", text,
                                  {k: info.get(k) for k in ("kind", "targets", "sign_in", "changes", "exists", "version", "notes")}
                                  | {"commands": len(info["commands"])})
