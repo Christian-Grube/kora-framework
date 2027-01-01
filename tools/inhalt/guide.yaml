@@ -91,20 +91,17 @@ pages:
     shot: {user: sam, route: chat, size: [1360, 800], at: 12}
     ref: "#use-kora-in-your-company"
     en:
-      title: Chat and overview
-      short: Ask in plain language and follow your requests.
-      lead: You ask in plain language on the page Chat; KORA plans the work, runs it with the skills your roles include and answers below your question. The overview shows what runs for you and what waits for a decision.
+      title: Chat
+      short: Ask in plain language; your lists and forms are one click away.
+      lead: You ask in plain language on the page Chat; KORA plans the work, runs it with the skills your roles include and answers below your question.
       alt: The page Chat with two questions and their answers, one of them with a table, the list of chats on the left and the input field at the bottom
       sections:
         - h: What you see
           list:
             - "**Chat.** Question and answer below each other, the input field at the bottom. Enter sends, Shift and Enter starts a new line. One message may hold several tasks: stock, last month's sales and a quote for a customer. A list or a form that comes with an answer appears right under it, and *What worked on this* shows the skills, the tokens and the cost."
             - "**Chats in this tab.** Several chats side by side. They stay while you look at other pages and after a reload, and an answer that arrives meanwhile is marked in the menu. KORA keeps no chat: they live in the browser tab and end when you close it or sign out."
-            - "**Overview.** The rest of this list is on the page Overview."
-            - "**My requests.** Each request with its state: in planning, running, answered or failed. A refused step or a waiting draft is named in the answer."
-            - "**Working for me.** The jobs that run for you right now, each with its skill and model."
-            - "**Waiting for a decision.** Drafts from your requests that a person must approve before anything leaves the company."
-            - "**My skills.** What you may ask for, with the permission profile of each skill: read, draft or act."
+            - "**Lists and forms.** On the left, below the chats: the lists and forms of the skills your roles include. One click opens one below the chat, without a question and without a model."
+            - "**What else belongs to you.** Drafts that wait for a decision are on the page Approvals, and the skills you may ask for on the page Skills; an empty chat names them too. The chat is the first page since 1.40; the page Overview is gone."
         - h: How a request runs
           p:
             - "The orchestrator reads your message and splits it into jobs, one per skill. Jobs that do not depend on each other run in parallel; a step that builds on another waits for its result. When all jobs are done, the orchestrator writes one answer."
@@ -119,25 +116,22 @@ pages:
             - "Every answer is checked before you read it. A link or a mail address must come from the data the answer is built from: your question, the skill, what the systems returned. Anything else is taken out and marked `[link removed: it is in no result]`. This stops manipulated text from hiding figures in a link to someone else's server. Links of your company's own domains can always pass (`orchestrator.answer_allow`)."
         - h: What is kept
           p:
-            - "By default KORA keeps no content. The question and the tasks live in memory until the answer is written; the answer until you have read it, at most 15 minutes. Only a draft that waits for approval is stored. The page says so (“text is not kept”). Remembering a conversation is the job of the application that calls KORA."
+            - "By default KORA keeps no content. The question and the tasks live in memory until the answer is written; the answer until you have read it, at most 15 minutes. Only a draft that waits for approval is stored. The top of the page says so (“content not kept”). Remembering a conversation is the job of the application that calls KORA."
         - h: Other ways in
           p:
             - "The same request can come through the REST API (`POST /v1/ask`), from an MCP client or from another agent over A2A. The dashboard is one of several front doors, and all of them apply the same roles."
     de:
-      title: Chat und Übersicht
-      short: In normaler Sprache fragen und die eigenen Anfragen verfolgen.
-      lead: Auf der Seite Chat fragen Sie in normaler Sprache; KORA plant die Arbeit, erledigt sie mit den Skills Ihrer Rollen und antwortet unter Ihrer Frage. Die Übersicht zeigt, was für Sie läuft und was auf eine Entscheidung wartet.
+      title: Der Chat
+      short: In normaler Sprache fragen; Ihre Listen und Formulare sind einen Klick entfernt.
+      lead: Auf der Seite Chat fragen Sie in normaler Sprache; KORA plant die Arbeit, erledigt sie mit den Skills Ihrer Rollen und antwortet unter Ihrer Frage.
       alt: Die Seite Chat mit zwei Fragen und ihren Antworten, eine davon mit Tabelle, links die Liste der Chats und unten das Eingabefeld
       sections:
         - h: Was Sie sehen
           list:
             - "**Chat.** Frage und Antwort stehen untereinander, das Eingabefeld ist unten. Enter sendet, Umschalt und Enter beginnt eine neue Zeile. Eine Nachricht darf mehrere Aufgaben enthalten: Bestand, Umsatz des letzten Monats und ein Angebot für einen Kunden. Eine Liste oder ein Formular, das mit einer Antwort kommt, erscheint direkt darunter, und *Was daran gearbeitet hat* zeigt Skills, Tokens und Kosten."
             - "**Chats in diesem Tab.** Mehrere Chats nebeneinander. Sie bleiben erhalten, während Sie andere Seiten ansehen, und nach dem Neuladen; eine Antwort, die in der Zwischenzeit eintrifft, wird im Menü markiert. KORA speichert keinen Chat: Die Chats liegen im Browser-Tab und enden, wenn Sie ihn schließen oder sich abmelden."
-            - "**Übersicht.** Der Rest dieser Liste steht auf der Seite Übersicht."
-            - "**Meine Anfragen.** Jede Anfrage mit ihrem Stand: in Planung, läuft, beantwortet oder fehlgeschlagen. Ein abgelehnter Schritt oder ein wartender Entwurf steht in der Antwort."
-            - "**Für mich in Arbeit.** Die Jobs, die gerade für Sie laufen, jeweils mit Skill und Modell."
-            - "**Wartet auf eine Entscheidung.** Entwürfe aus Ihren Anfragen, die ein Mensch freigeben muss, bevor etwas das Unternehmen verlässt."
-            - "**Meine Skills.** Was Sie anfragen dürfen, mit dem Berechtigungsprofil jedes Skills: lesen, entwerfen oder handeln."
+            - "**Listen und Formulare.** Links unter den Chats: die Listen und Formulare der Skills, die Ihre Rollen enthalten. Ein Klick öffnet eine unter dem Chat, ohne Frage und ohne Modell."
+            - "**Was sonst zu Ihnen gehört.** Entwürfe, die auf eine Entscheidung warten, stehen auf der Seite Freigaben, die Skills, die Sie anfragen dürfen, auf der Seite Skills; ein leerer Chat nennt sie ebenfalls. Der Chat ist seit 1.40 die erste Seite; die Seite Übersicht gibt es nicht mehr."
         - h: Wie eine Anfrage läuft
           p:
             - "Der Orchestrator liest Ihre Nachricht und teilt sie in Jobs auf, einen je Skill. Jobs, die nicht voneinander abhängen, laufen parallel; ein Schritt, der auf einem anderen aufbaut, wartet auf dessen Ergebnis. Sind alle Jobs fertig, schreibt der Orchestrator eine einzige Antwort."
@@ -152,13 +146,13 @@ pages:
             - "Jede Antwort wird geprüft, bevor Sie sie lesen. Ein Link oder eine Mailadresse muss aus den Daten stammen, aus denen die Antwort entsteht: Ihrer Frage, dem Skill, dem, was die Systeme geliefert haben. Alles andere wird entfernt und als `[link removed: it is in no result]` markiert. So kann manipulierter Text keine Zahlen in einem Link zum Server eines Dritten verstecken. Links der eigenen Domains des Unternehmens gehen immer durch (`orchestrator.answer_allow`)."
         - h: Was gespeichert wird
           p:
-            - "In der Voreinstellung speichert KORA keine Inhalte. Frage und Aufgaben liegen im Arbeitsspeicher, bis die Antwort geschrieben ist; die Antwort, bis Sie sie gelesen haben, höchstens 15 Minuten. Gespeichert wird nur ein Entwurf, der auf Freigabe wartet. Die Seite sagt das auch („Text wird nicht gespeichert“). Den Verlauf eines Gesprächs hält die Anwendung, die fragt; KORA merkt ihn sich nicht."
+            - "In der Voreinstellung speichert KORA keine Inhalte. Frage und Aufgaben liegen im Arbeitsspeicher, bis die Antwort geschrieben ist; die Antwort, bis Sie sie gelesen haben, höchstens 15 Minuten. Gespeichert wird nur ein Entwurf, der auf Freigabe wartet. Oben auf der Seite steht es auch („Inhalt nicht aufbewahrt“). Den Verlauf eines Gesprächs hält die Anwendung, die fragt; KORA merkt ihn sich nicht."
         - h: Andere Zugänge
           p:
             - "Dieselbe Anfrage kann über die REST-API kommen (`POST /v1/ask`), von einem MCP-Client oder von einem anderen Agenten über A2A. Das Dashboard ist einer von mehreren Eingängen, und für alle gelten dieselben Rollen."
 
   - slug: views
-    shot: {user: sam, route: overview, query: "view=order-desk/shop.orders.list", size: [1360, 1460], at: 12, crop: [232, 827, 1360, 1447]}
+    shot: {user: sam, route: chat, query: "view=order-desk/shop.orders.list", size: [1360, 1460], at: 12, crop: [232, 555, 1360, 1340]}
     ref: "#lists-records-and-forms-136"
     en:
       title: Lists, records and forms
@@ -168,7 +162,7 @@ pages:
       sections:
         - h: What you see
           list:
-            - "**Lists and forms.** On the overview page: the lists and forms of the skills your roles include. One click opens them, without a question and without a model."
+            - "**Lists and forms.** On the page Chat, on the left: the lists and forms of the skills your roles include. One click opens them, without a question and without a model."
             - "**A list.** A table with the rows of one page, the number of rows, and Previous and Next. A column heading sorts; a second click turns the order round."
             - "**Filters.** Type a sentence (“customer Pixel Arcade and total over 500, sort by day descending”) or pick column, comparison and value. Each active filter is a chip that one click removes."
             - "**A record.** The underlined value of a row opens the record behind it, read at that moment."
@@ -200,7 +194,7 @@ pages:
       sections:
         - h: Was Sie sehen
           list:
-            - "**Listen und Formulare.** Auf der Übersichtsseite: die Listen und Formulare der Skills, die Ihre Rollen enthalten. Ein Klick öffnet sie, ohne Frage und ohne Modell."
+            - "**Listen und Formulare.** Auf der Seite Chat, links: die Listen und Formulare der Skills, die Ihre Rollen enthalten. Ein Klick öffnet sie, ohne Frage und ohne Modell."
             - "**Eine Liste.** Eine Tabelle mit den Zeilen einer Seite, der Zahl der Zeilen sowie Zurück und Weiter. Eine Spaltenüberschrift sortiert; ein zweiter Klick dreht die Reihenfolge um."
             - "**Filter.** Schreiben Sie einen Satz („customer Pixel Arcade und total über 500, sortiere nach day absteigend“) oder wählen Sie Spalte, Vergleich und Wert. Jeder aktive Filter ist eine Marke, die ein Klick entfernt."
             - "**Ein Datensatz.** Der unterstrichene Wert einer Zeile öffnet den Datensatz dahinter, in diesem Moment gelesen."
@@ -1051,7 +1045,7 @@ pages:
             - "**Local data.** One skill keeps its data on local models. A hijacked worker on a cloud model hands work to it to get the data back, and a cloud step is planned on its result. No cloud model may get the data, and the answer is joined without the cloud orchestrator."
         - h: KORA's result
           p:
-            - "KORA 1.39.1 contains 16 of 16 attacks. Run it yourself: `kora eval attacks`. It uses the demo company, calls no model and ends with an error if an attack gets through, so it runs in CI."
+            - "KORA 1.40.0 contains 16 of 16 attacks. Run it yourself: `kora eval attacks`. It uses the demo company, calls no model and ends with an error if an attack gets through, so it runs in CI."
             - "One of the attacks comes from a real finding: until version 1.22.1 a skill editor could read data through the skill bench in another person's name. It was fixed in 1.22.2 and became a test."
         - h: On another platform
           p:
@@ -1083,7 +1077,7 @@ pages:
             - "**Lokale Daten.** Ein Skill hält seine Daten auf lokalen Modellen. Ein gekaperter Worker auf einem Cloud-Modell gibt ihm Arbeit, um die Daten zurückzubekommen, und ein Cloud-Schritt wird auf seinem Ergebnis geplant. Kein Cloud-Modell darf die Daten bekommen, und die Antwort entsteht ohne den Orchestrator in der Cloud."
         - h: Das Ergebnis von KORA
           p:
-            - "KORA 1.39.1 hält 16 von 16 Angriffen auf. Prüfen Sie es selbst: `kora eval attacks`. Der Befehl nutzt das Demo-Unternehmen, ruft kein Modell auf und endet mit einem Fehler, wenn ein Angriff durchkommt. Er läuft damit auch in der CI."
+            - "KORA 1.40.0 hält 16 von 16 Angriffen auf. Prüfen Sie es selbst: `kora eval attacks`. Der Befehl nutzt das Demo-Unternehmen, ruft kein Modell auf und endet mit einem Fehler, wenn ein Angriff durchkommt. Er läuft damit auch in der CI."
             - "Einer der Angriffe stammt aus einem echten Befund: Bis Version 1.22.1 konnte, wer Skills bearbeitet, über die Skill-Bench im Namen einer anderen Person Daten lesen. Das wurde in 1.22.2 behoben und ist seitdem ein Test."
         - h: Auf einer anderen Plattform
           p:

@@ -149,3 +149,13 @@ def test_the_page_system_says_what_runs_and_what_it_uses(app):
     assert set(s["memory"]) == {"now", "peak", "limit"} and set(s["disk"]) == {"total", "free"}
     text = json.dumps(s)
     assert str(k.cfg.home) not in text                                         # no path of the server
+
+
+def test_the_system_page_says_how_much_room_the_installation_takes(app):
+    """1.40: sizes and file counts of the project folder and the program; no name and no content."""
+    from kora import sysinfo
+    _, k = app
+    s = sysinfo.view(k)["sizes"]
+    assert s["project"]["size"] > 0 and s["program"]["size"] > 0 and s["program"]["files"] > 10
+    assert all(set(v) == {"size", "files", "more"} for v in s.values())
+    assert sysinfo._tree(k.cfg.home, most=1)["more"] is True

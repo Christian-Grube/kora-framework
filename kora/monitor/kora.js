@@ -170,7 +170,6 @@ const can = {
 const NAV = [
   {group: 'Work'},
   {id: 'chat', label: 'Chat', icon: 'chat', show: () => true, count: () => CH.fresh || 0, hot: true},
-  {id: 'overview', label: 'Overview', icon: 'home', show: () => true},
   {id: 'approvals', label: 'Approvals', icon: 'check', show: () => true, count: () => S.status ? S.status.approvals.filter(a => !a.hidden).length : 0, hot: true},
   {id: 'skills', label: 'Skills', icon: 'book', show: () => true, count: () => S.proposals || 0, hot: true},
   {group: 'Operations', show: () => can.monitor() || can.connections()},
@@ -204,54 +203,6 @@ function head(title, text, right) {
 // ------------------------------------------------------------------ views
 const V = {};
 
-// ---- overview: ask, own requests, own drafts, own skills
-V.overview = {
-  enter() {
-    $('#view').innerHTML = head('Overview', 'Ask in plain language. KORA plans the work, runs it with the skills your roles include and shows what waits for a decision.') +
-      `<div class="grid g2"><div class="grid">
-        <section class="card"><header><h2>Ask KORA</h2><div class="sp"></div><a href="#/chat">Open the chat</a></header><div class="body">
-          <p class="muted">Questions and answers are on the page Chat. Your chats of this browser tab stay there while you look at other pages.</p>
-          <div class="row"><button class="btn primary" data-act="chat-new">${icon('chat')}Ask a question</button></div>
-          <div class="list flush" id="ov-chats"></div></div></section>
-        <section class="card"><header><h2>Lists and forms</h2><div class="sp"></div><small>opened without a model</small></header><div class="body" id="myviews"></div></section>
-        <section class="card"><header><h2>My requests</h2><div class="sp"></div><small id="turns-n"></small></header><div class="body flush list" id="turns"></div></section>
-      </div><div class="grid">
-        <section class="card"><header><h2>Working for me</h2><div class="sp"></div><small id="mine-n"></small></header><div class="body flush list" id="mine"></div></section>
-        <section class="card"><header><h2>Waiting for a decision</h2><div class="sp"></div><a href="#/approvals">Open approvals</a></header><div class="body flush list" id="drafts"></div></section>
-        <section class="card"><header><h2>My skills</h2><div class="sp"></div><a href="#/skills">Open skills</a></header><div class="body" id="myskills"></div></section>
-      </div></div><div id="answer-views"></div>`;
-    VW.open = {};
-    this.skills();
-    myViews();
-    $('#ov-chats').innerHTML = chats().list.slice(0, 4).map(c => `<div><span class="r muted">${ago(c.at / 1000)}</span><b><a href="#/chat" data-act="chat-open" data-id="${num(c.id)}">${esc(c.title)}</a></b></div>`).join('');
-    // a link can open one list or form at once: ?view=<skill>/<gateway command>. The server decides whether the person may
-    const direct = (new URLSearchParams(location.search).get('view') || '').match(/^([\w-]{1,80})\/([\w.-]{1,120})$/);
-    if (direct) get('/v1/views').then(mine => {
-      const hit = (mine || []).find(x => x.skill === direct[1] && x.command === direct[2]);
-      if (hit && $('#answer-views') && !$('#answer-views').children.length) mountView(hit, $('#answer-views'));
-    });
-  },
-  async skills() {
-    const s = await get('/v1/library/skills') || [];
-    const own = s.filter(x => x.mine);
-    if (!$('#myskills')) return;
-    $('#myskills').innerHTML = own.length ? own.map(x => `<span class="chip" title="${esc(x.description)}">${esc(x.name)} · ${esc(x.permission)}${x.paused ? ' · paused' : ''}</span>`).join('')
-      : '<span class="muted">Your roles include no skill yet. Skills are granted through roles.</span>';
-  },
-  tick(s) {
-    if (!$('#turns')) return;
-    const me = S.me.user, run = s.running.filter(j => j.user === me), wait = s.queue.filter(j => j.user === me);
-    $('#mine-n').textContent = `${run.length} running, ${wait.length} waiting`;
-    $('#mine').innerHTML = [...run.map(j => [j, 'running']), ...wait.map(j => [j, 'waiting'])].map(([j, st]) =>
-      `<div><span class="r">${status(st)}</span><b>#${j.id} ${esc(j.skill)}</b><small>${esc(j.model)} · ${esc(j.profile)}</small></div>`).join('') || empty('Nothing is running', 'Jobs from your requests appear here.');
-    const turns = s.turns.filter(t => !String(t.question).includes("another person's request"));
-    $('#turns-n').textContent = s.private ? 'text is not kept' : '';
-    $('#turns').innerHTML = turns.map(t => `<div><span class="r">${status(t.status)}</span><b>${s.private ? `Request #${t.id}` : esc(t.question)}</b>${t.answer ? `<small>${esc(t.answer)}</small>` : ''}</div>`).join('')
-      || empty('No requests yet', 'Ask something above.');
-    $('#drafts').innerHTML = s.approvals.filter(a => !a.hidden).slice(0, 5).map(a => `<div><span class="r">${a.user === me ? '<span class="badge">mine</span>' : ''}</span><b>#${a.id} ${esc(a.gateway)}.${esc(a.command)}</b><small>${esc(a.summary)}</small></div>`).join('')
-      || empty('Nothing waits', 'Drafts that need a human decision appear here.');
-  },
-};
 // ---- 1.39: the chat. KORA keeps no conversation (privacy mode): this page keeps the chats, in this browser tab
 // only (sessionStorage, gone when the tab closes), and sends the last messages of a chat along with a question.
 const bcPath = what => '/v1/library/skills/' + encodeURIComponent(S.skill.name) + '/cases/' + what;
@@ -349,19 +300,28 @@ V.chat = {
     chats();
     if (!chCur() && CH.cur !== null) CH.cur = null;
     $('#view').innerHTML = `<div class="chat"><aside class="chat-side" id="chat-side"></aside>
-      <section class="chat-main"><div class="chat-log" id="chat-log" tabindex="0" aria-live="polite"></div>
+      <section class="chat-main"><div class="chat-scroll" id="chat-scroll"><div class="chat-log" id="chat-log" tabindex="0" aria-live="polite"></div><div id="answer-views"></div></div>
         <div class="chat-box"><textarea id="q" rows="1" maxlength="20000" aria-label="Your request" placeholder="Ask KORA"></textarea>
           <button class="btn primary" data-act="ask" id="chat-send" aria-label="Send">${icon('play')}<span>Send</span></button></div>
         <p class="chat-hint muted"><span>Enter sends, Shift and Enter starts a new line.</span> <span>KORA keeps no chat: it stays in this browser tab until you close it.</span></p></section></div>`;
     $('#q').oninput = chGrow;
+    VW.open = {}; S.viewsHtml = '';
     this.draw(); $('#q').focus();
+    myViews();
+    // 1.40: a link can open one list or form at once: ?view=<skill>/<gateway command>. The server decides whether the person may
+    const direct = (new URLSearchParams(location.search).get('view') || '').match(/^([\w-]{1,80})\/([\w.-]{1,120})$/);
+    if (direct) get('/v1/views').then(mine => {
+      const hit = (mine || []).find(x => x.skill === direct[1] && x.command === direct[2]);
+      if (hit && $('#answer-views') && !$('#answer-views').children.length) { mountView(hit, $('#answer-views')); $('#answer-views').scrollIntoView({block: 'start'}); }
+    });
   },
   side() {
     if (!$('#chat-side')) return;
     const row = c => `<div class="chat-item ${c.id === CH.cur ? 'on' : ''}"><a href="#/chat" data-act="chat-open" data-id="${num(c.id)}">${c.fresh ? '<i class="dot" aria-hidden="true"></i>' : ''}<b>${esc(c.title)}</b><small><span>${ago(c.at / 1000)}</span> · <span>Questions</span>: ${num(c.msgs.filter(m => m.role === 'user').length)}</small></a>
       <button class="x" data-act="chat-drop" data-id="${num(c.id)}" title="Remove this chat from the browser tab" aria-label="Remove this chat">${icon('x')}</button></div>`;
     $('#chat-side').innerHTML = `<button class="btn" data-act="chat-new">${icon('plus')}New chat</button>
-      <h4>Chats in this tab</h4>${CH.list.map(row).join('') || '<p class="muted small">No chat yet.</p>'}`;
+      <h4>Chats in this tab</h4>${CH.list.map(row).join('') || '<p class="muted small">No chat yet.</p>'}
+      <h4>Lists and forms</h4><div class="chat-mine" id="myviews">${S.viewsHtml || ''}</div>`;
   },
   draw() {
     if (!$('#chat-log')) return;
@@ -381,7 +341,8 @@ V.chat = {
     if (c) c.msgs.forEach((m, i) => { if ((m.views || []).length && i >= c.msgs.length - 6 && $('#chat-views-' + i)) showViews(m.views, $('#chat-views-' + i), true); });
     else get('/v1/library/skills').then(all => { const own = (all || []).filter(x => x.mine && !x.paused); if ($('#chat-skills')) $('#chat-skills').innerHTML = own.slice(0, 12).map(x => `<span class="chip" title="${esc(x.description)}">${esc(x.name)}</span>`).join(''); });
     $$('#chat-log details.chat-used').forEach(d => { d.ontoggle = () => { if (d.open) this.cost(+d.dataset.turn); }; });
-    const log = $('#chat-log'); log.scrollTop = log.scrollHeight;
+    const log = $('#chat-scroll'), last = $('#chat-log').lastElementChild;     // an open list stands below the chat: show the answer, not the list
+    if (last && $('#answer-views').children.length) last.scrollIntoView({block: 'end'}); else log.scrollTop = log.scrollHeight;
   },
   async cost(turn) {                               // what the skills read and wrote for this answer, and what it cost where prices are set
     const el = $('#chat-cost-' + turn);
@@ -615,7 +576,8 @@ async function myViews() {
   const box = $('#myviews');
   if (!box) return;
   box.innerHTML = (mine || []).length ? mine.map(x => `<button class="btn small" data-act="vw-open" data-skill="${ui(x.skill)}" data-command="${ui(x.command)}" data-kind="${ui(x.kind)}" title="${esc(x.skill)}">${icon(x.kind === 'form' ? 'plus' : 'list')}${esc(x.title)}</button>`).join(' ')
-    : '<span class="muted">Your skills offer no list or form. A gateway command gets one with a view in its description.</span>';
+    : '<span class="muted small">Your skills offer no list or form.</span>';
+  S.viewsHtml = box.innerHTML;
 }
 
 // ---- monitor: the load of everyone (monitor right: numbers and skills; admins also see who)
@@ -987,7 +949,7 @@ V.live = {
     $('#f-gate').classList.toggle('has', s.approvals.length > 0);
     $('#f-skills-s').textContent = `${(s.skills || []).length} skills · own model, own rights`;
     this.slots();
-    if (!L.log.length && !$('#live-log').innerHTML) $('#live-log').innerHTML = empty('Nothing happened yet', 'Ask something on the overview page and watch it move.');
+    if (!L.log.length && !$('#live-log').innerHTML) $('#live-log').innerHTML = empty('Nothing happened yet', 'Ask something on the page Chat and watch it move.');
   },
 };
 
@@ -2178,6 +2140,7 @@ V.system = {
     const state = u.newer ? `<span class="badge ${u.security ? 'bad' : 'warn'} dot">${u.security ? `version ${esc(u.latest)} closes a security gap` : `version ${esc(u.latest)} is available`}</span>`
       : u.latest ? '<span class="badge ok dot">up to date</span>' : '<span class="badge">not checked yet</span>';
     const used = disk.total ? disk.total - disk.free : 0;
+    const sz = d.sizes || {}, total = ['project', 'program', 'libraries'].reduce((n, k) => n + ((sz[k] || {}).size || 0), 0);
     $('#sys').innerHTML = `<div class="tiles"><div class="tile"><small>Version</small><b>${esc(d.version)}</b><em>${u.newer ? `<span>newest:</span> ${esc(u.latest)}` : u.latest ? 'up to date' : 'not checked yet'}</em></div>
       <div class="tile"><small>Running for</small><b>${lasted(d.uptime)}</b><em>${day(d.started)}</em></div>
       <div class="tile"><small>Database</small><b>${db.size === null ? esc(db.kind) : bytes(db.size)}</b><em>${esc(db.kind)}</em></div>
@@ -2201,6 +2164,7 @@ V.system = {
       <dt>Memory at its peak</dt><dd>${bytes(mem.peak)}</dd>
       <dt>Processor time</dt><dd>${lasted(d.cpu.seconds)} <small class="muted"><span>since the start</span> · ${num(d.cpu.cores)} <span>cores</span>${d.cpu.load === null ? '' : ` · <span>load</span> ${d.cpu.load.toLocaleString(shown() || 'en', {maximumFractionDigits: 2})}`}</small></dd>
       <dt>Disk</dt><dd>${disk.total ? `${bytes(disk.free)} <span>free of</span> ${bytes(disk.total)}${bar(used, disk.total)}` : '–'}</dd>
+      ${sz.project && sz.project.size !== null ? `<dt>This installation takes</dt><dd><b>${bytes(total)}</b>${sz.project.more || (sz.libraries || {}).more ? ' <small class="muted">or more</small>' : ''}<small class="muted"><span>project folder with skills, knowledge and data:</span> ${bytes(sz.project.size)} · <span>KORA itself:</span> ${bytes(sz.program.size)}${(sz.libraries || {}).size ? ` · <span>its libraries:</span> ${bytes(sz.libraries.size)}` : ''}</small>${d.container ? '<small class="muted">The container image is larger: it also holds Python and a small Linux.</small>' : ''}</dd>` : ''}
       <dt>Runs in</dt><dd><span>${d.container ? 'a container' : 'a process of its own'}</span> · <span>Python</span> ${esc(d.python)} · ${esc(d.platform)} ${esc(d.machine)}</dd>
       <dt>Skills and models</dt><dd>${num(d.counts.skills)} · ${num(d.counts.models)}</dd></dl></div></section></div>`;
   },
@@ -2433,7 +2397,7 @@ V.setup = {
     if (!r.ok) return this.fail(r);
     S.setupOpen = false;
     toast('KORA is set up. The assistant stays in the menu under Set-up.', 'ok');
-    location.hash = '#/overview';
+    location.hash = '#/chat';
   },
   async export() {
     if (window.KORA_API) return toast('The demo has nothing to download. In your installation this gives you kora.yaml, roles.yaml, the knowledge texts and the skills as one ZIP file.');
@@ -3058,10 +3022,10 @@ async function route() {
     const rest = new URLSearchParams(location.search); rest.delete('open');
     history.replaceState(null, '', location.pathname + (rest.size ? '?' + rest : '') + (old.startsWith('skill:') ? '#/skills/' + encodeURIComponent(old.slice(6)) : '#/connections/' + encodeURIComponent(old)));
   }
-  const parts = (location.hash.replace(/^#\/?/, '') || (location.pathname.replace(/\/+$/, '').endsWith('/connections') ? 'connections' : 'overview')).split('/');
+  const parts = (location.hash.replace(/^#\/?/, '') || (location.pathname.replace(/\/+$/, '').endsWith('/connections') ? 'connections' : 'chat')).split('/');
   let r = parts[0];
   const item = NAV.find(n => n.id === r), sub = parts[1] ? decodeURIComponent(parts[1]) : '';
-  if (!item || (item.show && !item.show())) { r = 'overview'; if (location.hash) history.replaceState(null, '', location.pathname + location.search + '#/overview'); }
+  if (!item || (item.show && !item.show())) { r = 'chat'; if (location.hash) history.replaceState(null, '', location.pathname + location.search + '#/chat'); }
   S.route = r; $('#app').classList.remove('open');
   closeDialog(true); closeDialog();                // a dialog belongs to the page it was opened on
   if (r === 'skills' && sub === 'proposals') S.tab.skills = 'proposals';

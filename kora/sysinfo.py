@@ -76,6 +76,34 @@ def _disk(home) -> dict:
         return {"total": None, "free": None}
 
 
+def _tree(path, most: int = 50000) -> dict:
+    """How much room a folder takes: bytes and files. Sizes only, no name and no content; it stops after `most`
+    files, and says so, so a huge folder does not hold the page up."""
+    size = files = 0
+    try:
+        for root, _dirs, names in os.walk(str(path)):
+            for n in names:
+                try:
+                    size += os.lstat(os.path.join(root, n)).st_size
+                except OSError:
+                    continue
+                files += 1
+                if files >= most:
+                    return {"size": size, "files": files, "more": True}
+    except OSError:
+        return {"size": None, "files": None, "more": False}
+    return {"size": size, "files": files, "more": False}
+
+
+def _sizes(cfg) -> dict:
+    """1.40: what this installation takes on the disk: the project folder (skills, knowledge, data) and the program
+    (KORA and the libraries it needs). The size of a container image cannot be read from inside the container."""
+    import sysconfig
+    libs = sysconfig.get_paths().get("purelib")
+    return {"project": _tree(cfg.home), "program": _tree(Path(__file__).resolve().parent),
+            "libraries": _tree(libs) if libs and Path(libs).is_dir() else {"size": None, "files": None, "more": False}}
+
+
 def view(kora) -> dict:
     cfg = kora.cfg
     cpu = time.process_time()
@@ -96,5 +124,6 @@ def view(kora) -> dict:
         "memory": {**_memory(), "limit": _limit()},
         "cpu": {"seconds": cpu, "cores": os.cpu_count(), "load": load},
         "disk": _disk(cfg.home),
+        "sizes": _sizes(cfg),
         "counts": {"skills": len(kora.skills), "models": len(cfg.listed())},
     }

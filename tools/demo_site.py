@@ -259,7 +259,8 @@ def record(url: str, seconds: int) -> None:
         if system is not None:                                       # the figures of a made-up server, not of the one that recorded
             system.update(python="3.12.3", platform="Linux", machine="x86_64", container=True, uptime=273600.0, started=taken - 273600.0,
                           memory={"now": 148 * 1048576, "peak": 171 * 1048576, "limit": 1024 * 1048576},
-                          cpu={"seconds": 1840.0, "cores": 2, "load": 0.12}, disk={"total": 40 * 1073741824, "free": 31 * 1073741824})
+                          cpu={"seconds": 1840.0, "cores": 2, "load": 0.12}, disk={"total": 40 * 1073741824, "free": 31 * 1073741824},
+                          sizes={"project": {"size": 6815744, "files": 214, "more": False}, "program": {"size": 2306867, "files": 118, "more": False}, "libraries": {"size": 92274688, "files": 5230, "more": False}})
             system["database"]["size"] = 1310720
             mine["/v1/admin/system"] = system
         for k in (mine.get("/v1/admin/knowledge") or {}).get("files") or []:
