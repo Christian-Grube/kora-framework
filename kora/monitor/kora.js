@@ -2123,7 +2123,7 @@ V.audit = {
 const bytes = n => n === null || n === undefined ? '–' : n >= 1073741824 ? `${(n / 1073741824).toLocaleString(shown() || 'en', {maximumFractionDigits: 1})} GB` : n >= 1048576 ? `${Math.round(n / 1048576).toLocaleString(shown() || 'en')} MB` : `${Math.max(1, Math.round(n / 1024)).toLocaleString(shown() || 'en')} KB`;
 const SY_DB = {sqlite: 'SQLite, one file in the data folder', postgresql: 'PostgreSQL', hana: 'SAP HANA'};
 const SY_ROWS = {conversations: 'Conversations', turns: 'Questions', jobs: 'Jobs of skills', approvals: 'Approvals', audit: 'Entries in the audit log', usage: 'Usage records', skill_versions: 'Versions of skills', systems: 'Docked systems'};
-const SY_UPDATE = 'git pull\ndocker compose -f compose.company.yml up -d --build';
+const SY_UPDATE = './update.sh';
 function lasted(sec) {
   const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
   return d ? `${num(d)} d ${num(h)} h` : h ? `${num(h)} h ${num(m)} min` : `${num(m)} min`;
@@ -2151,9 +2151,9 @@ V.system = {
       <dt>Last check</dt><dd>${u.checked ? ago(u.checked) : 'never'}${u.error ? ` <span class="badge warn">${esc(u.error)}</span>` : ''}</dd>
       <dt>How it checks</dt><dd><span>${u.automatic ? 'Once a day.' : 'Only when you press the button.'}</span> <span>KORA reads one small file at</span> <span class="mono">${esc(u.source)}</span> <span>and sends nothing about this installation.</span></dd>
       </dl><div class="row end"><button class="btn ${u.newer ? '' : 'primary'}" data-act="update-check">Check for a newer version</button></div>
-      <h4>How to update</h4><p class="muted small">KORA never installs anything by itself: a program that replaces itself would be a way in for others. Run these two lines in the folder of the installation on the server. Your data stays: it lies in the data folder, not in the program.</p>
+      <h4>How to update</h4><p class="muted small">KORA never installs anything by itself: a program that replaces itself would be a way in for others. Run this one line in the folder of the installation on the server. It fetches the new version, builds it and starts it on the same port. Your data stays: it lies in the data folder, not in the program.</p>
       <div class="once"><code id="sys-cmd" class="pre">${SY_UPDATE}</code><button class="btn" data-act="sys-copy">Copy</button></div>
-      <p class="muted small">Started without Docker? Then update with git pull and start KORA again.</p></div></section>
+      <p class="muted small"><span>Installed before version 1.41.1? Then the file is not there yet: run</span> <span class="mono">git pull</span> <span>once, and the line above works from then on.</span> <span>Started without Docker? Then update with git pull and start KORA again.</span></p></div></section>
       <div class="grid2 section"><section class="card"><header><h2>Database</h2></header><div class="body"><dl class="kv">
       <dt>Kind</dt><dd>${SY_DB[db.kind] || esc(db.kind)}</dd>
       ${db.where ? `<dt>File</dt><dd class="mono">${esc(db.where)}</dd>` : ''}${db.size === null ? '' : `<dt>Size</dt><dd>${bytes(db.size)}</dd>`}

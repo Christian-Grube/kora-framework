@@ -691,6 +691,7 @@ pages:
             - "A mailbox is a system too (since 1.38): choose the provider, enter the mail address and the password, and KORA reads mails over IMAP and writes drafts into the drafts folder. It never marks a mail as read and has no command to send, delete or move one. A provider that allows only OAuth2, such as Microsoft 365, cannot be docked this way. The text of the mails a skill reads goes to the AI model you chose."
             - "A change to a system or a model must be released by a second person."
             - "The page System shows the running version, the newest one, how to update, the database and what the installation uses."
+            - "**Update.** On the server, in the folder of the installation: `./update.sh`. It fetches the newest version, builds it and starts it on the same port; `./update.sh --check` only says whether there is one. Your data stays. KORA never updates itself from the dashboard: that would need rights over Docker on the server."
         - h: The person or a technical user
           p:
             - "Each system says whom it sees. With principal propagation it sees the person who asked and checks that person's rights itself. With a technical user it sees KORA, and the data scope of the person is whatever KORA puts into each call: a `{scope.region}` in a query, a fixed value of an MCP tool, a filter in a Python gateway."
@@ -727,6 +728,7 @@ pages:
             - "Auch ein Postfach ist ein System (seit 1.38): Anbieter wählen, Mailadresse und Passwort eintragen, und KORA liest Mails über IMAP und schreibt Entwürfe in den Entwurfsordner. Es markiert nie eine Mail als gelesen und hat keinen Befehl zum Senden, Löschen oder Verschieben. Ein Anbieter, der nur OAuth2 erlaubt, etwa Microsoft 365, lässt sich so nicht andocken. Der Text der Mails, die ein Skill liest, geht an das gewählte KI-Modell."
             - "Eine Änderung an einem System oder einem Modell muss eine zweite Person freigeben."
             - "Die Seite System zeigt die laufende Version, die neueste, wie man aktualisiert, die Datenbank und was die Installation verbraucht."
+            - "**Update.** Auf dem Server, im Ordner der Installation: `./update.sh`. Das holt die neueste Version, baut sie und startet sie auf demselben Port; `./update.sh --check` sagt nur, ob es eine gibt. Ihre Daten bleiben. Aus dem Dashboard aktualisiert sich KORA nie selbst: Dafür bräuchte es Rechte über Docker auf dem Server."
         - h: Die Person oder ein technischer Benutzer
           p:
             - "Jedes System sagt, wen es sieht. Mit Principal Propagation sieht es die Person, die gefragt hat, und prüft deren Rechte selbst. Mit einem technischen Benutzer sieht es KORA, und der Datenumfang der Person ist das, was KORA in jeden Aufruf schreibt: ein `{scope.region}` in einer Abfrage, ein fester Wert eines MCP-Werkzeugs, ein Filter in einem Python-Gateway."
@@ -1045,7 +1047,7 @@ pages:
             - "**Local data.** One skill keeps its data on local models. A hijacked worker on a cloud model hands work to it to get the data back, and a cloud step is planned on its result. No cloud model may get the data, and the answer is joined without the cloud orchestrator."
         - h: KORA's result
           p:
-            - "KORA 1.41.0 contains 16 of 16 attacks. Run it yourself: `kora eval attacks`. It uses the demo company, calls no model and ends with an error if an attack gets through, so it runs in CI."
+            - "KORA 1.41.1 contains 16 of 16 attacks. Run it yourself: `kora eval attacks`. It uses the demo company, calls no model and ends with an error if an attack gets through, so it runs in CI."
             - "One of the attacks comes from a real finding: until version 1.22.1 a skill editor could read data through the skill bench in another person's name. It was fixed in 1.22.2 and became a test."
         - h: On another platform
           p:
@@ -1077,7 +1079,7 @@ pages:
             - "**Lokale Daten.** Ein Skill hält seine Daten auf lokalen Modellen. Ein gekaperter Worker auf einem Cloud-Modell gibt ihm Arbeit, um die Daten zurückzubekommen, und ein Cloud-Schritt wird auf seinem Ergebnis geplant. Kein Cloud-Modell darf die Daten bekommen, und die Antwort entsteht ohne den Orchestrator in der Cloud."
         - h: Das Ergebnis von KORA
           p:
-            - "KORA 1.41.0 hält 16 von 16 Angriffen auf. Prüfen Sie es selbst: `kora eval attacks`. Der Befehl nutzt das Demo-Unternehmen, ruft kein Modell auf und endet mit einem Fehler, wenn ein Angriff durchkommt. Er läuft damit auch in der CI."
+            - "KORA 1.41.1 hält 16 von 16 Angriffen auf. Prüfen Sie es selbst: `kora eval attacks`. Der Befehl nutzt das Demo-Unternehmen, ruft kein Modell auf und endet mit einem Fehler, wenn ein Angriff durchkommt. Er läuft damit auch in der CI."
             - "Einer der Angriffe stammt aus einem echten Befund: Bis Version 1.22.1 konnte, wer Skills bearbeitet, über die Skill-Bench im Namen einer anderen Person Daten lesen. Das wurde in 1.22.2 behoben und ist seitdem ein Test."
         - h: Auf einer anderen Plattform
           p:
