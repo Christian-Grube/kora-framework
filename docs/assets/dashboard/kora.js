@@ -1223,12 +1223,15 @@ V.skills = {
     const cases = run.cases_problem ? note('bad', esc(run.cases_problem))
       : run.cases == null ? '<p class="muted">This skill has no test cases yet. A comparison needs tasks the skill should handle and what a right run must show.</p>'
       : `<p class="muted">${run.cases_source === 'library' ? `${num(run.cases)} test cases, written here.` : `${num(run.cases)} test cases, from the file cases.yaml beside the skill.`}</p>`;
+    const open = run.cases_open || [];   // 1.41.2: cases a model drafted with a placeholder; a person puts a real entry there
+    const todo = open.length ? `<div class="note warn"><div><b>Fill in the test cases first.</b> <span>These cases still hold a placeholder in &lt;&lt; &gt;&gt;. Open the test cases and put an entry there that exists in your systems, for example a real order number. Then the comparison can run.</span>
+      <ul>${open.map(n => `<li>${esc(n)}</li>`).join('')}</ul>${edit ? '<button class="btn small" data-act="bench-cases">Open the test cases</button>' : ''}</div></div>` : '';
     const buttons = edit ? `<div class="bench-actions"><button class="btn" data-act="bench-cases">${icon('book')}Test cases</button>
-      <button class="btn primary" data-act="bench-run" ${run.running || run.cases == null ? 'disabled' : ''}>${icon('play')}Run comparison</button>
+      <button class="btn primary" data-act="bench-run" ${run.running || run.cases == null || open.length ? 'disabled' : ''}>${icon('play')}Run comparison</button>
       ${run.answers && !run.running ? `<button class="btn" data-act="bench-rate">${run.rated ? 'Rate the answers again' : 'Rate the answers blind'}</button>` : ''}</div>` : '';
     const state = run.running ? note('', `<b>The comparison is running.</b> <span>${run.total ? `${num(run.done)} of ${num(run.total)} runs are done.` : 'It is starting.'}</span>`)
-      : (run.error ? note('bad', `The last comparison stopped: ${esc(run.error)}`) : '');
-    if (!b) return cases + buttons + state + (edit ? '' : `<p class="muted">Not measured yet.</p>`);
+      : (run.error && !String(run.error).startsWith('fill in the placeholders') ? note('bad', `The last comparison stopped: ${esc(run.error)}`) : '');
+    if (!b) return cases + todo + buttons + state + (edit ? '' : `<p class="muted">Not measured yet.</p>`);
     const best = b.recommended;         // the verdict is fixed markup: nothing typed reaches it
     const verdict = m => m.enough ? (m.model === best ? '<span class="badge ok dot">recommended</span>' : '') : (m.hard_errors ? '<span class="badge bad">hard error</span>' : m.ungraded ? '<span class="badge warn">not graded</span>' : '<span class="badge warn">below the bar</span>');
     const money = v => `${v.toLocaleString(shown() || 'en', {minimumFractionDigits: 4, maximumFractionDigits: 4})} ${esc(b.currency || '')}`;
@@ -1239,7 +1242,7 @@ V.skills = {
     const ids = {}; for (const m of b.models || []) if (m.model_id) (ids[[m.platform, m.model_id].join(' ')] = ids[[m.platform, m.model_id].join(' ')] || []).push(m.model);
     const twins = Object.values(ids).filter(l => l.length > 1).map(l => note('warn', `<span>These names stand for the same model, so it was measured more than once:</span> <span class="mono">${esc(l.join(', '))}</span>`)).join('');
     const use = m => edit && m.enough && !b.stale && m.model !== s.model && !s.proposal && !run.running ? `<button class="btn small" data-act="bench-adopt" data-model="${esc(m.model)}">Use this model</button>` : '';
-    return `${cases}${buttons}${state}
+    return `${cases}${todo}${buttons}${state}
       <p class="muted"><span>${b.judge ? `${num(b.cases)} test cases, graded by ${esc(b.judge)}, bar ${num(b.threshold)}, measured ${day(b.at)}.` : `${num(b.cases)} test cases, fixed rules only, no judge, bar ${num(b.threshold)}, measured ${day(b.at)}.`}</span> <span>${c && c.share != null && c.pairs >= 3 ? `The judge agreed with a human in ${Math.round(c.share * 100)} % of ${num(c.pairs)} pairs.` : c && c.share != null ? 'A human rated the answers, but too few pairs to calibrate the judge.' : (b.judge ? 'The judge is not calibrated against a human yet.' : '')}</span></p>
       ${b.stale ? note('warn', 'The skill, its knowledge or its test cases changed since this was measured. Run the comparison again.') : ''}
       <div class="scroll"><table><thead><tr><th>Model</th><th class="num">Quality</th>${human ? '<th class="num">Human rating</th>' : ''}<th class="num">Cases passed</th><th class="num">Tokens per run</th><th class="num">Cost per run</th><th class="num">Points per cent</th><th></th></tr></thead>
@@ -1254,7 +1257,7 @@ V.skills = {
     const name = s.name;
     const r = await api('GET', `/v1/library/skills/${encodeURIComponent(name)}/bench`);
     if (!r.ok || !$('#bench-sec') || S.skill !== s) return;
-    const run = {...r.data.run, cases: r.data.cases.cases, cases_source: r.data.cases.source, cases_problem: r.data.cases.problem};
+    const run = {...r.data.run, cases: r.data.cases.cases, cases_source: r.data.cases.source, cases_problem: r.data.cases.problem, cases_open: r.data.cases.open};
     s.bench = r.data.last; s.bench_run = run;
     el.innerHTML = this.benchBody(s, s.bench, run);
     if (run.running) this.benchWatch();

@@ -416,7 +416,7 @@ class Library:
                 row["bench"]["stale"] = row["bench"].get("fingerprint") != skillbench.fingerprint(self.kora, self.kora.skills[name])
             if name in self.kora.skills:
                 c = skillbench.cases_view(self.kora, self.kora.skills[name])
-                row["bench_run"] = {**self.kora.bench.state(name, me.user), "cases": c["cases"], "cases_source": c["source"],
+                row["bench_run"] = {**self.kora.bench.state(name, me.user), "cases": c["cases"], "cases_source": c["source"], "cases_open": c.get("open") or [],
                                     "cases_problem": c["problem"]}
             row["versions"] = self.store.q("SELECT id, version, action, status, proposed_by, proposed, decided_by, decided, note, reason "
                                            "FROM skill_versions WHERE name=? ORDER BY id DESC LIMIT 50", (name,))

@@ -1,6 +1,7 @@
 """1.21: the skill bench. One skill on several models against the same cases: fixed rules, a judge, cost, and a
 recommendation. Nothing in a bench takes effect and no text is kept."""
 import json
+from pathlib import Path
 
 import pytest
 
@@ -212,7 +213,7 @@ def test_cases_are_written_in_the_dashboard_and_come_before_the_file(app, bench)
     bad = c.post("/v1/library/skills/customer-mail/cases", json={"content": "cases: [{task: t, expect: {calls: [x.y]}}]"}, headers=H("kim"))
     assert bad.status_code == 400 and "not a command of customer-mail" in bad.json()["detail"]
     ok = c.post("/v1/library/skills/customer-mail/cases", json={"content": CASES_YAML}, headers=H("kim")).json()
-    assert ok == {"source": "library", "content": CASES_YAML, "cases": 1, "problem": None}
+    assert ok == {"source": "library", "content": CASES_YAML, "cases": 1, "problem": None, "open": []}
     assert sb.load_cases(k, k.skills["customer-mail"])["threshold"] == 80
     one = c.get("/v1/library/skills/customer-mail", headers=H("kim")).json()["bench_run"]
     assert one["cases"] == 1 and one["cases_source"] == "library" and one["running"] is False
@@ -450,3 +451,13 @@ def test_a_placeholder_must_be_filled_in_before_a_comparison_runs(bench):
     with pytest.raises(sb.BenchError, match="placeholders.*open one"):
         sb.run(bench, "customer-mail", models=["good"], cases=cases, judge=False)
     assert not sb.PLACEHOLDER.search("Is 3 << 4 and 5 >> 2?")
+
+
+def test_the_page_names_the_cases_that_wait_for_a_real_entry(bench):
+    """1.41.2: the dashboard says before the start which cases hold a placeholder, and blocks the start."""
+    skill = bench.skills["customer-mail"]
+    text = "cases:\n- name: open one\n  task: What do we know about <<name of an existing customer>>?\n- name: done\n  task: What do we know about Acme?\n"
+    assert sb.save_cases(bench, skill, text, "kim")["open"] == ["open one"]
+    assert sb.save_cases(bench, skill, text.replace("<<name of an existing customer>>", "Acme"), "kim")["open"] == []
+    js = (Path(__file__).resolve().parent.parent / "kora" / "monitor" / "kora.js").read_text()
+    assert "run.cases == null || open.length ? 'disabled'" in js and "Fill in the test cases first." in js

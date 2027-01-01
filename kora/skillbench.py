@@ -175,12 +175,17 @@ def load_cases(kora, skill, path: str | None = None) -> dict:
     return parse_cases(text, skill, "test cases" if source == "library" else f"{skill.path.parent / 'cases.yaml'}")
 
 
+OPEN_CASES = "fill in the placeholders in << >> first, with entries that exist in your systems: "
+
+
 def cases_view(kora, skill) -> dict:
     text, source = cases_text(kora, skill)
-    out = {"source": source, "content": text, "cases": None, "problem": None}
+    out = {"source": source, "content": text, "cases": None, "problem": None, "open": []}
     if text is not None:
         try:
-            out["cases"] = len(parse_cases(text, skill, "test cases")["cases"])
+            cases = parse_cases(text, skill, "test cases")["cases"]
+            out["cases"] = len(cases)
+            out["open"] = [c["name"] for c in cases if PLACEHOLDER.search(c["task"])]    # 1.41.2: a person fills these in
         except BenchError as e:
             out["problem"] = str(e)
     return out
@@ -438,7 +443,7 @@ def run(kora, skill_name: str, models: list[str] | None = None, cases: dict | No
     spec = read_cases(cases) if cases is not None else load_cases(kora, skill, cases_file)
     open_ = [c["name"] for c in spec["cases"] if PLACEHOLDER.search(c["task"])]
     if open_:                                       # 1.39.1: a proposed case names an entry only a person knows
-        raise BenchError("fill in the placeholders in << >> first, with entries that exist in your systems: " + ", ".join(open_))
+        raise BenchError(OPEN_CASES + ", ".join(open_))
     held = kora.budget.state(fresh=True)
     if held and held["mode"] == "stop":
         raise BenchError(kora.budget.text(held))
