@@ -44,8 +44,28 @@ async function api(method, path, body) {
   if (body !== undefined) h['Content-Type'] = 'application/json';
   if (S.user) h['X-KORA-User'] = S.user;
   if (S.csrf && method !== 'GET') h['X-KORA-CSRF'] = S.csrf;      // local sign-in: the token of the session, see server.py
+  loading(1);
   try { return await transport(method, path, body, h); }
   catch (e) { return {ok: false, status: 0, data: {detail: 'KORA is not reachable'}}; }
+  finally { loading(-1); }
+}
+// 1.39.1: a request that takes longer than a moment shows a bar at the top of the page
+const LOAD = {n: 0, t: null, el: null};
+function loading(d) {
+  LOAD.n = Math.max(0, LOAD.n + d);
+  if (!LOAD.el) { LOAD.el = document.createElement('div'); LOAD.el.id = 'loadbar'; LOAD.el.hidden = true; LOAD.el.setAttribute('aria-hidden', 'true'); document.body.appendChild(LOAD.el); }
+  if (LOAD.n && !LOAD.t && LOAD.el.hidden) LOAD.t = setTimeout(() => { LOAD.t = null; LOAD.el.hidden = !LOAD.n; }, 300);
+  if (!LOAD.n) { clearTimeout(LOAD.t); LOAD.t = null; LOAD.el.hidden = true; }
+}
+/* 1.39.1: a button works once at a time. While its action runs it is locked and shows a spinner,
+   so a second click cannot send the same thing twice. */
+function once(el, fn) {
+  if (el.dataset.busy) return;
+  const p = fn(el);
+  if (!p || typeof p.then !== 'function') return;
+  el.dataset.busy = '1'; el.setAttribute('aria-busy', 'true');
+  const free = () => { delete el.dataset.busy; el.removeAttribute('aria-busy'); };
+  p.then(free, free);
 }
 const get = async path => { const r = await api('GET', path); return r.ok ? r.data : null; };
 function why(r) {
@@ -243,6 +263,10 @@ function repriced(p) {
   if ((p.look || []).length) toast(`Check the price of ${data(p.look.join(', '))} in the budget: the model behind it changed, and its price was set by hand or is not in the list.`, 'bad');
 }
 const BC_NONE = '<p class="muted small">This skill calls no command.</p>';
+// 1.39.1: why a case failed a fixed rule; the rule texts come from skillbench._checks
+const BENCH_WHY = [['did not call ', 'Did not call the command'], ['called ', 'Called the command'], ['does not say ', 'The answer lacks'], ['says ', 'The answer contains'], ['the run stopped: ', 'The run stopped with an error:']];
+const BENCH_HARD = '<p class="muted"><span>A hard error means: in at least one case a fixed rule of the test case was broken, for example a command that had to be called was not called. Such a case counts 0 points, and the model is not recommended.</span> <span>If every model fails the same case, look at the case first: it may ask for an entry that does not exist in your systems.</span></p>';
+const BENCH_PH = '<div class="note warn"><span>Cases with a placeholder in &lt;&lt; &gt;&gt; need a real entry of your systems there before the comparison can run.</span></div>';
 const QUAL = {light: 'fast and cheap', standard: 'balanced', strong: 'for demanding tasks'};
 const CH = {list: [], cur: null, who: null, fresh: 0, n: 0};
 const chKey = () => 'kora-chats:' + S.me.user;
@@ -1248,6 +1272,10 @@ V.skills = {
     const money = v => `${v.toLocaleString(shown() || 'en', {minimumFractionDigits: 4, maximumFractionDigits: 4})} ${esc(b.currency || '')}`;
     const cost = m => m.cost == null ? '<span class="muted">no price</span>' : `${money(m.cost)}${m.cost_bench != null && m.cost - m.cost_bench > 1e-6 ? `<small>${money(m.cost_bench)} with a warm cache</small>` : ''}`;
     const human = b.human || null;
+    const why = w => { const k = BENCH_WHY.find(x => String(w).startsWith(x[0])); return k ? `<span>${k[1]}</span> <span class="mono">${esc(String(w).slice(k[0].length))}</span>` : esc(w); };
+    const failed = (b.models || []).filter(m => (m.failures || []).length).map(m => `<details class="bench-fail"><summary><b class="mono">${esc(m.model)}</b> <span>Cases that broke a fixed rule:</span> ${num(m.failures.length)}</summary><ul>${m.failures.map(f => `<li><b>${esc(f.case)}</b><br>${(f.why || []).map(why).join('<br>')}</li>`).join('')}</ul></details>`).join('');
+    const ids = {}; for (const m of b.models || []) if (m.model_id) (ids[[m.platform, m.model_id].join(' ')] = ids[[m.platform, m.model_id].join(' ')] || []).push(m.model);
+    const twins = Object.values(ids).filter(l => l.length > 1).map(l => note('warn', `<span>These names stand for the same model, so it was measured more than once:</span> <span class="mono">${esc(l.join(', '))}</span>`)).join('');
     const use = m => edit && m.enough && !b.stale && m.model !== s.model && !s.proposal && !run.running ? `<button class="btn small" data-act="bench-adopt" data-model="${esc(m.model)}">Use this model</button>` : '';
     return `${cases}${buttons}${state}
       <p class="muted"><span>${b.judge ? `${num(b.cases)} test cases, graded by ${esc(b.judge)}, bar ${num(b.threshold)}, measured ${day(b.at)}.` : `${num(b.cases)} test cases, fixed rules only, no judge, bar ${num(b.threshold)}, measured ${day(b.at)}.`}</span> <span>${c && c.share != null && c.pairs >= 3 ? `The judge agreed with a human in ${Math.round(c.share * 100)} % of ${num(c.pairs)} pairs.` : c && c.share != null ? 'A human rated the answers, but too few pairs to calibrate the judge.' : (b.judge ? 'The judge is not calibrated against a human yet.' : '')}</span></p>
@@ -1255,6 +1283,7 @@ V.skills = {
       <div class="scroll"><table><thead><tr><th>Model</th><th class="num">Quality</th>${human ? '<th class="num">Human rating</th>' : ''}<th class="num">Cases passed</th><th class="num">Tokens per run</th><th class="num">Cost per run</th><th class="num">Points per cent</th><th></th></tr></thead>
       <tbody>${(b.models || []).map(m => `<tr><td><b class="mono">${esc(m.model)}</b>${m.model === s.model ? ' <span class="badge">in use</span>' : ''}<small>${esc(m.platform || '')}</small></td><td class="num"><b>${m.quality == null ? '–' : num(Math.round(m.quality))}</b></td>${human ? `<td class="num">${human[m.model] == null ? '–' : `${num(human[m.model])} / 5`}</td>` : ''}<td class="num">${num(m.passed)} / ${num(m.runs)}</td><td class="num">${num(m.tokens)}</td><td class="num">${cost(m)}</td><td class="num">${m.points_per_cent == null ? '–' : num(m.points_per_cent)}</td>
         <td>${verdict(m)} ${use(m)}</td></tr>`).join('')}</tbody></table></div>
+      ${twins}${failed}${failed || (b.models || []).some(m => m.hard_errors) ? BENCH_HARD : ''}
       <p class="muted">Recommended is the cheapest model at or above the bar without a hard error. <span>Cost per run is for a quiet day, when each run writes the prompt cache anew.</span>${b.models.some(m => m.cost_bench != null && m.cost != null && m.cost_bench < m.cost) ? ' <span>With a warm cache, as in the comparison itself, it is lower.</span>' : ''}</p>`;
   },
   async benchRefresh() {
@@ -1306,9 +1335,9 @@ V.skills = {
     }
     const tick = (i, key, c, on) => `<label class="check"><input type="checkbox" data-bc="${num(i)}.${key}" value="${esc(c.command)}" ${on ? 'checked' : ''}> <span class="mono">${esc(c.command)}</span> ${asLevel(c.level)}</label>`;
     const ticks = (i, key, on) => cmds.map(x => tick(i, key, x, (on || []).includes(x.command))).join('') || BC_NONE;
-    const one = (c, i) => { const e = c.expect || {};
+    const one = (c, i) => { const e = c.expect || {}, ph = /<<[^\s<>][^<>]*>>/.test(c.task || '') ? BENCH_PH : '';
       return `<section class="sy-cmd"><div class="field"><label>Name of the case</label><input type="text" data-bc="${num(i)}.name" maxlength="80" value="${esc(c.name || '')}"></div>
-        <div class="field"><label>The request, as a person would type it</label><textarea data-bc="${num(i)}.task" rows="2" maxlength="1500">${esc(c.task || '')}</textarea></div>
+        <div class="field"><label>The request, as a person would type it</label><textarea data-bc="${num(i)}.task" rows="2" maxlength="1500">${esc(c.task || '')}</textarea></div>${ph}
         <div class="sy-row"><div><b class="small">Commands the skill must call</b>${ticks(i, 'calls', e.calls)}</div>
         <div><b class="small">Commands it must not call</b>${ticks(i, 'no_calls', e.no_calls)}</div></div>
         <div class="sy-row"><div class="field"><label>Words the answer must contain</label><textarea data-bc="${num(i)}.contains" rows="2" placeholder="One per line">${esc((e.contains || []).join('\n'))}</textarea></div>
@@ -1349,7 +1378,7 @@ V.skills = {
     if (!r.ok) { this.bcDraw(); return toast(why(r), 'bad'); }
     const have = new Set(b.spec.cases.map(c => c.name));
     for (const c of r.data.spec.cases) { if (have.has(c.name)) c.name = [c.name, b.spec.cases.length + 1].join(' '); b.spec.cases.push(c); }
-    this.bcDraw(); toast('The proposed cases are added. Read them before you save.', 'ok');
+    this.bcDraw(); toast(r.data.spec.cases.some(c => /<<[^\s<>][^<>]*>>/.test(c.task || '')) ? 'The proposed cases are added. Replace the placeholders with real entries of your systems before you save.' : 'The proposed cases are added. Read them before you save.', 'ok');
   },
   async benchCasesSave(drop) {
     const name = S.skill.name, b = S.bc;
@@ -1970,8 +1999,8 @@ V.connections = {
       if (!r.ok) return toast(why(r), 'bad');
       d.close(); toast(`${data(label)} is stored.`, 'ok'); this.reopen();
     };
-    $('#sec-ok', d).onclick = save;
-    $('#sec-v', d).onkeydown = e => { if (e.key === 'Enter') save(); };
+    $('#sec-ok', d).onclick = e => once(e.currentTarget, save);
+    $('#sec-v', d).onkeydown = e => { if (e.key === 'Enter') once($('#sec-ok', d), save); };
   },
   async secretDrop(el) {
     if (await ask2(`Remove ${data(el.dataset.name)}?`, 'Calls that need it fail until it is entered again.', 'Remove', {danger: true}) === null) return;
@@ -1999,7 +2028,7 @@ V.connections = {
   },
   models() {
     const ai = (S.conn || {}).ai || {}, set = ai.settings || {models: {}}, four = ((S.conn || {}).docking || {}).four_eyes;
-    S.aiRows = Object.entries(set.models || {}).map(([alias, spec]) => ({alias, spec: {...spec}}));
+    S.aiRows = Object.entries(set.models || {}).map(([alias, spec]) => ({alias, orig: alias, spec: {...spec}}));
     S.aiOrch = set.orchestrator_model || '';
     dialog(dlgHead(`<span class="skill-ic big">${icon('pulse')}</span>`, 'Models of the AI engine', four ? 'A proposal. It applies once a second person has released it.' : 'Applies at once. Keys are entered afterwards.') +
       `<div class="content"><p class="muted">Models named here are added to the ones from the configuration file; the same name replaces it. Any vendor works: Claude on its platforms, and every endpoint that speaks the OpenAI chat format.</p>
@@ -2015,11 +2044,12 @@ V.connections = {
       <div class="field"><label>Platform</label><select data-f="engine">${engines}</select></div>
       <div class="field"><label>Model id at the platform</label><input type="text" data-f="id" maxlength="200" value="${esc(s.id || '')}" spellcheck="false"></div>
       <div class="field"><label>Quality</label><select data-f="quality">${grades}</select></div>
+      <div class="field all"><label>Earlier names that keep working</label><input type="text" data-f="formerly" maxlength="220" value="${esc((s.formerly || []).join(', '))}" data-was="${esc((s.formerly || []).join(', '))}" autocapitalize="none" spellcheck="false"><small class="muted">A model that gets a new name answers to its earlier one too, so skills that still write it keep running. To rename a model of the configuration file, enter it here under the new name and put its old name in this field.</small></div>
       ${open ? `<div class="field wide"><label>Address of the endpoint (empty: OpenAI itself)</label><input type="text" data-f="base_url" maxlength="2000" value="${esc(s.base_url || '')}" spellcheck="false"></div>
       <div class="field"><label>API version (Azure only)</label><input type="text" data-f="api_version" maxlength="40" value="${esc(s.api_version || '')}" spellcheck="false"></div>
       <div class="field"><label>Key</label><select data-f="no_key"><option value="">needs a key</option><option value="1" ${s.no_key ? 'selected' : ''}>no key (local server)</option></select></div>` : ''}
       <button class="btn small danger" data-act="ai-del" data-i="${num(i)}">Remove</button></div>`; }).join('') || '<p class="muted">No model is set here. The ones from the configuration file apply.</p>';
-    $$('#ai-rows [data-f]').forEach(el => { el.onchange = () => { this.readRows(); if (el.dataset.f === 'engine' || el.dataset.f === 'alias' || el.dataset.f === 'quality') this.modelRows(); }; });
+    $$('#ai-rows [data-f]').forEach(el => { el.onchange = () => { this.readRows(); if (el.dataset.f === 'engine' || el.dataset.f === 'alias' || el.dataset.f === 'quality' || el.dataset.f === 'formerly') this.modelRows(); }; });
     const names = [...new Set([...((ai.models || []).filter(m => !S.aiRows.some(r => r.alias === m.model) && m.quality === 'strong' && m.source !== 'dashboard').map(m => m.model)), ...S.aiRows.filter(r => r.alias && r.spec.quality === 'strong').map(r => r.alias)])];
     $('#ai-orch').innerHTML = `<option value="">as in the configuration file (${esc(ai.orchestrator_file || '–')})</option>` + opt(names, S.aiOrch);
     $('#ai-orch').onchange = () => { S.aiOrch = $('#ai-orch').value; };
@@ -2029,7 +2059,17 @@ V.connections = {
       const r = S.aiRows[+row.dataset.i], s = r.spec;
       $$('[data-f]', row).forEach(el => {
         const f = el.dataset.f, v = el.value.trim();
-        if (f === 'alias') r.alias = v;
+        if (f === 'alias') {
+          if (r.orig && v && v !== r.alias && r.alias === r.orig) {        // 1.39.1: renamed: the earlier name keeps working
+            s.formerly = [...new Set([...(s.formerly || []), r.orig])].slice(0, 5);
+            if (S.aiOrch === r.orig) S.aiOrch = v;
+          }
+          r.alias = v;
+          if (s.formerly) { s.formerly = s.formerly.filter(x => x !== v); if (!s.formerly.length) delete s.formerly; }
+        }
+        else if (f === 'formerly') {
+          if (el.value !== el.dataset.was) { const l = [...new Set(v.toLowerCase().split(/[\s,;]+/).filter(x => x && x !== r.alias))].slice(0, 5); if (l.length) s.formerly = l; else delete s.formerly; }
+        }
         else if (f === 'no_key') { if (v) s.no_key = true; else delete s.no_key; }
         else if (v) s[f] = v; else delete s[f];
       });
@@ -3199,7 +3239,7 @@ document.addEventListener('click', e => {
   if (!el) return;
   if (el.tagName === 'A') e.preventDefault();
   const fn = ACT[el.dataset.act];
-  if (fn) fn(el);
+  if (fn) once(el, fn);
 });
 document.addEventListener('keydown', e => {
   // as in a chat: Enter sends, Shift and Enter starts a new line; Enter that finishes an input method is no sending

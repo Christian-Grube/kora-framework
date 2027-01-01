@@ -228,6 +228,30 @@ def test_a_price_follows_the_model_behind_its_name(empty):
     assert r.json()["prices"] == {"followed": [], "look": ["sonnet"], "currency": "USD"} and k.cfg.budget["prices"]["sonnet"] == {"in": 4.0, "out": 20.0}
 
 
+def test_a_renamed_model_answers_to_its_earlier_name(empty):
+    """1.39.1: sonnet is renamed to opus. Who still writes sonnet keeps running; lists, price and usage show opus."""
+    k, app = empty
+    c = admin(k, app)
+    assert c.put("/v1/setup/company", json={"single": True}).status_code == 200
+    spec = {"engine": "anthropic", "id": "claude-opus-5-6", "quality": "strong"}
+    assert c.post("/v1/admin/connections/models", json={"models": {"sonnet": spec}, "orchestrator_model": None}).status_code in (200, 201)
+    assert c.put("/v1/setup/budget", json={"month": 50, "currency": "USD", "at_limit": "stop", "prices": {"sonnet": {"in": 4, "out": 20}}}).status_code == 200
+    r = c.post("/v1/admin/connections/models", json={"models": {"opus": {**spec, "formerly": ["sonnet"]}}, "orchestrator_model": None})
+    assert r.status_code in (200, 201), r.text
+    assert k.cfg.model_aka == {"sonnet": "opus"} and k.cfg.model_id("sonnet") == "claude-opus-5-6"
+    assert "formerly" not in k.cfg.model_spec("opus") and "sonnet" not in k.cfg.listed()
+    names = [m["model"] for m in c.get("/v1/admin/connections").json()["ai"]["models"]]
+    assert "opus" in names and "sonnet" not in names
+    assert k.cfg.budget["prices"] == {"opus": {"in": 4, "out": 20}}              # the price went with the name
+    k._count("worker", "sonnet", "some-skill", type("R", (), {"tokens_in": 1000, "tokens_out": 100})())
+    used = {m["model"]: m for m in k.usage(1)["models"]}
+    assert "sonnet" not in used and used["opus"]["cost"] > 0
+    bad = c.post("/v1/admin/connections/models", json={"models": {"opus": {**spec, "formerly": ["haiku two"]}}, "orchestrator_model": None})
+    assert bad.status_code == 400 and "formerly" in bad.text
+    twice = c.post("/v1/admin/connections/models", json={"models": {"opus": {**spec, "formerly": ["sonnet"]}, "sonnet": spec}, "orchestrator_model": None})
+    assert twice.status_code == 400 and "another model" in twice.text
+
+
 # ---------------------------------------------------------------------- roles
 ROLES = {"admin": {"admin": True, "monitor": True, "approver": True, "skill_library": "owner", "connections": "manage", "skills": []},
          "office": {"description": "Everyday work", "skills": [], "approver": False}}
@@ -511,3 +535,13 @@ def test_a_skill_can_answer_from_the_knowledge_alone(empty):
     # the kind that writes on its own needs a command of that level, so it cannot be made without a system
     r = c.post("/v1/setup/skills", json={"template": "maintain", "name": "records", "what": "the customers", "commands": []})
     assert r.status_code == 400
+
+
+def test_a_request_tells_the_model_the_date_of_today(empty):
+    """1.39.1: the day with its weekday, in the time zone of the installation; an unknown zone falls back to the server's."""
+    import re as _re
+    k, _ = empty
+    k.cfg.timezone = "Europe/Berlin"
+    assert _re.fullmatch(r"Today is [A-Z][a-z]+day, \d{4}-\d\d-\d\d \(time zone Europe/Berlin\)\.", k.today_line())
+    k.cfg.timezone = "Nowhere/Nothing"
+    assert _re.fullmatch(r"Today is [A-Z][a-z]+day, \d{4}-\d\d-\d\d \(UTC[+-]\d{4}\)\.", k.today_line())

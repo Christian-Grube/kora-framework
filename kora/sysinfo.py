@@ -96,5 +96,5 @@ def view(kora) -> dict:
         "memory": {**_memory(), "limit": _limit()},
         "cpu": {"seconds": cpu, "cores": os.cpu_count(), "load": load},
         "disk": _disk(cfg.home),
-        "counts": {"skills": len(kora.skills), "models": len(cfg.models)},
+        "counts": {"skills": len(kora.skills), "models": len(cfg.listed())},
     }

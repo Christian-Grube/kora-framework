@@ -380,7 +380,7 @@ class Library:
             if not full and s.name not in own:
                 continue
             st = state.get(s.name) or {}
-            row = {"name": s.name, "description": s.description, "model": s.model, "permission": s.permission,
+            row = {"name": s.name, "description": s.description, "model": self.cfg.shown(s.model), "permission": s.permission,
                    "paused": bool(st.get("paused")), "mine": s.name in own, **engine_mod.where(self.cfg, s.model)}
             if full:
                 roles = sorted(r for r, spec in self.cfg.roles.items() if s.name in ((spec or {}).get("skills") or []))

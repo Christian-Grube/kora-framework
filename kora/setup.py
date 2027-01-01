@@ -288,7 +288,7 @@ class Setup:
     def budget(self) -> dict:
         b = self.cfg.budget or {}
         choice = self._model_choice()                  # the model a first skill will run on is priced with the others
-        used = sorted({*self.kora.models_in_use(), choice["light"], choice["strong"]})
+        used = sorted({self.cfg.shown(m) for m in (*self.kora.models_in_use(), choice["light"], choice["strong"])})
         return {"month": b.get("month"), "currency": (b.get("currency") or "USD").upper(), "at_limit": b.get("at_limit") or "warn",
                 "prices": b.get("prices") or {}, "models": used, "version": (self._row("budget") or {}).get("version", 0),
                 "list": pricelist.view()}
@@ -316,6 +316,20 @@ class Setup:
         self.audit(me.user, "setup.budget.saved", version=v, month=new.get("month"), currency=new.get("currency"),
                    at_limit=new.get("at_limit") or "warn", priced=sorted(new.get("prices") or {}))
         return self.budget()
+
+    def rename_prices(self, by: str) -> None:
+        """1.39.1: a model got a new name. Its price goes with it, so usage is priced as before."""
+        row = (self._row("budget") or {}).get("content") or {}
+        prices = dict(row.get("prices") or {})
+        moved = sorted(o for o in self.cfg.model_aka if o in prices)
+        if self.locked()["budget"] or not moved:
+            return
+        for o in moved:
+            prices.setdefault(self.cfg.model_aka[o], prices[o])
+            del prices[o]
+        v = self._put("budget", {**row, "prices": prices}, by)
+        self.overlay()
+        self.audit(by, "setup.budget.renamed", version=v, models=[self.cfg.model_aka[o] for o in moved])
 
     def follow_prices(self, before: dict, by: str) -> dict:
         """1.39: a model changed behind its name. Where the saved price was the list price of the old model, the list
@@ -549,7 +563,7 @@ class Setup:
         """The model a simple and a demanding skill run on: the weakest and the strongest the installation names."""
         from . import engine as engine_mod
         rated: dict[str, list[str]] = {}
-        for alias in self.cfg.models:
+        for alias in self.cfg.listed():
             try:
                 rated.setdefault(engine_mod.quality_of(self.cfg, alias) or "", []).append(alias)
             except ValueError:                          # a model with a quality nobody knows is not offered
@@ -557,7 +571,7 @@ class Setup:
         light = (rated.get("light") or rated.get("standard") or rated.get("strong") or [self.cfg.orchestrator_model])[0]
         strong = self.cfg.orchestrator_model if self.cfg.orchestrator_model in (rated.get("strong") or []) or not rated.get("strong") \
             else rated["strong"][0]
-        return {"light": light, "strong": strong, "all": sorted(self.cfg.models)}
+        return {"light": light, "strong": strong, "all": sorted(self.cfg.listed())}
 
     def skill_text(self, body) -> tuple[str, str]:
         """The SKILL.md a template becomes. Returns (name, text)."""
@@ -669,7 +683,7 @@ class Setup:
         for j in self.store.turn_jobs(tid):
             a, b = j.get("tokens_in") or 0, j.get("tokens_out") or 0
             tin, tout = tin + a, tout + b
-            p = prices.get(j.get("model"))
+            p = prices.get(self.cfg.shown(j.get("model")))
             if p:
                 cost += (a * p["in"] + b * p["out"]) / 1_000_000
             elif a or b:

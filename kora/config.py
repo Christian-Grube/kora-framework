@@ -50,6 +50,7 @@ class Config:
     file_models: dict = field(default_factory=dict)        # models and orchestrator as kora.yaml says; the dashboard's
     file_orchestrator: str = ""                            # settings are laid over them (connections.py)
     managed_models: set = field(default_factory=set)       # aliases that come from the dashboard
+    model_aka: dict = field(default_factory=dict)          # 1.39.1: earlier name of a model -> its name now (it keeps working)
     engine_secret: object = None                           # (kind, url) -> value from KORA's secret store, or None
     cache: dict = field(default_factory=dict)              # 1.25: read results kept in memory for a few seconds (readcache.py)
     setup: str = ""                                        # 1.37: "assistant": the dashboard leads through the set-up by itself
@@ -78,6 +79,14 @@ class Config:
 
     def model_id(self, alias: str) -> str:
         return self.model_spec(alias).get("id") or alias
+
+    def shown(self, alias):
+        """The name a model is shown and counted under: a model that was renamed answers to its earlier name too."""
+        return self.model_aka.get(alias, alias) if isinstance(alias, str) else alias
+
+    def listed(self) -> list[str]:
+        """The model names to offer and to list: without the earlier names of renamed models."""
+        return [a for a in self.models if a not in self.model_aka]
 
 
 def _yaml(path: Path):

@@ -134,3 +134,13 @@ def test_users_page_in_dev_mode_lists_people_and_roles_read_only(app):
     card = next(x for x in r["roles"] if x["role"] == "finance-west")
     assert card["needs"] == ["region"] and card["skills"] == 1
     assert c.get("/v1/admin/users", headers=H("lee")).status_code == 403 and c.get("/v1/admin/users").status_code == 401
+
+
+def test_a_button_is_locked_while_its_action_runs():
+    """1.39.1: a second click must not send the same proposal twice."""
+    js = (UI / "kora.js").read_text(encoding="utf-8")
+    assert "if (fn) once(el, fn);" in js
+    body = js.split("function once(el, fn) {", 1)[1].split("\n}", 1)[0]
+    assert body.index("if (el.dataset.busy) return;") < body.index("fn(el)")
+    assert "p.then(free, free)" in body                      # a failed action frees the button too
+    assert ".btn[data-busy]" in (UI / "kora.css").read_text(encoding="utf-8")

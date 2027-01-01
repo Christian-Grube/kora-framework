@@ -431,3 +431,22 @@ def test_the_result_is_stale_when_the_cases_change_and_adopt_refuses_it(app, ben
     assert c.get("/v1/library/skills/customer-mail", headers=H("kim")).json()["bench"]["stale"] is True
     r = c.post("/v1/library/skills/customer-mail/bench/adopt", json={"model": "fine"}, headers=H("kim"))
     assert r.status_code in (400, 409) and "run it again" in json.dumps(r.json())
+
+
+def test_the_result_names_the_case_and_the_rule_a_model_broke(bench):
+    """1.39.1: which case failed on which model, and why. The reason is a rule of the test case, never an answer."""
+    r = sb.run(bench, "customer-mail", models=["good", "cheap"], cases=CASES, judge=False)
+    m = {x["model"]: x for x in r["models"]}
+    assert m["good"]["failures"] == [] and len(m["cheap"]["failures"]) == m["cheap"]["hard_errors"] > 0
+    f = m["cheap"]["failures"][0]
+    assert f["case"] in {c["name"] for c in CASES["cases"]} and f["why"] and all(
+        w.startswith(("did not call ", "called ", "does not say ", "says ", "the run stopped: ", "stopped after")) for w in f["why"])
+    kept = sb.summary(r)
+    assert kept["models"][1]["failures"] and "runs" not in kept and "tasks" not in kept
+
+
+def test_a_placeholder_must_be_filled_in_before_a_comparison_runs(bench):
+    cases = {"cases": [{"name": "open one", "task": "What do we know about <<name of an existing customer>>?"}]}
+    with pytest.raises(sb.BenchError, match="placeholders.*open one"):
+        sb.run(bench, "customer-mail", models=["good"], cases=cases, judge=False)
+    assert not sb.PLACEHOLDER.search("Is 3 << 4 and 5 >> 2?")

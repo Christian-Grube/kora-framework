@@ -29,7 +29,7 @@ from .systems import HEADER, SystemsError
 
 log = logging.getLogger("kora.docking")
 ALIAS = re.compile(r"[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*")
-MODEL_KEYS = {"id", "engine", "quality", "base_url", "url", "api_version", "no_key", "oauth", "headers", "timeout",
+MODEL_KEYS = {"formerly", "id", "engine", "quality", "base_url", "url", "api_version", "no_key", "oauth", "headers", "timeout",
               "retries", "token_param", "send_model"}
 ENDPOINT_KEYS = ("base_url", "url", "api_version", "no_key", "oauth", "headers", "token_param", "send_model")
 NO_HEADER = {"authorization", "api-key", "host", "content-length", "content-type", "transfer-encoding", "connection", "cookie"}
@@ -159,6 +159,10 @@ def model_problems(alias, spec) -> list[str]:
     if not isinstance(spec, dict):
         return [f"{w}: must be a mapping"]
     out = [f"{w}: unknown key {k!r}" for k in spec if k not in MODEL_KEYS]
+    old = spec.get("formerly")
+    if old is not None and not (isinstance(old, list) and len(old) <= 5 and len(set(map(str, old))) == len(old)
+                                and all(isinstance(o, str) and ALIAS.fullmatch(o) and len(o) <= 40 and o != alias for o in old)):
+        out.append(f"{w}: formerly lists up to five earlier names of this model, each written like a model name")
     kind = spec.get("engine")
     if kind not in (*engine_mod.PLATFORMS, "openai"):
         return out + [f"{w}: engine must be one of {', '.join(engine_mod.PLATFORMS)} or openai"]
@@ -376,12 +380,28 @@ class Docking:
     def overlay(self, cfg, s: dict | None = None) -> None:
         """Lay the models from the dashboard over the ones from kora.yaml."""
         s = self.settings() if s is None else s
-        cfg.models = {**cfg.file_models, **s["models"]}
+        models, aka = {}, {}
+        for alias, spec in s["models"].items():
+            spec = dict(spec) if isinstance(spec, dict) else spec
+            old = spec.pop("formerly", None) if isinstance(spec, dict) else None
+            models[alias] = spec
+            for o in old or []:                     # 1.39.1: a renamed model answers to its earlier names
+                if o not in s["models"]:
+                    models[o], aka[o] = spec, alias
+        cfg.models = {**cfg.file_models, **models}
         cfg.managed_models = set(s["models"])
+        cfg.model_aka = aka
         cfg.orchestrator_model = s["orchestrator_model"] or cfg.file_orchestrator
 
     def models_problems(self, s: dict) -> list[str]:
         problems = [p for alias, spec in s["models"].items() for p in model_problems(alias, spec)]
+        seen: dict[str, str] = {}
+        for alias, spec in s["models"].items():
+            for o in spec.get("formerly") or []:
+                if o in s["models"]:
+                    problems.append(f"model {alias}: the earlier name {o} is the name of another model")
+                elif seen.setdefault(o, alias) != alias:
+                    problems.append(f"model {alias}: the earlier name {o} already belongs to {seen[o]}")
         if problems:
             return problems
         trial = copy.copy(self.cfg)
@@ -452,6 +472,7 @@ class Docking:
         self.audit(released_by or by, "connection.models.saved", version=have + 1, added=d["added"], removed=d["removed"],
                    changed=d["changed"], endpoints=d["endpoints"], sign_in=d["sign_in"], orchestrator=d["orchestrator"],
                    proposed_by=by if released_by else None)
+        self.kora.setup.rename_prices(released_by or by)
         return {"version": have + 1, "prices": self.kora.setup.follow_prices(ids, released_by or by)}
 
     def key_state(self, alias: str) -> dict:
@@ -550,7 +571,9 @@ class Docking:
         cfg, s = self.cfg, self.settings()
         used = self.kora.models_in_use(cfg)
         rows = []
-        for alias in sorted(set(cfg.models) | set(used)):
+        for o, n in cfg.model_aka.items():         # who still writes the earlier name uses the model under its name now
+            used.setdefault(n, set()).update(used.pop(o, ()))
+        for alias in sorted(set(cfg.listed()) | set(used)):
             try:
                 spec = cfg.model_spec(alias)
             except ValueError:
@@ -562,7 +585,7 @@ class Docking:
                          "endpoint": origin(endpoint(cfg, alias, spec, spec.get("engine") or cfg.engine_file) or "") or None,
                          "key": self.key_state(alias), "spec": s["models"].get(alias) if managed else None})
         return {"offline": isinstance(self.kora.engine, engine_mod.OfflineEngine), "models": rows,
-                "orchestrator_model": cfg.orchestrator_model, "orchestrator_file": cfg.file_orchestrator,
+                "orchestrator_model": cfg.shown(cfg.orchestrator_model), "orchestrator_file": cfg.file_orchestrator,
                 "orchestrator_from": "dashboard" if s["orchestrator_model"] else "kora.yaml",
                 "version": s["version"], "updated": s["updated"], "updated_by": s["updated_by"],
                 "settings": {"models": s["models"], "orchestrator_model": s["orchestrator_model"]},

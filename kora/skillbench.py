@@ -274,6 +274,16 @@ def _tool(kora, skill, ident, case: dict, calls: list, live: bool = True):
     return call
 
 
+PLACEHOLDER = re.compile(r"<<[^\s<>][^<>\n]{0,120}>>")
+
+
+def _why(row: dict) -> list[str]:
+    """Why a run failed, for the kept result: the fixed rule it broke. Of an error only its kind, never its text."""
+    if row.get("error"):
+        return ["the run stopped: " + str(row["error"]).split(":")[0][:60]]
+    return [str(w)[:160] for w in (row.get("failed") or [])[:6]]
+
+
 def _checks(case: dict, answer: str, calls: list) -> list[str]:
     """The fixed rules of a case. Returns what is wrong; empty means the run passed."""
     e, wrong = case["expect"], []
@@ -304,7 +314,7 @@ def run_one(kora, skill, case: dict, model: str, ident=None, live: bool = True) 
     row = {"case": case["name"], "model": model, "answer": "", "calls": calls, "error": None}
     t0, r = time.time(), None
     try:
-        r = kora.engine.work(system, f"Person: {ident.user}\n\n{case['task']}", tools, call, model)
+        r = kora.engine.work(system, f"Person: {ident.user}\n{kora.today_line()}\n\n{case['task']}", tools, call, model)
         row["answer"] = r.text or ""
     except Exception as e:
         r = getattr(e, "kora_usage", None)
@@ -391,7 +401,7 @@ def fingerprint(kora, skill) -> str:
 def usable_models(kora, wanted: list[str] | None, skill) -> tuple[list[str], dict[str, str]]:
     """The models to compare, and for those left out the reason. Without a list: the skill's model and every
     alias of models: that this installation can reach."""
-    names = list(dict.fromkeys(wanted or [skill.model, *kora.cfg.models]))
+    names = list(dict.fromkeys(wanted or [kora.cfg.shown(skill.model), *kora.cfg.listed()]))
     for m in wanted or []:
         if not isinstance(m, str) or not re.match(MODEL_NAME, m):
             raise BenchError("a model name is letters, digits and . _ : / @ -, at most 80 characters")
@@ -426,6 +436,9 @@ def run(kora, skill_name: str, models: list[str] | None = None, cases: dict | No
     if skill is None:
         raise BenchError(f"no skill {skill_name}; there are: {', '.join(sorted(kora.skills))}")
     spec = read_cases(cases) if cases is not None else load_cases(kora, skill, cases_file)
+    open_ = [c["name"] for c in spec["cases"] if PLACEHOLDER.search(c["task"])]
+    if open_:                                       # 1.39.1: a proposed case names an entry only a person knows
+        raise BenchError("fill in the placeholders in << >> first, with entries that exist in your systems: " + ", ".join(open_))
     held = kora.budget.state(fresh=True)
     if held and held["mode"] == "stop":
         raise BenchError(kora.budget.text(held))
@@ -520,6 +533,7 @@ def totals(kora, rows: list[dict], names: list[str], limit: float, judged: bool)
         out.append({"model": m, "platform": where.get("platform"), "model_id": where.get("model_id"),
                     "runs": len(mine), "passed": len(mine) - len(hard), "hard_errors": len(hard),
                     "ungraded": ungraded, "quality": quality,
+                    "failures": [{"case": r["case"], "why": _why(r)} for r in hard][:50],
                     "tokens": round((tin + tout) / n), "requests": round(sum(r["requests"] for r in mine) / n, 1),
                     "cache_share": round(sum(r["cache_read"] for r in mine) / tin, 3) if tin else 0.0,
                     "seconds": round(sum(r["seconds"] for r in mine) / n, 1),
@@ -539,7 +553,8 @@ def totals(kora, rows: list[dict], names: list[str], limit: float, judged: bool)
 
 
 def summary(result: dict) -> dict:
-    """What is kept with the skill: the numbers. No task, no answer, no tool result, no reason of the judge."""
+    """What is kept with the skill: the numbers, and per model which case broke which fixed rule (1.39.1; a rule is
+    text of the test cases). No task, no answer, no tool result, no reason of the judge."""
     return {k: result.get(k) for k in ("skill", "version", "fingerprint", "skill_model", "at", "cases", "threshold", "judge", "currency",
                                        "models", "recommended", "by", "judging", "calibration", "human")}
 

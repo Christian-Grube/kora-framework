@@ -345,6 +345,22 @@ class Kora:
                 out.append(f"## {name}\n{(self.cfg.knowledge_dir / name).read_text()}")
         return "\n\n".join(out) or "(none)"
 
+    def today_line(self) -> str:
+        """1.39.1: the date of today for a model, in the time zone of the installation. A model does not know the
+        day; without it "next Thursday" is a guess, and a command that writes would store the guess. The line goes
+        into the request, not into the system prompt, so the prompt cache of the platform stays usable all day."""
+        from datetime import datetime
+        now, zone = None, self.cfg.timezone
+        if zone:
+            try:
+                from zoneinfo import ZoneInfo
+                now = datetime.now(ZoneInfo(zone))
+            except Exception:                           # a zone the server does not know: its own time applies
+                now = None
+        if now is None:
+            now, zone = datetime.now().astimezone(), ""
+        return f"Today is {now.strftime('%A')}, {now.strftime('%Y-%m-%d')} ({'time zone ' + zone if zone else 'UTC' + now.strftime('%z')})."
+
     def cron(self, expr: str):
         """A schedule entry as an iterator over its next runs, read in the time zone of the installation (1.37)."""
         tz = self.cfg.timezone
@@ -483,6 +499,8 @@ class Kora:
                 hist = self.store.history(conv["id"], 10) or [{"role": "user", "text": turn["question"]}]
             msgs = [{"role": "user" if m["role"] == "user" else "assistant", "content": self._seen_text(m)} for m in hist]
             msgs = _alternate(msgs)
+            if msgs and msgs[-1]["role"] == "user" and isinstance(msgs[-1]["content"], str):     # 1.39.1: the planner turns "next week" into a task
+                msgs[-1] = {**msgs[-1], "content": self.today_line() + "\n\n" + msgs[-1]["content"]}
             plan, tokens = self._route(tid, ident, catalog, msgs, turn["question"]) if self.cfg.router else (None, 0)
             if plan is None:
                 feed = planstream.JobFeed()
@@ -983,7 +1001,7 @@ class Kora:
             call.parallel, call.max_parallel = parallel, self.cfg.parallel_tools
             # the person stands in the task, not in the system prompt: that one stays the same for every job of the
             # skill, so the platform can read it from its prompt cache
-            task = f"Person: {job['user']}\n\n" + self._task_with_earlier(job) + self._language_line(job, skill)
+            task = f"Person: {job['user']}\n{self.today_line()}\n\n" + self._task_with_earlier(job) + self._language_line(job, skill)
             if waits:                               # stated by KORA from its own approvals, so the model drafts none twice
                 task += ("\n\nDrafts that already wait for a human's approval, stated by KORA. Do not draft these again: "
                          + "; ".join(waits[:50]) + ".")
@@ -1509,13 +1527,13 @@ class Kora:
                           + q("SELECT coalesce(sum(tokens),0) n FROM turns WHERE created>?"
                               + (" AND conversation IN (SELECT id FROM conversations WHERE user=?)" if only else ""), (day, *who))[0]["n"],
             },
-            "skills": [{"name": s.name, "model": s.model, "permission": s.permission} for s in self.skills.values()],
+            "skills": [{"name": s.name, "model": self.cfg.shown(s.model), "permission": s.permission} for s in self.skills.values()],
         }
 
     def _count(self, kind: str, model: str, skill: str, r) -> None:
         """One model call for the usage view. Counting must never fail the work it counts."""
         try:
-            self.store.count_usage(kind, model, skill, getattr(r, "tokens_in", 0), getattr(r, "tokens_out", 0),
+            self.store.count_usage(kind, self.cfg.shown(model), skill, getattr(r, "tokens_in", 0), getattr(r, "tokens_out", 0),
                                    getattr(r, "requests", 1), getattr(r, "cache_read", 0), getattr(r, "cache_write", 0))
         except Exception as e:
             log.warning("usage: a model call was not counted: %s", type(e).__name__)
@@ -1565,6 +1583,8 @@ class Kora:
 
         total, models, skills, kinds, daily, this_month = {}, {}, {}, {}, {}, {}
         for r in rows:
+            if r["model"] in self.cfg.model_aka:    # counted under a name the model had before
+                r = {**r, "model": self.cfg.model_aka[r["model"]]}
             if r["day"].startswith(month):
                 add(this_month, "all", r)
             if r["day"] < since:
@@ -1606,7 +1626,7 @@ class Kora:
             "priced": bool(prices),
             "total": tidy(total.get("all", empty)),
             "models": sorted(({**tidy(m), **engine_mod.where(self.cfg, m["model"]), "price": prices.get(m["model"]),
-                               "orchestrator": m["model"] == self.cfg.orchestrator_model} for m in models.values()),
+                               "orchestrator": m["model"] == self.cfg.shown(self.cfg.orchestrator_model)} for m in models.values()),
                              key=lambda m: -m["tokens"]),
             "skills": sorted((per_run(tidy(s)) for s in skills.values()), key=lambda s: -s["tokens"]),
             "kinds": sorted((tidy(k) for k in kinds.values()), key=lambda k: -k["tokens"]),
@@ -1752,7 +1772,7 @@ class Kora:
             u = usage.get(sk.name, {})
             rs = sorted(roles_of.get(sk.name, []))
             skills.append({
-                "name": sk.name, "model": sk.model, "permission": sk.permission, "description": sk.description,
+                "name": sk.name, "model": self.cfg.shown(sk.model), "permission": sk.permission, "description": sk.description,
                 "not_for": sk.not_for, "activity": sk.activity, "knowledge": sk.knowledge, "precheck": sk.precheck,
                 "commands": cmds,
                 "rights": [{"command": c, "level": levels.get(c, "unknown"),

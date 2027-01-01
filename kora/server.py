@@ -906,10 +906,10 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
         except AccessDenied:
             reads = "fixed"
         return {"run": kora.bench.state(name, me.user), "last": skillbench.last(kora, name), "cases": cases, "reads": reads,
-                "models": [{"model": m, **engine_mod.where(kora.cfg, m), "priced": m in prices, "in_use": m == skill.model}
+                "models": [{"model": m, **engine_mod.where(kora.cfg, m), "priced": m in prices, "in_use": m == kora.cfg.shown(skill.model)}
                            for m in usable],
                 "skipped": [{"model": m, "why": w} for m, w in skipped.items()],
-                "judge": None if isinstance(kora.engine, engine_mod.OfflineEngine) else kora.cfg.orchestrator_model}
+                "judge": None if isinstance(kora.engine, engine_mod.OfflineEngine) else kora.cfg.shown(kora.cfg.orchestrator_model)}
 
     @app.get("/v1/library/skills/{name}/bench", operation_id="getSkillBench", tags=["library"],
              summary="The model comparison of a skill: its test cases, the models it can run on, a running comparison and the last result",
