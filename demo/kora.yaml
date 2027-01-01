@@ -9,8 +9,8 @@ orchestrator_model: sonnet
 models:                      # aliases used in SKILL.md -> model ids; any vendor, see README "Models"
                              # e.g.  planner: {engine: openai, id: gpt-4.1, quality: strong}
   haiku: claude-haiku-5-5
-  sonnet: claude-sonnet-5-5
-  opus: claude-opus-5-5
+  sonnet: claude-sonnet-5-6
+  opus: claude-opus-5-6
   gpt-mini: { engine: openai, id: gpt-4.1-mini, quality: light }   # another vendor, per skill; needs OPENAI_API_KEY once a skill uses it
 
 budget:                      # optional, for the Usage page: what the tokens cost. A limit only with at_limit

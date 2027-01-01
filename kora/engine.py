@@ -178,6 +178,8 @@ class AnthropicEngine:
             if type(e).__name__ in ("AuthenticationError", "PermissionDeniedError"):
                 raise EngineError(f"model {alias}: the platform refused the credentials "
                                   f"(HTTP {getattr(e, 'status_code', '?')})") from None
+            if type(e).__name__ == "NotFoundError":
+                raise EngineError(f"model {alias}: the platform does not know a model with this id (HTTP 404)") from None
             raise
 
     # ---- prompt cache. The system prompt of a skill (and with it its tools, which come first) is the same for every
@@ -627,6 +629,48 @@ KNOWN_QUALITY = (("opus", "strong"), ("sonnet", "strong"), ("haiku", "light"))
 
 PLATFORM_NAMES = {"anthropic": "Claude API", "bedrock": "Amazon Bedrock", "vertex": "Google Vertex AI", "foundry": "Microsoft Foundry",
                   "offline": "offline, no model"}
+
+
+MODEL_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}")
+
+
+def list_models(eng) -> list[str]:
+    """The model ids an endpoint offers (1.37.3), for the choice in the set-up assistant: the Claude API's model
+    list, or GET <base>/models of an endpoint in the OpenAI format. Ids only; nothing else of the answer is kept."""
+    if isinstance(eng, AnthropicEngine):
+        if eng.platform != "anthropic":
+            raise EngineError("the model list is read from the Claude API and from endpoints in the OpenAI format")
+        try:
+            rows = list(getattr(eng.client.models.list(limit=100), "data", None) or [])
+        except TypeError:
+            raise EngineError("no key for the Claude API") from None
+        except Exception as e:
+            raise EngineError(f"the Claude API did not give its models (HTTP {getattr(e, 'status_code', '?')})") from None
+        ids = [getattr(r, "id", None) for r in rows]
+    elif isinstance(eng, OpenAIEngine):
+        if eng.azure or eng.spec.get("url"):
+            raise EngineError("this endpoint names one deployment; it has no model list")
+        url = eng.base + "/models"
+        eng._guard(url)
+        req = urllib.request.Request(url, headers={k: v for k, v in eng._headers().items() if k != "Content-Type"}, method="GET")
+        try:
+            with eng._open(req, 15.0) as r:
+                raw = r.read(2_000_001)
+        except urllib.error.HTTPError as e:
+            raise EngineError(f"the endpoint did not give its models (HTTP {e.code})") from None
+        except (urllib.error.URLError, OSError):
+            raise EngineError("the endpoint was not reachable") from None
+        try:
+            d = json.loads(raw) if len(raw) <= 2_000_000 else None
+        except ValueError:
+            d = None
+        rows = d.get("data") if isinstance(d, dict) else d
+        if not isinstance(rows, list):
+            raise EngineError("the endpoint gave no model list")
+        ids = [r.get("id") if isinstance(r, dict) else None for r in rows]
+    else:
+        raise EngineError("no model is called here")
+    return sorted({i for i in ids if isinstance(i, str) and MODEL_ID.fullmatch(i)})[:500]
 
 
 def where(cfg, alias: str | None) -> dict:

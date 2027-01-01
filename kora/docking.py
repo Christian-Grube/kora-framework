@@ -271,8 +271,29 @@ class Docking:
                     out.setdefault(c, []).append(s.name)
         return out
 
+    @staticmethod
+    def system_form(body) -> str:
+        """1.37.3: the text of a system that was filled in as a form. The form sends the description as a mapping
+        (spec); it becomes the same text a person would have typed, and is checked like it."""
+        import yaml
+        from . import systems
+        spec = body.get("spec") if isinstance(body, dict) else None
+        if spec is None:
+            text = body.get("text") if isinstance(body, dict) else None
+            if not isinstance(text, str):
+                raise DockingError("send the description of the system as text or as spec")
+            return text
+        if not isinstance(spec, dict) or len(json.dumps(spec, default=str)) > systems.MAX_SPEC:
+            raise DockingError("spec is the description of the system as a mapping")
+        return yaml.safe_dump(spec, sort_keys=False, allow_unicode=True, default_flow_style=False, width=160)
+
     def check_system(self, text) -> dict:
         info = self._manage("check", text=text)
+        try:                                            # for the form in the dashboard: the description as a mapping
+            from . import systems
+            info["spec"], info["text"] = systems.read(text), text
+        except Exception:
+            info["spec"] = None
         have = {c for c in gateway.BACKEND.catalog() if c.partition(".")[0] == info["name"]}
         gone = have - {f"{info['name']}.{c['name']}" for c in info["commands"]}
         info["blocked"] = [f"{c} is used by the skill {', '.join(sorted(set(s)))}; change the skill first"
@@ -511,6 +532,18 @@ class Docking:
                    "detail": (str(e) if isinstance(e, (engine_mod.EngineError, RuntimeError, ValueError)) else type(e).__name__)[:300]}
         self.audit(me.user, "connection.model.tested", model=alias, ok=out["ok"])
         return out
+
+    def list_models(self, me: Identity, alias: str) -> dict:
+        """The model ids the endpoint of this model offers, read with its stored key (1.37.3). Ids only."""
+        if alias not in self.cfg.models:
+            raise DockingError(f"no model {alias}", status=404)
+        eng = self.kora.engine
+        try:
+            one = eng.engine_for(alias) if hasattr(eng, "engine_for") else eng
+            return {"model": alias, "ok": True, "ids": engine_mod.list_models(one)}
+        except Exception as e:                      # named by the engines: a status or a short reason, never an answer
+            return {"model": alias, "ok": False, "ids": [],
+                    "detail": (str(e) if isinstance(e, (engine_mod.EngineError, RuntimeError, ValueError)) else type(e).__name__)[:300]}
 
     def models_view(self) -> dict:
         cfg, s = self.cfg, self.settings()

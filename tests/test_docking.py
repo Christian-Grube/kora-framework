@@ -1044,3 +1044,48 @@ def test_settings_of_a_model_that_are_not_taken_from_the_dashboard(live, more):
     r = c.post(f"{P}/models", json={"models": {"gpt": {**GPT, **more}}}, headers=H("robin"))
     assert r.status_code == 400, r.text
     assert c.post(f"{P}/models", json={"models": {"gpt": {**GPT, "timeout": 120, "retries": 1, "headers": {"X-Tenant": "eu"}}}}, headers=H("robin")).status_code == 200
+
+
+# ---------------------------------------------------------------------- 1.37.3: the models an endpoint offers
+def test_the_model_list_of_an_endpoint_is_read_with_its_key_and_gives_ids_only(live, monkeypatch):
+    import io, json as js
+    c, k, calls = live
+    set_models(c, {"models": {"gpt": GPT}})
+    seen = []
+
+    def opened(self, req, timeout):
+        seen.append((req.full_url, req.get_method(), dict(req.header_items())))
+        return io.BytesIO(js.dumps({"data": [{"id": "gpt-x", "owned_by": "a private owner"}, {"id": "small-1"}, {"id": "bad id\n"}, {"id": 7}]}).encode())
+    monkeypatch.setattr("kora.engine.OpenAIEngine._open", opened)
+    r = c.post(f"{P}/models/gpt/list", headers=H("robin")).json()
+    assert not r["ok"] and "key is not set" in r["detail"] and seen == []                       # nothing is asked without a key
+    c.post(f"{P}/models/gpt/secrets/key", json={"value": "sk-good-4711"}, headers=H("robin"))
+    r = c.post(f"{P}/models/gpt/list", headers=H("robin"))
+    assert r.json() == {"model": "gpt", "ok": True, "ids": ["gpt-x", "small-1"]} and "private owner" not in r.text
+    assert seen[0][0] == "https://ai.example.com/v1/models" and seen[0][1] == "GET" and seen[0][2]["Authorization"] == "Bearer sk-good-4711"
+    assert c.post(f"{P}/models/nobody/list", headers=H("robin")).status_code == 404
+    assert c.post(f"{P}/models/gpt/list", headers=H("kim")).status_code == 403                  # the right to manage connections
+
+
+def test_the_model_list_of_the_claude_api_comes_from_its_client(live):
+    from types import SimpleNamespace as NS
+    c, k, calls = live
+    alias = k.cfg.orchestrator_model
+    c.post(f"{P}/models/{alias}/secrets/key", json={"value": "sk-ant-test-4712"}, headers=H("robin"))
+    k.engine.engine_for(alias).client = NS(models=NS(list=lambda limit: NS(data=[NS(id="claude-sonnet-5-6"), NS(id="claude-haiku-5-5")])))
+    assert c.post(f"{P}/models/{alias}/list", headers=H("robin")).json()["ids"] == ["claude-haiku-5-5", "claude-sonnet-5-6"]
+
+
+def test_a_system_filled_in_as_a_form_is_the_same_as_its_text(live):
+    """1.37.3: the dashboard sends the description as a mapping; it is checked and docked like the text."""
+    import yaml
+    c, k, calls = live
+    spec = yaml.safe_load(CRM)
+    r = c.post(f"{P}/systems/check", json={"spec": spec}, headers=H("robin")).json()
+    assert r["ok"] and r["spec"] == spec and yaml.safe_load(r["text"]) == spec
+    bad = c.post(f"{P}/systems/check", json={"spec": {**spec, "auth": {"type": "nonsense"}}}, headers=H("robin")).json()
+    assert not bad["ok"] and bad["spec"]["gateway"] == spec["gateway"] and bad["text"]              # the text view still gets it
+    assert c.post(f"{P}/systems/check", json={"spec": "no mapping"}, headers=H("robin")).status_code == 400
+    assert c.post(f"{P}/systems/check", json={}, headers=H("robin")).status_code == 400
+    r = c.post(f"{P}/systems", json={"spec": spec}, headers=H("robin"))
+    assert r.status_code == 200 and r.json()["status"] == "pending", r.text

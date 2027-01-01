@@ -194,6 +194,20 @@ def test_a_budget_with_a_hard_limit_needs_the_prices(empty):
     assert c.put("/v1/setup/budget", json={}).status_code == 200 and not k.cfg.budget          # removed again
 
 
+def test_the_budget_brings_the_list_prices_of_the_models_it_proposes(empty):
+    """1.37.3: nobody types a price list; the models KORA starts with are in its own."""
+    from kora import pricelist
+    k, app = empty
+    b = admin(k, app).get("/v1/setup").json()["budget"]
+    priced = {m["id"]: m for m in b["list"]["models"]}
+    assert b["list"]["currency"] == "USD" and b["list"]["as_of"] == pricelist.AS_OF
+    assert all(k.cfg.model_id(a) in priced for a in b["models"])
+    for provider in ("anthropic", "openai"):
+        for tier in ("light", "strong"):
+            assert [m for m in b["list"]["models"] if m["provider"] == provider and m.get("tier") == tier and m.get("first")], (provider, tier)
+    assert all(m["in"] >= 0 and m["out"] >= m["in"] for m in b["list"]["models"])
+
+
 # ---------------------------------------------------------------------- roles
 ROLES = {"admin": {"admin": True, "monitor": True, "approver": True, "skill_library": "owner", "connections": "manage", "skills": []},
          "office": {"description": "Everyday work", "skills": [], "approver": False}}
@@ -312,7 +326,7 @@ def test_templates_name_the_commands_of_the_docked_systems(empty):
     k, app = empty
     c = admin(k, app)
     t = c.get("/v1/setup/skill-templates").json()
-    assert [x["id"] for x in t["templates"]] == ["lookup", "report", "mail-draft"]
+    assert [x["id"] for x in t["templates"]] == ["lookup", "report", "mail-draft", "maintain", "company-qa"]
     systems = {s["name"]: {x["command"]: x["level"] for x in s["commands"]} for s in t["systems"]}
     assert systems["warehouse"]["warehouse.stock.get"] == "read" and systems["mailbox"]["mailbox.reply.draft"] == "draft"
     assert t["four_eyes"] is True
@@ -458,3 +472,22 @@ def test_an_answer_without_a_model_says_so_and_shows_rows():
     short = _short("stock.list", rows)
     assert "2 rows" in short and "LAVA-01 | Lava lamp | 12" in short and "{" not in short
     assert OFFLINE_NOTE.startswith("No model is connected.")
+
+
+def test_a_skill_can_answer_from_the_knowledge_alone(empty):
+    """1.37.3: without a docked system the assistant still ends with a skill that works."""
+    k, app = empty
+    c = admin(k, app)
+    c.put("/v1/setup/company", json={"single": True})
+    assert c.put("/v1/admin/knowledge/company.md", json={"text": "Harbour Bikes sells bicycles."}).status_code == 200
+    ids = [t["id"] for t in c.get("/v1/setup/skill-templates").json()["templates"]]
+    assert "company-qa" in ids and "maintain" in ids
+    body = {"template": "company-qa", "name": "company-info", "what": "our company", "commands": ["crm.customer.list"]}
+    assert c.post("/v1/setup/skills", json=body).status_code == 400                           # it needs a knowledge text
+    r = c.post("/v1/setup/skills", json={**body, "knowledge": ["company.md"]})
+    assert r.status_code == 200 and r.json()["status"] == "active", r.text
+    s = k.skills["company-info"]
+    assert s.gateway_commands == [] and s.permission == "read" and s.knowledge == ["company.md"]
+    # the kind that writes on its own needs a command of that level, so it cannot be made without a system
+    r = c.post("/v1/setup/skills", json={"template": "maintain", "name": "records", "what": "the customers", "commands": []})
+    assert r.status_code == 400

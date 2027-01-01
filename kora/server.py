@@ -1134,18 +1134,24 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
     @app.post("/v1/admin/connections/systems/check", operation_id="checkSystem", tags=["admin"],
               summary="Read the text of a system and say what it would dock; changes nothing")
     def v1_system_check(body: dict = Body(...), me: Identity = Depends(docker)):
+        text = dock(kora.docking.system_form, body)
         try:
-            return {"ok": True, **kora.docking.check_system(fields(body, "text")[0])}
+            return {"ok": True, **kora.docking.check_system(text)}
         except DockingError as e:
             if e.status != 400:
                 raise HTTPException(e.status, {"message": str(e), "problems": e.problems})
-            return {"ok": False, "message": str(e), "problems": e.problems}
+            try:                                        # the form and the text view show the same description
+                from . import systems
+                spec = systems.read(text)
+            except Exception:
+                spec = None
+            return {"ok": False, "message": str(e), "problems": e.problems, "text": text, "spec": spec if isinstance(spec, dict) else None}
 
     @app.post("/v1/admin/connections/systems", operation_id="dockSystem", tags=["admin"],
               summary="Dock a system or change one; with four-eyes it waits for a second person")
     def v1_system_save(body: dict = Body(...), me: Identity = Depends(docker)):
-        text, expect = fields(body, "text", "expect")
-        return dock(kora.docking.propose_system, me, text, expect if isinstance(expect, int) and not isinstance(expect, bool) else None)
+        expect = body.get("expect")
+        return dock(lambda who, b, e: kora.docking.propose_system(who, kora.docking.system_form(b), e), me, body, expect if isinstance(expect, int) and not isinstance(expect, bool) else None)
 
     @app.post("/v1/admin/connections/systems/{name}/{action}", operation_id="systemAction", tags=["admin"],
               summary="test: try the connection; remove: take the system away")
@@ -1175,6 +1181,11 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
               summary="One very small request to a model: does the endpoint answer with these credentials?")
     def v1_model_test(model: str, me: Identity = Depends(docker)):
         return dock(kora.docking.test_model, me, name_of(model, "model"))
+
+    @app.post("/v1/admin/connections/models/{model}/list", operation_id="listEndpointModels", tags=["admin"],
+              summary="The model ids the endpoint of a model offers, read with its stored key. Ids only")
+    def v1_model_list(model: str, me: Identity = Depends(docker)):
+        return dock(kora.docking.list_models, me, name_of(model, "model"))
 
     @app.post("/v1/admin/connections/models/{model}/secrets/{kind}", operation_id="setModelSecret", tags=["admin"],
               summary="Put the key of a model's endpoint into KORA's secret store; it can be replaced, never read")

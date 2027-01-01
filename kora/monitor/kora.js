@@ -1468,30 +1468,134 @@ V.connections = {
     if (!$('#gw-test')) return;
     $('#gw-test').innerHTML = `<h4>Connection test</h4>` + (r.ok ? this.steps(r.data) + `<p class="muted small">${num(r.data.ms)} ms. The test says how the system answered, never what.</p>` : note('bad', esc(why(r))));
   },
-  // ---- docking a system
+  // ---- docking a system. 1.37.3: a form; the text stays as the advanced view, with the same description behind both
+  sysKeys(spec) { const kind = spec.type || 'rest'; return {kind, cmds: kind === 'mcp' ? 'tools' : 'commands', addr: kind === 'mcp' ? 'url' : kind === 'a2a' ? 'agent_card_url' : 'base_url'}; },
+  sysBlank(kind, old = {}) {
+    const head = {gateway: old.gateway || '', ...(kind === 'rest' ? {} : {type: kind}), description: old.description || ''};
+    return kind === 'mcp' ? {...head, url: '', auth: {type: 'none'}, tools: {}} : kind === 'a2a' ? {...head, agent_card_url: '', auth: {type: 'none'}, commands: {}} : {...head, base_url: '', auth: {type: 'none'}, commands: {}};
+  },
+  sysEnv(spec, what) { return ((spec.gateway || '').toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'SYSTEM') + '_' + what; },
+  sysAuth(spec, type) {                            // the names in the secret store are given by KORA, nobody types them
+    const e = w => this.sysEnv(spec, w), old = spec.auth || {};
+    spec.auth = type === 'api_key' ? {type, header: old.header || 'X-API-Key', key_env: e('API_KEY')} : type === 'bearer' ? {type, token_env: e('TOKEN')}
+      : type === 'basic' ? {type, user_env: e('USER'), password_env: e('PASSWORD')}
+      : type === 'oauth2' ? {type, token_url: old.token_url || '', client_id_env: e('CLIENT_ID'), client_secret_env: e('CLIENT_SECRET'), ...(old.scope ? {scope: old.scope} : {})} : {type: 'none'};
+  },
+  sysFit(c) {                                      // a value that is not part of the path travels in the query (reading) or in the body (writing)
+    const where = ['GET', 'DELETE', 'HEAD'].includes(String(c.method || 'GET').toUpperCase()) ? 'query' : 'body', ps = Object.keys(c.params || {}), path = String(c.path || '');
+    for (const side of ['query', 'body']) for (const [k, v] of Object.entries(c[side] || {})) { const m = typeof v === 'string' && v.match(/^\{([^{}]+)\}$/); if (m && (!ps.includes(m[1]) || path.includes(v) || side !== where)) delete c[side][k]; }
+    for (const p of ps) { const t = '{' + p + '}'; if (!path.includes(t) && !JSON.stringify([c.query || {}, c.body || {}]).includes(t)) (c[where] = c[where] || {})[p] = t; }
+    for (const side of ['query', 'body']) if (c[side] && typeof c[side] === 'object' && !Object.keys(c[side]).length) delete c[side];
+  },
   async edit(name) {
     const k = (S.conn || {}).docking || {};
-    let text = (k.templates && k.templates[0] ? k.templates[0].text : ''), version = null;
+    S.sysEdit = {name, version: null, mode: 'form', secrets: {}, spec: this.sysBlank('rest'), text: ''};
     if (name) {
       const r = await api('GET', '/v1/admin/connections/systems/' + encodeURIComponent(name));
       if (!r.ok) return toast(why(r), 'bad');
-      text = r.data.text; version = r.data.version;
+      const c = await api('POST', '/v1/admin/connections/systems/check', {text: r.data.text});
+      S.sysEdit = {...S.sysEdit, version: r.data.version, text: r.data.text, ...(c.ok && c.data.spec ? {spec: c.data.spec} : {mode: 'text'})};
     }
-    S.sysEdit = {name, version};
-    dialog(dlgHead(`<span class="skill-ic big">${icon(name ? 'link' : 'plus')}</span>`, name ? `Change ${esc(name)}` : 'Dock a system', k.four_eyes ? 'A proposal. The system is docked once a second person has released it.' : 'The system is docked at once. Its secrets are entered afterwards.') +
-      `<div class="content"><div class="split"><div>
-        ${name ? '' : `<div class="field"><label for="sy-tpl">Start from</label><select id="sy-tpl">${(k.templates || []).map((t, i) => `<option value="${num(i)}">${esc(t.label)}</option>`).join('')}</select></div>`}
-        <div class="field"><label for="sy-text">Description of the system</label><textarea class="code" id="sy-text" spellcheck="false">${esc(text)}</textarea><small class="muted">The names under <code>auth</code> are names in KORA's secret store, not values. Addresses are written out; nothing is read from the environment of the server.</small></div>
-      </div><div><h4>Check</h4><div id="sy-check" class="muted">Checking …</div></div></div></div>
-      <footer><span class="muted" id="sy-state"></span><div class="sp"></div><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="sys-submit" id="sy-submit">${k.four_eyes ? 'Submit proposal' : name ? 'Save' : 'Dock'}</button></footer>`, 'wide');
-    let t = null;
-    $('#sy-text').oninput = () => { clearTimeout(t); t = setTimeout(() => this.check(), 450); };
-    if ($('#sy-tpl')) $('#sy-tpl').onchange = () => { $('#sy-text').value = k.templates[+$('#sy-tpl').value].text; this.check(); };
+    dialog(dlgHead(`<span class="skill-ic big">${icon(name ? 'link' : 'plus')}</span>`, name ? `Change ${esc(name)}` : 'Dock a system', k.four_eyes ? 'A proposal. The system is docked once a second person has released it.' : 'The system is docked at once.') +
+      `<div class="content"><div class="split sy-split"><div id="sy-left"></div><div><h4>Check</h4><div id="sy-check" class="muted">Checking …</div></div></div></div>
+      <footer><button class="btn small" data-act="sy-mode" id="sy-mode"></button><span class="muted" id="sy-state"></span><div class="sp"></div><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="sys-submit" id="sy-submit">${k.four_eyes ? 'Submit proposal' : name ? 'Save' : 'Dock'}</button></footer>`, 'wide');
+    this.sysDraw();
+  },
+  sysSoon() { clearTimeout(S.sysTimer); S.sysTimer = setTimeout(() => this.check(), 450); },
+  sysDraw() {
+    const e = S.sysEdit;
+    if (!$('#sy-left')) return;
+    $('#sy-mode').innerHTML = e.mode === 'text' ? '<span>Back to the form</span>' : '<span>Advanced view (text)</span>';
+    if (e.mode === 'text') {
+      $('#sy-left').innerHTML = `<div class="field"><label for="sy-text">Description of the system</label><textarea class="code" id="sy-text" spellcheck="false">${esc(e.text)}</textarea><small class="muted">For people who know the format. The names under <code>auth</code> are names in KORA's secret store, not values. Addresses are written out; nothing is read from the environment of the server.</small></div>`;
+      $('#sy-text').oninput = () => { e.text = $('#sy-text').value; this.sysSoon(); };
+    } else this.sysForm();
     this.check();
   },
+  sysForm() {
+    const e = S.sysEdit, spec = e.spec, k = this.sysKeys(spec), auth = spec.auth || {type: 'none'}, at = auth.type || 'none', cmds = Object.entries(spec[k.cmds] || {});
+    const known = ['none', 'api_key', 'bearer', 'basic', 'oauth2'].includes(at), rest = k.kind === 'rest';
+    const inp = (path, safe, more) => `<input type="text" data-sy="${path}" value="${safe}" spellcheck="false" autocapitalize="none" ${more || ''}>`;   // safe: already through esc()
+    const kind = (id, title, text) => `<label class="pick"><input type="radio" name="sy-kind" value="${id}" ${k.kind === id ? 'checked' : ''}><span><b>${title}</b><small>${text}</small></span></label>`;
+    const secret = (field, label) => auth[field] ? `<div class="field"><label>${label}</label><input type="password" data-sy="secret.${field}" autocomplete="new-password" spellcheck="false" value="${esc(e.secrets[field] || '')}" placeholder="${e.name ? 'Leave empty to keep the stored one' : ''}"></div>` : '';
+    const one = ([name, c], i) => { c = c && typeof c === 'object' ? c : {}; const lv = c.level || 'read', ps = Object.entries(c.params || {});
+      return `<section class="sy-cmd"><div class="sy-row"><div class="field"><label>Name of the command</label>${inp(['cmd', i, 'name'].join('.'), esc(name ?? ''), 'maxlength="60"')}</div>
+        <div class="field"><label>What it may do</label><select data-sy="cmd.${i}.level">${asOpts(SY_LEVEL, lv)}</select></div></div>
+        ${lv === 'act' ? note('warn', 'KORA carries this command out without asking anybody. Choose it only for changes that may happen unseen.') : ''}
+        <div class="field"><label>What it does, in one sentence</label>${inp(['cmd', i, 'description'].join('.'), esc(c.description ?? ''), 'maxlength="300"')}</div>
+        ${rest ? `<div class="sy-row"><div class="field"><label>Kind of call</label><select data-sy="cmd.${i}.method">${asOpts(SY_METHOD, String(c.method || 'GET').toUpperCase())}</select></div>
+        <div class="field"><label>Path after the address</label>${inp(['cmd', i, 'path'].join('.'), esc(c.path ?? ''), 'placeholder="/customers/{id}"')}</div></div>` : ''}
+        ${k.kind === 'mcp' ? `<div class="field"><label>Name of the tool at the server, if it differs</label>${inp(['cmd', i, 'tool'].join('.'), esc(c.tool ?? ''))}</div>` : ''}
+        ${lv !== 'read' ? `<div class="field"><label>What the person who approves reads</label>${inp(['cmd', i, 'summary'].join('.'), esc(c.summary ?? ''), 'maxlength="300"')}</div>` : ''}
+        ${k.kind === 'a2a' ? '' : `<div class="sy-pars"><b class="small">Values the command takes</b>${ps.map(([pn, p], j) => this.sysPar(i, j, pn, p && typeof p === 'object' ? p : {})).join('')}
+          <button type="button" class="btn small" data-act="sy-par-add" data-i="${num(i)}">${icon('plus')}Add a value</button>${rest && ps.length ? '<small class="muted">A value is written into the path as {name}. Every other value is sent with the call.</small>' : ''}</div>`}
+        <div class="row"><div class="sp"></div><button type="button" class="btn small danger" data-act="sy-cmd-del" data-i="${num(i)}">Remove this command</button></div></section>`; };
+    $('#sy-left').innerHTML = (e.name ? '' : `<div class="picks as-three sy-kinds">${kind('rest', 'Web service', 'A program with a REST or OData interface.')}${kind('mcp', 'MCP server', 'A server that offers tools over MCP.')}${kind('a2a', 'Agent', 'An agent of another vendor, over A2A.')}</div>
+        <p class="muted small sy-ex"><span>Not sure what belongs where?</span> <button type="button" class="btn small" data-act="sy-example">Fill in an example</button></p>`) +
+      `<h4>Connection</h4><div class="sy-row"><div class="field"><label>Short name</label>${inp('gateway', esc(spec.gateway ?? ''), `maxlength="40" placeholder="crm" ${e.name ? 'disabled' : ''}`)}<small class="muted">Lower case, no spaces. Skills name the system by it.</small></div>
+      <div class="field"><label>What the system holds</label>${inp('description', esc(spec.description ?? ''), 'maxlength="300"')}</div></div>
+      <div class="field"><label>${k.kind === 'a2a' ? 'Address of the agent card' : 'Address'}</label>${inp('addr', esc(spec[k.addr] ?? ''), 'placeholder="https://" maxlength="2000"')}</div>
+      <div class="field"><label>How KORA signs in</label>${known ? `<select data-sy="authtype">${asOpts(SY_AUTH, at)}</select>` : `<p class="muted">This sign-in is set in the advanced view.</p>`}</div>
+      ${known && at !== 'none' ? `<div class="sy-row">${at === 'api_key' ? `<div class="field"><label>Name of the header</label>${inp('auth.header', esc(auth.header ?? ''))}</div>` : ''}${at === 'oauth2' ? `<div class="field"><label>Address that issues the token</label>${inp('auth.token_url', esc(auth.token_url ?? ''), 'placeholder="https://"')}</div><div class="field"><label>Scope, if the service asks for one</label>${inp('auth.scope', esc(auth.scope ?? ''))}</div>` : ''}
+        ${secret('key_env', 'API key')}${secret('token_env', 'Token')}${secret('user_env', 'User name')}${secret('password_env', 'Password')}${secret('client_id_env', 'Client id')}${secret('client_secret_env', 'Client secret')}</div>
+        <p class="muted small">What you enter here is stored encrypted when the system is docked, sent only to this address, and never shown again.</p>` : ''}
+      <h4>${k.kind === 'mcp' ? 'Tools' : 'Commands'}</h4><p class="muted small">A command is one thing KORA may do in this system. A skill can use only the commands it lists.</p>
+      ${cmds.map(one).join('') || '<p class="muted">No command yet.</p>'}<button type="button" class="btn small" data-act="sy-cmd-add">${icon('plus')}Add a command</button>`;
+    $$('#sy-left [data-sy]').forEach(el => { el[el.tagName === 'SELECT' || el.type === 'checkbox' ? 'onchange' : 'oninput'] = () => this.sysInput(el); if (el.type === 'text' && /name$|^gateway$/.test(el.dataset.sy)) el.onchange = () => this.sysInput(el, true); });
+    $$('input[name=sy-kind]').forEach(el => { el.onchange = () => { e.spec = this.sysBlank(el.value, e.spec); e.secrets = {}; this.sysForm(); this.sysSoon(); }; });
+  },
+  sysPar(i, j, pn, p) {
+    return `<div class="sy-par"><input type="text" data-sy="par.${num(i)}.${num(j)}.name" value="${esc(pn)}" spellcheck="false" autocapitalize="none" aria-label="Name of the value" placeholder="Name" maxlength="60"><input type="text" data-sy="par.${num(i)}.${num(j)}.description" value="${esc(p.description ?? '')}" aria-label="What the value means" placeholder="What it means" maxlength="300"><label class="check"><input type="checkbox" data-sy="par.${num(i)}.${num(j)}.required" ${p.required ? 'checked' : ''}> <span>required</span></label><button type="button" class="btn small" data-act="sy-par-del" data-i="${num(i)}" data-j="${num(j)}" aria-label="Remove the value">${icon('x')}</button></div>`;
+  },
+  sysInput(el, done) {
+    const e = S.sysEdit, spec = e.spec, k = this.sysKeys(spec), [a, b, c, d] = el.dataset.sy.split('.'), v = el.type === 'checkbox' ? el.checked : el.value.trim();
+    const put = (o, key, val) => { if (val === '' || val === false) delete o[key]; else o[key] = val; };
+    const rename = (o, from, to) => Object.fromEntries(Object.entries(o).map(([n, x]) => [n === from ? to : n, x]));
+    let redraw = false;
+    if (a === 'gateway') { spec.gateway = v; if (!e.name && spec.auth) this.sysAuth(spec, spec.auth.type || 'none'); }
+    else if (a === 'description') spec.description = v;
+    else if (a === 'addr') put(spec, k.addr, v);
+    else if (a === 'authtype') { this.sysAuth(spec, v); e.secrets = {}; redraw = true; }
+    else if (a === 'auth') put(spec.auth, b, v);
+    else if (a === 'secret') e.secrets[b] = el.value;
+    else {
+      const names = Object.keys(spec[k.cmds] || {}), name = names[+b], cmd = spec[k.cmds][name];
+      if (a === 'cmd' && c === 'name') { if (!done) return; if (v && v !== name && !names.includes(v)) spec[k.cmds] = rename(spec[k.cmds], name, v); else el.value = name; }
+      else if (a === 'cmd') { put(cmd, c, v); if (c === 'level') redraw = true; if (k.kind === 'rest' && (c === 'method' || c === 'path')) this.sysFit(cmd); }
+      else if (d === 'name') { const ps = Object.keys(cmd.params || {}), pn = ps[+c]; if (!done) return; if (v && v !== pn && !ps.includes(v)) { cmd.params = rename(cmd.params, pn, v); if (k.kind === 'rest') this.sysFit(cmd); } else el.value = pn; }
+      else { const ps = Object.keys(cmd.params || {}), pn = ps[+c]; if (!cmd.params[pn] || typeof cmd.params[pn] !== 'object') cmd.params[pn] = {type: 'string'}; put(cmd.params[pn], d, v); }
+    }
+    if (redraw) this.sysForm();
+    this.sysSoon();
+  },
+  sysAct(what, el) {
+    const e = S.sysEdit, spec = e.spec, k = this.sysKeys(spec), free = (have, base) => { let n = base, i = 2; while (have.includes(n)) n = base + i++; return n; };
+    const names = Object.keys(spec[k.cmds] || {}), cmd = el && el.dataset.i !== undefined ? spec[k.cmds][names[+el.dataset.i]] : null;
+    if (what === 'cmd-add') { spec[k.cmds] = {...(spec[k.cmds] || {}), [free(names, k.kind === 'mcp' ? 'tool' : 'thing.list')]: k.kind === 'rest' ? {description: '', path: '/'} : {description: ''}}; }
+    else if (what === 'cmd-del') { if (el.dataset.sure !== '1') { el.dataset.sure = '1'; el.innerHTML = '<span>Click again to remove it</span>'; return; } delete spec[k.cmds][names[+el.dataset.i]]; }
+    else if (what === 'par-add') { cmd.params = {...(cmd.params || {}), [free(Object.keys(cmd.params || {}), 'value')]: {type: 'string'}}; if (k.kind === 'rest') this.sysFit(cmd); }
+    else if (what === 'par-del') { delete cmd.params[Object.keys(cmd.params)[+el.dataset.j]]; if (!Object.keys(cmd.params).length) delete cmd.params; if (k.kind === 'rest') this.sysFit(cmd); }
+    this.sysForm(); this.sysSoon();
+    if (what === 'cmd-add') { const all = $$('#sy-left [data-sy$=".name"]').filter(x => x.dataset.sy.startsWith('cmd.')); const last = all.pop(); if (last) { last.focus(); last.select(); } }
+  },
+  async sysExample() {
+    const k = (S.conn || {}).docking || {}, kind = this.sysKeys(S.sysEdit.spec).kind, t = (k.templates || []).find(x => x.id === (kind === 'rest' ? 'rest-key' : kind));
+    if (!t) return;
+    const r = await api('POST', '/v1/admin/connections/systems/check', {text: t.text});
+    if (!r.ok || !r.data.spec) return toast(why(r), 'bad');
+    S.sysEdit.spec = r.data.spec; S.sysEdit.secrets = {}; this.sysForm(); this.check();
+  },
+  async sysMode() {
+    const e = S.sysEdit, r = await api('POST', '/v1/admin/connections/systems/check', e.mode === 'text' ? {text: e.text} : {spec: e.spec});
+    if (!r.ok) return toast(why(r), 'bad');
+    if (e.mode === 'text') { if (!r.data.spec) return toast('The form can show a description only once the text can be read. Correct what the check names first.', 'bad'); e.spec = r.data.spec; e.mode = 'form'; }
+    else { e.text = r.data.text || ''; e.mode = 'text'; }
+    this.sysDraw();
+  },
   async check() {
-    if (!$('#sy-text')) return;
-    const r = await api('POST', '/v1/admin/connections/systems/check', {text: $('#sy-text').value});
+    const e = S.sysEdit;
+    if (!$('#sy-left') || !e) return;
+    const r = await api('POST', '/v1/admin/connections/systems/check', e.mode === 'text' ? {text: e.text} : {spec: e.spec});
     if (!$('#sy-check')) return;
     if (!r.ok || !r.data.ok) {
       const p = r.ok ? r.data.problems || [] : problems(r), head = r.ok ? r.data.message : why(r);
@@ -1512,19 +1616,22 @@ V.connections = {
     const hints = (x.notes || []).map(n => note('warn', esc(n))).join('');
     $('#sy-check').innerHTML = (blocked.length ? note('bad', `Skills use what this change takes away:<ul>${blocked.map(b => `<li>${esc(b)}</li>`).join('')}</ul>`) : note('ok', x.exists ? `Fits. This changes ${esc(x.name)}.` : `Fits. This docks ${esc(x.name)}.`)) + delta + hints +
       `<dl class="kv"><dt>Kind</dt><dd>${esc(x.kind)}</dd><dt>Calls go to</dt><dd>${sentTo(x.targets)}</dd>${(x.sign_in || {}).address ? `<dt>Signs in at</dt><dd class="mono">${esc(x.sign_in.address)}</dd>` : ''}</dl>
-      <h4>Secrets to enter afterwards</h4><div class="creds plain">${sec || '<p class="muted">None.</p>'}</div>
+      <h4>Secrets of this system</h4><div class="creds plain">${sec || '<p class="muted">None.</p>'}</div>
       <h4>Commands</h4><table><tbody>${(x.commands || []).map(c => `<tr><td><span class="mono">${esc(x.name)}.${esc(c.name)}</span><small>${esc(c.description || '')}</small></td><td class="mono small">${esc(c.does || '')}</td><td>${level(c.level)}</td></tr>`).join('')}</tbody></table>
       <p class="muted small">A skill can use a command only when it lists it, and people only through the roles that name the skill.</p>`;
     $('#sy-submit').disabled = blocked.length > 0;
     S.sysEdit.checked = x.name;
   },
   async submit() {
-    const r = await api('POST', '/v1/admin/connections/systems', {text: $('#sy-text').value, expect: S.sysEdit.version});
+    const e = S.sysEdit, r = await api('POST', '/v1/admin/connections/systems', {...(e.mode === 'text' ? {text: e.text} : {spec: e.spec}), expect: e.version});
     if (!r.ok) { const p = problems(r); return toast(why(r) + (p.length ? ' ' + p.join(' · ') : ''), 'bad'); }
+    const typed = e.mode === 'text' ? [] : Object.entries(e.secrets || {}).filter(([f, v]) => v && (e.spec.auth || {})[f]);
+    let failed = 0;
+    if (r.data.status !== 'pending') for (const [f, v] of typed) { const x = await api('POST', `/v1/admin/connections/systems/${encodeURIComponent(r.data.name)}/secrets/${encodeURIComponent(e.spec.auth[f])}`, {value: v}); if (!x.ok) failed++; }
     closeDialog();
     await this.load();
-    if (r.data.status === 'pending') return toast(`The change to ${data(r.data.name)} is waiting for a second person.`, 'ok');
-    toast(`${data(r.data.name)} is docked. Enter its secrets now.`, 'ok');
+    if (r.data.status === 'pending') return toast(typed.length ? `The change to ${data(r.data.name)} is waiting for a second person. Enter its secrets once it is released; they were not stored.` : `The change to ${data(r.data.name)} is waiting for a second person.`, 'ok');
+    toast(failed ? `${data(r.data.name)} is docked, but a secret could not be stored. Enter it again.` : typed.length ? `${data(r.data.name)} is docked and its secrets are stored. Test the connection now.` : `${data(r.data.name)} is docked. Enter its secrets now.`, failed ? 'warn' : 'ok');
     this.open(r.data.name);
   },
   async remove(name) {
@@ -1839,11 +1946,21 @@ const AS_SHORT = {company: 'Company', model: 'AI model', systems: 'Systems', kno
 const AS_TPL = {
   lookup: ['Look something up', 'Answers questions from what a system returns. It only reads.', 'e.g. the customers in the CRM'],
   report: ['Write a report', 'Reads figures and writes a short report: what stands out, what changed. It only reads.', 'e.g. the sales of a month'],
-  'mail-draft': ['Draft a reply', 'Reads what is open and prepares replies as drafts. A person approves each draft before it is sent.', 'e.g. the open customer mails'],
+  'mail-draft': ['Prepare for approval', 'Reads what is open and prepares replies or entries as drafts. A person approves each draft before anything is sent or written.', 'e.g. the open customer mails'],
+  maintain: ['Maintain records', 'Changes entries in a system itself, without an approval. You tick every command that may write.', 'e.g. the customer records in the CRM'],
+  'company-qa': ['Answer from your knowledge', 'Answers questions from your knowledge texts. It needs no system.', 'e.g. our company, our rules and our terms'],
 };
+const asLevel = l => l === 'act' ? '<span class="badge bad">writes on its own</span>' : l === 'draft' ? '<span class="badge warn">writes after approval</span>' : '<span class="badge ok">only reads</span>';
 const AS_KNOW = {'company.md': ['The company', 'What you do, for whom, and what matters to you. A few sentences are enough.'],
   'rules.md': ['Rules', 'What always applies: tone, what is never promised, when a person decides.'],
   'terms.md': ['Terms', 'Words and abbreviations of your company, one per line with a short explanation.']};
+// 1.37.3: an example for each knowledge text, of a made-up bicycle shop, shown on request
+const AS_EX = {'company.md': ['Harbour Bikes sells and repairs bicycles in two shops and in an online shop.', 'Our customers are commuters and families, and a few companies that lease bikes for their staff.', 'What matters to us: honest advice, repairs within three working days, and no sale that a customer will regret.', 'The workshop is open Monday to Saturday; the online shop delivers within the country only.'],
+  'rules.md': ['Write in a friendly, plain tone and address customers by their first name.', 'Never promise a delivery date or a repair date; say what the system shows and that the shop confirms it.', 'Never name purchase prices, margins or the terms of our suppliers.', 'Discounts above 10 percent, refunds and complaints about safety are decided by the shop manager, not by KORA.', 'If something is unclear or missing, say so instead of guessing.'],
+  'terms.md': ['Pedelec: a bicycle with a motor that helps up to 25 km/h.', 'Service A: the small inspection, brakes and gears. Service B: the large one, with bearings and wheels.', 'Lease bike: a bicycle a company leases for an employee; the contract partner is the employer.', 'RMA: a return to the manufacturer under warranty.', 'Click and collect: ordered online, picked up in the shop.']};
+const SY_AUTH = [['none', 'No sign-in'], ['api_key', 'A key in a header'], ['bearer', 'A token'], ['basic', 'User name and password'], ['oauth2', 'OAuth with client id and client secret']];
+const SY_LEVEL = [['read', 'Only reads'], ['draft', 'Writes after a person approved'], ['act', 'Writes on its own']];
+const SY_METHOD = [['GET', 'Read (GET)'], ['POST', 'Create or send (POST)'], ['PUT', 'Replace (PUT)'], ['PATCH', 'Change (PATCH)'], ['DELETE', 'Delete (DELETE)']];
 const AS_LIMIT = {warn: 'Only show it. Nothing stops.', hold_scheduled: 'Hold scheduled tasks. People can still ask.', stop: 'Hard limit: hold scheduled tasks and new requests.'};
 const asDot = st => st === 'done' ? icon('check') : st === 'skipped' ? '–' : '';
 const asOpts = (list, cur) => list.map(([v, l]) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${l}</option>`).join('');
@@ -1877,7 +1994,7 @@ V.setup = {
   async show() {
     const i = AS_STEPS.findIndex(s => s.id === S.as.step), s = AS_STEPS[i];
     $('.as').innerHTML = `<ol class="as-rail">${AS_STEPS.map((x, n) => `<li class="${n === i ? 'on' : this.of(x.id)}"><a href="#/setup/${x.id}" title="${AS_SHORT[x.id]}"><i>${n === i ? n + 1 : asDot(this.of(x.id)) || n + 1}</i><span>${AS_SHORT[x.id]}</span></a></li>`).join('')}</ol>
-      <div class="as-top"><p class="as-n">Step ${num(i + 1)} of 7</p><h1>${s.head}</h1><p class="lead">${s.lead}</p></div><div id="as-body"><p class="muted">Loading …</p></div>
+      <div class="as-top"><p class="as-n">Step ${num(i + 1)} of 7</p><h1>${s.head}</h1><p class="lead">${s.lead}</p></div>${i > 1 && S.as.state.engine && !S.as.state.engine.done && !S.as.state.engine.offline ? note('warn', '<span>No model can answer yet: its key is missing.</span> <a href="#/setup/model">Open step 2</a>') : ''}<div id="as-body"><p class="muted">Loading …</p></div>
       <div class="as-foot">${i ? `<a class="btn" href="#/setup/${AS_STEPS[i - 1].id}">Back</a>` : '<a class="btn" href="#/setup">Overview</a>'}<div class="sp"></div><span class="muted" id="as-state"></span>
       ${i < 6 ? '<button class="btn" data-act="as-skip">Skip for now</button><button class="btn primary" data-act="as-next">Continue</button>' : '<button class="btn primary" data-act="as-finish">Finish</button>'}</div>`;
     await this[S.as.step]();
@@ -1890,8 +2007,9 @@ V.setup = {
   },
   async next(skip) {
     const i = AS_STEPS.findIndex(s => s.id === S.as.step), save = this['save_' + S.as.step];
-    if (!skip && save && await save.call(this) === false) return;
-    await this.mark(skip ? 'skipped' : 'done');
+    const res = !skip && save ? await save.call(this) : true;
+    if (res === false) return;
+    await this.mark(skip ? 'skipped' : res === 'open' ? 'open' : 'done');
     this.go(AS_STEPS[i + 1] ? AS_STEPS[i + 1].id : '');
   },
   async finish() {
@@ -1966,24 +2084,51 @@ V.setup = {
   },
 
   // ---- 2 the model and the budget
+  // 1.37.3: the models are chosen from a list (KORA's own, plus what the endpoint offers once its key is stored),
+  // the prices come from KORA's price list, and Continue saves what Save and test saves.
+  asAliases(ai, prov) {
+    const sset = ai.settings || {}, left = ['simple', 'strong'].includes(sset.orchestrator_model);
+    const row = a => (ai.models || []).find(m => m.model === a) || {};
+    const strong = prov === 'anthropic' ? (left ? (ai.orchestrator_file || 'sonnet') : ai.orchestrator_model) : 'strong';
+    return {row, left, strong, light: prov === 'anthropic' ? (row('haiku').model ? 'haiku' : '') : 'simple'};
+  },
+  asPick(id, tier, cur, prov, list) {
+    const known = list.filter(m => m.provider === prov && m.tier === tier), val = cur || (known.find(m => m.first) || known[0] || {}).id || '';
+    const other = !!val && !known.some(m => m.id === val);
+    return `<select id="${id}" class="as-pick">${known.map(m => `<option value="${esc(m.id)}" ${m.id === val ? 'selected' : ''}>${esc(m.label)} · ${esc(m.id)}</option>`).join('')}<option value="__other" ${other || !known.length ? 'selected' : ''}>Another model …</option></select>
+      <input type="text" id="${id}-other" class="as-other" maxlength="200" spellcheck="false" aria-label="Model id at the provider" placeholder="Model id at the provider" value="${other ? esc(val) : ''}" ${other || !known.length ? '' : 'hidden'}>`;
+  },
+  asVal(id) { const s = $('#' + id); if (!s) return ''; return s.tagName === 'SELECT' ? (s.value === '__other' ? $('#' + id + '-other').value.trim() : s.value) : s.value.trim(); },
+  asDraft() {
+    if (!$('#as-month')) return null;
+    const prices = {};
+    $$('.as-price[data-model]').forEach(row => { prices[row.dataset.model] = [$('[data-p=in]', row).value, $('[data-p=out]', row).value]; });
+    return {month: $('#as-month').value, cur: $('#as-cur').value, limit: $('#as-limit').value, prices};
+  },
   async model() {
+    const draft = S.as.draft || null; S.as.draft = null;
     const d = await get('/v1/admin/connections'), st = await get('/v1/setup');
     if (!$('#as-body') || S.as.step !== 'model') return;
     if (st) S.as.state = st;
     if (!d) { $('#as-body').innerHTML = note('warn', 'The models are set by a person with the right to manage connections.'); return; }
     S.conn = d;
     const ai = d.ai || {models: []}, k = d.docking || {}, set = (ai.settings || {}).models || {}, own = set.strong && set.strong.engine === 'openai';
-    const prov = S.as.prov || (own ? (set.strong.base_url ? 'own' : 'openai') : 'anthropic');
+    const saved = own ? (set.strong.base_url ? 'own' : 'openai') : 'anthropic', prov = S.as.prov || saved;
     S.as.prov = prov;
-    const row = a => (ai.models || []).find(m => m.model === a) || {}, strong = prov === 'anthropic' ? ai.orchestrator_model : 'strong', key = row(strong).key || {};
-    const b = S.as.state.budget, lock = S.as.state.locked, e = S.as.state.engine;
+    const al = this.asAliases(ai, prov), row = al.row, key = row(prov === saved ? al.strong : '').key || {};
+    const b = S.as.state.budget, lock = S.as.state.locked, e = S.as.state.engine, list = (b.list || {}).models || [], again = S.as.reprice || new Set();
+    const same = prov === saved, cur1 = prov === 'anthropic' ? row(al.light).model_id : same ? (set.simple || {}).id : '', cur2 = prov === 'anthropic' ? row(al.strong).model_id : same ? (set.strong || {}).id : '';
     const card = (id, title, text) => `<label class="pick"><input type="radio" name="as-prov" value="${id}" ${prov === id ? 'checked' : ''} ${k.can ? '' : 'disabled'}><span><b>${title}</b><small>${text}</small></span></label>`;
-    const ids = prov === 'anthropic' ? `<dl class="kv"><dt>Simple tasks</dt><dd><span class="mono">${esc(row('haiku').model_id || 'haiku')}</span></dd><dt>Demanding tasks and planning</dt><dd><span class="mono">${esc(row(ai.orchestrator_model).model_id || ai.orchestrator_model)}</span></dd></dl>`
-      : `${prov === 'own' ? `<div class="field"><label for="as-url">Address of the endpoint</label><input type="text" id="as-url" maxlength="2000" spellcheck="false" value="${esc((set.strong || {}).base_url || '')}"><small class="muted">Any server that speaks the OpenAI chat format: a model in your own data centre, Ollama, vLLM, a gateway of your cloud. The address usually ends in /v1.</small></div>` : ''}
-        <div class="as-two"><div class="field"><label for="as-m1">Model for simple tasks</label><input type="text" id="as-m1" maxlength="200" spellcheck="false" value="${esc((set.simple || {}).id || '')}"><small class="muted">The name the provider gives it. A small, fast model.</small></div>
-        <div class="field"><label for="as-m2">Model for demanding tasks and planning</label><input type="text" id="as-m2" maxlength="200" spellcheck="false" value="${esc((set.strong || {}).id || '')}"><small class="muted">The strongest model you have. It plans every request.</small></div></div>
-        ${prov === 'own' ? `<label class="check"><input type="checkbox" id="as-nokey" ${(set.strong || {}).no_key ? 'checked' : ''}> <span>This endpoint needs no key</span></label>` : ''}`;
+    const ids = prov === 'own' ? `<div class="field"><label for="as-url">Address of the endpoint</label><input type="text" id="as-url" maxlength="2000" spellcheck="false" value="${esc(same ? (set.strong || {}).base_url || '' : '')}"><small class="muted">Any server that speaks the OpenAI chat format: a model in your own data centre, Ollama, vLLM, a gateway of your cloud. The address usually ends in /v1.</small></div>
+        <div class="as-two"><div class="field"><label for="as-m1">Model for simple tasks</label><input type="text" id="as-m1" list="as-cat" maxlength="200" spellcheck="false" value="${esc(cur1 || '')}"><small class="muted">The name the endpoint gives it. A small, fast model.</small></div>
+        <div class="field"><label for="as-m2">Model for demanding tasks and planning</label><input type="text" id="as-m2" list="as-cat" maxlength="200" spellcheck="false" value="${esc(cur2 || '')}"><small class="muted">The strongest model you have. It plans every request.</small></div></div><datalist id="as-cat"></datalist>
+        <label class="check"><input type="checkbox" id="as-nokey" ${same && (set.strong || {}).no_key ? 'checked' : ''}> <span>This endpoint needs no key</span></label>`
+      : `<div class="as-two">${al.light || prov !== 'anthropic' ? `<div class="field"><label for="as-m1">Model for simple tasks</label>${this.asPick('as-m1', 'light', cur1, prov, list)}<small class="muted">A small, fast model for skills that look something up.</small></div>` : ''}
+        <div class="field"><label for="as-m2">Model for demanding tasks and planning</label>${this.asPick('as-m2', 'strong', cur2, prov, list)}<small class="muted">A strong model. It plans every request.</small></div></div>
+        <p class="muted small">The first entry of each list is KORA's proposal. Once the key is stored, the lists also show what your account offers.</p>`;
     const keyState = !key.needed && prov !== 'anthropic' && !own ? '' : keyBadge(key);
+    const idOf = m => row(m).model_id, lp = m => list.find(x => x.id === idOf(m)), priceOf = (m, side) => { const sv = (b.prices[m] || {})[side]; return sv !== undefined && !again.has(m) ? sv : (lp(m) || {})[side] ?? ''; };
+    const unpriced = b.models.some(m => priceOf(m, 'in') === '' || priceOf(m, 'out') === '');
     $('#as-body').innerHTML = (e.offline ? note('warn', 'KORA runs offline and calls no model. Start it without the offline switch to use a model.') : '') +
       (k.can ? '' : note('warn', 'Your role may not change connections. A person with that right sets the model.')) +
       `<section class="card"><div class="body"><div class="picks as-three">${card('anthropic', 'Claude', 'The models of Anthropic, through the Claude API.')}${card('openai', 'OpenAI', 'The models of OpenAI, through its API.')}${card('own', 'Own endpoint', 'A model you run yourself, or any other provider.')}</div>
@@ -1994,39 +2139,80 @@ V.setup = {
       <div class="as-two"><div class="field"><label for="as-month">Budget per month</label><input type="number" id="as-month" min="0" step="1" value="${b.month ?? ''}" ${lock.budget ? 'disabled' : ''}></div>
       <div class="field"><label for="as-cur">Currency</label><select id="as-cur" ${lock.budget ? 'disabled' : ''}>${asOpts([...new Set([b.currency, 'USD', 'EUR', 'GBP', 'CHF'])].map(x => [x, esc(x)]), b.currency)}</select></div></div>
       <div class="field"><label for="as-limit">When the budget is used up</label><select id="as-limit" ${lock.budget ? 'disabled' : ''}>${asOpts(Object.entries(AS_LIMIT), b.at_limit)}</select></div>
-      <h4>Prices per million tokens</h4><p class="muted small">From the price list of your provider. KORA needs them to turn tokens into money; a limit that stops something needs them for every model in use.</p>
-      <div class="as-prices"><div class="as-price as-price-head"><span>Model</span><span>Input</span><span>Output</span></div>${b.models.map(m => `<div class="as-price" data-model="${esc(m)}"><b class="mono">${esc(m)}</b><input type="number" min="0" step="0.01" data-p="in" aria-label="Input" placeholder="Input" value="${(b.prices[m] || {}).in ?? ''}" ${lock.budget ? 'disabled' : ''}><input type="number" min="0" step="0.01" data-p="out" aria-label="Output" placeholder="Output" value="${(b.prices[m] || {}).out ?? ''}" ${lock.budget ? 'disabled' : ''}></div>`).join('')}</div></div></section>`;
-    $$('input[name=as-prov]').forEach(el => { el.onchange = () => { S.as.prov = el.value; this.model(); }; });
+      <details class="as-more" ${unpriced ? 'open' : ''}><summary>Prices per million tokens</summary><p class="muted small"><span>KORA fills these from its list of public prices in USD, as of</span> ${esc((b.list || {}).as_of || '–')}. <span>Change them if your contract differs or if you chose another currency. A model that is not in the list needs its price here before a limit can stop anything.</span></p>
+      <div class="as-prices"><div class="as-price as-price-head"><span>Model</span><span>Input</span><span>Output</span></div>${b.models.map(m => `<div class="as-price" data-model="${esc(m)}"><b class="mono">${esc(idOf(m) || m)}</b><input type="number" min="0" step="0.01" data-p="in" aria-label="Input" placeholder="Input" value="${priceOf(m, 'in')}" ${lock.budget ? 'disabled' : ''}><input type="number" min="0" step="0.01" data-p="out" aria-label="Output" placeholder="Output" value="${priceOf(m, 'out')}" ${lock.budget ? 'disabled' : ''}></div>`).join('')}</div></details></div></section>`;
+    if (draft && !lock.budget) {
+      $('#as-month').value = draft.month; $('#as-cur').value = draft.cur; $('#as-limit').value = draft.limit;
+      $$('.as-price[data-model]').forEach(r => { const p = draft.prices[r.dataset.model]; if (p && !again.has(r.dataset.model)) { $('[data-p=in]', r).value = p[0]; $('[data-p=out]', r).value = p[1]; } });
+    }
+    $$('input[name=as-prov]').forEach(el => { el.onchange = () => { S.as.draft = this.asDraft(); S.as.prov = el.value; this.model(); }; });
+    $$('.as-pick').forEach(el => { el.onchange = () => { const o = $('#' + el.id + '-other'); o.hidden = el.value !== '__other'; if (!o.hidden) o.focus(); }; });
+    this.asCatalog(prov, same && key.needed !== false && key.from ? al.strong : same && own && set.strong.no_key ? 'strong' : '', list);
   },
-  async saveModel() {
-    const prov = S.as.prov, ai = (S.conn || {}).ai || {}, set = {...((ai.settings || {}).models || {})}, say = t => { const el = $('#as-model-state'); if (el) el.textContent = t; };
-    const keyValue = $('#as-key').value, was = JSON.stringify([set, (ai.settings || {}).orchestrator_model || null]);
+  // what the endpoint itself offers, once a key is stored: added to the lists, nothing is drawn again
+  async asCatalog(prov, alias, list) {
+    const c = S.as.catalog || {};
+    let ids = c.prov === prov ? c.ids : null;
+    if (!ids && alias && !window.KORA_API) {
+      const r = await api('POST', `/v1/admin/connections/models/${encodeURIComponent(alias)}/list`);
+      ids = r.ok && r.data.ok ? r.data.ids : [];
+      S.as.catalog = {prov, ids};
+    }
+    if (!ids || !ids.length || S.as.prov !== prov || S.as.step !== 'model') return;
+    const dl = $('#as-cat');
+    if (dl) dl.innerHTML = ids.map(x => `<option value="${esc(x)}"></option>`).join('');
+    $$('.as-pick').forEach(el => {
+      if ($('option[disabled]', el)) return;
+      const have = new Set([...el.options].map(o => o.value)), more = ids.filter(x => !have.has(x)), o = $('#' + el.id + '-other'), cur = o.value.trim();
+      if (!more.length) return;
+      el.lastElementChild.insertAdjacentHTML('beforebegin', `<option disabled>More models of your account</option>${more.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('')}`);
+      if (el.value === '__other' && more.includes(cur)) { el.value = cur; o.value = ''; o.hidden = true; }
+    });
+  },
+  // quiet: called by Continue; it stores the models and the key, and does not ask the model
+  async saveModel(quiet) {
+    const prov = S.as.prov, ai = (S.conn || {}).ai || {}, sset = ai.settings || {}, set = {...(sset.models || {})}, say = t => { const el = $('#as-model-state'); if (el) el.textContent = t; };
+    const keyValue = $('#as-key').value, was = JSON.stringify([set, sset.orchestrator_model || null]), al = this.asAliases(ai, prov);
+    const m1 = this.asVal('as-m1'), m2 = this.asVal('as-m2'), focus = id => { const el = $('#' + id + '-other') && $('#' + id).value === '__other' ? $('#' + id + '-other') : $('#' + id); if (el) el.focus(); return false; };
+    const before = Object.fromEntries((ai.models || []).map(m => [m.model, m.model_id]));
     let orch = null;
-    if (prov === 'anthropic') { delete set.simple; delete set.strong; }
-    else {
-      const m1 = $('#as-m1').value.trim(), m2 = $('#as-m2').value.trim(), url = prov === 'own' ? $('#as-url').value.trim() : '', nokey = prov === 'own' && $('#as-nokey').checked;
-      if (!m2) { toast('Name the model for demanding tasks.', 'bad'); return $('#as-m2').focus(); }
-      if (prov === 'own' && !url) { toast('Enter the address of the endpoint.', 'bad'); return $('#as-url').focus(); }
-      const more = {...(url ? {base_url: url} : {}), ...(nokey ? {no_key: true} : {})};
+    if (!m2) { toast('Name the model for demanding tasks.', 'bad'); return focus('as-m2'); }
+    if (prov === 'anthropic') {
+      delete set.simple; delete set.strong;
+      orch = al.left ? null : (sset.orchestrator_model || null);      // a choice made under Connections stays
+      if (al.light && m1 && m1 !== al.row(al.light).model_id) set[al.light] = {engine: 'anthropic', id: m1, quality: 'light'};
+      if (m2 !== al.row(al.strong).model_id) set[al.strong] = {engine: 'anthropic', id: m2, quality: 'strong'};
+    } else {
+      const url = prov === 'own' ? $('#as-url').value.trim() : '', nokey = prov === 'own' && $('#as-nokey').checked;
+      if (prov === 'own' && !url) { toast('Enter the address of the endpoint.', 'bad'); $('#as-url').focus(); return false; }
+      const more = {...(url ? {base_url: url} : {token_param: 'max_completion_tokens'}), ...(nokey ? {no_key: true} : {})};
       set.strong = {engine: 'openai', id: m2, quality: 'strong', ...more};
       set.simple = {engine: 'openai', id: m1 || m2, quality: m1 ? 'light' : 'strong', ...more};
       orch = 'strong';
     }
+    const draft = this.asDraft();
+    let waits = false;                                   // the change waits for a second person: the key is still stored
     if (JSON.stringify([set, orch]) !== was) {
       say('Saving …');
       const r = await api('POST', '/v1/admin/connections/models', {models: set, orchestrator_model: orch});
-      if (!r.ok) { say(''); return this.fail(r); }
-      if (this.pending(r, 'models')) { say(''); return this.model(); }
+      if (!r.ok && !(quiet && r.status === 409)) { say(''); return this.fail(r); }
+      S.as.catalog = null;
+      waits = !r.ok || this.pending(r, 'models');
+      const now = prov === 'anthropic' ? {[al.light]: m1, [al.strong]: m2} : {simple: m1 || m2, strong: m2};
+      if (!waits) S.as.reprice = new Set(Object.keys(now).filter(a => a && now[a] && before[a] !== now[a]));   // a model that changed takes its list price again
     }
-    const alias = prov === 'anthropic' ? (ai.orchestrator_file || 'sonnet') : 'strong';
-    if (keyValue) {
+    const alias = al.strong;
+    if (keyValue && (!waits || al.row(alias).model)) {
       const r = await api('POST', `/v1/admin/connections/models/${encodeURIComponent(alias)}/secrets/key`, {value: keyValue});
       $('#as-key').value = '';
       if (!r.ok) { say(''); return this.fail(r); }
+      S.as.catalog = null;
     }
+    if (quiet) return true;
+    S.as.draft = draft;
     await this.model();
     const box = $('#as-model-test');
-    if (!box) return;
+    if (!box || waits) return say('');
     box.innerHTML = '<p class="muted">Asking the model …</p>';
     const t = await api('POST', `/v1/admin/connections/models/${encodeURIComponent(alias)}/test`);
     if (!box.isConnected) return;
@@ -2034,15 +2220,29 @@ V.setup = {
     poll();
   },
   async save_model() {
-    if (S.as.state.locked.budget || !$('#as-month')) return true;
-    const b = S.as.state.budget, month = $('#as-month').value.trim(), prices = {};
-    $$('.as-price[data-model]').forEach(row => { const i = $('[data-p=in]', row).value, o = $('[data-p=out]', row).value; if (i !== '' && o !== '') prices[row.dataset.model] = {in: +i, out: +o}; });
-    const body = month === '' ? {} : {month: +month, currency: $('#as-cur').value, at_limit: $('#as-limit').value, ...(Object.keys(prices).length ? {prices} : {})};
-    const same = month === '' ? b.month === null || b.month === undefined : (b.month === +month && b.currency === body.currency && b.at_limit === body.at_limit && JSON.stringify(b.prices) === JSON.stringify(prices));
-    if (same) return true;
-    const r = await api('PUT', '/v1/setup/budget', body);
-    if (!r.ok) return this.fail(r);
-    S.as.state.budget = r.data;
+    const can = (((S.conn || {}).docking) || {}).can && $('#as-key');
+    if (can && (await this.saveModel(true)) === false) return false;
+    if (S.as.reprice && S.as.reprice.size) { S.as.draft = this.asDraft(); await this.model(); }   // a changed model shows its own list price before the budget is saved
+    if (!S.as.state.locked.budget && $('#as-month')) {
+      const b = S.as.state.budget, month = $('#as-month').value.trim(), limit = $('#as-limit').value, prices = {};
+      let gap = null;
+      $$('.as-price[data-model]').forEach(row => { const i = $('[data-p=in]', row).value, o = $('[data-p=out]', row).value; if (i !== '' && o !== '') prices[row.dataset.model] = {in: +i, out: +o}; else gap = gap || $(i === '' ? '[data-p=in]' : '[data-p=out]', row); });
+      if (month !== '' && limit !== 'warn' && gap) { $('.as-more').open = true; gap.focus(); toast('A limit that holds or stops something needs a price for every model. Fill in the marked field, or choose the limit that only shows.', 'bad'); return false; }
+      if (month === '' && limit !== 'warn') { $('#as-month').focus(); toast('A limit that holds or stops something needs the amount per month. Enter it, or choose the limit that only shows.', 'bad'); return false; }
+      // without an amount the prices are still kept, so that every answer can say what it cost
+      const shape = (m, cur, lim, pr) => { const has = Object.keys(pr || {}).length > 0; return m === null && !has ? {} : {...(m === null ? {} : {month: m}), currency: cur, at_limit: m === null ? 'warn' : lim, ...(has ? {prices: pr} : {})}; };
+      const body = shape(month === '' ? null : +month, $('#as-cur').value, limit, prices);
+      if (JSON.stringify(body) !== JSON.stringify(shape(b.month ?? null, b.currency, b.at_limit, b.prices))) {
+        const r = await api('PUT', '/v1/setup/budget', body);
+        if (!r.ok) return this.fail(r);
+        S.as.state.budget = r.data;
+      }
+    }
+    S.as.reprice = null;
+    const st = await get('/v1/setup');
+    if (st) S.as.state = st;
+    const e = S.as.state.engine || {};
+    if (!e.done && !e.offline) { toast('No key is stored yet, so KORA cannot answer. The step stays open; you can go on and come back to it.', 'warn'); return 'open'; }
     return true;
   },
 
@@ -2059,7 +2259,9 @@ V.setup = {
       `<section class="card"><header><h2>Docked systems</h2><div class="sp"></div>${k.can && k.enabled ? `<button class="btn primary" data-act="sys-new">${icon('plus')}Dock a system</button>` : ''}</header>
       <div class="body flush list">${gws.map(g => { const miss = Object.values(g.secret_info || {}).filter(i => !i.from).length; return `<div class="click" data-act="gw" data-name="${esc(g.name)}"><span class="r">${miss ? '<span class="badge warn dot">credentials missing</span>' : `<span class="badge ok dot">${(g.commands || []).length === 1 ? '1 command' : `${num((g.commands || []).length)} commands`}</span>`}</span><b>${esc(g.name)}</b><small>${esc(g.description || g.kind || '')}</small></div>`; }).join('')
         || empty('No system yet', 'Dock a REST or OData service, an MCP server or an agent. You describe its address and its commands; the credentials are entered afterwards and tested.')}</div></section>
-      <p class="muted small as-hint">Open a system to enter its credentials and to test the connection. A command is read, draft or act: a draft waits for a person, and only what is listed here can ever be called.</p>`;
+      <p class="muted small as-hint">Open a system to test the connection or to change it. A command only reads, writes after a person approved, or writes on its own; only what is listed here can ever be called.</p>
+      <section class="card section"><header><h2>What can be docked here</h2></header><div class="body"><ul class="as-can"><li>A program with a web interface: REST or OData, as most cloud services and many business programs offer.</li><li>An MCP server or an agent of another vendor.</li><li>A program without a web interface cannot be docked in the browser. Give it a small web interface, or put a gateway file into the project folder; the page Getting started on the website shows both.</li></ul>
+      <p class="muted small">You can skip this step. Without a system, a skill can still answer from your knowledge texts.</p></div></section>`;
   },
 
   // ---- 4 knowledge
@@ -2072,9 +2274,17 @@ V.setup = {
     S.as.know = texts;
     const more = k.files.filter(f => !AS_KNOW[f.name]);
     $('#as-body').innerHTML = this.waiting(k.waiting) + Object.entries(AS_KNOW).map(([n, [title, hint]]) => { const f = have[n], file = f && f.source === 'file';
-      return `<section class="card section"><header><h2>${title}</h2><div class="sp"></div><small class="mono">${esc(n)}</small></header><div class="body"><div class="field"><label for="as-k-${n.slice(0, -3)}">${hint}</label><textarea class="as-text" id="as-k-${n.slice(0, -3)}" data-name="${esc(n)}" maxlength="${+k.max}" ${file ? 'disabled' : ''}>${esc(texts[n] || '')}</textarea>${file ? '<small class="muted">This text is a file in the knowledge folder and is changed there.</small>' : ''}</div></div></section>`; }).join('') +
+      return `<section class="card section"><header><h2>${title}</h2><div class="sp"></div><small class="mono">${esc(n)}</small><button type="button" class="btn small" data-act="as-example" data-name="${esc(n)}">Show an example</button></header><div class="body"><div class="field"><label for="as-k-${n.slice(0, -3)}">${hint}</label><textarea class="as-text" id="as-k-${n.slice(0, -3)}" data-name="${esc(n)}" maxlength="${+k.max}" ${file ? 'disabled' : ''}>${esc(texts[n] || '')}</textarea>${file ? '<small class="muted">This text is a file in the knowledge folder and is changed there.</small>' : ''}</div>
+        <div class="as-ex" data-ex="${esc(n)}" hidden><div class="as-ex-text">${AS_EX[n].map(l => `<p>${l}</p>`).join('')}</div><div class="row">${file ? '' : `<button type="button" class="btn small" data-act="as-example-use" data-name="${esc(n)}">Use this text as a start</button>`}<small class="muted">An example of a made-up bicycle shop. Replace it with your own words.</small></div></div></div></section>`; }).join('') +
       (more.length ? `<p class="muted small as-hint"><span>More knowledge texts:</span> ${more.map(f => `<span class="chip">${esc(f.name)}</span>`).join(' ')}</p>` : '') +
       `<p class="muted small as-hint">A skill loads a text only when it names it. The texts go to the model with the task, so write nothing here that must stay inside a system.</p>`;
+  },
+  example(el, use) {
+    const n = el.dataset.name, box = $$('.as-ex').find(x => x.dataset.ex === n), ta = $$('.as-text').find(x => x.dataset.name === n);
+    if (!box) return;
+    if (!use) { box.hidden = !box.hidden; return; }
+    if (ta.value.trim()) return toast('The field already holds a text. Empty it first to take the example.');
+    ta.value = $$('p', box).map(p => p.textContent).join('\n'); ta.focus();
   },
   async save_knowledge() {
     let waits = false;
@@ -2096,10 +2306,10 @@ V.setup = {
     if (!$('#as-body') || S.as.step !== 'skills') return;
     S.roles = ro;
     if (!t) { $('#as-body').innerHTML = note('warn', 'A skill is made by a person whose role may edit the skill library.'); return; }
-    S.as.tpl = t; S.as.pick = S.as.pick || 'lookup';
     const none = !t.systems.length;
-    $('#as-body').innerHTML = (none ? note('warn', '<span>No system is docked yet. A skill needs at least one command.</span> <a href="#/setup/systems">Dock a system</a>') : '') +
-      `<section class="card"><div class="body"><div class="picks as-three">${t.templates.map(x => `<label class="pick"><input type="radio" name="as-tpl" value="${esc(x.id)}" ${S.as.pick === x.id ? 'checked' : ''}><span><b>${AS_TPL[x.id][0]}</b> ${level(x.permission)}<small>${AS_TPL[x.id][1]}</small></span></label>`).join('')}</div></div></section>
+    S.as.tpl = t; S.as.pick = S.as.pick || (none ? 'company-qa' : 'lookup');
+    $('#as-body').innerHTML = (none ? note('', '<span>No system is docked yet. A skill can still answer from your knowledge texts; the other kinds need a command of a system.</span> <a href="#/setup/systems">Dock a system</a>') : '') +
+      `<section class="card"><div class="body"><div class="picks as-three">${t.templates.map(x => `<label class="pick"><input type="radio" name="as-tpl" value="${esc(x.id)}" ${S.as.pick === x.id ? 'checked' : ''}><span><b>${AS_TPL[x.id][0]}</b> ${asLevel(x.permission)}<small>${AS_TPL[x.id][1]}</small></span></label>`).join('')}</div></div></section>
       <section class="card section"><div class="body"><div class="split"><div><div id="as-skill-form"></div></div><div><h4>The skill as it will be saved</h4><pre class="code as-preview" id="as-skill-text"></pre><div id="as-skill-check"></div></div></div></div></section>
       ${t.skills.length ? `<p class="muted small as-hint"><span>Skills of this installation:</span> ${t.skills.map(s => `<span class="chip">${esc(s)}</span>`).join(' ')} · <a href="#/skills">Open the skill library</a></p>` : ''}`;
     $$('input[name=as-tpl]').forEach(el => { el.onchange = () => { S.as.pick = el.value; this.skillForm(); }; });
@@ -2107,11 +2317,12 @@ V.setup = {
   },
   skillForm() {
     const t = S.as.tpl, x = t.templates.find(y => y.id === S.as.pick), box = $('#as-skill-form');
-    const cmds = t.systems.map(s => { const fit = s.commands.filter(c => x.levels.includes(c.level)); return fit.length ? `<div class="as-sys"><b>${esc(s.name)}</b>${fit.map(c => `<label class="check"><input type="checkbox" name="as-cmd" value="${esc(c.command)}"> <span class="mono">${esc(c.command.split('.').slice(1).join('.'))}</span> ${level(c.level)}<small>${esc(c.description)}</small></label>`).join('')}</div>` : ''; }).join('');
+    const cmds = t.systems.map(s => { const fit = s.commands.filter(c => x.levels.includes(c.level)); return fit.length ? `<div class="as-sys"><b>${esc(s.name)}</b>${fit.map(c => `<label class="check"><input type="checkbox" name="as-cmd" value="${esc(c.command)}"> <span class="mono">${esc(c.command.split('.').slice(1).join('.'))}</span> ${asLevel(c.level)}<small>${esc(c.description)}</small></label>`).join('')}</div>` : ''; }).join('');
     box.innerHTML = `<div class="field"><label for="as-sk-name">Name of the skill</label><input type="text" id="as-sk-name" maxlength="40" value="${esc(x.name)}" autocapitalize="none" spellcheck="false"><small class="muted">Lower case letters, digits and hyphens.</small></div>
       <div class="field"><label for="as-sk-what">What is it about?</label><input type="text" id="as-sk-what" maxlength="200" placeholder="${AS_TPL[x.id][2]}"><small class="muted">The orchestrator chooses a skill by this sentence, so say it the way people ask.</small></div>
-      <h4>Commands it may call</h4>${cmds || '<p class="muted">No docked system has a command this template can use.</p>'}
-      ${t.knowledge.length ? `<h4>Knowledge it loads</h4>${t.knowledge.map(n => `<label class="check"><input type="checkbox" name="as-kn" value="${esc(n)}"> <span class="mono">${esc(n)}</span></label>`).join('')}` : ''}
+      ${x.levels.length ? `<h4>Commands it may call</h4>${cmds || '<p class="muted">No docked system has a command this kind of skill can use.</p>'}` : '<p class="muted small">This skill calls no system. It answers from the knowledge texts you tick below.</p>'}
+      ${x.permission === 'act' ? note('warn', 'This skill writes without asking anybody. Tick only the commands that may change something unseen; every call is in the audit log.') : ''}
+      ${t.knowledge.length ? `<h4>Knowledge it loads</h4>${t.knowledge.map(n => `<label class="check"><input type="checkbox" name="as-kn" value="${esc(n)}" ${x.levels.length ? '' : 'checked'}> <span class="mono">${esc(n)}</span></label>`).join('')}` : x.levels.length ? '' : note('warn', '<span>There is no knowledge text yet.</span> <a href="#/setup/knowledge">Write one in step 4</a>')}
       ${S.roles && !S.roles.locked && !t.four_eyes ? `<h4>Roles that may use it</h4>${Object.keys(S.roles.roles).map(r => `<label class="check"><input type="checkbox" name="as-role" value="${esc(r)}" ${(S.me.roles || []).includes(r) ? 'checked' : ''}> <span class="mono">${esc(r)}</span></label>`).join('')}` : ''}
       <div class="row section"><button class="btn primary" data-act="as-skill">${t.four_eyes ? 'Propose the skill' : 'Create the skill'}</button><span class="muted small">${t.four_eyes ? 'A second person releases it in the skill library.' : 'It is in force at once.'}</span></div>`;
     let timer = null;
@@ -2123,10 +2334,11 @@ V.setup = {
     return {template: S.as.pick, name: $('#as-sk-name').value.trim(), what: $('#as-sk-what').value.trim() || (preview ? $('#as-sk-what').placeholder.replace(/^\S+\s/, '') : ''),
             commands: $$('input[name=as-cmd]:checked').map(i => i.value), knowledge: $$('input[name=as-kn]:checked').map(i => i.value), ...(shown() ? {lang: shown()} : {}), ...(preview ? {preview: true} : {})};
   },
+  skillNeeds() { return ((S.as.tpl.templates.find(y => y.id === S.as.pick) || {}).levels || []).length > 0; },
   async skillPreview() {
     if (!$('#as-skill-text')) return;
     const body = this.skillBody(true);
-    if (!body.commands.length) { $('#as-skill-text').textContent = ''; $('#as-skill-check').innerHTML = '<p class="muted small">Choose at least one command to see the skill.</p>'; return; }
+    if (!body.commands.length && this.skillNeeds()) { $('#as-skill-text').textContent = ''; $('#as-skill-check').innerHTML = '<p class="muted small">Choose at least one command to see the skill.</p>'; return; }
     const r = await api('POST', '/v1/setup/skills', body);
     if (!$('#as-skill-text')) return;
     $('#as-skill-text').textContent = r.ok ? data(r.data.text) : '';
@@ -2136,7 +2348,8 @@ V.setup = {
   async createSkill() {
     const body = this.skillBody(false);
     if (!body.what) { toast('Say what the skill is about.', 'bad'); return $('#as-sk-what').focus(); }
-    if (!body.commands.length) return toast('Choose at least one command.', 'bad');
+    if (!body.commands.length && this.skillNeeds()) return toast('Choose at least one command.', 'bad');
+    if (!this.skillNeeds() && !body.knowledge.length) return toast('Tick at least one knowledge text. The skill answers from it.', 'bad');
     const give = $$('input[name=as-role]:checked').map(i => i.value);
     const r = await api('POST', '/v1/setup/skills', body);
     if (!r.ok) return this.fail(r);
@@ -2551,6 +2764,8 @@ const ACT = {
   'prop-test': el => V.skills.test(+el.dataset.id),
   sched: el => V.schedule.act(+el.dataset.n, el.dataset.a),
   gw: el => V.connections.open(el.dataset.name),
+  'sy-mode': () => V.connections.sysMode(), 'sy-example': () => V.connections.sysExample(), 'sy-cmd-add': () => V.connections.sysAct('cmd-add'), 'sy-cmd-del': el => V.connections.sysAct('cmd-del', el),
+  'sy-par-add': el => V.connections.sysAct('par-add', el), 'sy-par-del': el => V.connections.sysAct('par-del', el),
   'sys-new': () => V.connections.edit(null),
   'sys-edit': el => V.connections.edit(el.dataset.name),
   'sys-submit': () => V.connections.submit(),
@@ -2591,7 +2806,7 @@ const ACT = {
   'copy-codes': () => copy(S.codes || ''),
   'copy-cmd': el => copy($('code', el.parentNode).textContent),
   'as-next': () => V.setup.next(false), 'as-skip': () => V.setup.next(true), 'as-finish': () => V.setup.finish(), 'as-export': () => V.setup.export(),
-  'as-model': () => V.setup.saveModel(), 'as-skill': () => V.setup.createSkill(), 'as-ask': () => V.setup.ask(),
+  'as-model': () => V.setup.saveModel(), 'as-example': el => V.setup.example(el), 'as-example-use': el => V.setup.example(el, true), 'as-skill': () => V.setup.createSkill(), 'as-ask': () => V.setup.ask(),
   'as-chg': el => V.setup.change(+el.dataset.id, el.dataset.d),
   'role-edit': el => V.setup.roleEdit(el.dataset.role), 'role-save': el => V.setup.roleSave(el.dataset.role, el.dataset.drop === '1'),
 };

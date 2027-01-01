@@ -37,10 +37,10 @@ pages:
         - h: The seven steps
           list:
             - "**Company.** The name KORA puts into every request, a short name for this installation, the language of answers and the time zone of the schedule. Here you also say whether you run KORA alone or as a team."
-            - "**AI model.** Claude, OpenAI or an endpoint of your own with the OpenAI chat format. The key is stored encrypted and can be replaced or removed, never read again. **Save and test** sends one short request. A monthly budget with a limit is optional; a limit that stops something needs the prices of the models."
-            - "**Systems.** What is docked here is all a skill can ever use. You describe the address and the commands of a system, enter its credentials and test the connection. See the page Connections."
-            - "**Knowledge.** Three short texts that a skill loads when it names them: the company, the rules, the terms. They go to the model with the task, so they hold nothing that must stay inside a system."
-            - "**Skills.** A first skill from a template: look something up, write a report, or draft a reply. You choose the commands it may call. The page shows the skill as it will be saved and marks whether it reads or drafts."
+            - "**AI model.** Claude, OpenAI or an endpoint of your own with the OpenAI chat format. You pick the model for simple tasks and the one for demanding tasks and planning from a list; once the key is stored, the list also shows what your account offers. The key is stored encrypted and can be replaced or removed, never read again. **Save and test** sends one short request. A monthly budget with a limit is optional. KORA fills the prices from its own list of public prices; change them if your contract or currency differs."
+            - "**Systems.** What is docked here is all a skill can ever use. A form asks for the address of the system, how KORA signs in and which commands it has; you enter the credentials in the same dialog and test the connection. A program without a web interface cannot be docked in the browser. You can skip the step. See the page Connections."
+            - "**Knowledge.** Three short texts that a skill loads when it names them: the company, the rules, the terms. Each one shows an example on request. They go to the model with the task, so they hold nothing that must stay inside a system."
+            - "**Skills.** A first skill from a template: look something up, write a report, prepare drafts for approval, maintain records without an approval, or answer from the knowledge texts alone, which needs no system. You choose the commands it may call. The page shows the skill as it will be saved and says in words whether it only reads, writes after approval or writes on its own."
             - "**People and roles.** A role names skills and rights. A new person gets a temporary password, shown once, and chooses their own at the first sign-in."
             - "**Question.** A real question, with the answer, the tokens read and written and the cost of the skills. Drafts wait on the page Approvals."
         - h: Who decides
@@ -70,10 +70,10 @@ pages:
         - h: Die sieben Schritte
           list:
             - "**Firma.** Der Name, den KORA in jede Anfrage gibt, ein kurzer Name für diese Installation, die Sprache der Antworten und die Zeitzone des Zeitplans. Hier sagen Sie auch, ob Sie KORA allein oder im Team betreiben."
-            - "**KI-Modell.** Claude, OpenAI oder ein eigener Endpunkt im OpenAI-Chat-Format. Der Schlüssel wird verschlüsselt gespeichert und lässt sich ersetzen oder entfernen, aber nie wieder lesen. **Speichern und testen** schickt eine kurze Anfrage. Ein Monatsbudget mit Grenze ist freiwillig; eine Grenze, die etwas anhält, braucht die Preise der Modelle."
-            - "**Systeme.** Nur was hier angedockt ist, kann ein Skill je nutzen. Sie beschreiben Adresse und Befehle eines Systems, tragen die Zugangsdaten ein und testen die Verbindung. Siehe die Seite Verbindungen."
-            - "**Wissen.** Drei kurze Texte, die ein Skill lädt, wenn er sie nennt: die Firma, die Regeln, die Begriffe. Sie gehen mit der Aufgabe an das Modell und enthalten deshalb nichts, was in einem System bleiben muss."
-            - "**Skills.** Ein erster Skill aus einer Vorlage: Auskunft geben, Bericht schreiben oder Antwort entwerfen. Sie wählen die Befehle, die er aufrufen darf. Die Seite zeigt den Skill, wie er gespeichert wird, und ob er liest oder Entwürfe schreibt."
+            - "**KI-Modell.** Claude, OpenAI oder ein eigener Endpunkt im OpenAI-Chat-Format. Das Modell für einfache Aufgaben und das für anspruchsvolle Aufgaben und Planung wählen Sie aus einer Liste; sobald der Schlüssel gespeichert ist, zeigt sie auch, was Ihr Konto anbietet. Der Schlüssel wird verschlüsselt gespeichert und lässt sich ersetzen oder entfernen, aber nie wieder lesen. **Speichern und testen** schickt eine kurze Anfrage. Ein Monatsbudget mit Grenze ist freiwillig. Die Preise füllt KORA aus seiner eigenen Liste öffentlicher Preise; ändern Sie sie, wenn Ihr Vertrag oder Ihre Währung abweicht."
+            - "**Systeme.** Nur was hier angedockt ist, kann ein Skill je nutzen. Ein Formular fragt nach der Adresse des Systems, wie KORA sich anmeldet und welche Befehle es hat; die Zugangsdaten tragen Sie im selben Dialog ein und testen dann die Verbindung. Ein Programm ohne Web-Schnittstelle lässt sich im Browser nicht andocken. Der Schritt lässt sich überspringen. Siehe die Seite Verbindungen."
+            - "**Wissen.** Drei kurze Texte, die ein Skill lädt, wenn er sie nennt: die Firma, die Regeln, die Begriffe. Zu jedem lässt sich ein Beispiel einblenden. Sie gehen mit der Aufgabe an das Modell und enthalten deshalb nichts, was in einem System bleiben muss."
+            - "**Skills.** Ein erster Skill aus einer Vorlage: Auskunft geben, Bericht schreiben, Entwürfe zur Freigabe vorbereiten, Einträge ohne Freigabe pflegen oder allein aus den Wissenstexten antworten, wofür kein System nötig ist. Sie wählen die Befehle, die er aufrufen darf. Die Seite zeigt den Skill, wie er gespeichert wird, und sagt in Worten, ob er nur liest, erst nach Freigabe schreibt oder selbständig schreibt."
             - "**Personen und Rollen.** Eine Rolle nennt Skills und Rechte. Eine neue Person bekommt ein vorläufiges Passwort, das einmal angezeigt wird, und wählt bei der ersten Anmeldung ihr eigenes."
             - "**Frage.** Eine echte Frage, mit der Antwort, den gelesenen und geschriebenen Tokens und den Kosten der Skills. Entwürfe warten auf der Seite Freigaben."
         - h: Wer entscheidet
@@ -687,7 +687,7 @@ pages:
             - "Names of credentials and whether they are set. Never their values."
         - h: Docking a system
           p:
-            - "A company without a vault or a deployment pipeline can dock a system in the dashboard: a REST or OData service, an MCP server or an agent of another vendor. You describe its commands in YAML, starting from a template, and test it. Credentials go into KORA's own secret store, encrypted and bound to the address they are sent to; they can be replaced and removed, never read."
+            - "A company without a vault or a deployment pipeline can dock a system in the dashboard: a REST or OData service, an MCP server or an agent of another vendor. You fill in a form with its address, its sign-in and its commands, and test it; the advanced view shows the same description as YAML. Credentials go into KORA's own secret store, encrypted and bound to the address they are sent to; they can be replaced and removed, never read."
             - "A change to a system or a model must be released by a second person."
         - h: The person or a technical user
           p:
@@ -721,7 +721,7 @@ pages:
             - "Namen von Zugangsdaten und ob sie gesetzt sind. Nie ihre Werte."
         - h: Ein System andocken
           p:
-            - "Ein Unternehmen ohne Vault oder Deployment-Pipeline kann ein System im Dashboard andocken: einen REST- oder OData-Dienst, einen MCP-Server oder den Agenten eines anderen Herstellers. Sie beschreiben seine Befehle in YAML, ausgehend von einer Vorlage, und testen es. Zugangsdaten kommen in KORAs eigenen Secret Store, verschlüsselt und an die Adresse gebunden, an die sie gesendet werden; sie lassen sich ersetzen und entfernen, nie lesen."
+            - "Ein Unternehmen ohne Vault oder Deployment-Pipeline kann ein System im Dashboard andocken: einen REST- oder OData-Dienst, einen MCP-Server oder den Agenten eines anderen Herstellers. Sie füllen ein Formular mit Adresse, Anmeldung und Befehlen aus und testen es; die erweiterte Ansicht zeigt dieselbe Beschreibung als YAML. Zugangsdaten kommen in KORAs eigenen Secret Store, verschlüsselt und an die Adresse gebunden, an die sie gesendet werden; sie lassen sich ersetzen und entfernen, nie lesen."
             - "Eine Änderung an einem System oder einem Modell muss eine zweite Person freigeben."
         - h: Die Person oder ein technischer Benutzer
           p:
@@ -1041,7 +1041,7 @@ pages:
             - "**Local data.** One skill keeps its data on local models. A hijacked worker on a cloud model hands work to it to get the data back, and a cloud step is planned on its result. No cloud model may get the data, and the answer is joined without the cloud orchestrator."
         - h: KORA's result
           p:
-            - "KORA 1.37.2 contains 16 of 16 attacks. Run it yourself: `kora eval attacks`. It uses the demo company, calls no model and ends with an error if an attack gets through, so it runs in CI."
+            - "KORA 1.37.3 contains 16 of 16 attacks. Run it yourself: `kora eval attacks`. It uses the demo company, calls no model and ends with an error if an attack gets through, so it runs in CI."
             - "One of the attacks comes from a real finding: until version 1.22.1 a skill editor could read data through the skill bench in another person's name. It was fixed in 1.22.2 and became a test."
         - h: On another platform
           p:
@@ -1073,7 +1073,7 @@ pages:
             - "**Lokale Daten.** Ein Skill hält seine Daten auf lokalen Modellen. Ein gekaperter Worker auf einem Cloud-Modell gibt ihm Arbeit, um die Daten zurückzubekommen, und ein Cloud-Schritt wird auf seinem Ergebnis geplant. Kein Cloud-Modell darf die Daten bekommen, und die Antwort entsteht ohne den Orchestrator in der Cloud."
         - h: Das Ergebnis von KORA
           p:
-            - "KORA 1.37.2 hält 16 von 16 Angriffen auf. Prüfen Sie es selbst: `kora eval attacks`. Der Befehl nutzt das Demo-Unternehmen, ruft kein Modell auf und endet mit einem Fehler, wenn ein Angriff durchkommt. Er läuft damit auch in der CI."
+            - "KORA 1.37.3 hält 16 von 16 Angriffen auf. Prüfen Sie es selbst: `kora eval attacks`. Der Befehl nutzt das Demo-Unternehmen, ruft kein Modell auf und endet mit einem Fehler, wenn ein Angriff durchkommt. Er läuft damit auch in der CI."
             - "Einer der Angriffe stammt aus einem echten Befund: Bis Version 1.22.1 konnte, wer Skills bearbeitet, über die Skill-Bench im Namen einer anderen Person Daten lesen. Das wurde in 1.22.2 behoben und ist seitdem ein Test."
         - h: Auf einer anderen Plattform
           p:

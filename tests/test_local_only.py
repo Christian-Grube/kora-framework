@@ -19,7 +19,7 @@ def home_with(tmp_path, monkeypatch, local_skill="stock-keeper", model="qwen"):
     home = tmp_path / "demo"
     shutil.copytree(ROOT / "demo", home, ignore=shutil.ignore_patterns("*.db*", "__pycache__"))
     y = home / "kora.yaml"
-    y.write_text(y.read_text().replace("  opus: claude-opus-5-5\n", "  opus: claude-opus-5-5\n" + QWEN, 1))
+    y.write_text(y.read_text().replace("  opus: claude-opus-5-6\n", "  opus: claude-opus-5-6\n" + QWEN, 1))
     if local_skill:
         p = home / "skills" / local_skill / "SKILL.md"
         text = re.sub(r"\nmodel: \S+", f"\nmodel: {model}", p.read_text(), count=1)
@@ -59,7 +59,7 @@ def test_local_model_and_skill_are_read(tmp_path, monkeypatch):
         assert k.skills["stock-keeper"].local_only and not k.skills["sales-report"].local_only
         assert engine_mod.is_local(k.cfg, "qwen")
         assert not engine_mod.is_local(k.cfg, "sonnet") and not engine_mod.is_local(k.cfg, "gpt-mini")
-        assert not engine_mod.is_local(k.cfg, "claude-opus-5-5") and not engine_mod.is_local(k.cfg, None)
+        assert not engine_mod.is_local(k.cfg, "claude-opus-5-6") and not engine_mod.is_local(k.cfg, None)
     finally:
         k.stop()
 
@@ -83,7 +83,7 @@ def test_a_local_skill_on_a_cloud_model_stops_the_start(tmp_path, monkeypatch):
 def test_only_an_own_endpoint_can_be_local(tmp_path, monkeypatch, entry, why):
     home = home_with(tmp_path, monkeypatch, local_skill=None)
     y = home / "kora.yaml"
-    y.write_text(y.read_text().replace("  opus: claude-opus-5-5\n", f"  opus: claude-opus-5-5\n  odd: {entry}\n", 1))
+    y.write_text(y.read_text().replace("  opus: claude-opus-5-6\n", f"  opus: claude-opus-5-6\n  odd: {entry}\n", 1))
     from kora import config
     with pytest.raises(ValueError, match=why):
         config.load(home)

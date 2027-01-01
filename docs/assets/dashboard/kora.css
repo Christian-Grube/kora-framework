@@ -521,3 +521,16 @@ label.check{display:flex;align-items:center;gap:8px;padding:6px 0;flex-wrap:wrap
 .as .as-foot+.note,.as .as-foot~.note{margin-top:14px}
 .as-look{margin-top:22px}
 .as-code.plain{margin-top:0;padding-top:0;border-top:0}
+.as-other{margin-top:6px}
+.as-more{margin-top:14px}.as-more>summary{cursor:pointer;font-weight:600}.as-more>p{margin:8px 0 10px;max-width:70ch}
+.as-ex{margin-top:12px;padding:12px 14px;border:1px dashed var(--line);border-radius:10px}
+.as-ex-text p{margin:0 0 6px}.as-ex .row{margin-top:8px;gap:10px;align-items:center}
+.sy-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.sy-cmd{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0 0 12px}
+.sy-pars{display:grid;gap:8px;margin:4px 0 10px}
+.sy-par{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto auto;gap:8px;align-items:center}
+.sy-kinds{margin-bottom:8px}.sy-ex{margin:0 0 14px}
+@media (max-width:860px){.sy-row,.sy-par{grid-template-columns:1fr}}
+.sy-split>div:last-child{position:sticky;top:0;align-self:start}
+.sy-pars>.btn,#sy-left>.btn{justify-self:start;width:max-content}
+.as-can{margin:0 0 10px;padding-left:18px;max-width:78ch}.as-can li{margin:0 0 6px}
