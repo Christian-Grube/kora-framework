@@ -36,17 +36,17 @@ class SecretError(Exception):
 
 def origin(url: str | None) -> str:
     """Scheme, host and port of an address in one spelling, e.g. https://erp.example.com or http://10.0.0.5:8069.
-    The empty string for something that is no http(s) address."""
+    The empty string for something that is no http(s) address and no mailbox (imaps)."""
     try:
         u = urlsplit(str(url or "").strip())
         host, port = (u.hostname or "").lower().rstrip("."), u.port
     except ValueError:
         return ""
-    if u.scheme.lower() not in ("http", "https") or not host:
+    if u.scheme.lower() not in ("http", "https", "imaps") or not host:      # imaps: a docked mailbox (1.38)
         return ""
     if ":" in host:
         host = f"[{host}]"
-    if port in (None, {"http": 80, "https": 443}[u.scheme.lower()]):
+    if port in (None, {"http": 80, "https": 443, "imaps": 993}[u.scheme.lower()]):
         return f"{u.scheme.lower()}://{host}"
     return f"{u.scheme.lower()}://{host}:{port}"
 

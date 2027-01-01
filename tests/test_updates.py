@@ -136,3 +136,16 @@ def test_the_website_names_the_version_that_ships():
     assert d["version"] == kora.__version__ and set(d) == {"version", "released", "notes", "security"}
     assert updates.read((ROOT / "docs" / "version.json").read_bytes())["latest"] == kora.__version__
     assert updates.read((ROOT / "docs" / "version.json").read_bytes())["notes"] == d["notes"]
+
+
+def test_the_page_system_says_what_runs_and_what_it_uses(app):
+    """1.38: version, database, memory and disk as numbers and names; only for administrators."""
+    c, k = app
+    assert c.get("/v1/admin/system", headers=H("lee")).status_code == 403
+    s = c.get("/v1/admin/system", headers=H("robin")).json()
+    assert s["version"] == kora.__version__ and s["update"]["current"] == kora.__version__
+    assert s["database"]["kind"] == "sqlite" and s["database"]["rows"]["audit"] >= 0 and "/" not in (s["database"]["where"] or "")
+    assert s["uptime"] >= 0 and s["cpu"]["cores"] >= 1 and s["counts"]["skills"] == len(k.skills)
+    assert set(s["memory"]) == {"now", "peak", "limit"} and set(s["disk"]) == {"total", "free"}
+    text = json.dumps(s)
+    assert str(k.cfg.home) not in text                                         # no path of the server

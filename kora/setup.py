@@ -48,12 +48,14 @@ TEMPLATES = [
     {"id": "lookup", "label": "Look something up", "permission": "read", "levels": ["read"], "needs": "read", "model": "light",
      "name": "lookup", "description": "Looks up {what} and answers questions about it. Read only.",
      "activity": "looking it up",
-     "text": "Answer the question from what the commands return. Call only the commands the question needs. Name the "
+     "text": "Answer the question from what the commands return. Call only the commands the question needs. If a search "
+             "returns a hit and a command opens one entry, open the entry that fits before you answer. Name the "
              "figures and names as the system gives them and say which system they come from. If nothing is found, "
              "say so; never fill a gap from memory.",
      "de": {"description": "Gibt Auskunft über {what} und beantwortet Fragen dazu. Liest nur.", "activity": "schlägt nach",
             "text": "Beantworte die Frage aus dem, was die Befehle liefern. Rufe nur die Befehle auf, die die Frage braucht. "
-                    "Nenne Zahlen und Namen so, wie das System sie liefert, und sage, aus welchem System sie stammen. "
+                    "Liefert eine Suche einen Treffer und gibt es einen Befehl für den einzelnen Eintrag, öffne den passenden "
+                    "Eintrag, bevor du antwortest. Nenne Zahlen und Namen so, wie das System sie liefert, und sage, aus welchem System sie stammen. "
                     "Wenn nichts gefunden wird, sage das; fülle nie eine Lücke aus dem Gedächtnis."}},
     {"id": "report", "label": "Write a report", "permission": "read", "levels": ["read"], "needs": "read", "model": "strong",
      "name": "report", "description": "Writes a short report on {what}: the figures, what stands out, what changed. Read only.",
@@ -314,6 +316,33 @@ class Setup:
         self.audit(me.user, "setup.budget.saved", version=v, month=new.get("month"), currency=new.get("currency"),
                    at_limit=new.get("at_limit") or "warn", priced=sorted(new.get("prices") or {}))
         return self.budget()
+
+    def follow_prices(self, before: dict, by: str) -> dict:
+        """1.39: a model changed behind its name. Where the saved price was the list price of the old model, the list
+        price of the new one takes its place, so a limit does not count the new model at the old rate. A price somebody
+        set by hand stays and is named for the person to look at. before: {name: model id} as it was."""
+        row = (self._row("budget") or {}).get("content") or {}
+        if self.locked()["budget"] or not row.get("prices") or (row.get("currency") or pricelist.CURRENCY).upper() != pricelist.CURRENCY:
+            return {}
+        known = {m["id"]: m for m in pricelist.MODELS}
+        same = lambda p, m: bool(m) and isinstance(p, dict) and p.get("in") == m["in"] and p.get("out") == m["out"]    # noqa: E731
+        prices, followed, look = dict(row["prices"]), [], []
+        for name, old_id in sorted(before.items()):
+            if name not in prices or name not in self.cfg.models:
+                continue
+            new_id = self.cfg.model_id(name)
+            if new_id == old_id or same(prices[name], known.get(new_id)):
+                continue
+            if same(prices[name], known.get(old_id)) and new_id in known:
+                prices[name] = {"in": known[new_id]["in"], "out": known[new_id]["out"]}
+                followed.append({"model": name, "id": new_id, **prices[name]})
+            else:
+                look.append(name)
+        if followed:
+            v = self._put("budget", {**row, "prices": prices}, by)
+            self.overlay()
+            self.audit(by, "setup.budget.repriced", version=v, models=[f["model"] for f in followed])
+        return {"followed": followed, "look": look, "currency": pricelist.CURRENCY} if followed or look else {}
 
     # ------------------------------------------------------------------ changes a second administrator releases
     def _waiting(self, kind: str, name: str) -> dict | None:

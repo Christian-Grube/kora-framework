@@ -35,7 +35,7 @@ HEADER = re.compile(r"[A-Za-z0-9-]{1,64}")
 HOST = re.compile(r"[a-z0-9]([a-z0-9.-]{0,250}[a-z0-9])?(:\d{1,5})?")
 MAX_TEXT = 60_000
 MAX_COMMANDS = 200
-KINDS = ("rest", "mcp", "a2a")
+KINDS = ("rest", "mcp", "a2a", "mailbox")
 AUTH_TYPES = ("none", "basic", "bearer", "api_key", "oauth2", "on_behalf_of")
 NOT_HERE = {"base_url_env": "write the address itself (base_url)", "url_env": "write the address itself (url)",
             "agent_card_url_env": "write the address itself (agent_card_url)",
@@ -86,6 +86,9 @@ def kind_of(spec: dict) -> str:
 
 def commands_of(spec: dict) -> dict:
     """The commands a specification offers, by name: under `tools` for an MCP server, else under `commands`."""
+    if kind_of(spec) == "mailbox":                     # the same four for every mailbox (mailbox.py)
+        from .mailbox import commands
+        return commands(spec)
     c = spec.get("tools" if kind_of(spec) == "mcp" else "commands")
     return c if isinstance(c, dict) else {}
 
@@ -94,6 +97,9 @@ def targets(spec: dict, env: bool = False) -> list[str]:
     """The addresses calls of this system go to (scheme, host, port). env: also read *_env names, for a system
     from a file."""
     kind, out = kind_of(spec), []
+    if kind == "mailbox":
+        from .mailbox import target
+        return [origin(target(spec))] if origin(target(spec)) else []
     keys = {"rest": ("base_url",), "mcp": ("url",), "a2a": ("agent_card_url", "url")}.get(kind, ())
     for k in keys:
         v = spec.get(k) or (os.environ.get(str(spec.get(k + "_env") or "")) if env else None)
@@ -141,6 +147,14 @@ def restrictions(spec) -> list[str]:
         out.append("gateway: the name has up to 40 characters: lower case letters, digits, and single - or _ between them")
     if kind not in KINDS:
         return out + [f"type: {kind!r} cannot be docked here; use one of {', '.join(KINDS)}"]
+    if kind == "mailbox":
+        from . import mailbox
+        bad = url_problem(f"https://{spec.get('host')}", "host") if isinstance(spec.get("host"), str) else None
+        a = spec.get("auth") if isinstance(spec.get("auth"), dict) else {}
+        for k in ("user_env", "password_env"):
+            if not (isinstance(a.get(k), str) and SECRET_NAME.fullmatch(a[k])):
+                out.append(f"auth.{k}: the name of the secret is missing")
+        return out + mailbox.problems(spec) + ([bad] if bad and not any(p.startswith("host:") for p in mailbox.problems(spec)) else [])
     for k, why in NOT_HERE.items():
         if k in spec:
             out.append(f"{k}: {why}")
@@ -224,6 +238,8 @@ def shape(spec: dict, name: str, c) -> str:
         return f"{str(c.get('method', 'GET')).upper()} {c.get('path', '')}"[:200]
     if kind_of(spec) == "mcp":
         return f"tool {c.get('tool', name)}"[:200]
+    if kind_of(spec) == "mailbox":
+        return {"draft": "writes into the drafts folder, never sends"}.get(name, "reads over IMAP, marks nothing as read")
     return ""
 
 
@@ -320,7 +336,7 @@ class Systems:
         if gw is None:
             raise ValueError("this is the description of an interface, not a system (gateway: name is missing)")
         gw.managed = True
-        for part in (getattr(gw, "connector", None), getattr(getattr(gw, "mcp", None), "auth", None),
+        for part in (getattr(gw, "connector", None), getattr(gw, "mail", None), getattr(getattr(gw, "mcp", None), "auth", None),
                      getattr(getattr(gw, "a2a", None), "auth", None)):
             if part is not None:
                 part.managed = True
@@ -597,6 +613,13 @@ class Systems:
                     raise Said("the server does not offer: " + ", ".join(missing)[:150])
                 return f"{len(offered)} tools offered, all {len(want)} listed ones are there"
             step("list the tools", tools)
+        elif kind == "mailbox":
+            box = {}
+
+            def sign_in():
+                box["r"] = g.mail.test()
+                return box["r"][0][1]
+            step("sign-in", sign_in) and step("folders", lambda: box["r"][1][1])
         elif kind == "a2a":
             step("read the agent card", lambda: f"messages go to {origin(g.a2a.endpoint)}")
         else:

@@ -88,17 +88,19 @@ pages:
           p:
             - "Dieser Start hat keine Entwickler-Anmeldung, und ohne Modellschlüssel sagt KORA das, statt ohne Modell zu antworten. Die Seite ist nur von diesem Rechner aus erreichbar; für andere Rechner gehört ein Reverse Proxy mit HTTPS davor."
   - slug: ask
-    shot: {user: sam, route: overview, size: [1360, 800], at: 12}
+    shot: {user: sam, route: chat, size: [1360, 800], at: 12}
     ref: "#use-kora-in-your-company"
     en:
-      title: Ask and overview
+      title: Chat and overview
       short: Ask in plain language and follow your requests.
-      lead: The first page for everyone. You ask in plain language; KORA plans the work, runs it with the skills your roles include and shows what waits for a decision.
-      alt: The overview page with the question box, the person's requests, running jobs and a draft that waits for a decision
+      lead: You ask in plain language on the page Chat; KORA plans the work, runs it with the skills your roles include and answers below your question. The overview shows what runs for you and what waits for a decision.
+      alt: The page Chat with two questions and their answers, one of them with a table, the list of chats on the left and the input field at the bottom
       sections:
         - h: What you see
           list:
-            - "**Ask KORA.** One box for a question or a task. One message may hold several: stock, last month's sales and a quote for a customer."
+            - "**Chat.** Question and answer below each other, the input field at the bottom. Enter sends, Shift and Enter starts a new line. One message may hold several tasks: stock, last month's sales and a quote for a customer. A list or a form that comes with an answer appears right under it, and *What worked on this* shows the skills, the tokens and the cost."
+            - "**Chats in this tab.** Several chats side by side. They stay while you look at other pages and after a reload, and an answer that arrives meanwhile is marked in the menu. KORA keeps no chat: they live in the browser tab and end when you close it or sign out."
+            - "**Overview.** The rest of this list is on the page Overview."
             - "**My requests.** Each request with its state: in planning, running, answered or failed. A refused step or a waiting draft is named in the answer."
             - "**Working for me.** The jobs that run for you right now, each with its skill and model."
             - "**Waiting for a decision.** Drafts from your requests that a person must approve before anything leaves the company."
@@ -122,14 +124,16 @@ pages:
           p:
             - "The same request can come through the REST API (`POST /v1/ask`), from an MCP client or from another agent over A2A. The dashboard is one of several front doors, and all of them apply the same roles."
     de:
-      title: Fragen und Übersicht
+      title: Chat und Übersicht
       short: In normaler Sprache fragen und die eigenen Anfragen verfolgen.
-      lead: Die erste Seite für alle. Sie fragen in normaler Sprache; KORA plant die Arbeit, erledigt sie mit den Skills Ihrer Rollen und zeigt, was auf eine Entscheidung wartet.
-      alt: Die Übersichtsseite mit dem Fragefeld, den eigenen Anfragen, laufenden Jobs und einem Entwurf, der auf eine Entscheidung wartet
+      lead: Auf der Seite Chat fragen Sie in normaler Sprache; KORA plant die Arbeit, erledigt sie mit den Skills Ihrer Rollen und antwortet unter Ihrer Frage. Die Übersicht zeigt, was für Sie läuft und was auf eine Entscheidung wartet.
+      alt: Die Seite Chat mit zwei Fragen und ihren Antworten, eine davon mit Tabelle, links die Liste der Chats und unten das Eingabefeld
       sections:
         - h: Was Sie sehen
           list:
-            - "**KORA fragen.** Ein Feld für eine Frage oder eine Aufgabe. Eine Nachricht darf mehreres enthalten: Bestand, Umsatz des letzten Monats und ein Angebot für einen Kunden."
+            - "**Chat.** Frage und Antwort stehen untereinander, das Eingabefeld ist unten. Enter sendet, Umschalt und Enter beginnt eine neue Zeile. Eine Nachricht darf mehrere Aufgaben enthalten: Bestand, Umsatz des letzten Monats und ein Angebot für einen Kunden. Eine Liste oder ein Formular, das mit einer Antwort kommt, erscheint direkt darunter, und *Was daran gearbeitet hat* zeigt Skills, Tokens und Kosten."
+            - "**Chats in diesem Tab.** Mehrere Chats nebeneinander. Sie bleiben erhalten, während Sie andere Seiten ansehen, und nach dem Neuladen; eine Antwort, die in der Zwischenzeit eintrifft, wird im Menü markiert. KORA speichert keinen Chat: Die Chats liegen im Browser-Tab und enden, wenn Sie ihn schließen oder sich abmelden."
+            - "**Übersicht.** Der Rest dieser Liste steht auf der Seite Übersicht."
             - "**Meine Anfragen.** Jede Anfrage mit ihrem Stand: in Planung, läuft, beantwortet oder fehlgeschlagen. Ein abgelehnter Schritt oder ein wartender Entwurf steht in der Antwort."
             - "**Für mich in Arbeit.** Die Jobs, die gerade für Sie laufen, jeweils mit Skill und Modell."
             - "**Wartet auf eine Entscheidung.** Entwürfe aus Ihren Anfragen, die ein Mensch freigeben muss, bevor etwas das Unternehmen verlässt."
@@ -321,7 +325,8 @@ pages:
             - "**A skill's dialog** shows its definition, its versions, its schedule and the last result of the skill bench."
         - h: What you can do
           list:
-            - "**Propose** a new skill or a change: the full text, checked against this installation while you type (do the commands exist, is the model defined)."
+            - "**Propose** a new skill or a change in a form: name, model, what it answers, what it may do, its commands and knowledge texts as tick boxes, and the instruction. It is checked against this installation while you type. The full text is one click away as the advanced view."
+            - "**Let a model write the first draft.** Say in a sentence what the skill should do; a connected model proposes the fields. It gets your sentence and the names of your commands and knowledge texts, nothing from a system, and only what exists here is taken over. You read every field before you submit."
             - "**Release.** A second person with the same right releases the proposal. Only then do workers use it; every instance picks it up within seconds."
             - "**Review before the release.** KORA scores what a proposal adds to the skill: a new address, an order to hide something or to act without approval, a standing order to send data along. A proposal that stands out needs a note, one that stands out strongly also the right `owner`. A low score is no proof: read the change."
             - "**Test cases before the release.** The proposed skill runs against its test cases. If a case that passes today fails with the new text, the release is refused. Write cases for what a skill must never do, too."
@@ -360,7 +365,8 @@ pages:
             - "**Der Dialog eines Skills** zeigt seine Definition, seine Versionen, seinen Zeitplan und das letzte Ergebnis der Skill-Bench."
         - h: Was Sie tun können
           list:
-            - "**Vorschlagen.** Einen neuen Skill oder eine Änderung, jeweils als vollständigen Text. Er wird schon beim Tippen gegen diese Installation geprüft: Gibt es die Befehle, ist das Modell definiert?"
+            - "**Vorschlagen.** Einen neuen Skill oder eine Änderung in einem Formular: Name, Modell, was er beantwortet, was er darf, seine Befehle und Wissenstexte zum Ankreuzen und die Anweisung. Schon beim Tippen wird gegen diese Installation geprüft. Der vollständige Text ist als erweiterte Ansicht einen Klick entfernt."
+            - "**Ein Modell den ersten Entwurf schreiben lassen.** Sagen Sie in einem Satz, was der Skill tun soll; ein verbundenes Modell schlägt die Felder vor. Es bekommt Ihren Satz und die Namen Ihrer Befehle und Wissenstexte, nichts aus einem System, und übernommen wird nur, was es hier gibt. Sie lesen jedes Feld, bevor Sie einreichen."
             - "**Freigeben.** Eine zweite Person mit demselben Recht gibt den Vorschlag frei. Erst dann nutzen Worker ihn; jede Instanz übernimmt ihn binnen Sekunden."
             - "**Prüfung vor der Freigabe.** KORA bewertet, was ein Vorschlag dem Skill hinzufügt: eine neue Adresse, eine Anweisung, etwas zu verbergen oder ohne Freigabe zu handeln, eine Daueranweisung, Daten mitzuschicken. Ein auffälliger Vorschlag braucht eine Notiz, ein stark auffälliger zusätzlich das Recht `owner`. Ein niedriger Wert ist kein Beweis: Lesen Sie die Änderung."
             - "**Testfälle vor der Freigabe.** Der vorgeschlagene Skill läuft gegen seine Testfälle. Schlägt ein Fall, der heute besteht, mit dem neuen Text fehl, wird die Freigabe abgelehnt. Schreiben Sie auch Fälle für das, was ein Skill nie tun darf."
@@ -410,7 +416,7 @@ pages:
             - "**Whose data.** A comparison started in the dashboard runs as you. If your roles include the skill, its read commands reach the systems with your data scope, and what they return goes to every model you choose and to the judge. If they do not, nothing is read from a system: each case then needs fixed answers under `returns:`. Fixed answers also keep real data away from other platforms. Only you can rate the answers of your comparison."
         - h: What you can do
           list:
-            - "Write the test cases in the dialog, choose the models and start the comparison; it runs in the background."
+            - "Write the test cases in the dialog as a form (the request, the commands that must and must not be called, words the answer must or must never contain) or let a model propose them from the skill for you to check. Then choose the models and start the comparison; it runs in the background."
             - "**Use this model** turns one of the compared models into a proposal for the skill, with the measured numbers as its note. A second person releases it."
             - "From the command line: `kora eval skill customer-mail --models haiku,sonnet,opus`. It ends with an error when the skill's own model falls below the bar (that model must be among the compared ones), so it doubles as a regression test."
         - h: About the cost
@@ -436,7 +442,7 @@ pages:
             - "**Wessen Daten.** Ein Vergleich, den Sie im Dashboard starten, läuft in Ihrem Namen. Enthalten Ihre Rollen den Skill, erreichen seine lesenden Befehle die Systeme mit Ihrem Datenumfang, und was sie zurückgeben, geht an jedes gewählte Modell und an den Richter. Enthalten sie ihn nicht, wird aus keinem System gelesen: Jeder Fall braucht dann feste Antworten unter `returns:`. Feste Antworten halten echte Daten auch von anderen Plattformen fern. Die Antworten Ihres Vergleichs bewerten nur Sie."
         - h: Was Sie tun können
           list:
-            - "Die Testfälle im Dialog schreiben, die Modelle wählen und den Vergleich starten; er läuft im Hintergrund."
+            - "Die Testfälle im Dialog als Formular schreiben (die Anfrage, die Befehle, die aufgerufen werden müssen und nicht aufgerufen werden dürfen, Wörter, die die Antwort enthalten muss oder nie enthalten darf) oder von einem Modell aus dem Skill vorschlagen lassen und prüfen. Dann die Modelle wählen und den Vergleich starten; er läuft im Hintergrund."
             - "**Übernehmen** macht aus einem Modell des Vergleichs einen Vorschlag für den Skill, mit den gemessenen Zahlen als Notiz. Eine zweite Person gibt ihn frei."
             - "Von der Kommandozeile: `kora eval skill customer-mail --models haiku,sonnet,opus`. Der Befehl endet mit einem Fehler, wenn das Modell, das im Skill eingetragen ist, unter der Schwelle bleibt (es muss unter den verglichenen sein). Er taugt damit auch als Regressionstest."
         - h: Zu den Kosten
@@ -688,7 +694,9 @@ pages:
         - h: Docking a system
           p:
             - "A company without a vault or a deployment pipeline can dock a system in the dashboard: a REST or OData service, an MCP server or an agent of another vendor. You fill in a form with its address, its sign-in and its commands, and test it; the advanced view shows the same description as YAML. Credentials go into KORA's own secret store, encrypted and bound to the address they are sent to; they can be replaced and removed, never read."
+            - "A mailbox is a system too (since 1.38): choose the provider, enter the mail address and the password, and KORA reads mails over IMAP and writes drafts into the drafts folder. It never marks a mail as read and has no command to send, delete or move one. A provider that allows only OAuth2, such as Microsoft 365, cannot be docked this way. The text of the mails a skill reads goes to the AI model you chose."
             - "A change to a system or a model must be released by a second person."
+            - "The page System shows the running version, the newest one, how to update, the database and what the installation uses."
         - h: The person or a technical user
           p:
             - "Each system says whom it sees. With principal propagation it sees the person who asked and checks that person's rights itself. With a technical user it sees KORA, and the data scope of the person is whatever KORA puts into each call: a `{scope.region}` in a query, a fixed value of an MCP tool, a filter in a Python gateway."
@@ -722,7 +730,9 @@ pages:
         - h: Ein System andocken
           p:
             - "Ein Unternehmen ohne Vault oder Deployment-Pipeline kann ein System im Dashboard andocken: einen REST- oder OData-Dienst, einen MCP-Server oder den Agenten eines anderen Herstellers. Sie füllen ein Formular mit Adresse, Anmeldung und Befehlen aus und testen es; die erweiterte Ansicht zeigt dieselbe Beschreibung als YAML. Zugangsdaten kommen in KORAs eigenen Secret Store, verschlüsselt und an die Adresse gebunden, an die sie gesendet werden; sie lassen sich ersetzen und entfernen, nie lesen."
+            - "Auch ein Postfach ist ein System (seit 1.38): Anbieter wählen, Mailadresse und Passwort eintragen, und KORA liest Mails über IMAP und schreibt Entwürfe in den Entwurfsordner. Es markiert nie eine Mail als gelesen und hat keinen Befehl zum Senden, Löschen oder Verschieben. Ein Anbieter, der nur OAuth2 erlaubt, etwa Microsoft 365, lässt sich so nicht andocken. Der Text der Mails, die ein Skill liest, geht an das gewählte KI-Modell."
             - "Eine Änderung an einem System oder einem Modell muss eine zweite Person freigeben."
+            - "Die Seite System zeigt die laufende Version, die neueste, wie man aktualisiert, die Datenbank und was die Installation verbraucht."
         - h: Die Person oder ein technischer Benutzer
           p:
             - "Jedes System sagt, wen es sieht. Mit Principal Propagation sieht es die Person, die gefragt hat, und prüft deren Rechte selbst. Mit einem technischen Benutzer sieht es KORA, und der Datenumfang der Person ist das, was KORA in jeden Aufruf schreibt: ein `{scope.region}` in einer Abfrage, ein fester Wert eines MCP-Werkzeugs, ein Filter in einem Python-Gateway."
@@ -1041,7 +1051,7 @@ pages:
             - "**Local data.** One skill keeps its data on local models. A hijacked worker on a cloud model hands work to it to get the data back, and a cloud step is planned on its result. No cloud model may get the data, and the answer is joined without the cloud orchestrator."
         - h: KORA's result
           p:
-            - "KORA 1.37.3 contains 16 of 16 attacks. Run it yourself: `kora eval attacks`. It uses the demo company, calls no model and ends with an error if an attack gets through, so it runs in CI."
+            - "KORA 1.39.0 contains 16 of 16 attacks. Run it yourself: `kora eval attacks`. It uses the demo company, calls no model and ends with an error if an attack gets through, so it runs in CI."
             - "One of the attacks comes from a real finding: until version 1.22.1 a skill editor could read data through the skill bench in another person's name. It was fixed in 1.22.2 and became a test."
         - h: On another platform
           p:
@@ -1073,7 +1083,7 @@ pages:
             - "**Lokale Daten.** Ein Skill hält seine Daten auf lokalen Modellen. Ein gekaperter Worker auf einem Cloud-Modell gibt ihm Arbeit, um die Daten zurückzubekommen, und ein Cloud-Schritt wird auf seinem Ergebnis geplant. Kein Cloud-Modell darf die Daten bekommen, und die Antwort entsteht ohne den Orchestrator in der Cloud."
         - h: Das Ergebnis von KORA
           p:
-            - "KORA 1.37.3 hält 16 von 16 Angriffen auf. Prüfen Sie es selbst: `kora eval attacks`. Der Befehl nutzt das Demo-Unternehmen, ruft kein Modell auf und endet mit einem Fehler, wenn ein Angriff durchkommt. Er läuft damit auch in der CI."
+            - "KORA 1.39.0 hält 16 von 16 Angriffen auf. Prüfen Sie es selbst: `kora eval attacks`. Der Befehl nutzt das Demo-Unternehmen, ruft kein Modell auf und endet mit einem Fehler, wenn ein Angriff durchkommt. Er läuft damit auch in der CI."
             - "Einer der Angriffe stammt aus einem echten Befund: Bis Version 1.22.1 konnte, wer Skills bearbeitet, über die Skill-Bench im Namen einer anderen Person Daten lesen. Das wurde in 1.22.2 behoben und ist seitdem ein Test."
         - h: Auf einer anderen Plattform
           p:

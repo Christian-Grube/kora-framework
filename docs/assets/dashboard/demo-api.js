@@ -102,6 +102,14 @@ function view(what, body, who) {
   return answer({...desc, args: {}, ...q, offset, limit, rows: rows.slice(offset, offset + limit), total: rows.length});
 }
 
+// 1.39: the page Chat keeps its chats in the browser tab. The demo starts with one written-out chat of the example
+// company, so the page shows what a chat looks like; asking is refused like every other change.
+window.KORA_DEMO_CHAT = who => who !== 'sam' ? [] : [{id: 1, title: 'How many neon windbreakers are left?', at: Date.now() - 240000, msgs: [
+  {role: 'user', text: 'How many neon windbreakers are left?', at: Date.now() - 300000},
+  {role: 'kora', text: 'There are **31 neon windbreakers** (WIND-NE) in stock. The minimum is 20, so nothing has to be reordered.', at: Date.now() - 290000, jobs: [{id: 1, skill: 'stock-keeper', status: 'done'}]},
+  {role: 'user', text: 'And which products are below their minimum?', at: Date.now() - 250000},
+  {role: 'kora', text: 'Two products are below their minimum:\n\n| SKU | Product | In stock | Minimum |\n|---|---|---|---|\n| MODEM-56 | 56k modem | 5 | 8 |\n| FLOP-10 | Floppy disk 3.5" (10-pack) | 46 | 50 |\n\nNothing was ordered. I only read the stock.', at: Date.now() - 240000, jobs: [{id: 2, skill: 'stock-keeper', status: 'done'}]}]}];
+
 window.KORA_API = async (method, path, body, headers) => {
   const now = Date.now() / 1000;
   const who = D.people.includes(headers['X-KORA-User']) ? headers['X-KORA-User'] : D.people[0];

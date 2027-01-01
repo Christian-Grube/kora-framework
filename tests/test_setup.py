@@ -208,6 +208,26 @@ def test_the_budget_brings_the_list_prices_of_the_models_it_proposes(empty):
     assert all(m["in"] >= 0 and m["out"] >= m["in"] for m in b["list"]["models"])
 
 
+def test_a_price_follows_the_model_behind_its_name(empty):
+    """1.39: sonnet becomes another model. A list price follows it; a price set by hand stays and is named."""
+    k, app = empty
+    c = admin(k, app)
+    assert c.put("/v1/setup/company", json={"single": True}).status_code == 200      # one person: a change applies at once
+    prices = {"sonnet": {"in": 2, "out": 10}, "haiku": {"in": 0.07, "out": 0.4}}
+    assert c.put("/v1/setup/budget", json={"month": 50, "currency": "USD", "at_limit": "stop", "prices": prices}).status_code == 200
+    models = {"sonnet": {"engine": "anthropic", "id": "claude-opus-5-6", "quality": "strong"},
+              "haiku": {"engine": "anthropic", "id": "claude-sonnet-5-6", "quality": "light"}}
+    r = c.post("/v1/admin/connections/models", json={"models": models, "orchestrator_model": None})
+    assert r.status_code in (200, 201), r.text
+    got = r.json()["prices"]
+    assert got["followed"] == [{"model": "sonnet", "id": "claude-opus-5-6", "in": 4.0, "out": 20.0}] and got["look"] == ["haiku"]
+    assert k.cfg.budget["prices"] == {"sonnet": {"in": 4.0, "out": 20.0}, "haiku": {"in": 0.07, "out": 0.4}}
+    assert any(a["kind"] == "setup.budget.repriced" for a in c.get("/v1/admin/audit?limit=20").json())
+    models["sonnet"]["id"] = "some-model-nobody-lists"                   # no list price: nothing is guessed
+    r = c.post("/v1/admin/connections/models", json={"models": models, "orchestrator_model": None})
+    assert r.json()["prices"] == {"followed": [], "look": ["sonnet"], "currency": "USD"} and k.cfg.budget["prices"]["sonnet"] == {"in": 4.0, "out": 20.0}
+
+
 # ---------------------------------------------------------------------- roles
 ROLES = {"admin": {"admin": True, "monitor": True, "approver": True, "skill_library": "owner", "connections": "manage", "skills": []},
          "office": {"description": "Everyday work", "skills": [], "approver": False}}

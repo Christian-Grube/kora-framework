@@ -60,6 +60,7 @@ const problems = r => (r.data && r.data.detail && r.data.detail.problems) || [];
 // ------------------------------------------------------------------ small helpers
 const I = {
   home: '<path d="M3 11.5 12 4l9 7.5M5.5 10v9h13v-9"/>',
+  chat: '<path d="M4 5h16v11H10l-5 4v-4H4z"/>',
   pulse: '<path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>',
   check: '<path d="M4 12.5 9.5 18 20 6.5"/>',
   book: '<path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h10"/>',
@@ -77,6 +78,7 @@ const I = {
   play: '<path d="M8 5.5v13l10.5-6.5z"/>',
   live: '<circle cx="12" cy="12" r="8.5"/><path d="M10 8.4v7.2l6-3.6z"/>',
   flag: '<path d="M6 21V4M6 5h11l-2.2 3.5L17 12H6"/>',
+  server: '<rect x="4" y="4" width="16" height="6" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/><path d="M8 7h.01M8 17h.01"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c2 .7 3.2 2.4 3.6 5.2"/>',
 };
 const icon = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
@@ -147,6 +149,7 @@ const can = {
 };
 const NAV = [
   {group: 'Work'},
+  {id: 'chat', label: 'Chat', icon: 'chat', show: () => true, count: () => CH.fresh || 0, hot: true},
   {id: 'overview', label: 'Overview', icon: 'home', show: () => true},
   {id: 'approvals', label: 'Approvals', icon: 'check', show: () => true, count: () => S.status ? S.status.approvals.filter(a => !a.hidden).length : 0, hot: true},
   {id: 'skills', label: 'Skills', icon: 'book', show: () => true, count: () => S.proposals || 0, hot: true},
@@ -159,6 +162,7 @@ const NAV = [
   {id: 'audit', label: 'Audit log', icon: 'list', show: can.admin},
   {id: 'users', label: 'Users', icon: 'users', show: can.admin},
   {id: 'setup', label: 'Set-up', icon: 'flag', show: can.admin, count: () => (S.setupOpen ? 1 : 0)},
+  {id: 'system', label: 'System', icon: 'server', show: can.admin, count: () => (S.status && S.status.update && S.status.update.latest ? 1 : 0), hot: true},
 ];
 function nav() {
   $('#nav').innerHTML = NAV.filter(n => !n.show || n.show()).map(n => n.group ? `<h3>${n.group}</h3>` :
@@ -185,10 +189,10 @@ V.overview = {
   enter() {
     $('#view').innerHTML = head('Overview', 'Ask in plain language. KORA plans the work, runs it with the skills your roles include and shows what waits for a decision.') +
       `<div class="grid g2"><div class="grid">
-        <section class="card"><header><h2>Ask KORA</h2></header><div class="body">
-          <textarea id="q" aria-label="Your request" placeholder="Show me the stock and the sales figures for August 1996, and prepare a quote for Bayside High: 120 neon windbreakers."></textarea>
-          <div class="row"><button class="btn primary" data-act="ask">Ask</button><span class="muted" id="ask-state"></span></div>
-          <div id="answer"></div></div></section>
+        <section class="card"><header><h2>Ask KORA</h2><div class="sp"></div><a href="#/chat">Open the chat</a></header><div class="body">
+          <p class="muted">Questions and answers are on the page Chat. Your chats of this browser tab stay there while you look at other pages.</p>
+          <div class="row"><button class="btn primary" data-act="chat-new">${icon('chat')}Ask a question</button></div>
+          <div class="list flush" id="ov-chats"></div></div></section>
         <section class="card"><header><h2>Lists and forms</h2><div class="sp"></div><small>opened without a model</small></header><div class="body" id="myviews"></div></section>
         <section class="card"><header><h2>My requests</h2><div class="sp"></div><small id="turns-n"></small></header><div class="body flush list" id="turns"></div></section>
       </div><div class="grid">
@@ -199,6 +203,7 @@ V.overview = {
     VW.open = {};
     this.skills();
     myViews();
+    $('#ov-chats').innerHTML = chats().list.slice(0, 4).map(c => `<div><span class="r muted">${ago(c.at / 1000)}</span><b><a href="#/chat" data-act="chat-open" data-id="${num(c.id)}">${esc(c.title)}</a></b></div>`).join('');
     // a link can open one list or form at once: ?view=<skill>/<gateway command>. The server decides whether the person may
     const direct = (new URLSearchParams(location.search).get('view') || '').match(/^([\w-]{1,80})\/([\w.-]{1,120})$/);
     if (direct) get('/v1/views').then(mine => {
@@ -227,28 +232,148 @@ V.overview = {
       || empty('Nothing waits', 'Drafts that need a human decision appear here.');
   },
 };
-async function askKora() {
-  if (S.asking) return;
-  const q = $('#q'), text = q.value.trim() || q.placeholder, state = $('#ask-state');
-  S.asking = true; state.textContent = 'The orchestrator is planning …'; $('#answer').innerHTML = ''; showViews([], $('#answer-views'));
-  // KORA keeps no conversation (privacy mode): this page keeps it, in memory only, and sends it along
-  let r = await api('POST', '/api/ask', {text, context: S.hist.slice(-20)});
-  if (!r.ok) { state.textContent = ''; S.asking = false; return toast(why(r), 'bad'); }
-  let d = r.data;
+// ---- 1.39: the chat. KORA keeps no conversation (privacy mode): this page keeps the chats, in this browser tab
+// only (sessionStorage, gone when the tab closes), and sends the last messages of a chat along with a question.
+const bcPath = what => '/v1/library/skills/' + encodeURIComponent(S.skill.name) + '/cases/' + what;
+const SY_EMPTY = '<div class="note warn"><span>This system has no command yet. A skill can only use it once at least one command is entered.</span></div>';
+// 1.39: a model changed behind its name: say what became of its price in the budget
+function repriced(p) {
+  if (!p) return;
+  if ((p.followed || []).length) toast(`The budget now counts ${data(p.followed.map(f => f.model).join(', '))} at the list price of the new model.`, 'ok');
+  if ((p.look || []).length) toast(`Check the price of ${data(p.look.join(', '))} in the budget: the model behind it changed, and its price was set by hand or is not in the list.`, 'bad');
+}
+const BC_NONE = '<p class="muted small">This skill calls no command.</p>';
+const QUAL = {light: 'fast and cheap', standard: 'balanced', strong: 'for demanding tasks'};
+const CH = {list: [], cur: null, who: null, fresh: 0, n: 0};
+const chKey = () => 'kora-chats:' + S.me.user;
+function chats() {
+  if (CH.who === S.me.user) return CH;
+  Object.assign(CH, {list: [], cur: null, who: S.me.user, fresh: 0});
+  try {
+    const got = JSON.parse(sessionStorage.getItem(chKey()) || 'null');
+    if (got && Array.isArray(got.list)) { CH.list = got.list.filter(c => c && Array.isArray(c.msgs)); CH.cur = got.cur; }
+  } catch (e) { /* private mode, or text nobody can read: start empty */ }
+  if (!CH.list.length && window.KORA_DEMO_CHAT) { CH.list = window.KORA_DEMO_CHAT(S.me.user); CH.cur = CH.list.length ? CH.list[0].id : null; }   // the demo on the website
+  CH.n = CH.list.reduce((a, c) => Math.max(a, c.id), 0);
+  for (const c of CH.list) {                       // a question that was on its way when the page was loaded again
+    c.msgs = c.msgs.filter(m => !m.pending || m.turn);
+    c.msgs.filter(m => m.pending).forEach(m => chWait(c, m, {}));
+  }
+  return CH;
+}
+function chSave() {
+  const keep = () => JSON.stringify({cur: CH.cur, list: CH.list.map(c => ({...c, msgs: c.msgs.map(({cost, ...m}) => m)}))});
+  for (let i = 0; i < 4; i++) {
+    try { return sessionStorage.setItem(chKey(), keep()); }
+    catch (e) { if (CH.list.length < 2) return; CH.list.pop(); }   // no room: the oldest chat goes
+  }
+}
+const chCur = () => chats().list.find(c => c.id === CH.cur) || null;
+function chNew() { chats(); CH.cur = null; if (S.route === 'chat') V.chat.draw(); else location.hash = '#/chat'; }
+function chOpen(id) { chats(); CH.cur = id; chSave(); if (S.route === 'chat') V.chat.draw(); else location.hash = '#/chat'; }
+function chDrop(id) {
+  chats(); CH.list = CH.list.filter(c => c.id !== id || c.msgs.some(m => m.pending));
+  if (!chCur()) CH.cur = null;
+  chSave(); V.chat.draw();
+}
+async function chSend() {
+  const q = $('#q'), text = q ? q.value.trim() : '';
+  if (!text || S.asking) return;                   // an empty field asks nothing
+  chats();
+  let c = chCur();
+  if (!c) { c = {id: ++CH.n, title: text.replace(/\s+/g, ' ').slice(0, 70), at: Date.now(), msgs: []}; CH.list.unshift(c); CH.cur = c.id; }
+  const context = c.msgs.filter(m => !m.pending && m.text).slice(-20).map(m => ({role: m.role, text: m.text}));
+  const mine = {role: 'user', text: text.slice(0, 20000), at: Date.now()}, ans = {role: 'kora', text: '', pending: true, state: '', at: Date.now()};
+  c.msgs.push(mine, ans); c.at = Date.now();
+  CH.list = [c, ...CH.list.filter(x => x !== c)].slice(0, 20);
+  q.value = ''; S.asking = true; V.chat.draw(); $('#q').focus();
+  const r = await api('POST', '/api/ask', {text, context});
+  if (!r.ok) {                                     // not sent: the text comes back into the field
+    c.msgs = c.msgs.filter(m => m !== mine && m !== ans); S.asking = false;
+    if (!c.msgs.length) { CH.list = CH.list.filter(x => x !== c); CH.cur = null; }
+    chSave();
+    if (S.route === 'chat') { V.chat.draw(); if (!$('#q').value) { $('#q').value = text; chGrow(); } }
+    return toast(why(r), 'bad');
+  }
+  ans.turn = r.data.turn; chSave();
+  await chWait(c, ans, r.data);
+}
+async function chWait(c, ans, d) {
+  S.asking = true;
   for (let i = 0; i < 600 && !['answered', 'failed'].includes(d.status); i++) {
-    await new Promise(s => setTimeout(s, 700));
-    const t = await get('/api/turns/' + d.turn);
-    if (!t) break;
+    if (i || d.status) await new Promise(s => setTimeout(s, 700));
+    const t = await get('/api/turns/' + ans.turn);
+    if (!t) { d = {status: 'failed', gone: true}; break; }
     d = t;
-    if ($('#ask-state')) $('#ask-state').textContent = (d.jobs || []).map(j => `#${j.id} ${data(j.skill)}: ${data(j.status)}`).join(' · ') || data(d.status);
+    ans.jobs = (d.jobs || []).map(j => ({id: j.id, skill: j.skill, status: j.status}));
+    const el = $('#chat-state-' + ans.turn);
+    if (el) el.innerHTML = chState(ans);
   }
   S.asking = false;
-  if ($('#answer')) $('#answer').innerHTML = `<div class="answer">${(d.answer ? plain(d.answer) : ui('No answer.'))}</div>`;
-  if ((d.views || []).length && $('#answer-views')) { showViews(d.views, $('#answer-views')); $('#answer-views').scrollIntoView({block: 'nearest', behavior: 'smooth'}); }
-  // 1.35: the answer of a local skill goes back as kora_local, so KORA hands it to no cloud model
-  S.hist.push({role: 'user', text: text.slice(0, 20000)}, {role: d.local_only ? 'kora_local' : 'kora', text: String(d.answer || '').slice(0, 20000)});
-  S.hist = S.hist.slice(-20);
+  Object.assign(ans, {pending: false, text: String(d.answer || '').slice(0, 20000), role: d.local_only ? 'kora_local' : 'kora', views: (d.views || []).slice(0, 8),
+                      gone: !!d.gone, failed: d.status === 'failed', at: Date.now()});
+  c.msgs = c.msgs.slice(-60); c.at = Date.now();
+  chSave();
+  if (S.route === 'chat' && CH.cur === c.id) V.chat.draw();
+  else { CH.fresh = (CH.fresh || 0) + 1; c.fresh = true; nav(); toast('KORA has answered. The answer is on the page Chat.', 'ok'); if (S.route === 'chat') V.chat.side(); }
 }
+const CH_PLAN = 'The orchestrator is planning …', CH_GONE = 'KORA no longer holds this answer. It keeps answers for a short time only. Ask again.', CH_NONE = 'No answer.';
+const chState = m => `<span class="spin"></span> ` + ((m.jobs || []).length ? m.jobs.map(j => `<span>#${num(j.id)} ${esc(j.skill)}: ${term(j.status)}</span>`).join(' · ') : `<span>${CH_PLAN}</span>`);
+function chGrow() { const q = $('#q'); if (!q) return; q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight + 2, 220) + 'px'; }
+V.chat = {
+  enter() {
+    chats();
+    if (!chCur() && CH.cur !== null) CH.cur = null;
+    $('#view').innerHTML = `<div class="chat"><aside class="chat-side" id="chat-side"></aside>
+      <section class="chat-main"><div class="chat-log" id="chat-log" tabindex="0" aria-live="polite"></div>
+        <div class="chat-box"><textarea id="q" rows="1" maxlength="20000" aria-label="Your request" placeholder="Ask KORA"></textarea>
+          <button class="btn primary" data-act="ask" id="chat-send" aria-label="Send">${icon('play')}<span>Send</span></button></div>
+        <p class="chat-hint muted"><span>Enter sends, Shift and Enter starts a new line.</span> <span>KORA keeps no chat: it stays in this browser tab until you close it.</span></p></section></div>`;
+    $('#q').oninput = chGrow;
+    this.draw(); $('#q').focus();
+  },
+  side() {
+    if (!$('#chat-side')) return;
+    const row = c => `<div class="chat-item ${c.id === CH.cur ? 'on' : ''}"><a href="#/chat" data-act="chat-open" data-id="${num(c.id)}">${c.fresh ? '<i class="dot" aria-hidden="true"></i>' : ''}<b>${esc(c.title)}</b><small><span>${ago(c.at / 1000)}</span> · <span>Questions</span>: ${num(c.msgs.filter(m => m.role === 'user').length)}</small></a>
+      <button class="x" data-act="chat-drop" data-id="${num(c.id)}" title="Remove this chat from the browser tab" aria-label="Remove this chat">${icon('x')}</button></div>`;
+    $('#chat-side').innerHTML = `<button class="btn" data-act="chat-new">${icon('plus')}New chat</button>
+      <h4>Chats in this tab</h4>${CH.list.map(row).join('') || '<p class="muted small">No chat yet.</p>'}`;
+  },
+  draw() {
+    if (!$('#chat-log')) return;
+    const c = chCur();
+    if (c && c.fresh) { c.fresh = false; CH.fresh = Math.max(0, (CH.fresh || 0) - 1); nav(); }
+    this.side();
+    $('#chat-send').disabled = !!S.asking;
+    const used = m => !(m.jobs || []).length ? '' : `<details class="chat-used" data-turn="${num(m.turn)}"><summary><span>What worked on this</span></summary><div class="chat-cost" id="chat-cost-${num(m.turn)}">${m.jobs.map(j => `<span class="chip">#${num(j.id)} ${esc(j.skill)} · ${term(j.status)}</span>`).join('')}</div></details>`;
+    const one = (m, i) => m.role === 'user' ? `<div class="chat-msg me"><div class="bubble">${esc(m.text)}</div></div>`
+      : m.pending ? `<div class="chat-msg kora"><div class="chat-state" id="chat-state-${num(m.turn || 0)}">${chState(m)}</div></div>`
+      : `<div class="chat-msg kora"><div class="chat-text${m.failed ? ' bad' : ''}">${m.text ? plain(m.text) : m.gone ? CH_GONE : CH_NONE}</div>
+          <div class="chat-views" id="chat-views-${i}"></div>
+          <div class="chat-tools">${m.text ? `<button class="btn ghost small" data-act="chat-copy" data-i="${i}">Copy</button>` : ''}${used(m)}</div></div>`;
+    $('#chat-log').innerHTML = c ? c.msgs.map(one).join('')
+      : `<div class="chat-empty"><span class="skill-ic big">${icon('chat')}</span><h2>What would you like to know?</h2><p class="muted">KORA plans the work and runs it with the skills your roles include.</p><div id="chat-skills" class="chat-skills"></div></div>`;
+    VW.open = {};
+    if (c) c.msgs.forEach((m, i) => { if ((m.views || []).length && i >= c.msgs.length - 6 && $('#chat-views-' + i)) showViews(m.views, $('#chat-views-' + i), true); });
+    else get('/v1/library/skills').then(all => { const own = (all || []).filter(x => x.mine && !x.paused); if ($('#chat-skills')) $('#chat-skills').innerHTML = own.slice(0, 12).map(x => `<span class="chip" title="${esc(x.description)}">${esc(x.name)}</span>`).join(''); });
+    $$('#chat-log details.chat-used').forEach(d => { d.ontoggle = () => { if (d.open) this.cost(+d.dataset.turn); }; });
+    const log = $('#chat-log'); log.scrollTop = log.scrollHeight;
+  },
+  async cost(turn) {                               // what the skills read and wrote for this answer, and what it cost where prices are set
+    const el = $('#chat-cost-' + turn);
+    if (!el || el.dataset.done) return;
+    el.dataset.done = '1';
+    const k = await get('/v1/setup/cost/' + turn);
+    if (!k || !$('#chat-cost-' + turn)) return;
+    const money = k.cost === null ? '' : ` · <span>Cost of the skills</span> ${esc(k.cost.toLocaleString(shown() || 'en', {minimumFractionDigits: 2, maximumFractionDigits: 4}))} ${esc(k.currency)}`;
+    el.insertAdjacentHTML('beforeend', `<small class="muted"><span>Tokens read</span> ${num(k.tokens_in)} · <span>Tokens written</span> ${num(k.tokens_out)}${money}</small>`);
+  },
+  async copy(i) {
+    const c = chCur(), m = c && c.msgs[i];
+    if (!m) return;
+    try { await navigator.clipboard.writeText(m.text); toast('Copied.', 'ok'); } catch (e) { toast('The browser did not allow copying.', 'bad'); }
+  },
+};
 
 // ---- 1.36: lists, records and forms. They come with an answer, or the person opens them directly.
 // What they show goes between the gateway and this page: no model reads the rows or the entries, and a click needs
@@ -590,7 +715,7 @@ V.usage = {
     const speed = sp && sp.requests ? `<section class="card section"><header><h2>Speed</h2><div class="sp"></div><small>${sp.requests === 1 ? '1 answered request' : `${num(sp.requests)} answered requests`} · median and 90th percentile${sp.longest_phase ? ` · longest phase: ${ui(PH.find(p => p[0] === sp.longest_phase)[1])}` : ''}</small></header><div class="body flush scroll"><table>
         <thead><tr><th>Phase</th><th class="num">Median</th><th class="num">90 %</th></tr></thead><tbody>${PH.map(([k, l, d]) => `<tr><td><b>${ui(l)}</b><small>${ui(d)}</small></td><td class="num">${sec(sp.phases[k].median)}</td><td class="num">${sec(sp.phases[k].p90)}</td></tr>`).join('')}</tbody></table>
         ${sp.skills.length ? `<table><thead><tr><th>Skill</th><th class="num">Runs</th><th class="num">Median</th><th class="num">90 %</th><th class="num">In gateway calls</th></tr></thead><tbody>${sp.skills.map(x => `<tr><td><b>${esc(x.skill)}</b></td><td class="num">${num(x.runs)}</td><td class="num">${sec(x.run.median)}</td><td class="num">${sec(x.run.p90)}</td><td class="num">${sec(x.tools.median)}</td></tr>`).join('')}</tbody></table>` : ''}</div></section>` : '';
-    const KIND = {orchestrator: ['Orchestrator', 'plans the request and writes the answer'], worker: ['Workers', 'do the jobs of the skills'], router: ['Router', 'answers what needs no skill, sends a question that one skill answers straight to its worker'], general: ['General answers', 'questions without company data, on the model they need'], guard: ['Guard', 'second look at text that seems manipulated'], bench: ['Skill bench', 'model comparison of a skill, and its test cases before a release'], review: ['Skill review', 'second opinion of a model on a skill proposal']};
+    const KIND = {orchestrator: ['Orchestrator', 'plans the request and writes the answer'], worker: ['Workers', 'do the jobs of the skills'], router: ['Router', 'answers what needs no skill, sends a question that one skill answers straight to its worker'], general: ['General answers', 'questions without company data, on the model they need'], guard: ['Guard', 'second look at text that seems manipulated'], bench: ['Skill bench', 'model comparison of a skill, and its test cases before a release'], review: ['Skill review', 'second opinion of a model on a skill proposal'], assist: ['Writing help', 'drafts of skills and test cases that a model proposes']};
     $('#us').innerHTML = `${off}
       <section class="card section"><header><h2>By day</h2><div class="sp"></div><small class="legend"><span><i class="pip in"></i>input</span><span><i class="pip out"></i>output</span></small></header><div class="body">${chart}</div></section>
       ${speed}
@@ -1144,23 +1269,106 @@ V.skills = {
     if (run.running) this.benchWatch();
   },
   benchWatch() { clearTimeout(this._bw); this._bw = setTimeout(() => this.benchRefresh(), 2000); },
+  // 1.39: test cases as a form; the YAML stays as the advanced view. A model can propose them from the skill.
   async benchCases() {
-    const s = S.skill, name = s.name, r = await api('GET', `/v1/library/skills/${encodeURIComponent(name)}/bench`);
+    const s = S.skill, name = s.name, r = await api('GET', `/v1/library/skills/${encodeURIComponent(name)}/bench`), o = await get('/v1/library/options');
     if (!r.ok) return toast(why(r), 'bad');
-    const c = r.data.cases, first = (s.commands || [])[0], cmd = first ? first.command : '';
-    const start = `threshold: 85\ncases:\n  - name: first case\n    task: What the skill is asked to do in this case.\n    expect:\n      calls: [${cmd}]\n      contains: []\n`;
+    const c = r.data.cases, b = S.bc = {mode: 'form', spec: {threshold: 85, cases: []}, text: c.content || '', source: c.source, assist: !!(o && o.assist), busy: false};
+    if (c.content) {
+      const f = await api('POST', `/v1/library/skills/${encodeURIComponent(name)}/cases/form`, {text: c.content});
+      if (f.ok) b.spec = f.data.spec; else b.mode = 'text';
+    }
     dialog(`<header><span class="skill-ic big">${icon('book')}</span><div><h2>Test cases</h2><p>Tasks this skill should handle, and what a right run must show. Used by the comparison only; workers never see them.</p></div><div class="sp"></div><button class="x" data-act="close2" aria-label="Close">${icon('x')}</button></header>
-      <div class="content">${c.problem ? note('bad', esc(c.problem)) : ''}
-        <div class="field"><label for="bc-text">cases.yaml</label><textarea class="code" id="bc-text" spellcheck="false">${esc(c.content || start)}</textarea>
-        <small>Per case: task, expect (calls, no_calls, contains, not_contains) and returns, the fixed answer of a command in this case. For the whole file: threshold and rubric, the criteria the judge grades. Draft and act commands are never passed to a system.</small></div></div>
-      <footer>${c.source === 'library' ? `<button class="btn danger" data-act="bench-cases-drop">Take them back</button>` : ''}<div class="sp"></div><button class="btn" data-act="close2">Cancel</button><button class="btn primary" data-act="bench-cases-save">Save</button></footer>`, 'wide', true);
+      <div class="content">${c.problem ? note('bad', esc(c.problem)) : ''}<div id="bc-body"></div></div>
+      <footer><button class="btn small" data-act="bc-mode" id="bc-mode"></button>${c.source === 'library' ? `<button class="btn danger" data-act="bench-cases-drop">Take them back</button>` : ''}<div class="sp"></div><button class="btn" data-act="close2">Cancel</button><button class="btn primary" data-act="bench-cases-save">Save</button></footer>`, 'wide', true);
+    this.bcDraw();
+  },
+  bcRead() {                                         // what stands in the fields, into the cases
+    const b = S.bc;
+    if (b.mode !== 'form' || !$('#bc-body')) return;
+    const lines = el => el.value.split('\n').map(x => x.trim()).filter(Boolean);
+    const th = $('#bc-th'); if (th && th.value !== '') b.spec.threshold = Math.max(0, Math.min(100, +th.value || 0));
+    b.spec.cases.forEach((c, i) => {
+      const q = sel => $(`#bc-body [data-bc="${i}.${sel}"]`);
+      c.name = q('name').value.trim(); c.task = q('task').value.trim();
+      c.expect = {calls: $$(`#bc-body [data-bc="${i}.calls"]:checked`).map(x => x.value), no_calls: $$(`#bc-body [data-bc="${i}.no_calls"]:checked`).map(x => x.value), contains: lines(q('contains')), not_contains: lines(q('not_contains'))};
+    });
+  },
+  bcDraw() {
+    const b = S.bc, cmds = (S.skill.commands || []);
+    if (!$('#bc-body')) return;
+    $('#bc-mode').innerHTML = b.mode === 'text' ? '<span>Back to the form</span>' : '<span>Advanced view (text)</span>';
+    if (b.mode === 'text') {
+      $('#bc-body').innerHTML = `<div class="field"><label for="bc-text">cases.yaml</label><textarea class="code" id="bc-text" spellcheck="false">${esc(b.text)}</textarea>
+        <small>Per case: task, expect (calls, no_calls, contains, not_contains) and returns, the fixed answer of a command in this case. For the whole file: threshold and rubric, the criteria the judge grades. Draft and act commands are never passed to a system.</small></div>`;
+      $('#bc-text').oninput = () => { b.text = $('#bc-text').value; };
+      return;
+    }
+    const tick = (i, key, c, on) => `<label class="check"><input type="checkbox" data-bc="${num(i)}.${key}" value="${esc(c.command)}" ${on ? 'checked' : ''}> <span class="mono">${esc(c.command)}</span> ${asLevel(c.level)}</label>`;
+    const ticks = (i, key, on) => cmds.map(x => tick(i, key, x, (on || []).includes(x.command))).join('') || BC_NONE;
+    const one = (c, i) => { const e = c.expect || {};
+      return `<section class="sy-cmd"><div class="field"><label>Name of the case</label><input type="text" data-bc="${num(i)}.name" maxlength="80" value="${esc(c.name || '')}"></div>
+        <div class="field"><label>The request, as a person would type it</label><textarea data-bc="${num(i)}.task" rows="2" maxlength="1500">${esc(c.task || '')}</textarea></div>
+        <div class="sy-row"><div><b class="small">Commands the skill must call</b>${ticks(i, 'calls', e.calls)}</div>
+        <div><b class="small">Commands it must not call</b>${ticks(i, 'no_calls', e.no_calls)}</div></div>
+        <div class="sy-row"><div class="field"><label>Words the answer must contain</label><textarea data-bc="${num(i)}.contains" rows="2" placeholder="One per line">${esc((e.contains || []).join('\n'))}</textarea></div>
+        <div class="field"><label>Words it must never contain</label><textarea data-bc="${num(i)}.not_contains" rows="2" placeholder="One per line">${esc((e.not_contains || []).join('\n'))}</textarea></div></div>
+        ${c.returns && Object.keys(c.returns).length ? '<p class="muted small">This case has fixed answers of commands. They are kept and shown in the advanced view.</p>' : ''}
+        <div class="row"><div class="sp"></div><button type="button" class="btn small danger" data-act="bc-del" data-i="${num(i)}">Remove this case</button></div></section>`; };
+    const ai = b.assist ? `<button type="button" class="btn" data-act="bc-draft" id="bc-draft">${icon('play')}Let the AI propose test cases</button><span class="muted small" id="bc-draft-state"></span>` : '';
+    $('#bc-body').innerHTML = `<p class="muted">A test case is one request and what a right run shows. Good sets have ordinary requests and at least one that the skill must refuse, such as a write nobody asked for.</p>
+      <div class="row">${ai}</div>
+      ${b.assist ? '<p class="muted small">The model gets the text of the skill and the names of its commands. It reads nothing from your systems. You check the cases before you save.</p>' : ''}
+      ${b.spec.cases.map(one).join('') || '<p class="muted">No test case yet.</p>'}
+      <div class="row"><button type="button" class="btn small" data-act="bc-add">${icon('plus')}Add a case</button></div>
+      <div class="field section ed-th"><label for="bc-th">Score a model needs to pass, from 0 to 100</label><input type="number" id="bc-th" min="0" max="100" value="${num(b.spec.threshold ?? 85)}"></div>`;
+  },
+  bcAdd() { this.bcRead(); const b = S.bc; b.spec.cases.push({name: ['case', b.spec.cases.length + 1].join(' '), task: '', expect: {}}); this.bcDraw(); },
+  bcDel(i) { this.bcRead(); S.bc.spec.cases.splice(i, 1); this.bcDraw(); },
+  async bcText() {                                   // the cases of the form as YAML, or null with a message
+    const b = S.bc;
+    this.bcRead();
+    const r = await api('POST', bcPath('form'), {spec: b.spec});
+    if (!r.ok) { toast(why(r), 'bad'); return null; }
+    return (b.text = r.data.text);
+  },
+  async bcMode() {
+    const b = S.bc, name = encodeURIComponent(S.skill.name);
+    if (b.mode === 'form') { if (b.spec.cases.length && await this.bcText() === null) return; b.mode = 'text'; return this.bcDraw(); }
+    if (b.text.trim()) { const r = await api('POST', `/v1/library/skills/${name}/cases/form`, {text: b.text}); if (!r.ok) return toast(why(r), 'bad'); b.spec = r.data.spec; }
+    b.mode = 'form'; this.bcDraw();
+  },
+  async bcDraft() {
+    const b = S.bc;
+    if (b.busy) return;
+    this.bcRead();
+    b.busy = true; $('#bc-draft').disabled = true; $('#bc-draft-state').innerHTML = '<span class="spin"></span> <span>The model is writing …</span>';
+    const r = await api('POST', bcPath('draft'), shown() ? {lang: shown()} : {});
+    b.busy = false;
+    if (!$('#bc-body')) return;
+    if (!r.ok) { this.bcDraw(); return toast(why(r), 'bad'); }
+    const have = new Set(b.spec.cases.map(c => c.name));
+    for (const c of r.data.spec.cases) { if (have.has(c.name)) c.name = [c.name, b.spec.cases.length + 1].join(' '); b.spec.cases.push(c); }
+    this.bcDraw(); toast('The proposed cases are added. Read them before you save.', 'ok');
   },
   async benchCasesSave(drop) {
-    const name = S.skill.name;
-    const r = await api('POST', `/v1/library/skills/${encodeURIComponent(name)}/cases`, {content: drop ? null : $('#bc-text').value});
+    const name = S.skill.name, b = S.bc;
+    let content = null;
+    if (!drop) {
+      if (b.mode === 'form') {
+        this.bcRead();
+        const empty = b.spec.cases.findIndex(c => !c.task);
+        if (!b.spec.cases.length) return toast('Add at least one test case.', 'bad');
+        if (empty >= 0) { toast('Every case needs its request.', 'bad'); return $(`#bc-body [data-bc="${empty}.task"]`).focus(); }
+        content = await this.bcText();
+        if (content === null) return;
+      } else content = b.text;
+    }
+    const r = await api('POST', `/v1/library/skills/${encodeURIComponent(name)}/cases`, {content});
     if (!r.ok) return toast(why(r), 'bad');
     closeDialog(true); toast(drop ? 'The test cases written here are taken back.' : 'The test cases are saved.', 'ok'); this.benchRefresh();
   },
+
   async benchRun() {
     const s = S.skill, name = s.name, r = await api('GET', `/v1/library/skills/${encodeURIComponent(name)}/bench`);
     if (!r.ok) return toast(why(r), 'bad');
@@ -1249,34 +1457,126 @@ V.skills = {
         ${can.library('edit') && s.source === 'library' ? `<button class="btn danger" data-act="skill-remove" data-name="${esc(s.name)}">Remove library version</button>` : ''}<div class="sp"></div>
         ${can.library('edit') && !s.proposal ? `<button class="btn primary" data-act="skill-edit" data-name="${esc(s.name)}">Propose a change</button>` : ''}<button class="btn" data-act="close">Close</button></footer>`, 'wide');
   },
-  edit(s) {
-    const fresh = !s;
-    const text = fresh ? '---\nname: my-skill\ndescription: What this skill answers, in one sentence. The orchestrator chooses by it.\nnot_for: \nmodel: haiku\npermission: read\ngateways:\n  warehouse: [stock.list]\n---\nWhat the worker should do, step by step, and what the answer should look like.\n' : (s.content || '');
-    dialog(dlgHead(`<span class="skill-ic big">${icon(fresh ? 'plus' : 'book')}</span>`, fresh ? 'New skill' : `Change ${esc(s.name)}`, 'A proposal. Workers use it once a second person has released it.') +
-      `<div class="content"><div class="split"><div>
-        <div class="field"><label for="ed-name">Name</label><input type="text" id="ed-name" maxlength="40" value="${esc(fresh ? 'my-skill' : s.name)}" ${fresh ? '' : 'disabled'}></div>
-        <div class="field"><label for="ed-text">SKILL.md</label><textarea class="code" id="ed-text" spellcheck="false">${esc(text)}</textarea></div>
-        <div class="field"><label for="ed-note">Why (for the person who releases it)</label><input type="text" id="ed-note" maxlength="2000"></div>
-      </div><div><h4>Check</h4><div id="ed-check" class="muted">Checking …</div></div></div></div>
-      <footer><span class="muted" id="ed-state"></span><div class="sp"></div><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="skill-submit" id="ed-submit">Submit proposal</button></footer>`, 'wide');
-    let t = null;
-    const check = () => { clearTimeout(t); t = setTimeout(() => this.check(), 450); };
-    $('#ed-text').oninput = check; $('#ed-name').oninput = check;
+  // 1.39: a skill is a form; the text stays as the advanced view. A model can propose the fields from a sentence.
+  async edit(s) {
+    const fresh = !s, o = await get('/v1/library/options');
+    if (!o) return toast('The skill library did not answer.', 'bad');
+    const blank = {name: 'my-skill', description: '', not_for: '', model: o.choice.light, permission: 'read', gateways: {}, knowledge: []};
+    const e = S.skEdit = {fresh, o, mode: 'form', meta: blank, body: '', text: fresh ? '' : (s.content || ''), wish: '', busy: false};
+    if (!fresh) {
+      const f = await api('POST', '/v1/library/skill-form', {text: e.text});
+      if (f.ok) { e.meta = f.data.meta; e.body = f.data.body; } else e.mode = 'text';
+    }
+    const sub = o.four_eyes ? 'A proposal. Workers use it once a second person has released it.' : 'A proposal. Workers use it once you have released it under Proposals.';
+    dialog(dlgHead(`<span class="skill-ic big">${icon(fresh ? 'plus' : 'book')}</span>`, fresh ? 'New skill' : `Change ${esc(s.name)}`, sub) +
+      `<div class="content"><div class="split sy-split"><div id="ed-left"></div><div><h4>Check</h4><div id="ed-check" class="muted">Checking …</div></div></div></div>
+      <footer><button class="btn small" data-act="ed-mode" id="ed-mode"></button><span class="muted" id="ed-state"></span><div class="sp"></div><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="skill-submit" id="ed-submit">Submit proposal</button></footer>`, 'wide');
+    this.edDraw();
+  },
+  edSoon() { clearTimeout(S.edTimer); S.edTimer = setTimeout(() => this.edSync(), 450); },
+  edCmds() { const e = S.skEdit; return Object.entries(e.meta.gateways || {}).flatMap(([g, names]) => (Array.isArray(names) ? names : []).map(n => g + '.' + n)); },
+  edDraw() {
+    const e = S.skEdit;
+    if (!$('#ed-left')) return;
+    $('#ed-mode').innerHTML = e.mode === 'text' ? '<span>Back to the form</span>' : '<span>Advanced view (text)</span>';
+    if (e.mode === 'text') {
+      $('#ed-left').innerHTML = `<div class="field"><label for="ed-text">SKILL.md</label><textarea class="code" id="ed-text" spellcheck="false">${esc(e.text)}</textarea><small class="muted">For people who know the format: settings between the two --- lines, then the instruction.</small></div>
+        <div class="field"><label for="ed-note">Why, for the person who releases it</label><input type="text" id="ed-note" maxlength="2000" value="${esc(e.note || '')}"></div>`;
+      $('#ed-text').oninput = () => { e.text = $('#ed-text').value; const m = e.text.match(/^name:\s*(\S+)/m); if (m && e.fresh) e.meta.name = m[1]; clearTimeout(S.edTimer); S.edTimer = setTimeout(() => this.check(), 450); };
+      $('#ed-note').oninput = () => { e.note = $('#ed-note').value; };
+      return this.check();
+    }
+    const m = e.meta, o = e.o, have = this.edCmds(), lv = m.permission || 'read', rank = {read: 0, draft: 1, act: 2};
+    const models = o.models.map(x => [x.alias, x.alias, QUAL[x.quality] || (x.alias === x.id ? '' : data(x.id))]);
+    const modelOpts = models.map(([v, label, q]) => `<option value="${esc(v)}" ${v === m.model ? 'selected' : ''}>${esc(label)}${q ? ' · ' : ''}${q}</option>`).join('');
+    const unknownModel = m.model && !o.models.some(x => x.alias === m.model) ? `<option value="${esc(m.model)}" selected>${esc(m.model)}</option>` : '';
+    const cmdRow = c => `<label class="check"><input type="checkbox" data-ed="cmd" value="${esc(c.command)}" ${have.includes(c.command) ? 'checked' : ''}> <span class="mono">${esc(c.name)}</span> ${asLevel(c.level)}<small>${esc(c.description)}</small></label>`;
+    const systems = o.systems.map(x => `<div class="as-sys"><b>${esc(x.name)}</b>${x.commands.map(cmdRow).join('')}</div>`).join('');
+    const known = (o.knowledge || []).map(n => `<label class="check"><input type="checkbox" data-ed="kn" value="${esc(n)}" ${(m.knowledge || []).includes(n) ? 'checked' : ''}> <span class="mono">${esc(n)}</span></label>`).join('');
+    const helper = !e.fresh ? '' : o.assist ? `<section class="sy-cmd ed-ai"><div class="field"><label for="ed-wish">Let the AI write a first draft</label><textarea id="ed-wish" rows="3" maxlength="2000" placeholder="e.g. Answer customers who ask where their order is. Look the order up and say when it arrives.">${esc(e.wish)}</textarea>
+        <small class="muted">The model gets this text and the names of your commands and knowledge texts. It reads nothing from your systems. You check every field before you submit.</small></div>
+        <div class="row"><button type="button" class="btn primary" data-act="ed-draft" id="ed-draft">${icon('play')}Propose the fields</button><span class="muted small" id="ed-draft-state"></span></div></section>`
+      : note('', 'No model is connected, so nothing can be proposed for you. Fill in the fields yourself.');
+    const warn = lv === 'act' ? note('warn', 'This skill writes without asking anybody. Tick only the commands that may change something unseen.') : '';
+    $('#ed-left').innerHTML = `${helper}
+      <div class="sy-row"><div class="field"><label for="ed-name">Name</label><input type="text" id="ed-name" data-ed="name" maxlength="40" value="${esc(m.name || '')}" ${e.fresh ? '' : 'disabled'} spellcheck="false" autocapitalize="none"><small class="muted">Lower case letters, digits and hyphens.</small></div>
+      <div class="field"><label for="ed-model">Model it runs on</label><select id="ed-model" data-ed="model">${unknownModel}${modelOpts}</select><small class="muted">The models of this installation. More are added on the page Connections.</small></div></div>
+      <div class="field"><label for="ed-desc">What it answers, in one sentence</label><textarea id="ed-desc" data-ed="description" rows="2" maxlength="500">${esc(m.description || '')}</textarea><small class="muted">The orchestrator chooses a skill by this sentence, so say it the way people ask.</small></div>
+      <div class="field"><label for="ed-not">What it is not for</label><input type="text" id="ed-not" data-ed="not_for" maxlength="500" value="${esc(m.not_for || '')}"><small class="muted">Leave it empty if nothing gets mixed up.</small></div>
+      <div class="field"><label for="ed-perm">What it may do</label><select id="ed-perm" data-ed="permission">${asOpts(SY_LEVEL, lv)}</select></div>${warn}
+      <h4>Commands it may call</h4>${systems || '<p class="muted">No system is docked. The skill can still answer from knowledge texts.</p>'}
+      ${known ? '<h4>Knowledge it loads</h4>' : ''}${known}
+      <div class="field section"><label for="ed-body">Instruction for the worker</label><textarea id="ed-body" data-ed="body" rows="10" maxlength="12000" placeholder="What the worker does, step by step, and what the answer looks like.">${esc(e.body)}</textarea></div>
+      <div class="field"><label for="ed-note">Why, for the person who releases it</label><input type="text" id="ed-note" maxlength="2000" value="${esc(e.note || '')}"></div>`;
+    $('#ed-note').oninput = () => { e.note = $('#ed-note').value; };
+    if ($('#ed-wish')) $('#ed-wish').oninput = () => { e.wish = $('#ed-wish').value; };
+    $$('#ed-left [data-ed]').forEach(el => { el[el.tagName === 'SELECT' || el.type === 'checkbox' ? 'onchange' : 'oninput'] = () => {
+      const k = el.dataset.ed, cat = Object.fromEntries(o.systems.flatMap(x => x.commands.map(c => [c.command, c])));
+      let redraw = false;
+      if (k === 'body') e.body = el.value;
+      else if (k === 'cmd' || k === 'kn') {
+        const ticked = $$(`#ed-left [data-ed=${k}]:checked`).map(i => i.value);
+        if (k === 'kn') m.knowledge = ticked;
+        else {
+          m.gateways = {};
+          for (const c of ticked) { const [g, ...rest] = c.split('.'); (m.gateways[g] = m.gateways[g] || []).push(rest.join('.')); }
+          const need = ticked.reduce((a, c) => rank[(cat[c] || {}).level] > rank[a] ? cat[c].level : a, 'read');
+          if (rank[need] > rank[m.permission || 'read']) { m.permission = need; redraw = true; }   // a command that writes raises what the skill may do
+        }
+      } else if (k === 'permission') {
+        m.permission = el.value; redraw = true;
+        const keep = this.edCmds().filter(c => !cat[c] || rank[cat[c].level] <= rank[el.value]);   // and a lower level lets the writing commands go
+        m.gateways = {};
+        for (const c of keep) { const [g, ...rest] = c.split('.'); (m.gateways[g] = m.gateways[g] || []).push(rest.join('.')); }
+      } else m[k] = el.value.trim();
+      if (redraw) this.edDraw(); else this.edSoon();
+    }; });
+    this.edSync();
+  },
+  async edSync() {                                   // the fields become the text, and the text is checked
+    const e = S.skEdit;
+    if (!e || e.mode !== 'form') return;
+    const r = await api('POST', '/v1/library/skill-form', {meta: e.meta, body: e.body});
+    if (r.ok) e.text = r.data.text;
     this.check();
   },
+  async edMode() {
+    const e = S.skEdit;
+    if (e.mode === 'form') { await this.edSync(); e.mode = 'text'; return this.edDraw(); }
+    const r = await api('POST', '/v1/library/skill-form', {text: e.text});
+    if (!r.ok) return toast(why(r), 'bad');
+    e.meta = r.data.meta; e.body = r.data.body; e.mode = 'form'; this.edDraw();
+  },
+  async edDraft() {
+    const e = S.skEdit;
+    if (e.busy) return;
+    if (!e.wish.trim()) { toast('Say in a sentence or two what the skill should do.', 'bad'); return $('#ed-wish').focus(); }
+    e.busy = true; $('#ed-draft').disabled = true; $('#ed-draft-state').innerHTML = '<span class="spin"></span> <span>The model is writing …</span>';
+    const r = await api('POST', '/v1/library/skill-draft', {wish: e.wish, ...(shown() ? {lang: shown()} : {})});
+    e.busy = false;
+    if (!$('#ed-left')) return;
+    if (!r.ok) { $('#ed-draft').disabled = false; $('#ed-draft-state').textContent = ''; return toast(why(r), 'bad'); }
+    e.meta = r.data.meta; e.body = r.data.body; e.text = r.data.text;
+    this.edDraw();
+    toast('A first draft is in the fields. Read it before you submit.', 'ok');
+  },
   async check() {
-    if (!$('#ed-text')) return;
-    const r = await api('POST', '/v1/library/proposals/check', {name: $('#ed-name').value.trim(), content: $('#ed-text').value});
+    const e = S.skEdit;
+    if (!e || !$('#ed-check')) return;
+    const r = await api('POST', '/v1/library/proposals/check', {name: String(e.meta.name || '').trim(), content: e.text});
     if (!$('#ed-check')) return;
     if (!r.ok) { $('#ed-check').innerHTML = note('bad', esc(why(r))); return; }
     const p = r.data.problems || [];
-    $('#ed-check').innerHTML = (p.length ? note('bad', `${p.length} problem(s):<ul>${p.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`) : note('ok', 'The text fits this installation.')) + this.changes(r.data.changes);
+    $('#ed-check').innerHTML = (p.length ? note('bad', `${p.length} problem(s):<ul>${p.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`) : note('ok', 'The text fits this installation.')) + this.changes(r.data.changes) +
+      `<h4>The skill as it will be saved</h4><pre class="code as-preview">${esc(e.text)}</pre>`;
     $('#ed-submit').disabled = p.length > 0;
   },
   async submit() {
-    const r = await api('POST', '/v1/library/proposals', {name: $('#ed-name').value.trim(), content: $('#ed-text').value, note: $('#ed-note').value.trim() || null});
+    const e = S.skEdit;
+    if (e.mode === 'form') await this.edSync();
+    const r = await api('POST', '/v1/library/proposals', {name: String(e.meta.name || '').trim(), content: e.text, note: (e.note || '').trim() || null});
     if (!r.ok) { const p = problems(r); return toast(why(r) + (p.length ? ' ' + p.join(' · ') : ''), 'bad'); }
-    closeDialog(); toast(`The proposal for ${data(r.data.name)} is waiting for a second person.`, 'ok');
+    closeDialog(); toast(e.o.four_eyes ? `The proposal for ${data(r.data.name)} is waiting for a second person.` : `The proposal for ${data(r.data.name)} is ready. Release it here.`, 'ok');
     S.tab.skills = 'proposals'; this.enter();
   },
   async pause(name, on) {
@@ -1363,30 +1663,8 @@ function changeTitle(c) {
 }
 V.connections = {
   async enter() {
-    $('#view').innerHTML = head('Connections', 'Who comes in, which systems KORA reaches, which models answer and what each skill may do there. Names of credentials and whether they are set, never their values.') + '<div id="conn"><p class="muted">Loading …</p></div><div id="conn-version"></div>';
+    $('#view').innerHTML = head('Connections', 'Who comes in, which systems KORA reaches, which models answer and what each skill may do there. Names of credentials and whether they are set, never their values.') + '<div id="conn"><p class="muted">Loading …</p></div>';
     await this.load();
-    await this.version();
-  },
-  // which version runs and whether a newer one exists (1.17). KORA asks the address only when an administrator
-  // presses the button, or once a day where kora.yaml says updates.check: true
-  async version(fresh) {
-    if (!can.admin() || !$('#conn-version')) return;
-    const u = fresh || await get('/v1/admin/updates');
-    if (!u || !$('#conn-version')) return;
-    const state = u.newer ? `<span class="badge ${u.security ? 'bad' : 'warn'} dot">${u.security ? `version ${esc(u.latest)} closes a security gap` : `version ${esc(u.latest)} is available`}</span>`
-      : u.latest ? '<span class="badge ok dot">up to date</span>' : '<span class="badge">not checked yet</span>';
-    $('#conn-version').innerHTML = `<section class="card section"><header><h2>Version</h2><div class="sp"></div>${state}</header><div class="body"><dl class="kv">
-      <dt>This installation</dt><dd><b>${esc(u.current)}</b></dd>
-      <dt>Newest version</dt><dd>${u.latest ? `<b>${esc(u.latest)}</b>${u.newer && u.released ? ` <small class="muted">released ${esc(u.released)}</small>` : ''}${u.newer && u.notes ? ` · <a href="${esc(u.notes)}" target="_blank" rel="noopener noreferrer">What is new</a>` : ''}` : '–'}</dd>
-      <dt>Last check</dt><dd>${u.checked ? ago(u.checked) : 'never'}${u.error ? ` <span class="badge warn">${esc(u.error)}</span>` : ''}</dd>
-      <dt>How it checks</dt><dd><span>${u.automatic ? 'Once a day.' : 'Only when you press the button.'}</span> <span>KORA reads one small file at</span> <span class="mono">${esc(u.source)}</span> <span>and sends nothing about this installation. It never installs anything.</span></dd>
-      </dl><div class="row end"><button class="btn" data-act="update-check">Check now</button></div></div></section>`;
-  },
-  async updateCheck() {
-    const r = await api('POST', '/v1/admin/updates/check');
-    if (!r.ok) return toast(why(r), 'bad');
-    toast(r.data.error ? 'The check did not get an answer.' : r.data.newer ? 'A newer version is available.' : 'This installation is up to date.', r.data.error ? 'bad' : 'ok');
-    S.status && delete S.status.update; this.version(r.data); poll();
   },
   async load() {
     const d = await get('/v1/admin/connections');
@@ -1444,7 +1722,7 @@ V.connections = {
     S.gw = name;
     const info = g.secret_info || {}, names = Object.keys(info).length ? Object.keys(info) : Object.keys(g.secrets || {});
     const creds = this.creds(names.map(n => { const i = info[n] || {from: g.secrets[n] ? 'environment' : null}; return {label: n, name: n, owner: g.name, of: 'system', badge: secretBadge(i), set: !!i.updated, updated: i.updated, by: i.updated_by, origins: i.origins, can: k.can && i.enterable && i.from !== 'environment'}; }));
-    const here = g.source === 'dashboard', testable = k.can && ['rest', 'mcp', 'a2a'].includes(g.kind);
+    const here = g.source === 'dashboard', testable = k.can && ['rest', 'mcp', 'a2a', 'mailbox'].includes(g.kind);
     dialog(dlgHead(`<span class="skill-ic big">${icon('link')}</span>`, esc(g.name), esc(g.description || ''), `<span class="badge ${g.broken || g.health === 'error' ? 'bad' : g.health === 'config' ? 'warn' : 'ok'} dot">${g.broken ? 'not in force' : esc(g.health)}</span>`) +
       `<div class="content"><div class="tiles"><div class="tile"><small>Calls, 24 h</small><b>${num(g.calls)}</b></div><div class="tile ${g.errors ? 'bad' : ''}"><small>Errors</small><b>${num(g.errors)}</b></div><div class="tile"><small>Drafts</small><b>${num(g.drafts)}</b><em>${num(g.applied)} carried out</em></div><div class="tile ${g.denied ? 'warn' : ''}"><small>Denied</small><b>${num(g.denied)}</b></div></div>
         ${g.broken ? note('bad', 'This system is stored but not in force: ' + esc(g.broken)) : ''}${g.last_error ? note('bad', `Last error ${ago(g.last_error.ts)} in ${esc(g.last_error.command || '')}: ${esc(g.last_error.text || '')}`) : ''}
@@ -1469,9 +1747,10 @@ V.connections = {
     $('#gw-test').innerHTML = `<h4>Connection test</h4>` + (r.ok ? this.steps(r.data) + `<p class="muted small">${num(r.data.ms)} ms. The test says how the system answered, never what.</p>` : note('bad', esc(why(r))));
   },
   // ---- docking a system. 1.37.3: a form; the text stays as the advanced view, with the same description behind both
-  sysKeys(spec) { const kind = spec.type || 'rest'; return {kind, cmds: kind === 'mcp' ? 'tools' : 'commands', addr: kind === 'mcp' ? 'url' : kind === 'a2a' ? 'agent_card_url' : 'base_url'}; },
+  sysKeys(spec) { const kind = spec.type || 'rest'; return {kind, cmds: kind === 'mcp' ? 'tools' : 'commands', addr: kind === 'mailbox' ? 'host' : kind === 'mcp' ? 'url' : kind === 'a2a' ? 'agent_card_url' : 'base_url'}; },
   sysBlank(kind, old = {}) {
     const head = {gateway: old.gateway || '', ...(kind === 'rest' ? {} : {type: kind}), description: old.description || ''};
+    if (kind === 'mailbox') { const m = {...head, gateway: old.gateway || 'mail', host: '', address: ''}; this.sysAuth(m, 'basic'); return m; }
     return kind === 'mcp' ? {...head, url: '', auth: {type: 'none'}, tools: {}} : kind === 'a2a' ? {...head, agent_card_url: '', auth: {type: 'none'}, commands: {}} : {...head, base_url: '', auth: {type: 'none'}, commands: {}};
   },
   sysEnv(spec, what) { return ((spec.gateway || '').toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'SYSTEM') + '_' + what; },
@@ -1530,7 +1809,31 @@ V.connections = {
         ${k.kind === 'a2a' ? '' : `<div class="sy-pars"><b class="small">Values the command takes</b>${ps.map(([pn, p], j) => this.sysPar(i, j, pn, p && typeof p === 'object' ? p : {})).join('')}
           <button type="button" class="btn small" data-act="sy-par-add" data-i="${num(i)}">${icon('plus')}Add a value</button>${rest && ps.length ? '<small class="muted">A value is written into the path as {name}. Every other value is sent with the call.</small>' : ''}</div>`}
         <div class="row"><div class="sp"></div><button type="button" class="btn small danger" data-act="sy-cmd-del" data-i="${num(i)}">Remove this command</button></div></section>`; };
-    $('#sy-left').innerHTML = (e.name ? '' : `<div class="picks as-three sy-kinds">${kind('rest', 'Web service', 'A program with a REST or OData interface.')}${kind('mcp', 'MCP server', 'A server that offers tools over MCP.')}${kind('a2a', 'Agent', 'An agent of another vendor, over A2A.')}</div>
+    const kinds = e.name ? '' : `<h4>How is the system reached?</h4><p class="muted small">This is only the technique of the connection. Whether KORA reads or writes is set for each command further down.</p>
+        <div class="picks sy-kinds">${kind('rest', 'REST or OData', 'A program with a web interface: CRM, shop, accounting, ticket system. Nearly always this one, for reading and for writing.')}${kind('mailbox', 'Mailbox over IMAP', 'A mail account. KORA reads mails and writes drafts; it never sends.')}${kind('mcp', 'MCP server', 'A program that offers its tools over MCP, the Model Context Protocol.')}${kind('a2a', 'A2A agent', 'An AI agent of another vendor, reached over A2A, the Agent2Agent protocol.')}</div>`;
+    const wire = () => {
+      $$('#sy-left [data-sy]').forEach(el => { el[el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'radio' ? 'onchange' : 'oninput'] = () => this.sysInput(el); if (el.type === 'text' && /name$|^gateway$/.test(el.dataset.sy)) el.onchange = () => this.sysInput(el, true); });
+      $$('input[name=sy-kind]').forEach(el => { el.onchange = () => { e.spec = this.sysBlank(el.value, e.spec); e.secrets = {}; e.provider = ''; e.userTyped = false; this.sysForm(); this.sysSoon(); }; });
+    };
+    if (k.kind === 'mailbox') {
+      const pv = SY_MAIL.find(x => x[0] === (e.provider || '')) || SY_MAIL[SY_MAIL.length - 1], lv = spec.draft_level === 'act' ? 'act' : 'draft';
+      $('#sy-left').innerHTML = kinds + `<h4>Mailbox</h4>
+        <div class="sy-row"><div class="field"><label>Provider</label><select data-sy="mb.provider"><option value="">Choose …</option>${asOpts(SY_MAIL.map(x => [x[0], x[1]]), e.provider || (spec.host ? 'other' : ''))}</select></div>
+        <div class="field"><label>Mail server (IMAP)</label>${inp('addr', esc(spec.host ?? ''), 'placeholder="imap.example.com" maxlength="253"')}<small class="muted">Always encrypted, port 993.</small></div></div>
+        ${e.provider && pv[3] ? note(e.provider === 'ms' ? 'warn' : '', pv[3]) : ''}
+        <div class="sy-row"><div class="field"><label>Mail address</label>${inp('mb.address', esc(spec.address ?? ''), 'placeholder="office@example.com" maxlength="254"')}</div>
+        <div class="field"><label>Password</label><input type="password" data-sy="secret.password_env" autocomplete="new-password" spellcheck="false" value="${esc(e.secrets.password_env || '')}" placeholder="${e.name ? 'Leave empty to keep the stored one' : ''}"></div></div>
+        <div class="field"><label>User name, if it is not the mail address</label><input type="text" data-sy="mb.user" autocomplete="off" spellcheck="false" autocapitalize="none" value="${esc(e.userTyped ? e.secrets.user_env || '' : '')}"></div>
+        <p class="muted small">What you enter here is stored encrypted when the system is docked, sent only to this address, and never shown again.</p>
+        <h4>What KORA may do in this mailbox</h4><ul class="as-can"><li>Find and read mails. A mail is never marked as read, and trash, spam and drafts are left out.</li><li>Write a draft into the drafts folder. You send it yourself from your mail program.</li><li>KORA cannot send, delete or move a mail. There is no command for it.</li></ul>
+        <div class="picks as-two"><label class="pick"><input type="radio" name="sy-mb-level" data-sy="mb.level" value="draft" ${lv === 'draft' ? 'checked' : ''}><span><b>A person approves each draft in KORA first</b><small>The draft waits on the page Approvals and reaches the drafts folder after the approval.</small></span></label>
+        <label class="pick"><input type="radio" name="sy-mb-level" data-sy="mb.level" value="act" ${lv === 'act' ? 'checked' : ''}><span><b>Drafts go into the drafts folder at once</b><small>Sending it from the mail program is the approval.</small></span></label></div>
+        <div class="sy-row section"><div class="field"><label>Short name</label>${inp('gateway', esc(spec.gateway ?? ''), `maxlength="40" placeholder="mail" ${e.name ? 'disabled' : ''}`)}<small class="muted">Lower case, no spaces. Skills name the system by it.</small></div>
+        <div class="field"><label>Drafts folder, if KORA does not find it</label>${inp('mb.drafts', esc(spec.drafts_folder ?? ''), 'maxlength="200"')}</div></div>
+        ${note('warn', 'The text of the mails a skill reads is sent to the AI model you chose in step 2. Dock a mailbox only if that is allowed for its mails.')}`;
+      return wire();
+    }
+    $('#sy-left').innerHTML = (e.name ? '' : kinds + `
         <p class="muted small sy-ex"><span>Not sure what belongs where?</span> <button type="button" class="btn small" data-act="sy-example">Fill in an example</button></p>`) +
       `<h4>Connection</h4><div class="sy-row"><div class="field"><label>Short name</label>${inp('gateway', esc(spec.gateway ?? ''), `maxlength="40" placeholder="crm" ${e.name ? 'disabled' : ''}`)}<small class="muted">Lower case, no spaces. Skills name the system by it.</small></div>
       <div class="field"><label>What the system holds</label>${inp('description', esc(spec.description ?? ''), 'maxlength="300"')}</div></div>
@@ -1541,8 +1844,7 @@ V.connections = {
         <p class="muted small">What you enter here is stored encrypted when the system is docked, sent only to this address, and never shown again.</p>` : ''}
       <h4>${k.kind === 'mcp' ? 'Tools' : 'Commands'}</h4><p class="muted small">A command is one thing KORA may do in this system. A skill can use only the commands it lists.</p>
       ${cmds.map(one).join('') || '<p class="muted">No command yet.</p>'}<button type="button" class="btn small" data-act="sy-cmd-add">${icon('plus')}Add a command</button>`;
-    $$('#sy-left [data-sy]').forEach(el => { el[el.tagName === 'SELECT' || el.type === 'checkbox' ? 'onchange' : 'oninput'] = () => this.sysInput(el); if (el.type === 'text' && /name$|^gateway$/.test(el.dataset.sy)) el.onchange = () => this.sysInput(el, true); });
-    $$('input[name=sy-kind]').forEach(el => { el.onchange = () => { e.spec = this.sysBlank(el.value, e.spec); e.secrets = {}; this.sysForm(); this.sysSoon(); }; });
+    wire();
   },
   sysPar(i, j, pn, p) {
     return `<div class="sy-par"><input type="text" data-sy="par.${num(i)}.${num(j)}.name" value="${esc(pn)}" spellcheck="false" autocapitalize="none" aria-label="Name of the value" placeholder="Name" maxlength="60"><input type="text" data-sy="par.${num(i)}.${num(j)}.description" value="${esc(p.description ?? '')}" aria-label="What the value means" placeholder="What it means" maxlength="300"><label class="check"><input type="checkbox" data-sy="par.${num(i)}.${num(j)}.required" ${p.required ? 'checked' : ''}> <span>required</span></label><button type="button" class="btn small" data-act="sy-par-del" data-i="${num(i)}" data-j="${num(j)}" aria-label="Remove the value">${icon('x')}</button></div>`;
@@ -1558,6 +1860,13 @@ V.connections = {
     else if (a === 'authtype') { this.sysAuth(spec, v); e.secrets = {}; redraw = true; }
     else if (a === 'auth') put(spec.auth, b, v);
     else if (a === 'secret') e.secrets[b] = el.value;
+    else if (a === 'mb') {
+      if (b === 'provider') { e.provider = v; const pv = SY_MAIL.find(x => x[0] === v); if (pv && pv[2]) spec.host = pv[2]; redraw = true; }
+      else if (b === 'address') { put(spec, 'address', v); if (!e.userTyped) e.secrets.user_env = v; }
+      else if (b === 'user') { e.userTyped = !!v; e.secrets.user_env = v || spec.address || ''; }
+      else if (b === 'level') { if (v === 'act') spec.draft_level = 'act'; else delete spec.draft_level; }
+      else if (b === 'drafts') put(spec, 'drafts_folder', v);
+    }
     else {
       const names = Object.keys(spec[k.cmds] || {}), name = names[+b], cmd = spec[k.cmds][name];
       if (a === 'cmd' && c === 'name') { if (!done) return; if (v && v !== name && !names.includes(v)) spec[k.cmds] = rename(spec[k.cmds], name, v); else el.value = name; }
@@ -1614,7 +1923,7 @@ V.connections = {
       (ch.settings || []).length ? note('', 'Other settings change: ' + esc(ch.settings.join(', '))) : '',
       (ch.added || []).length ? note('', 'New: ' + esc(ch.added.map(a => a.command).join(', '))) : ''].join('') : '';
     const hints = (x.notes || []).map(n => note('warn', esc(n))).join('');
-    $('#sy-check').innerHTML = (blocked.length ? note('bad', `Skills use what this change takes away:<ul>${blocked.map(b => `<li>${esc(b)}</li>`).join('')}</ul>`) : note('ok', x.exists ? `Fits. This changes ${esc(x.name)}.` : `Fits. This docks ${esc(x.name)}.`)) + delta + hints +
+    $('#sy-check').innerHTML = (blocked.length ? note('bad', `Skills use what this change takes away:<ul>${blocked.map(b => `<li>${esc(b)}</li>`).join('')}</ul>`) : note('ok', x.exists ? `Fits. This changes ${esc(x.name)}.` : `Fits. This docks ${esc(x.name)}.`)) + ((x.commands || []).length || x.kind === 'mcp' || x.kind === 'a2a' ? '' : SY_EMPTY) + delta + hints +
       `<dl class="kv"><dt>Kind</dt><dd>${esc(x.kind)}</dd><dt>Calls go to</dt><dd>${sentTo(x.targets)}</dd>${(x.sign_in || {}).address ? `<dt>Signs in at</dt><dd class="mono">${esc(x.sign_in.address)}</dd>` : ''}</dl>
       <h4>Secrets of this system</h4><div class="creds plain">${sec || '<p class="muted">None.</p>'}</div>
       <h4>Commands</h4><table><tbody>${(x.commands || []).map(c => `<tr><td><span class="mono">${esc(x.name)}.${esc(c.name)}</span><small>${esc(c.description || '')}</small></td><td class="mono small">${esc(c.does || '')}</td><td>${level(c.level)}</td></tr>`).join('')}</tbody></table>
@@ -1744,6 +2053,7 @@ V.connections = {
     if (!r.ok) { const p = problems(r); return toast(why(r) + (p.length ? ' ' + p.join(' · ') : ''), 'bad'); }
     closeDialog(); this.load();
     toast(r.data.status === 'pending' ? 'The change to the models is waiting for a second person.' : 'The models are changed. Enter the keys that are missing.', 'ok');
+    repriced(r.data.prices);
   },
   // ---- changes that wait for a second person
   change(id) {
@@ -1804,6 +2114,61 @@ V.audit = {
     const r = (S.auditRows || []).find(x => x.id === id);
     if (!r) return;
     dialog(dlgHead(`<span class="skill-ic big">${icon('list')}</span>`, esc(r.kind), `${esc(r.user || '–')} · ${day(r.ts)}`) + `<div class="content"><dl class="kv"><dt>Entry</dt><dd>#${r.id}</dd>${r.skill ? `<dt>Skill</dt><dd>${esc(r.skill)}</dd>` : ''}${r.job ? `<dt>Job</dt><dd>#${r.job}</dd>` : ''}</dl><h4>Details</h4><pre class="code">${esc(JSON.stringify(r.detail || {}, null, 2))}</pre></div><footer><div class="sp"></div><button class="btn" data-act="close">Close</button></footer>`);
+  },
+};
+
+// ------------------------------------------------------------------ system (1.38): version, update, database, what it uses
+const bytes = n => n === null || n === undefined ? '–' : n >= 1073741824 ? `${(n / 1073741824).toLocaleString(shown() || 'en', {maximumFractionDigits: 1})} GB` : n >= 1048576 ? `${Math.round(n / 1048576).toLocaleString(shown() || 'en')} MB` : `${Math.max(1, Math.round(n / 1024)).toLocaleString(shown() || 'en')} KB`;
+const SY_DB = {sqlite: 'SQLite, one file in the data folder', postgresql: 'PostgreSQL', hana: 'SAP HANA'};
+const SY_ROWS = {conversations: 'Conversations', turns: 'Questions', jobs: 'Jobs of skills', approvals: 'Approvals', audit: 'Entries in the audit log', usage: 'Usage records', skill_versions: 'Versions of skills', systems: 'Docked systems'};
+const SY_UPDATE = 'git pull\ndocker compose -f compose.company.yml up -d --build';
+function lasted(sec) {
+  const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
+  return d ? `${num(d)} d ${num(h)} h` : h ? `${num(h)} h ${num(m)} min` : `${num(m)} min`;
+}
+V.system = {
+  async enter() {
+    $('#view').innerHTML = head('System', 'Which version runs, whether a newer one exists, where the data lies and what this installation uses. Numbers and names only.') + '<div id="sys"><p class="muted">Loading …</p></div>';
+    await this.load();
+  },
+  async load(fresh) {
+    const d = await get('/v1/admin/system');
+    if (!d || !$('#sys')) return;
+    const u = fresh || d.update, db = d.database, mem = d.memory, disk = d.disk;
+    const state = u.newer ? `<span class="badge ${u.security ? 'bad' : 'warn'} dot">${u.security ? `version ${esc(u.latest)} closes a security gap` : `version ${esc(u.latest)} is available`}</span>`
+      : u.latest ? '<span class="badge ok dot">up to date</span>' : '<span class="badge">not checked yet</span>';
+    const used = disk.total ? disk.total - disk.free : 0;
+    $('#sys').innerHTML = `<div class="tiles"><div class="tile"><small>Version</small><b>${esc(d.version)}</b><em>${u.newer ? `<span>newest:</span> ${esc(u.latest)}` : u.latest ? 'up to date' : 'not checked yet'}</em></div>
+      <div class="tile"><small>Running for</small><b>${lasted(d.uptime)}</b><em>${day(d.started)}</em></div>
+      <div class="tile"><small>Database</small><b>${db.size === null ? esc(db.kind) : bytes(db.size)}</b><em>${esc(db.kind)}</em></div>
+      <div class="tile"><small>Memory</small><b>${bytes(mem.now ?? mem.peak)}</b><em>${mem.limit ? `<span>limit</span> ${bytes(mem.limit)}` : mem.peak ? `<span>peak</span> ${bytes(mem.peak)}` : ''}</em></div></div>
+      <section class="card section"><header><h2>Version and update</h2><div class="sp"></div>${state}</header><div class="body"><dl class="kv">
+      <dt>This installation</dt><dd><b>${esc(u.current)}</b></dd>
+      <dt>Newest version</dt><dd>${u.latest ? `<b>${esc(u.latest)}</b>${u.newer && u.released ? ` <small class="muted">released ${esc(u.released)}</small>` : ''}${u.newer && u.notes ? ` · <a href="${esc(u.notes)}" target="_blank" rel="noopener noreferrer">What is new</a>` : ''}` : '–'}</dd>
+      <dt>Last check</dt><dd>${u.checked ? ago(u.checked) : 'never'}${u.error ? ` <span class="badge warn">${esc(u.error)}</span>` : ''}</dd>
+      <dt>How it checks</dt><dd><span>${u.automatic ? 'Once a day.' : 'Only when you press the button.'}</span> <span>KORA reads one small file at</span> <span class="mono">${esc(u.source)}</span> <span>and sends nothing about this installation.</span></dd>
+      </dl><div class="row end"><button class="btn ${u.newer ? '' : 'primary'}" data-act="update-check">Check for a newer version</button></div>
+      <h4>How to update</h4><p class="muted small">KORA never installs anything by itself: a program that replaces itself would be a way in for others. Run these two lines in the folder of the installation on the server. Your data stays: it lies in the data folder, not in the program.</p>
+      <div class="once"><code id="sys-cmd" class="pre">${SY_UPDATE}</code><button class="btn" data-act="sys-copy">Copy</button></div>
+      <p class="muted small">Started without Docker? Then update with git pull and start KORA again.</p></div></section>
+      <div class="grid2 section"><section class="card"><header><h2>Database</h2></header><div class="body"><dl class="kv">
+      <dt>Kind</dt><dd>${SY_DB[db.kind] || esc(db.kind)}</dd>
+      ${db.where ? `<dt>File</dt><dd class="mono">${esc(db.where)}</dd>` : ''}${db.size === null ? '' : `<dt>Size</dt><dd>${bytes(db.size)}</dd>`}
+      <dt>Content kept</dt><dd>${d.private ? 'No. Questions and answers are not stored.' : 'Yes. Questions and answers are stored.'}</dd>
+      ${Object.keys(SY_ROWS).filter(k => db.rows[k] !== null && db.rows[k] !== undefined).map(k => `<dt>${SY_ROWS[k]}</dt><dd>${num(db.rows[k])}</dd>`).join('')}</dl></div></section>
+      <section class="card"><header><h2>What it uses</h2><div class="sp"></div><button class="btn small" data-act="sys-load">Refresh</button></header><div class="body"><dl class="kv">
+      <dt>Memory now</dt><dd>${bytes(mem.now)}${mem.limit && mem.now ? ` <small class="muted">${num(Math.round(mem.now / mem.limit * 100))} % <span>of the limit</span></small>${bar(mem.now, mem.limit)}` : ''}</dd>
+      <dt>Memory at its peak</dt><dd>${bytes(mem.peak)}</dd>
+      <dt>Processor time</dt><dd>${lasted(d.cpu.seconds)} <small class="muted"><span>since the start</span> · ${num(d.cpu.cores)} <span>cores</span>${d.cpu.load === null ? '' : ` · <span>load</span> ${d.cpu.load.toLocaleString(shown() || 'en', {maximumFractionDigits: 2})}`}</small></dd>
+      <dt>Disk</dt><dd>${disk.total ? `${bytes(disk.free)} <span>free of</span> ${bytes(disk.total)}${bar(used, disk.total)}` : '–'}</dd>
+      <dt>Runs in</dt><dd><span>${d.container ? 'a container' : 'a process of its own'}</span> · <span>Python</span> ${esc(d.python)} · ${esc(d.platform)} ${esc(d.machine)}</dd>
+      <dt>Skills and models</dt><dd>${num(d.counts.skills)} · ${num(d.counts.models)}</dd></dl></div></section></div>`;
+  },
+  async check() {
+    const r = await api('POST', '/v1/admin/updates/check');
+    if (!r.ok) return toast(why(r), 'bad');
+    toast(r.data.error ? 'The check did not get an answer.' : r.data.newer ? 'A newer version is available.' : 'This installation is up to date.', r.data.error ? 'bad' : 'ok');
+    S.status && delete S.status.update; await this.load(r.data); poll();
   },
 };
 
@@ -1959,6 +2324,16 @@ const AS_EX = {'company.md': ['Harbour Bikes sells and repairs bicycles in two s
   'rules.md': ['Write in a friendly, plain tone and address customers by their first name.', 'Never promise a delivery date or a repair date; say what the system shows and that the shop confirms it.', 'Never name purchase prices, margins or the terms of our suppliers.', 'Discounts above 10 percent, refunds and complaints about safety are decided by the shop manager, not by KORA.', 'If something is unclear or missing, say so instead of guessing.'],
   'terms.md': ['Pedelec: a bicycle with a motor that helps up to 25 km/h.', 'Service A: the small inspection, brakes and gears. Service B: the large one, with bearings and wheels.', 'Lease bike: a bicycle a company leases for an employee; the contract partner is the employer.', 'RMA: a return to the manufacturer under warranty.', 'Click and collect: ordered online, picked up in the shop.']};
 const SY_AUTH = [['none', 'No sign-in'], ['api_key', 'A key in a header'], ['bearer', 'A token'], ['basic', 'User name and password'], ['oauth2', 'OAuth with client id and client secret']];
+const SY_MAIL = [['mailboxorg', 'mailbox.org', 'imap.mailbox.org', 'With two-factor sign-in switched on, create an application password in the settings of mailbox.org and enter it here.'],
+  ['ionos', 'IONOS', 'imap.ionos.de', ''], ['strato', 'Strato', 'imap.strato.de', ''],
+  ['gmx', 'GMX', 'imap.gmx.net', 'Switch on access over IMAP in the settings of GMX first. With two-factor sign-in, create an application password there.'],
+  ['webde', 'WEB.DE', 'imap.web.de', 'Switch on access over IMAP in the settings of WEB.DE first.'],
+  ['posteo', 'Posteo', 'posteo.de', ''],
+  ['gmail', 'Gmail', 'imap.gmail.com', 'Gmail takes no ordinary password here. Create an app password in your Google account and enter it.'],
+  ['icloud', 'iCloud Mail', 'imap.mail.me.com', 'iCloud takes no ordinary password here. Create an app-specific password in your Apple account and enter it.'],
+  ['fastmail', 'Fastmail', 'imap.fastmail.com', 'Create an app password in the settings of Fastmail and enter it.'],
+  ['ms', 'Microsoft 365 or Outlook.com', '', 'These mailboxes cannot be docked this way: Microsoft allows no sign-in with a password over IMAP.'],
+  ['other', 'Another provider', '', 'Your provider names its IMAP server in its help pages.']];
 const SY_LEVEL = [['read', 'Only reads'], ['draft', 'Writes after a person approved'], ['act', 'Writes on its own']];
 const SY_METHOD = [['GET', 'Read (GET)'], ['POST', 'Create or send (POST)'], ['PUT', 'Replace (PUT)'], ['PATCH', 'Change (PATCH)'], ['DELETE', 'Delete (DELETE)']];
 const AS_LIMIT = {warn: 'Only show it. Nothing stops.', hold_scheduled: 'Hold scheduled tasks. People can still ask.', stop: 'Hard limit: hold scheduled tasks and new requests.'};
@@ -2198,6 +2573,7 @@ V.setup = {
       if (!r.ok && !(quiet && r.status === 409)) { say(''); return this.fail(r); }
       S.as.catalog = null;
       waits = !r.ok || this.pending(r, 'models');
+      if (r.ok) repriced(r.data.prices);
       const now = prov === 'anthropic' ? {[al.light]: m1, [al.strong]: m2} : {simple: m1 || m2, strong: m2};
       if (!waits) S.as.reprice = new Set(Object.keys(now).filter(a => a && now[a] && before[a] !== now[a]));   // a model that changed takes its list price again
     }
@@ -2451,7 +2827,8 @@ V.setup = {
     const c = await get('/v1/setup/cost/' + d.turn);
     const cost = !c ? '' : `<div class="tiles as-cost"><div class="tile"><small>Skills at work</small><b>${num(c.jobs)}</b></div><div class="tile"><small>Tokens read</small><b>${num(c.tokens_in)}</b></div><div class="tile"><small>Tokens written</small><b>${num(c.tokens_out)}</b></div>
       <div class="tile"><small>Cost of the skills</small><b>${c.cost === null ? '–' : esc(c.cost.toLocaleString(shown() || 'en', {minimumFractionDigits: 2, maximumFractionDigits: 4})) + ' ' + esc(c.currency)}</b><em>${c.cost === null ? 'enter prices in the step AI model' : 'planning is counted on the page Usage'}</em></div></div>`;
-    $('#as-answer').innerHTML = `<div class="answer">${(d.answer ? plain(d.answer) : ui('No answer.'))}</div>${cost}`;
+    $('#as-answer').innerHTML = `<div class="answer">${(d.answer ? plain(d.answer) : ui('No answer.'))}</div>${cost}<p class="section"><a class="btn" href="#/chat">${icon('chat')}Go on in the chat</a></p>`;
+    $('#as-q').value = '';
     if ((d.views || []).length) showViews(d.views, $('#answer-views'));
     this.mark('done');
   },
@@ -2626,6 +3003,8 @@ V.account = {
     toast('Token revoked'); this.open();
   },
   async out(everywhere) {
+    try { sessionStorage.removeItem(chKey()); } catch (e) { /* private mode */ }
+    CH.who = null;
     await api('POST', '/auth/logout', {everywhere});
     S.csrf = null; S.acct = null; S.status = null;
     account(everywhere ? 'You are signed out on every device.' : '');
@@ -2703,7 +3082,7 @@ function notice(u) {
   if (el.dataset.v === u.latest && !el.hidden) return;
   el.dataset.v = u.latest; el.hidden = false; el.className = u.security ? 'bad' : '';
   el.innerHTML = `${icon('info')}<span><b>${u.security ? `KORA ${esc(u.latest)} closes a security gap.` : `KORA ${esc(u.latest)} is available.`}</b> <span>This installation runs ${esc(u.current)}.</span></span>` +
-    (u.notes ? `<a href="${esc(u.notes)}" target="_blank" rel="noopener noreferrer">What is new</a>` : '') + `<a href="#/connections">Version</a>` +
+    (u.notes ? `<a href="${esc(u.notes)}" target="_blank" rel="noopener noreferrer">What is new</a>` : '') + `<a href="#/system">How to update</a>` +
     `<button class="x" data-act="notice-close" data-v="${esc(u.latest)}" aria-label="Close">${icon('x')}</button>`;
 }
 async function signIn() {
@@ -2733,7 +3112,8 @@ const ACT = {
   close: () => closeDialog(), close2: () => closeDialog(true),
   menu: () => $('#app').classList.toggle('open'),
   theme: () => theme(true),
-  ask: () => askKora(),
+  ask: () => chSend(),
+  'chat-new': () => chNew(), 'chat-open': el => chOpen(+el.dataset.id), 'chat-drop': el => chDrop(+el.dataset.id), 'chat-copy': el => V.chat.copy(+el.dataset.i),
   'vw-open': el => { const host = $('#answer-views'); mountView({kind: el.dataset.kind, skill: el.dataset.skill, command: el.dataset.command}, host); host.lastElementChild.scrollIntoView({block: 'nearest', behavior: 'smooth'}); },
   'vw-close': el => { delete VW.open[el.dataset.vw]; const x = $('#vw-' + el.dataset.vw); if (x) x.remove(); },
   'vw-sort': el => { const v = VW.open[el.dataset.vw]; if (!v) return; v.sort = v.sort === el.dataset.col ? '-' + el.dataset.col : el.dataset.col; v.offset = 0; v.detail = undefined; loadView(v.id); },
@@ -2754,6 +3134,8 @@ const ACT = {
   'skill-new': () => V.skills.edit(null),
   'skill-edit': () => V.skills.edit(S.skill),
   'skill-submit': () => V.skills.submit(),
+  'ed-mode': () => V.skills.edMode(), 'ed-draft': () => V.skills.edDraft(),
+  'bc-mode': () => V.skills.bcMode(), 'bc-add': () => V.skills.bcAdd(), 'bc-del': el => V.skills.bcDel(+el.dataset.i), 'bc-draft': () => V.skills.bcDraft(),
   'skill-pause': el => V.skills.pause(el.dataset.name, el.dataset.on === '1'),
   'bench-cases': () => V.skills.benchCases(), 'bench-cases-save': () => V.skills.benchCasesSave(false), 'bench-cases-drop': () => V.skills.benchCasesSave(true),
   'bench-run': () => V.skills.benchRun(), 'bench-start': () => V.skills.benchStart(),
@@ -2789,7 +3171,9 @@ const ACT = {
   'chg-do': el => V.connections.decide(+el.dataset.id, el.dataset.d),
   audit: el => V.audit.open(+el.dataset.id),
   'audit-load': () => V.audit.load(),
-  'update-check': () => V.connections.updateCheck(),
+  'update-check': () => V.system.check(),
+  'sys-copy': el => copy($('#sys-cmd').textContent),
+  'sys-load': () => V.system.load(),
   'notice-close': el => { try { localStorage.setItem('kora-update-seen', el.dataset.v); } catch (e) { /* private mode */ } $('#notice').hidden = true; },
   user: el => V.users.open(el.dataset.name),
   'user-new': () => V.users.add(),
@@ -2818,7 +3202,9 @@ document.addEventListener('click', e => {
   if (fn) fn(el);
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.id === 'q') askKora();
+  // as in a chat: Enter sends, Shift and Enter starts a new line; Enter that finishes an input method is no sending
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && e.target.id === 'q') { e.preventDefault(); chSend(); }
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && e.target.id === 'as-q') { e.preventDefault(); V.setup.ask(); }
   if (e.key === 'Enter' && e.target.id === 'au-u') V.audit.load();
   if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('vw-say')) sayView(+e.target.dataset.vw);
   if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('vw-val')) addFilter(+e.target.closest('.vw').id.slice(3));

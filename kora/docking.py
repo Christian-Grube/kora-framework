@@ -437,6 +437,7 @@ class Docking:
         if problems:
             raise DockingError("the models cannot be used like this", problems)
         old = self.settings()
+        ids = {a: self.cfg.model_id(a) for a in self.cfg.models}     # which model stands behind each name now
         with self.store.tx():
             self._serial()
             have = (self.store.one("SELECT version FROM settings WHERE name='engine'") or {}).get("version") or 0
@@ -451,7 +452,7 @@ class Docking:
         self.audit(released_by or by, "connection.models.saved", version=have + 1, added=d["added"], removed=d["removed"],
                    changed=d["changed"], endpoints=d["endpoints"], sign_in=d["sign_in"], orchestrator=d["orchestrator"],
                    proposed_by=by if released_by else None)
-        return {"version": have + 1}
+        return {"version": have + 1, "prices": self.kora.setup.follow_prices(ids, released_by or by)}
 
     def key_state(self, alias: str) -> dict:
         """Whether a model has the credentials it needs, and where they come from. Never a value."""

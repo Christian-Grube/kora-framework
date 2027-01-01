@@ -464,6 +464,9 @@ def load_spec(spec, path: Path, client: httpx.Client | None = None) -> Gateway |
     if kind == "a2a":                                 # a remote agent as gateway (a2a.py)
         from .a2a import load_a2a
         return _tag(load_a2a(spec, path, client), "a2a", spec)
+    if kind == "mailbox":                             # a mailbox over IMAP (mailbox.py, 1.38)
+        from .mailbox import load_mailbox
+        return _tag(load_mailbox(spec, path), "mailbox", spec)
     if kind != "rest":
         raise ValueError(f"{path.name}: unknown type {kind}")
     conn = RestConnector(spec, client)

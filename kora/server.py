@@ -812,6 +812,42 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
     def v1_proposals(me: Identity = Depends(lib("view"))):
         return kora.library.proposals(me)
 
+    # ---- 1.39: a skill and its test cases as a form, and a first draft written by a model (skilldraft.py)
+    def drafted(fn):
+        from . import skilldraft
+        try:
+            return fn(skilldraft)
+        except skilldraft.DraftError as e:
+            raise HTTPException(e.status, str(e))
+
+    @app.get("/v1/library/options", operation_id="getSkillOptions", tags=["library"],
+             summary="What a skill can be made of here: models, commands of the systems, knowledge texts (needs skill_library: edit)")
+    def v1_skill_options(me: Identity = Depends(lib("edit"))):
+        return drafted(lambda d: d.options(kora))
+
+    @app.post("/v1/library/skill-form", operation_id="skillForm", tags=["library"],
+              summary="A skill text as its fields, or fields as the skill text. Nothing is saved.")
+    def v1_skill_form(body: dict, me: Identity = Depends(lib("edit"))):
+        return drafted(lambda d: d.form(body))
+
+    @app.post("/v1/library/skill-draft", operation_id="draftSkill", tags=["library"],
+              summary="Let a model propose the fields of a skill from a sentence. Nothing is saved.",
+              description="The model gets the sentence, and the names and descriptions of the commands and knowledge texts "
+                          "of this installation. It reads nothing from a system. The result fills the form; a skill takes "
+                          "effect only through a proposal.")
+    def v1_skill_draft(body: dict, me: Identity = Depends(lib("edit"))):
+        return drafted(lambda d: d.propose_skill(kora, me.user, (body or {}).get("wish"), (body or {}).get("lang")))
+
+    @app.post("/v1/library/skills/{name}/cases/form", operation_id="skillCasesForm", tags=["library"],
+              summary="Test cases as fields, or fields as test cases. Nothing is saved.")
+    def v1_cases_form(name: str, body: dict, me: Identity = Depends(lib("edit"))):
+        return bench_call(name, lambda s: drafted(lambda d: d.cases_form(kora, s, body)))
+
+    @app.post("/v1/library/skills/{name}/cases/draft", operation_id="draftSkillCases", tags=["library"],
+              summary="Let a model propose test cases for a skill from its text and its commands. Nothing is saved.")
+    def v1_cases_draft(name: str, body: dict | None = None, me: Identity = Depends(lib("edit"))):
+        return bench_call(name, lambda s: drafted(lambda d: d.propose_cases(kora, s, me.user, (body or {}).get("lang"))))
+
     @app.post("/v1/library/proposals/check", operation_id="checkSkillText", tags=["library"],
               summary="Check a skill text without proposing it: problems and what it would change")
     def v1_check(body: SkillTextIn, me: Identity = Depends(lib("edit"))):
@@ -1044,6 +1080,12 @@ def create_app(kora: Kora | None = None, start: bool = True) -> FastAPI:
     def v1_status(me: Identity = Depends(admin)):
         s = status_for(me)                          # the same view as the monitor: load of everyone, own text only
         return {k: s[k] for k in ("company", "installation", "engine", "pool", "load", "queue", "running", "approvals", "today", "skills")}
+
+    @app.get("/v1/admin/system", operation_id="getInstallation", tags=["admin"],
+             summary="Version, database, memory, processor and disk of this installation. Numbers and names only.")
+    def v1_system(me: Identity = Depends(admin)):
+        from . import sysinfo
+        return sysinfo.view(kora)
 
     @app.get("/v1/admin/updates", operation_id="getUpdate", tags=["admin"],
              summary="The running version and the newest one KORA knows of. Asks nobody.")

@@ -209,6 +209,8 @@ def local_gateways() -> dict[str, dict]:
             target = _host(env("url")) if spec.get("transport", "http") != "stdio" else f"stdio: {spec.get('command', '?')}"
         elif kind == "a2a":
             target = _host(env("agent_card_url") or spec.get("url"))
+        elif kind == "mailbox":
+            target = str(spec.get("host") or "") or None
         else:
             target = None
         out[g.name] = {"kind": kind, "description": g.description, "target": target,

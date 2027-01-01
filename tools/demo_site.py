@@ -249,11 +249,19 @@ def record(url: str, seconds: int) -> None:
                  "/v1/admin/schedule", "/v1/admin/connections", "/v1/admin/connections/changes", "/v1/admin/audit?limit=200",
                  "/v1/admin/users", "/v1/admin/updates", "/v1/admin/watch", "/v1/admin/usage?days=7", "/v1/admin/usage?days=30", "/v1/admin/usage?days=90",
                  "/v1/admin/speed?days=7", "/v1/admin/speed?days=30", "/v1/admin/speed?days=90", "/v1/admin/approvals?days=30",
-                 "/v1/setup", "/v1/admin/roles", "/v1/admin/knowledge", "/v1/setup/skill-templates"]     # 1.37: the set-up assistant
+                 "/v1/setup", "/v1/admin/roles", "/v1/admin/knowledge", "/v1/setup/skill-templates",     # 1.37: the set-up assistant
+                 "/v1/library/options"]                                                           # 1.39: the skill as a form
         for path in paths:
             data = c.get(u, path)
             if data is not None:
                 mine[path] = data
+        system = c.get(u, "/v1/admin/system")                        # 1.38: the page System
+        if system is not None:                                       # the figures of a made-up server, not of the one that recorded
+            system.update(python="3.12.3", platform="Linux", machine="x86_64", container=True, uptime=273600.0, started=taken - 273600.0,
+                          memory={"now": 148 * 1048576, "peak": 171 * 1048576, "limit": 1024 * 1048576},
+                          cpu={"seconds": 1840.0, "cores": 2, "load": 0.12}, disk={"total": 40 * 1073741824, "free": 31 * 1073741824})
+            system["database"]["size"] = 1310720
+            mine["/v1/admin/system"] = system
         for k in (mine.get("/v1/admin/knowledge") or {}).get("files") or []:
             one = c.get(u, "/v1/admin/knowledge/" + urllib.parse.quote(k["name"]))
             if one is not None:
