@@ -249,6 +249,7 @@ class Kora:
         self._stop = threading.Event()
         self._wake = threading.Event()             # set when a job arrives or a worker frees up; the pool does not poll
         self._next: dict[int, float] = {}
+        self._month_runs: dict[tuple, int] = {}       # forecast.py: runs of a cron expression in 30 days
         self._last_sweep = 0.0
         self._last_purge = 0.0
         self.pool = ThreadPoolExecutor(max_workers=max(1, cfg.max_workers), thread_name_prefix="worker")
@@ -1368,7 +1369,13 @@ class Kora:
         return self.cfg.schedule[n - 1]
 
     def schedule_view(self) -> list[dict]:
+        from . import forecast
         state = self.store.schedule_state()
+        try:
+            ahead = forecast.build(self)
+        except Exception as e:                      # a forecast must never hide the schedule
+            log.warning("schedule: no forecast: %s", type(e).__name__)
+            ahead = [None] * len(self.cfg.schedule)
         out = []
         for n, e in enumerate(self.cfg.schedule, 1):
             st = state.get(n, {})
@@ -1377,7 +1384,7 @@ class Kora:
                         "paused": bool(st.get("paused")), "paused_by": st.get("paused_by"),
                         "next_run": None if st.get("paused") else self._next.get(n) or self.cron(e["cron"]).get_next(float),
                         "last_run": st.get("last_run"), "last_job": st.get("last_job"),
-                        "last_status": last["status"] if last else None})
+                        "last_status": last["status"] if last else None, "forecast": ahead[n - 1]})
         return out
 
     def set_paused(self, n: int, paused: bool, by: str) -> dict:
@@ -1564,6 +1571,7 @@ class Kora:
     def usage(self, days: int = 30) -> dict:
         """Tokens by model, by skill and by day, and what they cost where kora.yaml names prices (budget.prices,
         per million tokens). Numbers only: no person and no text. Nothing is enforced; the view shows, people decide."""
+        from .forecast import token_cost
         days = max(1, min(int(days), 400))
         now = time.time()
         since = time.strftime("%Y-%m-%d", time.gmtime(now - (days - 1) * 86400))
@@ -1573,15 +1581,8 @@ class Kora:
         prices = budget.get("prices") or {}
 
         def cost(model, tin, tout, read=0, write=0):
-            """tin counts everything the model read. What came from the cache costs less, what was written to it
-            a little more: the prices of the list, or a tenth and five quarters of the input price where the
-            list names none (the usual rates; providers differ, so name them where it matters)."""
             p = prices.get(model)
-            if not p:
-                return None
-            fresh = max(tin - read - write, 0)
-            return (fresh * p["in"] + read * p.get("cache_read", p["in"] * 0.1) + write * p.get("cache_write", p["in"] * 1.25)
-                    + tout * p["out"]) / 1_000_000
+            return token_cost(p, tin, tout, read, write) if p else None
 
         def add(into, key, row, **more):
             e = into.setdefault(key, {"calls": 0, "requests": 0, "cache_read": 0, "cache_write": 0, "tokens_in": 0, "tokens_out": 0, "cost": 0.0, "unpriced": 0, **more})

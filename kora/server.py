@@ -208,6 +208,9 @@ class ScheduleOut(BaseModel):
     last_run: float | None = None
     last_job: int | None = None
     last_status: str | None = Field(None, description="Status of the last job: done, empty (pre-check found nothing), failed ...")
+    forecast: dict | None = Field(None, description="What the entry is likely to take in 30 days, from its runs of the last 30 days: "
+                                  "runs, working (runs that find work), per_run and month (in currency, empty without prices), tokens, early "
+                                  "(a first estimate) and less_often (the same for half and a quarter of the runs). Empty before the first run.")
 
 
 log = logging.getLogger("kora.server")

@@ -1700,11 +1700,30 @@ V.schedule = {
   async load() {
     const e = await get('/v1/admin/schedule') || [];
     if (!$('#sched')) return;
-    $('#sched').innerHTML = e.length ? `<table><thead><tr><th>Skill</th><th>When</th><th>Next run</th><th>Last run</th><th>State</th><th></th></tr></thead><tbody>` +
+    $('#sched').innerHTML = e.length ? this.total(e) + `<table><thead><tr><th>Skill</th><th>When</th><th>Next run</th><th>Last run</th><th>Cost per month</th><th>State</th><th></th></tr></thead><tbody>` +
       e.map(x => `<tr><td><b>${esc(x.skill)}</b><small>${esc(x.task || '')}</small></td><td><span class="chip">${esc(x.cron)}</span></td><td>${x.paused ? '–' : day(x.next_run)}</td>` +
-        `<td>${day(x.last_run)}${x.last_status ? `<small>${status(x.last_status)}</small>` : ''}</td><td>${x.paused ? `<span class="badge warn dot">paused</span><small>by ${esc(x.paused_by || '–')}</small>` : '<span class="badge ok dot">active</span>'}</td>` +
+        `<td>${day(x.last_run)}${x.last_status ? `<small>${status(x.last_status)}</small>` : ''}</td><td class="ahead">${this.ahead(x.forecast)}</td><td>${x.paused ? `<span class="badge warn dot">paused</span><small>by ${esc(x.paused_by || '–')}</small>` : '<span class="badge ok dot">active</span>'}</td>` +
         `<td class="num"><div class="row"><button class="btn small" data-act="sched" data-n="${x.entry}" data-a="run">Run now</button><button class="btn small" data-act="sched" data-n="${x.entry}" data-a="${x.paused ? 'resume' : 'pause'}">${x.paused ? 'Resume' : 'Pause'}</button></div></td></tr>`).join('') + '</tbody></table>'
       : empty('No scheduled skills', 'Add entries under schedule: in kora.yaml.');
+  },
+  // 1.43: what an entry is likely to cost in a month, and what fewer runs would change (kora/forecast.py)
+  money(f, v) { return new Intl.NumberFormat(shown() || 'en', {style: 'currency', currency: f.currency || 'USD', ...(v && v < 1 ? {maximumFractionDigits: v < .01 ? 4 : 2} : {})}).format(v || 0); },
+  ahead(f) {
+    if (!f) return '<span class="muted">–</span><small>No run yet</small>';
+    const less = {2: 'half as often', 4: 'a quarter as often'};
+    if (f.working === null) return '<span class="muted">–</span><small>after the first full day</small>' + (f.per_run ? `<small>${this.money(f, f.per_run)} per run with work</small>` : '');
+    return `<b>${f.month === null ? `<span>${num(f.tokens)} tokens</span>` : this.money(f, f.month)}</b>` +
+      `<small>${num(Math.round(f.working))} of ${num(f.runs)} runs find work</small>` +
+      (f.per_run ? `<small>${this.money(f, f.per_run)} per run with work</small>` : '') +
+      (f.less_often || []).map(o => `<small><span>${less[o.factor]}</span>: ${this.money(f, o.month)}</small>`).join('') +
+      (f.early ? '<small><span class="badge warn">first estimate</span></small>' : '');
+  },
+  total(e) {
+    const on = e.filter(x => !x.paused), got = on.filter(x => x.forecast && x.forecast.month !== null);
+    if (!got.length) return '';
+    const sum = got.reduce((s, x) => s + x.forecast.month, 0), open = on.length - got.length;
+    return `<div class="ahead-sum"><p><b>All active entries: about ${this.money(got[0].forecast, sum)} a month</b>${open ? ` <span class="muted">${num(open)} without an estimate so far</span>` : ''}</p>` +
+      '<small>Estimated from the runs of the last 30 days. Runs without work call no model and cost nothing, so fewer runs save less than it seems.</small></div>';
   },
   tick() { if (S.n % 5 === 0) this.load(); },
   async act(n, a) {
