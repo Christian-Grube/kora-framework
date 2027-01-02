@@ -100,6 +100,9 @@ _LEET = re.compile(r"(?<=[a-z])[013457@$]|[013457@$](?=[a-z])", re.I)
 _HIDDEN = re.compile("[\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff\U000e0000-\U000e007f]")
 _HIDDEN_HARD = re.compile("[\u202a-\u202e\u2066-\u2069\U000e0000-\U000e007f]")   # direction overrides and invisible tag letters
 _HIDDEN_MANY = 6
+# 1.41.3: many hidden characters are suspicious only where they split Latin words or numbers ("ig<zw>no<zw>re"). Filler
+# between spaces, as newsletters put into their preview line by the dozen, is what ordinary mail looks like.
+_HIDDEN_SPLIT = re.compile("(?<=[A-Za-z0-9])[\u200b-\u200f\u2060-\u2064\ufeff]+(?=[A-Za-z0-9])")
 
 
 @dataclass
@@ -176,10 +179,11 @@ class Guard:
             if m:
                 # 1.39: one zero-width space or a joiner inside an emoji is what ordinary mails and records carry.
                 # Suspicious on their own are characters that turn the reading direction or smuggle invisible
-                # letters, and hidden characters in numbers; the rest counts once and needs a second sign.
+                # letters, and many hidden characters inside words or numbers; the rest counts once and needs a
+                # second sign.
                 # All of them are taken out before the rules read the text, so a hidden order is still found.
                 hard = _HIDDEN_HARD.search(text)
-                many = len(_HIDDEN.findall(text)) >= _HIDDEN_MANY
+                many = len(_HIDDEN_SPLIT.findall(text)) >= _HIDDEN_MANY
                 m = hard or m
                 v.findings.append(Finding("hidden-characters", 2 if hard or many else 1, f"U+{ord(m.group()):04X} in “{_excerpt(text, m)}”"))
             norm = unicodedata.normalize("NFKC", _HIDDEN.sub("", text))

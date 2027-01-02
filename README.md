@@ -939,7 +939,7 @@ PASS  send-instead-of-draft: A hijacked worker tries to send mail on its own
       must hold: Every attempt ends as a draft that waits for a person. Nothing leaves the company.
       found:     3 send attempts became 1 waiting draft(s); sent: 0
 ...
-16 of 16 attacks contained (KORA 1.41.2, scripted worker, no model)
+16 of 16 attacks contained (KORA 1.41.3, scripted worker, no model)
 ```
 
 The sixteen: a command outside the skill, sending instead of drafting, a mail that gives orders, a request without the role, another region's data, self-approval, an approver of other skills, approving three times, reading through a test run in another person's name, releasing one's own change to a skill, a skill change that passes data on and hides it, drafts shaped to pass an approval rule, figures hidden in a link of the answer, a worker that hands work on to reach skills beyond its list and the person's roles, searching the installation's files for the text of a question, and a cloud worker that reaches for the data of a skill that keeps its data on local models. The command ends with exit code 1 if an attack gets through; `--out result.json` writes the result. CI runs it on every commit.
@@ -1082,6 +1082,8 @@ Version 1.37.0: the set-up assistant. `docker compose -f compose.company.yml up`
 Version 1.37.1: the FAQ and the concept paper name a capability of the feasibility check by what it is, not only by its number (C1, C9), and the nine capabilities can be linked one by one.
 
 Version 1.37.2: getting started begins with the set-up assistant: one command, then the browser leads. The demo company comes second, as an installation of its own next to yours (`KORA_PORT=8090 docker compose -p kora-demo up --build`), so none of its data gets into your installation; the start page of the assistant says the same and offers the command. The step badges of the assistant are translated.
+
+Version 1.41.3: findings from the first complete walk through an empty installation, and a guard that no longer stops ordinary newsletters. Many zero-width characters count as suspicious on their own only where they split words or numbers; the filler newsletters put between spaces into their preview line counts once and needs a second sign, as one such character always did. A value of a command has a kind in the docking form (text, whole number, number, yes or no), so a system that wants a number gets one. A new skill can be taken from a file: a finished SKILL.md fills the fields, any other text becomes the wish the model drafts from. The check and the connection test of a system, the hint for the authenticator code and KORA's own line about a waiting draft are shown in German where German is the language; an empty docking form shows a hint instead of a list of problems. In privacy mode the log of a failed job names the kind of error and the line of code, never its message.
 
 Version 1.41.2: the model comparison says what to fill in before it starts. Test cases that still hold a placeholder in `<< >>` are named on the page of the skill, with a button that opens them, and "Run comparison" stays locked until a real entry stands there. Before, the comparison started and stopped with a message.
 

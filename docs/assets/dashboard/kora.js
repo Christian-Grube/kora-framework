@@ -1153,7 +1153,7 @@ V.skills = {
         (p.can_release ? `<button class="btn primary" data-act="prop" data-id="${p.id}" data-d="approve">Release</button>` : p.proposed_by !== S.me.user && p.review && p.review.level === 'high' ? '<span class="badge bad">needs an owner</span>' : '<span class="badge info">waits for a second person</span>') : '') + `</div>
       ${p.note ? `<p class="muted">“${esc(p.note)}”</p>` : ''}${this.changes(p.changes)}${this.review(p)}
       ${p.action === 'save' ? `<details><summary class="muted">${p.current ? 'Show what changes in the text' : 'Show the text'}</summary>${diff(p.current || '', p.content || '')}</details>` : ''}</section>`).join('')}</div>`
-      : `<section class="card">${empty('No open proposals', 'A new or changed skill appears here until a second person releases it.')}</section>`;
+      : `<section class="card">${empty('No open proposals', 'A new or changed skill appears here until it is released.')}</section>`;
   },
   // ---- the released versions as a Git history (1.14)
   drawHistory() {
@@ -1492,7 +1492,7 @@ V.skills = {
         <div class="row"><button type="button" class="btn primary" data-act="ed-draft" id="ed-draft">${icon('play')}Propose the fields</button><span class="muted small" id="ed-draft-state"></span></div></section>`
       : note('', 'No model is connected, so nothing can be proposed for you. Fill in the fields yourself.');
     const warn = lv === 'act' ? note('warn', 'This skill writes without asking anybody. Tick only the commands that may change something unseen.') : '';
-    $('#ed-left').innerHTML = `${helper}
+    $('#ed-left').innerHTML = `${helper}${e.fresh ? `<p class="muted small sy-ex"><span>Is the skill or a description of the task already in a file?</span> <button type="button" class="btn small" data-act="ed-file">Take it from a file</button></p>` : ''}
       <div class="sy-row"><div class="field"><label for="ed-name">Name</label><input type="text" id="ed-name" data-ed="name" maxlength="40" value="${esc(m.name || '')}" ${e.fresh ? '' : 'disabled'} spellcheck="false" autocapitalize="none"><small class="muted">Lower case letters, digits and hyphens.</small></div>
       <div class="field"><label for="ed-model">Model it runs on</label><select id="ed-model" data-ed="model">${unknownModel}${modelOpts}</select><small class="muted">The models of this installation. More are added on the page Connections.</small></div></div>
       <div class="field"><label for="ed-desc">What it answers, in one sentence</label><textarea id="ed-desc" data-ed="description" rows="2" maxlength="500">${esc(m.description || '')}</textarea><small class="muted">The orchestrator chooses a skill by this sentence, so say it the way people ask.</small></div>
@@ -1533,6 +1533,28 @@ V.skills = {
     const r = await api('POST', '/v1/library/skill-form', {meta: e.meta, body: e.body});
     if (r.ok) e.text = r.data.text;
     this.check();
+  },
+  edFile() {                                       // 1.41.3: a finished SKILL.md fills the fields; any other text becomes the wish for the draft
+    const e = S.skEdit, inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = '.md,.txt,.yaml,.yml,text/plain,text/markdown';
+    inp.onchange = async () => {
+      const f = inp.files[0];
+      if (!f || !$('#ed-left')) return;
+      if (f.size > 200000) return toast('The file is too large. Take a text file of at most 200 KB.', 'bad');
+      const text = (await f.text()).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+      if (/^---[ \t]*\n/.test(text)) {
+        const r = await api('POST', '/v1/library/skill-form', {text});
+        if (!$('#ed-left')) return;
+        e.text = text; const m = text.match(/^name:\s*(\S+)/m);
+        if (r.ok) { e.meta = r.data.meta; e.body = r.data.body; e.mode = 'form'; } else { if (m) e.meta.name = m[1]; e.mode = 'text'; }
+        this.edDraw(); this.check();
+        return toast('The skill from the file is in the fields. Read it before you submit.', 'ok');
+      }
+      if (!(e.o && e.o.assist)) return toast('The file holds no finished skill (it does not begin with ---), and no model is set up that could draft one from it.', 'bad');
+      e.wish = text.trim().slice(0, 2000); this.edDraw();
+      toast(text.trim().length > 2000 ? 'The first 2000 characters of the file are in the field above. Let the AI propose the fields from them.' : 'The text of the file is in the field above. Let the AI propose the fields from it.', 'ok');
+    };
+    inp.click();
   },
   async edMode() {
     const e = S.skEdit;
@@ -1731,7 +1753,7 @@ V.connections = {
   },
   async reopen() { await this.load(); if ($('#dialog').open && S.gw) this.open(S.gw); else if ($('#dialog').open && S.aiKey) this.key(S.aiKey); },
   steps(r) {
-    return (r.steps || []).map(s => note(s.ok ? 'ok' : 'bad', `<b>${esc(s.step)}</b>: ${esc(s.detail || '')}`)).join('');
+    return (r.steps || []).map(s => note(s.ok ? 'ok' : 'bad', `<b>${ui(s.step)}</b>: <span>${ui(s.detail || '')}</span>`)).join('');
   },
   async test(name) {
     const box = $('#gw-test');
@@ -1841,11 +1863,12 @@ V.connections = {
     wire();
   },
   sysPar(i, j, pn, p) {
-    return `<div class="sy-par"><input type="text" data-sy="par.${num(i)}.${num(j)}.name" value="${esc(pn)}" spellcheck="false" autocapitalize="none" aria-label="Name of the value" placeholder="Name" maxlength="60"><input type="text" data-sy="par.${num(i)}.${num(j)}.description" value="${esc(p.description ?? '')}" aria-label="What the value means" placeholder="What it means" maxlength="300"><label class="check"><input type="checkbox" data-sy="par.${num(i)}.${num(j)}.required" ${p.required ? 'checked' : ''}> <span>required</span></label><button type="button" class="btn small" data-act="sy-par-del" data-i="${num(i)}" data-j="${num(j)}" aria-label="Remove the value">${icon('x')}</button></div>`;
+    return `<div class="sy-par"><input type="text" data-sy="par.${num(i)}.${num(j)}.name" value="${esc(pn)}" spellcheck="false" autocapitalize="none" aria-label="Name of the value" placeholder="Name" maxlength="60"><input type="text" data-sy="par.${num(i)}.${num(j)}.description" value="${esc(p.description ?? '')}" aria-label="What the value means" placeholder="What it means" maxlength="300"><select data-sy="par.${num(i)}.${num(j)}.type" aria-label="Kind of value">${asOpts(SY_TYPE, SY_TYPE.some(x => x[0] === p.type) ? p.type : 'string')}</select><label class="check"><input type="checkbox" data-sy="par.${num(i)}.${num(j)}.required" ${p.required ? 'checked' : ''}> <span>required</span></label><button type="button" class="btn small" data-act="sy-par-del" data-i="${num(i)}" data-j="${num(j)}" aria-label="Remove the value">${icon('x')}</button></div>`;
   },
   sysInput(el, done) {
     const e = S.sysEdit, spec = e.spec, k = this.sysKeys(spec), [a, b, c, d] = el.dataset.sy.split('.'), v = el.type === 'checkbox' ? el.checked : el.value.trim();
     const put = (o, key, val) => { if (val === '' || val === false) delete o[key]; else o[key] = val; };
+    e.touched = true;
     const rename = (o, from, to) => Object.fromEntries(Object.entries(o).map(([n, x]) => [n === from ? to : n, x]));
     let redraw = false;
     if (a === 'gateway') { spec.gateway = v; if (!e.name && spec.auth) this.sysAuth(spec, spec.auth.type || 'none'); }
@@ -1873,6 +1896,7 @@ V.connections = {
   },
   sysAct(what, el) {
     const e = S.sysEdit, spec = e.spec, k = this.sysKeys(spec), free = (have, base) => { let n = base, i = 2; while (have.includes(n)) n = base + i++; return n; };
+    e.touched = true;
     const names = Object.keys(spec[k.cmds] || {}), cmd = el && el.dataset.i !== undefined ? spec[k.cmds][names[+el.dataset.i]] : null;
     if (what === 'cmd-add') { spec[k.cmds] = {...(spec[k.cmds] || {}), [free(names, k.kind === 'mcp' ? 'tool' : 'thing.list')]: k.kind === 'rest' ? {description: '', path: '/'} : {description: ''}}; }
     else if (what === 'cmd-del') { if (el.dataset.sure !== '1') { el.dataset.sure = '1'; el.innerHTML = '<span>Click again to remove it</span>'; return; } delete spec[k.cmds][names[+el.dataset.i]]; }
@@ -1886,7 +1910,7 @@ V.connections = {
     if (!t) return;
     const r = await api('POST', '/v1/admin/connections/systems/check', {text: t.text});
     if (!r.ok || !r.data.spec) return toast(why(r), 'bad');
-    S.sysEdit.spec = r.data.spec; S.sysEdit.secrets = {}; this.sysForm(); this.check();
+    S.sysEdit.spec = r.data.spec; S.sysEdit.secrets = {}; S.sysEdit.touched = true; this.sysForm(); this.check();
   },
   async sysMode() {
     const e = S.sysEdit, r = await api('POST', '/v1/admin/connections/systems/check', e.mode === 'text' ? {text: e.text} : {spec: e.spec});
@@ -1902,7 +1926,8 @@ V.connections = {
     if (!$('#sy-check')) return;
     if (!r.ok || !r.data.ok) {
       const p = r.ok ? r.data.problems || [] : problems(r), head = r.ok ? r.data.message : why(r);
-      $('#sy-check').innerHTML = note('bad', esc(head) + (p.length ? `<ul>${p.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''));
+      $('#sy-check').innerHTML = e.mode !== 'text' && !e.name && !e.touched ? note('', 'Fill in the connection on the left. What KORA understood appears here as you type.')
+        : note('bad', ui(head) + (p.length ? `<ul>${p.map(x => `<li>${ui(x)}</li>`).join('')}</ul>` : ''));
       $('#sy-submit').disabled = true; return;
     }
     const x = r.data, ch = x.changes || {}, blocked = x.blocked || [];
@@ -2341,6 +2366,7 @@ const SY_MAIL = [['mailboxorg', 'mailbox.org', 'imap.mailbox.org', 'With two-fac
   ['fastmail', 'Fastmail', 'imap.fastmail.com', 'Create an app password in the settings of Fastmail and enter it.'],
   ['ms', 'Microsoft 365 or Outlook.com', '', 'These mailboxes cannot be docked this way: Microsoft allows no sign-in with a password over IMAP.'],
   ['other', 'Another provider', '', 'Your provider names its IMAP server in its help pages.']];
+const SY_TYPE = [['string', 'Text'], ['integer', 'Whole number'], ['number', 'Number'], ['boolean', 'Yes or no']];
 const SY_LEVEL = [['read', 'Only reads'], ['draft', 'Writes after a person approved'], ['act', 'Writes on its own']];
 const SY_METHOD = [['GET', 'Read (GET)'], ['POST', 'Create or send (POST)'], ['PUT', 'Replace (PUT)'], ['PATCH', 'Change (PATCH)'], ['DELETE', 'Delete (DELETE)']];
 const AS_LIMIT = {warn: 'Only show it. Nothing stops.', hold_scheduled: 'Hold scheduled tasks. People can still ask.', stop: 'Hard limit: hold scheduled tasks and new requests.'};
@@ -2895,7 +2921,7 @@ function gateLogin(msg) {
     const r = await api('POST', '/auth/login', body);
     if (r.ok) { S.csrf = r.data.csrf; return account(); }
     const d = r.data && r.data.detail;
-    if (d && d.need === 'code') { $('#li-code-box').hidden = false; $('#li-code').required = true; $('#li-code').focus(); return authMsg(why(r), ''); }
+    if (d && d.need === 'code') { $('#li-code-box').hidden = false; $('#li-code').required = true; $('#li-code').focus(); const m = $('#auth-msg'); if (m) m.innerHTML = note('', 'Enter the code from your authenticator app.'); return; }
     authMsg(why(r)); $('#li-pw').select();
   });
 }
@@ -3141,7 +3167,7 @@ const ACT = {
   'skill-new': () => V.skills.edit(null),
   'skill-edit': () => V.skills.edit(S.skill),
   'skill-submit': () => V.skills.submit(),
-  'ed-mode': () => V.skills.edMode(), 'ed-draft': () => V.skills.edDraft(),
+  'ed-mode': () => V.skills.edMode(), 'ed-draft': () => V.skills.edDraft(), 'ed-file': () => V.skills.edFile(),
   'bc-mode': () => V.skills.bcMode(), 'bc-add': () => V.skills.bcAdd(), 'bc-del': el => V.skills.bcDel(+el.dataset.i), 'bc-draft': () => V.skills.bcDraft(),
   'skill-pause': el => V.skills.pause(el.dataset.name, el.dataset.on === '1'),
   'bench-cases': () => V.skills.benchCases(), 'bench-cases-save': () => V.skills.benchCasesSave(false), 'bench-cases-drop': () => V.skills.benchCasesSave(true),

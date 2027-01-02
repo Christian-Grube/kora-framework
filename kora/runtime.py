@@ -10,7 +10,8 @@ answers for any conversation; who does what is decided in the database (see stor
 time holds the scheduler lease; it also fails the jobs of instances that stopped without finishing them.
 """
 from __future__ import annotations
-import json, logging, os, re, threading, time, uuid
+import json, logging, os, re, threading, time, traceback, uuid
+from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from croniter import croniter
 
@@ -825,15 +826,18 @@ class Kora:
         failed = [j for j in top if j["status"] == "failed"]
         apps = self.store.q(f"SELECT id, job, command, status, note FROM approvals WHERE job IN ({','.join('?' * len(jobs))}) ORDER BY id",
                             tuple(j["id"] for j in jobs)) if jobs else []
-        said = {"pending": "waits for approval", "applying": "is being carried out", "applied": "was approved and carried out",
-                "rejected": "was rejected", "expired": "expired without a decision"}
-        state = [f"Draft #{a['id']} ({a['command']}) {said.get(a['status'], a['status'])}"
+        german = language_code(turn.get("language") or self.cfg.language) == "de"   # 1.41.3: KORA's own lines in German too
+        said = ({"pending": "wartet auf Freigabe", "applying": "wird ausgeführt", "applied": "wurde freigegeben und ausgeführt",
+                 "rejected": "wurde abgelehnt", "expired": "ist ohne Entscheidung abgelaufen"} if german else
+                {"pending": "waits for approval", "applying": "is being carried out", "applied": "was approved and carried out",
+                 "rejected": "was rejected", "expired": "expired without a decision"})
+        state = [f"{'Entwurf' if german else 'Draft'} #{a['id']} ({a['command']}) {said.get(a['status'], a['status'])}"
                  + (f": {a['note']}" if a["status"] == "rejected" and a.get("note") else ".") for a in apps]
         decided = any(a["status"] not in ("pending", "applying") for a in apps)
         if len(done) == 1 and not refused and not failed:
             answer = done[0]["result"]
             if decided:                           # the worker wrote before the decision; KORA says what holds now
-                answer += "\n\nSince this was written:"
+                answer += "\n\nSeitdem gilt:" if german else "\n\nSince this was written:"
         elif not done and refused and not failed:
             answer = "Not permitted: " + "; ".join(j["error"] for j in refused) + ". Ask your manager to request the role if you need it."
         else:
@@ -1038,7 +1042,10 @@ class Kora:
             if job.get("source") == "schedule" and skill is not None:
                 schedcache.forget(self.store, skill, job["task"])
             if self.store.private:
-                log.error("job %s failed: %s", jid, type(e).__name__)
+                # 1.41.3: no message, it may quote content; the kind of error and the line of code are enough to find it
+                frames = [f for f in traceback.extract_tb(e.__traceback__) if "kora" in f.filename] or traceback.extract_tb(e.__traceback__)
+                where = f"{Path(frames[-1].filename).name}:{frames[-1].lineno} in {frames[-1].name}" if frames else "unknown place"
+                log.error("job %s failed: %s at %s", jid, type(e).__name__, where)
             else:
                 log.exception("job %s failed", jid)
             used = getattr(e, "kora_usage", None)   # the model was paid for the steps before the failure

@@ -181,11 +181,19 @@ WORDS = {"never", "ready", "nowhere", "is", "contains", "yes", "no", "or"}      
 TERMS = {"pending", "applied", "rejected", "expired", "done", "failed", "running", "waiting", "blocked", "planning", "answered",
          "empty", "released", "removed", "removal", "replaced", "withdrawn", "active", "paused", "strong", "standard", "light",
          "view", "manage", "edit"}
+# 1.41.3: fixed texts the server sends for the check and the test of a system. The dashboard shows them unfenced, so
+# they are looked up like its own texts. {1}, {2} stand for a status, a number or a name.
+SERVER = {"sign-in", "reach the system", "folders", "list the tools", "read the agent card", "no sign-in needed",
+          "credentials complete ({1})", "the system answered (status {1})", "the system answered with status {1}",
+          "the system refused the credentials (status {1})", "it did not work ({1})",
+          "the mail server accepted user name and password", "{1} folders, drafts go to {2}",
+          "the system cannot be docked like this", "base_url is missing", "base_url: the address is missing",
+          "gateway: the name has up to 40 characters: lower case letters, digits, and single - or _ between them"}
 SKIP = {"KORA", "POST", "GET", "Content-Type", "X-KORA-User", "Authorization", "Bearer", "Basic", "use strict"}
 
 
 def template() -> dict[str, str]:
-    keys = texts((UI / "kora.js").read_text()) | texts((UI / "index.html").read_text(), html=True) | TERMS
+    keys = texts((UI / "kora.js").read_text()) | texts((UI / "index.html").read_text(), html=True) | TERMS | SERVER
     return {k: "" for k in sorted(keys, key=lambda k: (k.lower(), k))}
 
 
