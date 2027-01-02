@@ -558,6 +558,42 @@ label.check{display:flex;align-items:center;gap:8px;padding:6px 0;flex-wrap:wrap
 .chat-used{font-size:12.5px;color:var(--muted)}.chat-used summary{cursor:pointer;padding:5px 4px}
 .chat-cost{padding:4px 4px 0}.chat-cost small{display:block;margin-top:4px}
 .chat-views .vw{margin-top:10px}
+/* report pages (1.42): rules with .rp travel into the file a person saves */
+.rp{display:flex;flex-direction:column;gap:22px;font-family:var(--sans);font-size:14px;line-height:1.5;color:var(--text)}
+.rp-wrap{padding:22px 24px;overflow:auto}
+.rp-head h1{margin:0;font-family:var(--sans);font-weight:650;font-size:22px;line-height:1.25;letter-spacing:-.01em}
+.rp-head p{margin:5px 0 0;color:var(--muted)}
+.rp-part h3{margin:0 0 10px;font-family:var(--sans);font-weight:600;font-size:13px;line-height:1.3;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.rp-figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.rp-fig{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;min-width:0}
+.rp-fig small{display:block;color:var(--muted);font-size:12px}
+.rp-fig b{display:block;margin-top:4px;font-family:var(--sans);font-weight:650;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.rp-fig em{display:block;margin-top:3px;font-style:normal;font-size:12px;color:var(--muted)}
+.rp-fig.good b{color:var(--ok)}
+.rp-fig.warn b{color:var(--warn)}
+.rp-fig.bad b{color:var(--bad)}
+.rp-bars{display:grid;grid-template-columns:minmax(90px,max-content) minmax(80px,1fr) max-content;gap:9px 14px;align-items:center}
+.rp-row{display:contents}
+.rp-row span{overflow-wrap:anywhere}
+.rp-row b{font-weight:600;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.rp-bar{display:block;width:100%;height:10px;border-radius:5px;background:var(--surface-3);overflow:hidden}
+.rp-bar rect{fill:var(--accent)}
+.rp-bar.neg rect{fill:var(--bad)}
+.rp-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius)}
+.rp-table{width:100%;border-collapse:collapse;font-size:13.5px}
+.rp-table th{text-align:left;padding:9px 12px;font-family:var(--sans);font-weight:600;font-size:12px;line-height:1.3;text-transform:none;letter-spacing:0;color:var(--muted);background:var(--surface-2);border-bottom:1px solid var(--line);white-space:nowrap}
+.rp-table td{padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top;white-space:nowrap}
+.rp-table td.w{white-space:normal;min-width:260px;overflow-wrap:anywhere}
+.rp-table tr:last-child td{border-bottom:0}
+.rp-table .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rp-more{margin:8px 0 0;font-size:12.5px;color:var(--muted)}
+.rp-text{margin:0;white-space:pre-wrap;max-width:78ch}
+.rp-foot{margin:0;padding-top:12px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+:root.rp-page{--bg:#f3f5f9;--surface:#fff;--surface-2:#f6f8fb;--surface-3:#edf1f6;--line:#dfe5ee;--text:#18202f;--muted:#5a6880;--accent:#0a7ea4;--ok:#14804f;--warn:#a86400;--bad:#c4353a;--radius:12px;--sans:Inter,"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root.rp-page{--bg:#0b101b;--surface:#111827;--surface-2:#172033;--surface-3:#1d2940;--line:#26324a;--text:#e8ecf4;--muted:#93a0b9;--accent:#2cc4e8;--ok:#3ecf8e;--warn:#f2b04a;--bad:#f47272;color-scheme:dark}}
+@media print{:root.rp-page{--bg:#fff;--surface:#fff;--surface-2:#f6f8fb;--surface-3:#edf1f6;--line:#d5dbe5;--text:#111;--muted:#555;--accent:#0a7ea4;--ok:#14804f;--warn:#a86400;--bad:#c4353a;color-scheme:light}.rp-page .rp-part{break-inside:avoid}.rp-page .rp-scroll{overflow:visible}}
+.rp-page body{margin:0;background:var(--bg)}
+.rp-page main{max-width:1040px;margin:0 auto;padding:32px 24px 48px;box-sizing:border-box}
 .chat-empty{margin-top:12vh;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px}
 .chat-empty h2{margin:6px 0 0;font-size:20px}.chat-skills{max-width:560px}
 .chat-box{display:flex;gap:8px;align-items:flex-end;width:100%;max-width:820px;margin:0 auto;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}

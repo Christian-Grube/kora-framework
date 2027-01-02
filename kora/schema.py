@@ -35,7 +35,7 @@ ROLES_FILE = {"roles", "mapping"}
 ROLE = {"skills", "scope", "approver", "admin", "monitor", "skill_library", "connections", "description"}
 LIBRARY = ("view", "manage", "edit", "owner")
 # name, description, license, compatibility, metadata and allowed-tools are the keys of the Agent Skills format
-SKILL = {"name", "description", "owner", "draft_language", "companies", "local_only", "not_for", "model", "permission", "gateways", "knowledge", "precheck", "activity",
+SKILL = {"name", "description", "owner", "draft_language", "companies", "local_only", "report", "not_for", "model", "permission", "gateways", "knowledge", "precheck", "activity",
          "keywords", "delegate", "license", "compatibility", "metadata", "allowed-tools"}
 MODEL = {"id", "engine", "quality", "base_url", "url", "api_key_env", "api_version", "no_key", "oauth", "headers",
          "timeout", "retries", "token_param", "send_model", "local"}

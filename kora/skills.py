@@ -28,6 +28,7 @@ class Skill:
     draft_language: str = ""                                  # 1.33: drafts for outside: "recipient" or a language code
     companies: list = field(default_factory=list)             # 1.34: only people whose scope.company is listed; empty: all
     local_only: bool = False                                  # 1.35: its data reaches no model that is not local: true
+    report: bool = False                                      # 1.42: its worker may show the result as a report page
 
     def allows(self, level: str) -> bool:
         return level in PROFILES.get(self.permission, set())
@@ -58,8 +59,9 @@ def parse_text(text: str, where: str, path: Path | None = None) -> Skill:
     for k in ("name", "description", "not_for", "model", "permission", "precheck", "activity", "owner", "draft_language"):
         if meta.get(k) is not None and not isinstance(meta[k], str):
             raise ValueError(f"{where}: {k} must be text")
-    if meta.get("local_only") is not None and not isinstance(meta["local_only"], bool):
-        raise ValueError(f"{where}: local_only must be true or false")
+    for k in ("local_only", "report"):
+        if meta.get(k) is not None and not isinstance(meta[k], bool):
+            raise ValueError(f"{where}: {k} must be true or false")
     if meta.get("draft_language"):
         from .language import code
         if meta["draft_language"].strip() != "recipient" and not code(meta["draft_language"]):
@@ -72,7 +74,7 @@ def parse_text(text: str, where: str, path: Path | None = None) -> Skill:
         delegate=[str(x) for x in (meta.get("delegate") or [])], owner=(meta.get("owner") or "").strip(),
         draft_language=(meta.get("draft_language") or "").strip(),
         companies=[str(x).strip() for x in (meta.get("companies") or []) if str(x).strip()],
-        local_only=meta.get("local_only") is True,
+        local_only=meta.get("local_only") is True, report=meta.get("report") is True,
     )
 
 

@@ -120,7 +120,9 @@ class AskOut(BaseModel):
                              "Do not hand it to a cloud model; send it back as context with role kora_local.")
     views: list[dict] = Field(default_factory=list, description="Lists, records and forms KORA shows with the answer (1.36). "
                               "Each names skill, command and kind; open it with POST /v1/views/open or send a form with "
-                              "POST /v1/views/submit. A view carries no rows: its content is read when it is opened.")
+                              "POST /v1/views/submit. A view carries no rows: its content is read when it is opened. "
+                              "A report page (1.42, kind report) carries its content: title, subtitle and parts (figures, "
+                              "table, bars, text) as data to draw.")
 
 
 class ViewIn(BaseModel):

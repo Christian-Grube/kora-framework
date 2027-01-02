@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from croniter import croniter
 
 from .language import code as language_code, name as language_name
-from . import answercheck, approvalrules, schedcache, scopecheck, skilllife, access as access_mod, engine as engine_mod, gateway, guard as guard_mod, health as health_mod, lint, schema, skills as skills_mod
+from . import answercheck, approvalrules, reportpage, schedcache, scopecheck, skilllife, access as access_mod, engine as engine_mod, gateway, guard as guard_mod, health as health_mod, lint, schema, skills as skills_mod
 from .config import Config
 from .store import PRIO, Store
 from . import planstream
@@ -470,12 +470,12 @@ class Kora:
         allowed = self.access.skills_for_roles(ident.roles) - set(self.access.paused)
         mine = (getattr(ident, "scope", None) or {}).get("company")
         return [{"name": s.name, "description": s.description, "not_for": s.not_for, "allowed": s.name in allowed,
-                 "keywords": s.keywords, "drafts": s.permission in ("draft", "act")} for s in list(self.skills.values())
+                 "keywords": s.keywords, "drafts": s.permission in ("draft", "act"), "report": s.report} for s in list(self.skills.values())
                 if not s.companies or mine in s.companies]      # 1.34: another company's skill is not even named
 
     @staticmethod
     def catalog_text(catalog: list[dict]) -> str:
-        return "\n".join(f"- {c['name']} (allowed: {'yes' if c['allowed'] else 'no'}{', drafts' if c.get('drafts') else ''}): {c['description']}"
+        return "\n".join(f"- {c['name']} (allowed: {'yes' if c['allowed'] else 'no'}{', drafts' if c.get('drafts') else ''}{', shows report pages' if c.get('report') else ''}): {c['description']}"
                          + (f" Not for: {c['not_for']}" if c.get("not_for") else "") for c in catalog)
 
     def _plan(self, tid: int):
@@ -967,6 +967,8 @@ class Kora:
             hand = self._delegable(skill, job)
             if hand:
                 tools.append(self._delegate_spec(hand))
+            if skill.report and job.get("turn"):    # 1.42: a person is looking, so the result can be a report page
+                tools.append(reportpage.tool_spec())
             system = WORKER.format(company=self.cfg.company, skill=skill.name, user=job["user"],
                                    instruction=skill.instruction, knowledge=self.knowledge_for(skill))
             deadline = min(time.time() + self.cfg.worker_timeout, until or float("inf"))   # a part: its worker's deadline
@@ -988,6 +990,15 @@ class Kora:
                         raise gateway.GatewayError("this job may not hand work to other workers"
                                                    + (": it was handed over itself" if job.get("parent") else ""))
                     out = self._delegate(job, skill, args, deadline)
+                elif name == reportpage.TOOL:       # 1.42: shown to the person; no system is called
+                    if not skill.report:
+                        raise gateway.GatewayError(f"skill {skill.name} shows no reports (report: true is not set)")
+                    with src_lock:                  # links and addresses in no result come out, as in an answer
+                        fix = lambda t: answercheck.check(t, src, self.cfg.answer_check, self.cfg.answer_allow).text
+                        try:
+                            return reportpage.show(self.store, job, skill, args, fix)
+                        except reportpage.ReportError as e:
+                            raise gateway.GatewayError(f"{reportpage.TOOL}: {e}") from None
                 else:
                     out = gateway.invoke(self.store, self.skills, jid, gateway.from_tool_name(name), args)
                     if sched and parallel(name) and isinstance(out, (dict, list, str, int, float)):
@@ -1780,7 +1791,7 @@ class Kora:
             rs = sorted(roles_of.get(sk.name, []))
             skills.append({
                 "name": sk.name, "model": self.cfg.shown(sk.model), "permission": sk.permission, "description": sk.description,
-                "not_for": sk.not_for, "activity": sk.activity, "knowledge": sk.knowledge, "precheck": sk.precheck,
+                "not_for": sk.not_for, "report": sk.report, "activity": sk.activity, "knowledge": sk.knowledge, "precheck": sk.precheck,
                 "commands": cmds,
                 "rights": [{"command": c, "level": levels.get(c, "unknown"),
                             "allowed": levels.get(c) in ("read", "draft", "act") and sk.allows(levels[c])} for c in cmds],

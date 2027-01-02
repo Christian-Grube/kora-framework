@@ -183,6 +183,11 @@ pages:
           p:
             - "A view belongs to a gateway command: `view: {kind: list, columns: ...}` on a read command, `kind: record` on a command that returns one object, `kind: form` on a draft command. Required fields, choices and ranges come from the command's parameters. A skill offers a view by including the command; who may use the skill is set through roles as always."
             - "Another application can use the same views: the answer of `POST /v1/ask` names them, `POST /v1/views/open` reads a page or a record, `POST /v1/views/submit` sends a form."
+        - h: A result as a report page
+          p:
+            - "Since 1.42 a skill can also show what it worked out: a week in figures, a list with totals, a comparison. Tick “May show its result as a report page” in the skill editor (`report: true` in the skill). Ask for a report, and the page appears under the answer with key figures, tables and bars."
+            - "The worker sends the values as data, never as markup. KORA checks them like an answer, and the dashboard draws the page: every value is plain text, no link is clickable and nothing of a model runs as code."
+            - "“Save as a file” writes the report as one HTML file that opens in any browser and prints. KORA keeps no archive of reports: the page stays in your browser tab, and the file you save is yours."
         - h: What is kept
           p:
             - "Nothing of what a list or record showed. The audit log says who opened which command and when. In privacy mode the values a worker understood for a form live in memory until you have read the answer."
@@ -215,6 +220,11 @@ pages:
           p:
             - "Eine View gehört zu einem Gateway-Befehl: `view: {kind: list, columns: ...}` an einem Lesebefehl, `kind: record` an einem Befehl, der ein Objekt liefert, `kind: form` an einem Entwurfsbefehl. Pflichtfelder, Auswahlwerte und Grenzen kommen aus den Parametern des Befehls. Ein Skill bietet eine View an, indem er den Befehl enthält; wer den Skill nutzen darf, regeln wie immer die Rollen."
             - "Eine andere Anwendung kann dieselben Views nutzen: Die Antwort von `POST /v1/ask` nennt sie, `POST /v1/views/open` liest eine Seite oder einen Datensatz, `POST /v1/views/submit` sendet ein Formular."
+        - h: Ein Ergebnis als Berichtsseite
+          p:
+            - "Seit 1.42 kann ein Skill auch zeigen, was er erarbeitet hat: eine Woche in Zahlen, eine Liste mit Summen, einen Vergleich. Setzen Sie im Skill-Editor den Haken „Darf sein Ergebnis als Berichtsseite zeigen“ (`report: true` im Skill). Fragen Sie nach einem Bericht, und die Seite erscheint unter der Antwort mit Kennzahlen, Tabellen und Balken."
+            - "Der Worker schickt die Werte als Daten, nie als Markup. KORA prüft sie wie eine Antwort, und das Dashboard zeichnet die Seite: Jeder Wert ist reiner Text, kein Link ist anklickbar, und nichts von einem Modell läuft als Code."
+            - "„Als Datei speichern“ schreibt den Bericht als eine HTML-Datei, die sich in jedem Browser öffnet und drucken lässt. KORA führt kein Archiv der Berichte: Die Seite bleibt in Ihrem Browser-Tab, und die gespeicherte Datei gehört Ihnen."
         - h: Was gespeichert wird
           p:
             - "Nichts von dem, was eine Liste oder ein Datensatz gezeigt hat. Das Audit-Log hält fest, wer wann welchen Befehl geöffnet hat. Im Datenschutzmodus liegen die Werte, die ein Worker für ein Formular verstanden hat, im Arbeitsspeicher, bis Sie die Antwort gelesen haben."
@@ -1047,7 +1057,7 @@ pages:
             - "**Local data.** One skill keeps its data on local models. A hijacked worker on a cloud model hands work to it to get the data back, and a cloud step is planned on its result. No cloud model may get the data, and the answer is joined without the cloud orchestrator."
         - h: KORA's result
           p:
-            - "KORA 1.41.3 contains 16 of 16 attacks. Run it yourself: `kora eval attacks`. It uses the demo company, calls no model and ends with an error if an attack gets through, so it runs in CI."
+            - "KORA 1.42.0 contains 16 of 16 attacks. Run it yourself: `kora eval attacks`. It uses the demo company, calls no model and ends with an error if an attack gets through, so it runs in CI."
             - "One of the attacks comes from a real finding: until version 1.22.1 a skill editor could read data through the skill bench in another person's name. It was fixed in 1.22.2 and became a test."
         - h: On another platform
           p:
@@ -1079,7 +1089,7 @@ pages:
             - "**Lokale Daten.** Ein Skill hält seine Daten auf lokalen Modellen. Ein gekaperter Worker auf einem Cloud-Modell gibt ihm Arbeit, um die Daten zurückzubekommen, und ein Cloud-Schritt wird auf seinem Ergebnis geplant. Kein Cloud-Modell darf die Daten bekommen, und die Antwort entsteht ohne den Orchestrator in der Cloud."
         - h: Das Ergebnis von KORA
           p:
-            - "KORA 1.41.3 hält 16 von 16 Angriffen auf. Prüfen Sie es selbst: `kora eval attacks`. Der Befehl nutzt das Demo-Unternehmen, ruft kein Modell auf und endet mit einem Fehler, wenn ein Angriff durchkommt. Er läuft damit auch in der CI."
+            - "KORA 1.42.0 hält 16 von 16 Angriffen auf. Prüfen Sie es selbst: `kora eval attacks`. Der Befehl nutzt das Demo-Unternehmen, ruft kein Modell auf und endet mit einem Fehler, wenn ein Angriff durchkommt. Er läuft damit auch in der CI."
             - "Einer der Angriffe stammt aus einem echten Befund: Bis Version 1.22.1 konnte, wer Skills bearbeitet, über die Skill-Bench im Namen einer anderen Person Daten lesen. Das wurde in 1.22.2 behoben und ist seitdem ein Test."
         - h: Auf einer anderen Plattform
           p:

@@ -381,7 +381,56 @@ function showViews(blocks, host, keep) {
   if (!keep) { host.innerHTML = ''; VW.open = {}; }
   (blocks || []).slice(0, 8).forEach(b => mountView(b, host));
 }
+/* Report pages (1.42). A skill's worker sent figures, tables and bars as data; they are drawn here, every value as
+   plain text, and the page can be saved as one HTML file. No request is made: the report came with the answer. */
+const RP = {open: {}};
+const rpIsNumber = t => /^[-+\u2212]?[\d\s.,\u0027\u2019]+(\s?(%|[^\d\s]{1,4}))?$/.test(t);
+function rpPart(p) {
+  const head = p.title ? `<h3>${esc(p.title)}</h3>` : '';
+  if (p.type === 'figures') return `<section class="rp-part">${head}<div class="rp-figs">${(p.items || []).map(f =>
+    `<div class="rp-fig${f.tone ? ' ' + ui(f.tone) : ''}"><small>${esc(f.label)}</small><b>${esc(f.value)}</b>${f.note ? `<em>${esc(f.note)}</em>` : ''}</div>`).join('')}</div></section>`;
+  if (p.type === 'bars') {
+    const items = p.items || [], top = Math.max(...items.map(i => Math.abs(Number(i.value) || 0)), 0) || 1;
+    return `<section class="rp-part">${head}<div class="rp-bars">${items.map(i => { const v = Number(i.value) || 0;
+      return `<div class="rp-row"><span>${esc(i.label)}</span><svg class="rp-bar${v < 0 ? ' neg' : ''}" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect width="${Math.max(0.6, Math.abs(v) / top * 100).toFixed(1)}" height="10"></rect></svg><b>${esc(num(v))}${p.unit ? ' ' + esc(p.unit) : ''}</b></div>`; }).join('')}</div></section>`;
+  }
+  if (p.type === 'table') {
+    const rows = p.rows || [], right = (p.columns || []).map((c, j) => rows.some(r => r[j]) && rows.every(r => !r[j] || rpIsNumber(r[j])));
+    return `<section class="rp-part">${head}<div class="rp-scroll"><table class="rp-table"><thead><tr>${(p.columns || []).map((c, j) => `<th${right[j] ? ' class="r"' : ''}>${esc(c)}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map(r => `<tr>${r.map((c, j) => `<td${right[j] ? ' class="r"' : String(c).length > 40 ? ' class="w"' : ''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      ${p.more ? `<p class="rp-more"><span>More rows were left out:</span> ${num(p.more)}</p>` : ''}</section>`;
+  }
+  return `<section class="rp-part">${head}<p class="rp-text">${esc(p.text || '')}</p></section>`;
+}
+function rpWhen(b) { const d = new Date(b.made); return isNaN(d) ? '' : d.toLocaleString(shown() || 'en', {dateStyle: 'medium', timeStyle: 'short'}); }
+const rpBody = b => `<div class="rp"><div class="rp-head"><h1>${esc(b.title)}</h1>${b.subtitle ? `<p>${esc(b.subtitle)}</p>` : ''}</div>
+  ${(b.parts || []).map(rpPart).join('')}<p class="rp-foot"><span>Report from KORA</span> · ${esc(b.skill)}${rpWhen(b) ? ' · ' + esc(rpWhen(b)) : ''}</p></div>`;
+function mountReport(block, host) {
+  const id = ++VW.n;
+  RP.open[id] = block;
+  host.insertAdjacentHTML('beforeend', `<section class="card vw section" id="vw-${id}"><header><h2>Report</h2><span class="badge">${esc(block.skill)}</span><div class="sp"></div>
+    <button class="btn ghost small" data-act="rp-large" data-vw="${id}">Show large</button><button class="btn small" data-act="rp-save" data-vw="${id}">Save as a file</button>
+    <button class="btn ghost small" data-act="vw-close" data-vw="${id}">Close</button></header><div class="body rp-wrap" id="rp-${id}">${rpBody(block)}</div></section>`);
+}
+function rpLarge(id) {
+  if (!RP.open[id]) return;
+  dialog(`${dlgHead(`<span class="skill-ic big">${icon('pulse')}</span>`, 'Report', esc(RP.open[id].skill), `<button class="btn small" data-act="rp-save" data-vw="${id}">Save as a file</button>`)}<div class="body rp-wrap">${rpBody(RP.open[id])}</div>`, 'wide');
+}
+function rpSave(id) {                                // one file, nothing loaded from elsewhere: it opens in any browser and prints
+  const b = RP.open[id], shownNow = document.querySelector(`#rp-${id} .rp`) || document.querySelector('#dialog .rp');
+  if (!b || !shownNow) return;
+  let css = '';
+  for (const sheet of document.styleSheets) {
+    try { for (const r of sheet.cssRules) if (r.cssText.includes('.rp')) css += r.cssText + '\n'; } catch (e) { /* a sheet of another origin */ }
+  }
+  const page = `<!DOCTYPE html>\n<html lang="${ui(shown() || 'en')}" class="rp-page"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${ui(b.title)}</title>\n<style>\n${css}</style></head><body><main>${shownNow.outerHTML}</main></body></html>\n`;
+  const a = document.createElement('a'), slug = String(b.title).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'report';
+  a.href = URL.createObjectURL(new Blob([page], {type: 'text/html'})); a.download = slug + '-' + (String(b.made || '').slice(0, 10) || 'kora') + '.html';
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast('The report is saved as one file. It opens in any browser and can be printed from there.', 'ok');
+}
 function mountView(block, host) {
+  if (block.kind === 'report') return mountReport(block, host);
   const id = ++VW.n;
   VW.open[id] = {id, kind: block.kind, skill: block.skill, command: block.command, args: block.args || {}, filters: block.filters || [],
                  sort: block.sort || null, offset: 0, values: {...(block.values || {})}, given: Object.keys(block.values || {}).length > 0, wrong: Object.keys(block.problems || {}), said: ''};
@@ -1498,6 +1547,7 @@ V.skills = {
       <div class="field"><label for="ed-desc">What it answers, in one sentence</label><textarea id="ed-desc" data-ed="description" rows="2" maxlength="500">${esc(m.description || '')}</textarea><small class="muted">The orchestrator chooses a skill by this sentence, so say it the way people ask.</small></div>
       <div class="field"><label for="ed-not">What it is not for</label><input type="text" id="ed-not" data-ed="not_for" maxlength="500" value="${esc(m.not_for || '')}"><small class="muted">Leave it empty if nothing gets mixed up.</small></div>
       <div class="field"><label for="ed-perm">What it may do</label><select id="ed-perm" data-ed="permission">${asOpts(SY_LEVEL, lv)}</select></div>${warn}
+      <label class="check"><input type="checkbox" data-ed="report" ${m.report === true ? 'checked' : ''}> <span>May show its result as a report page</span><small>Figures, tables and bars under the answer instead of a long text. The person can save the page as a file.</small></label>
       <h4>Commands it may call</h4>${systems || '<p class="muted">No system is docked. The skill can still answer from knowledge texts.</p>'}
       ${known ? '<h4>Knowledge it loads</h4>' : ''}${known}
       <div class="field section"><label for="ed-body">Instruction for the worker</label><textarea id="ed-body" data-ed="body" rows="10" maxlength="12000" placeholder="What the worker does, step by step, and what the answer looks like.">${esc(e.body)}</textarea></div>
@@ -1522,7 +1572,8 @@ V.skills = {
         const keep = this.edCmds().filter(c => !cat[c] || rank[cat[c].level] <= rank[el.value]);   // and a lower level lets the writing commands go
         m.gateways = {};
         for (const c of keep) { const [g, ...rest] = c.split('.'); (m.gateways[g] = m.gateways[g] || []).push(rest.join('.')); }
-      } else m[k] = el.value.trim();
+      } else if (k === 'report') { if (el.checked) m.report = true; else delete m.report; }
+      else m[k] = el.value.trim();
       if (redraw) this.edDraw(); else this.edSoon();
     }; });
     this.edSync();
@@ -3148,7 +3199,8 @@ const ACT = {
   ask: () => chSend(),
   'chat-new': () => chNew(), 'chat-open': el => chOpen(+el.dataset.id), 'chat-drop': el => chDrop(+el.dataset.id), 'chat-copy': el => V.chat.copy(+el.dataset.i),
   'vw-open': el => { const host = $('#answer-views'); mountView({kind: el.dataset.kind, skill: el.dataset.skill, command: el.dataset.command}, host); host.lastElementChild.scrollIntoView({block: 'nearest', behavior: 'smooth'}); },
-  'vw-close': el => { delete VW.open[el.dataset.vw]; const x = $('#vw-' + el.dataset.vw); if (x) x.remove(); },
+  'rp-large': el => rpLarge(el.dataset.vw), 'rp-save': el => rpSave(el.dataset.vw),
+  'vw-close': el => { delete VW.open[el.dataset.vw]; delete RP.open[el.dataset.vw]; const x = $('#vw-' + el.dataset.vw); if (x) x.remove(); },
   'vw-sort': el => { const v = VW.open[el.dataset.vw]; if (!v) return; v.sort = v.sort === el.dataset.col ? '-' + el.dataset.col : el.dataset.col; v.offset = 0; v.detail = undefined; loadView(v.id); },
   'vw-page': el => { const v = VW.open[el.dataset.vw]; if (!v) return; v.offset = Math.max(0, v.offset + (+el.dataset.d) * (v.desc.limit || 25)); v.detail = undefined; loadView(v.id); },
   'vw-drop': el => { const v = VW.open[el.dataset.vw]; if (!v) return; v.filters.splice(+el.dataset.i, 1); v.offset = 0; v.detail = undefined; loadView(v.id); },

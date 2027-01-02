@@ -18,7 +18,7 @@ import yaml
 from . import gateway, skillbench
 from .skills import RANK
 
-ORDER = ("name", "description", "not_for", "owner", "model", "permission", "gateways", "knowledge")
+ORDER = ("name", "description", "not_for", "owner", "model", "permission", "report", "gateways", "knowledge")
 NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 LANG = {"de": "German", "en": "English"}
 
